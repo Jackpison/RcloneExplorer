@@ -1,8 +1,8 @@
 <p align="center"><img src="docs/logo.png" width="96" alt="Rclone Browser logo"></p>
 
-<h1 align="center">Rclone Browser for Windows</h1>
+<h1 align="center">Rclone Browser – rclone GUI for Windows and Linux</h1>
 
-<p align="center">Browse, transfer and sync files on all your cloud storage, powered by <a href="https://rclone.org/">rclone</a>.<br>Portable, nothing to install: unzip it anywhere (even on a USB stick) and run.</p>
+<p align="center">A modern rclone GUI: browse, transfer and sync files on all your cloud storage, powered by <a href="https://rclone.org/">rclone</a>.<br>Portable, nothing to install: unzip or run it from anywhere, even a USB stick.</p>
 
 <p align="center"><b><a href="../../releases/latest">Download the latest release</a></b> · <a href="https://jackpison.github.io/RcloneBrowser/">Website</a> · <a href="docs/Rclone-Browser-Guide.pdf">User guide (PDF)</a> · <a href="docs/remote-icons.md">Remote icons</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
@@ -10,16 +10,18 @@
 
 ## Features
 
+Rclone Browser gives rclone a full graphical interface, so you can manage cloud files without the command line:
+
 - **Modern design** in black and gold or warm light, with a one-click **light / dark** switch next to the app name
-- **All your clouds in one place**: Google Drive, OneDrive, Dropbox, pCloud, S3, SFTP, encrypted remotes and every other rclone storage type, using your existing rclone configuration. Logos for popular services are included; every other service gets a colour-coded tile, or [your own icon](docs/remote-icons.md).
+- **All your clouds in one place**: Google Drive, OneDrive, Dropbox, pCloud, S3, SFTP, encrypted remotes and every other rclone storage type, using your existing rclone configuration. Logos for 34 popular services are included; you can [add your own](docs/remote-icons.md).
 - **File Explorer–style tabs**: open several remotes, or the same remote several times (Ctrl+T)
-- **Icons and Details views**: extra large to small icons like File Explorer (Ctrl + mouse wheel to zoom), or a sortable list with sizes and dates
-- Upload, download, create folders, rename, move and delete; drag and drop files from File Explorer to upload
+- **Icons and Details views**: extra large to small icons (Ctrl + mouse wheel), or a sortable list with name, size, modified date, type, extension and path
+- Upload, download, create folders, rename, move and delete; drag and drop files from your file manager to upload
 - **Transfers you can pause and resume**, with live progress, speed and time left
 - Saved **tasks**: store a transfer once, run it again with one click (or as a dry run)
+- Sidebar remotes sortable by name, type or your own order (drag and drop)
 - Breadcrumb address bar, filter the current folder (Ctrl+F)
-- Mount remotes as drive letters ([WinFsp](https://winfsp.dev/)) and stream media to a player such as [VLC](https://www.videolan.org/)
-- Folder size, folder tree, file list export, public links
+- Mount remotes as drives and stream media to a player such as [VLC](https://www.videolan.org/)
 - **Built-in rclone updater**: rclone is bundled and kept up to date, every download checksum-verified
 
 ![Remotes on the Home page](docs/home.png)
@@ -30,29 +32,38 @@
 
 ## Getting started
 
-1. Download `RcloneBrowser-<version>-windows-x64.zip` from the [latest release](../../releases/latest). The release also lists the file's SHA-256 checksum.
+### Windows 10 / 11
+
+1. Download `RcloneBrowser-<version>-windows-x64.zip` from the [latest release](../../releases/latest).
 2. Extract it to any folder and run `RcloneBrowser.exe`.
 3. Windows may show "Windows protected your PC" because the app is not code-signed: click **More info**, then **Run anyway**.
 
-Your existing remotes appear automatically. If you have none yet, click **New remote** on the Home page (or **+** next to *Remotes* in the sidebar) to set one up with rclone's assistant.
+Mounting remotes as drive letters needs [WinFsp](https://winfsp.dev/).
 
-Requires Windows 10 (1809 or newer) or Windows 11, 64-bit. The **[user guide](docs/Rclone-Browser-Guide.pdf)** explains every feature in detail.
+### Linux (x86_64)
 
-## Portable mode
+1. Download `RcloneBrowser-<version>-linux-x86_64.AppImage` from the [latest release](../../releases/latest).
+2. Make it executable: `chmod +x RcloneBrowser-*.AppImage` (or *Properties → Allow executing as program*).
+3. Run it.
 
-`RcloneBrowser.ini` next to the exe switches portable mode on. Everything stays in the app folder, with paths relative to it, so the folder can be moved or copied to another PC.
+Works on most distributions (Ubuntu, Fedora, Debian, Mint, Arch, openSUSE…). If it does not start, install FUSE 2 (`sudo apt install libfuse2t64` on Ubuntu 24.04+, `libfuse2` on older releases) or run it with `--appimage-extract-and-run`. Mounting needs FUSE 3 (`fuse3`).
+
+Your existing rclone remotes appear automatically on both systems. If you have none yet, click **New remote** on the Home page (or **+** next to *Remotes* in the sidebar) to set one up with rclone's assistant. The **[user guide](docs/Rclone-Browser-Guide.pdf)** explains every feature in detail.
+
+## Where things are stored
+
+**Windows (portable):** `RcloneBrowser.ini` next to the exe switches portable mode on, and everything stays in the app folder:
 
 | What | Where |
 |---|---|
 | rclone | `rclone\rclone.exe` (updated from inside the app) |
 | rclone configuration | `%APPDATA%\rclone\rclone.conf` by default; copy it to `rclone\rclone.conf` to take your remotes with you |
-| Settings | `RcloneBrowser.ini` |
-| Saved tasks | `tasks.bin` |
-| Documentation | `docs\` (README, changelog, license, PDF guide) |
+| Settings / saved tasks | `RcloneBrowser.ini` / `tasks.bin` |
+| Remote logos | `icons\remotes\<type>.png` (see [remote-icons.md](docs/remote-icons.md)) |
+| Documentation | `docs\` |
 | Qt plugins | `qt\plugins` (located via `qt.conf`) |
-| Remote logos | `icons\remotes\<type>.png`: included logos plus your own (see [remote-icons.md](docs/remote-icons.md)) |
 
-Delete `RcloneBrowser.ini` to use non-portable mode (settings in the registry under `HKEY_CURRENT_USER\Software\rclone-browser`, tasks in `%LOCALAPPDATA%\rclone-browser`).
+**Linux:** settings in `~/.config/rclone-browser/`, the rclone updated by the app in `~/.local/share/rclone-browser/rclone-browser/`, your rclone configuration in its usual place (`~/.config/rclone/rclone.conf`). To make the AppImage portable, create a folder named like the AppImage plus `.config` next to it (for example `RcloneBrowser-4.0.0-linux-x86_64.AppImage.config`); settings and an updated rclone then stay beside the AppImage. Your own remote logos go in `~/.local/share/rclone-browser/rclone-browser/icons/remotes/` (or `icons/remotes/` next to the AppImage in portable mode).
 
 ## Keyboard shortcuts
 
@@ -73,19 +84,30 @@ Delete `RcloneBrowser.ini` to use non-portable mode (settings in the registry un
 - rclone updates are HTTPS-only, verified against rclone's SHA-256 checksums, size-limited and test-run before installation.
 - rclone and media players are started without a shell, so file names cannot inject commands.
 - The Windows build enables Control Flow Guard, CET shadow-stack compatibility, ASLR and DEP.
-- Releases are built by GitHub Actions from this repository with every action pinned to an exact commit; each release publishes the zip's SHA-256.
+- Releases are built by GitHub Actions from this repository with every action and build tool pinned to an exact version and checksum; each release publishes SHA-256 checksums. Both packages are launched in a self-test before publishing.
+
+## Feedback
+
+Feedback and bug reports are welcome! Please [open an issue](../../issues) and include the output from *Show Output* on the transfer card if something fails.
 
 ## Building from source
 
-The app is built by GitHub Actions on every push; pushing a tag such as `v3.0.0` publishes a release.
+Every push is built by GitHub Actions (`.github/workflows/update.yml`) for Windows and Linux; pushing a tag such as `v4.0.0` publishes a release with both packages.
 
-To build locally you need Visual Studio 2022 or newer (C++ desktop development), CMake 3.21+, Ninja and Qt 6.10+ for MSVC 64-bit (including Qt SVG). From a *x64 Native Tools Command Prompt*:
+**Windows:** Visual Studio 2022 or newer (C++ desktop development), CMake 3.21+, Ninja and Qt 6.10+ for MSVC 64-bit (including Qt SVG). From a *x64 Native Tools Command Prompt*:
 
 ```
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:\Qt\6.10.3\msvc2022_64
 cmake --build build
 ctest --test-dir build
-C:\Qt\6.10.3\msvc2022_64\bin\windeployqt.exe --release build\build\RcloneBrowser.exe
+```
+
+**Linux:** a C++20 compiler, CMake, Ninja and Qt 6.10+ (Qt SVG included), e.g. on Ubuntu `sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-svg-dev`:
+
+```
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/build/rclone-browser
 ```
 
 The user guide is generated with `python docs/guide/build_guide.py` (needs `pip install reportlab`). The website lives in `site/` and is published to GitHub Pages by `.github/workflows/pages.yml`.
