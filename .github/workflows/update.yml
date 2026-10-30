@@ -160,7 +160,7 @@ jobs:
           sudo apt-get install -y -q ninja-build libgl1-mesa-dev libegl1 libxkbcommon-x11-0 \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
             libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libfontconfig1 \
-            libdbus-1-3 xvfb file
+            libdbus-1-3 xvfb file appstream
 
       - name: Configure, build and test
         run: |
@@ -192,6 +192,19 @@ jobs:
           cp packaging/linux/rclone-explorer.desktop AppDir/usr/share/applications/
           cp packaging/linux/rclone-explorer.png AppDir/usr/share/icons/hicolor/256x256/apps/
           cp packaging/linux/io.github.jackpison.RcloneExplorer.metainfo.xml AppDir/usr/share/metainfo/
+          # add this version to the AppStream metadata, then validate it
+          python3 - "$ver" AppDir/usr/share/metainfo/io.github.jackpison.RcloneExplorer.metainfo.xml <<'PY'
+          import datetime, sys
+          ver, path = sys.argv[1], sys.argv[2]
+          today = datetime.date.today().isoformat()
+          xml = open(path, encoding="utf-8").read()
+          rel = (f'  <releases>\n    <release version="{ver}" date="{today}">\n'
+                 f'      <url>https://github.com/Jackpison/RcloneExplorer/releases/tag/v{ver}</url>\n'
+                 f'    </release>\n  </releases>\n')
+          xml = xml.replace("</component>", rel + "</component>")
+          open(path, "w", encoding="utf-8").write(xml)
+          PY
+          appstreamcli validate --no-net AppDir/usr/share/metainfo/io.github.jackpison.RcloneExplorer.metainfo.xml
           mkdir -p AppDir/usr/share/rclone-browser/icons/remotes
           cp icons/remotes/*.png AppDir/usr/share/rclone-browser/icons/remotes/
 
@@ -204,11 +217,27 @@ jobs:
           python3 -m zipfile -e "$zip" rclone-x
           install -m 755 "$(find rclone-x -name rclone -type f | head -1)" AppDir/usr/bin/rclone
 
+          # Final file name set here (not renamed afterwards) so the .zsync file
+          # refers to the right AppImage. The update information lets
+          # AppImageUpdate and similar tools fetch new releases.
+          app="RcloneExplorer-$ver-x86_64.AppImage"
           QMAKE="$QT_ROOT_DIR/bin/qmake" LINUXDEPLOY_OUTPUT_VERSION="$ver" \
+          LDAI_OUTPUT="$app" \
+          LDAI_UPDATE_INFORMATION="gh-releases-zsync|Jackpison|RcloneExplorer|latest|RcloneExplorer-*-x86_64.AppImage.zsync" \
             ./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin qt --output appimage
           mkdir -p dist
-          mv Rclone_*-x86_64.AppImage "dist/RcloneExplorer-$ver-x86_64.AppImage"
-          chmod +x dist/*.AppImage
+          mv "$app" "$app.zsync" dist/
+          chmod +x "dist/$app"
+
+          # update information must be embedded and the .zsync must match
+          if ! grep -aq 'gh-releases-zsync|Jackpison|RcloneExplorer|latest|' "dist/$app"; then
+            echo "::error::update information missing from the AppImage"
+            exit 1
+          fi
+          if ! head -c 512 "dist/$app.zsync" | grep -aq "^URL: $app\$"; then
+            echo "::error::.zsync file does not refer to $app"
+            exit 1
+          fi
 
           # compatibility guard: nothing bundled may need a newer glibc than 2.35
           max=$(find AppDir -type f -exec sh -c 'file -b "$1" | grep -q ELF && objdump -T "$1" 2>/dev/null' _ {} \; \
@@ -229,7 +258,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-linux
-          path: dist/*.AppImage
+          path: |
+            dist/*.AppImage
+            dist/*.AppImage.zsync
           if-no-files-found: error
 
   release:
@@ -256,7 +287,7 @@ jobs:
           set -euo pipefail
           ver=$(head -1 VERSION | tr -d '[:space:]')
           echo "VERSION=$ver" >> "$GITHUB_ENV"
-          (cd dist && sha256sum *.zip *.AppImage > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          (cd dist && sha256sum *.zip *.AppImage *.zsync > SHA256SUMS.txt && cat SHA256SUMS.txt)
           python3 - "$ver" <<'PY'
           import re, sys
           ver = sys.argv[1]
@@ -267,7 +298,7 @@ jobs:
               "\n\n---\n**Downloads**\n\n"
               f"- **Windows 10/11:** `RcloneExplorer-{ver}-windows-x64.zip`, extract anywhere and run `Rclone Explorer.exe`.\n"
               f"- **Linux (x86_64):** `RcloneExplorer-{ver}-x86_64.AppImage`, make it executable (`chmod +x`) and run it.\n\n"
-              "SHA-256 checksums are in `SHA256SUMS.txt`. Feedback and bug reports are welcome!"
+              "SHA-256 checksums are in `SHA256SUMS.txt`."
           )
           open("dist/release-notes.md", "w", encoding="utf-8").write(notes)
           PY
@@ -279,4 +310,35 @@ jobs:
           files: |
             dist/*.zip
             dist/*.AppImage
+            dist/*.zsync
             dist/SHA256SUMS.txt
+
+      # winget manifests for this release (submitted to microsoft/winget-pkgs by hand)
+      - name: winget manifests
+        run: |
+          set -euo pipefail
+          sha=$(grep -- '-windows-x64.zip$' dist/SHA256SUMS.txt | cut -d' ' -f1)
+          python3 packaging/winget/make_manifests.py "$VERSION" "$sha" winget
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winget-manifests-${{ env.VERSION }}
+          path: winget
+
+      # The repository doubles as a Scoop bucket:
+      #   scoop bucket add rclone-explorer https://github.com/Jackpison/RcloneExplorer
+      - name: Update Scoop manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(grep -- '-windows-x64.zip$' dist/SHA256SUMS.txt | cut -d' ' -f1)
+          git fetch --depth=1 origin main
+          git checkout -B main FETCH_HEAD
+          python3 packaging/scoop/make_manifest.py "$VERSION" "$sha"
+          git add bucket/rclone-explorer.json
+          if git diff --cached --quiet; then echo "manifest unchanged"; exit 0; fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Scoop: rclone-explorer $VERSION [skip ci]"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" main
