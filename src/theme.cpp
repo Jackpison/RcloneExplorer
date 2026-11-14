@@ -821,7 +821,6 @@ void toggle() {
   save(gDark ? Light : Dark);
   apply();
 }
-bool usingFusionDark() { return gDark; }
 QColor accent() { return gAccentText; }
 
 QIcon icon(const QString &name, const QColor &color) {
@@ -1145,7 +1144,7 @@ bool confirm(QWidget *parent, const QString &title, const QString &question,
   box.setText(QString("<b>%1</b>").arg(question.toHtmlEscaped()));
   if (!detail.isEmpty()) {
     // plain text from the callers, often with folder names: never read as HTML
-    box.setInformativeText(detail.toHtmlEscaped());
+    box.setInformativeText(detail.toHtmlEscaped().replace('\n', "<br>"));
   }
   QPushButton *accept = box.addButton(acceptText, QMessageBox::AcceptRole);
   QPushButton *reject = box.addButton(rejectText, QMessageBox::RejectRole);
@@ -1153,6 +1152,17 @@ bool confirm(QWidget *parent, const QString &title, const QString &question,
   box.setEscapeButton(reject);
   box.exec();
   return box.clickedButton() == accept;
+}
+
+void warn(QWidget *parent, const QString &title, const QString &text, const QString &detail) {
+  QMessageBox box(parent);
+  box.setObjectName("ConfirmBox");
+  box.setWindowTitle(title);
+  box.setIcon(QMessageBox::Warning);
+  box.setTextFormat(Qt::RichText);
+  box.setText(QString("<b>%1</b>").arg(text.toHtmlEscaped()));
+  box.setInformativeText(detail.toHtmlEscaped().replace('\n', "<br>"));
+  box.exec();
 }
 
 void setStatus(QWidget *w, const char *status) {

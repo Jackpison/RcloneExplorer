@@ -167,8 +167,9 @@ void MainWindow::buildShell() {
   setWindowTitle(tr("Rclone Explorer"));
   setMinimumSize(960, 600);
   if (!GetSettings()->contains("MainWindow/geometry")) {
-    // roomy first-start size, but never larger than the screen
-    QSize size(1360, 860);
+    // first-start size (the inside of the window, without its title bar),
+    // never larger than the screen; later starts reopen at the last size
+    QSize size(1320, 738);
     if (const QScreen *sc = screen()) {
       size = size.boundedTo(sc->availableGeometry().size() * 0.9);
     }
@@ -527,6 +528,15 @@ void MainWindow::buildShell() {
     // inside the scroll area with a 32 px height cap from the .ui file,
     // which cut the buttons off at the bottom of the page.
     v->insertWidget(1, ui.tasksActionBar);
+    mNoTasks = new QLabel(tr("No saved tasks yet.\n\nIn an upload, download or transfer window, "
+                             "click Save task to keep it here. Run it again with one click, try "
+                             "it as a dry run, or schedule it."));
+    mNoTasks->setAlignment(Qt::AlignCenter);
+    mNoTasks->setWordWrap(true);
+    mNoTasks->setMinimumHeight(160);
+    mNoTasks->setProperty("secondary", true);
+    mNoTasks->hide();
+    v->insertWidget(2, mNoTasks, 1); // takes the list's room while the list is hidden
     ui.tasksActionBar->setMinimumSize(0, 0);
     ui.tasksActionBar->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
     ui.tasksActionBar->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
