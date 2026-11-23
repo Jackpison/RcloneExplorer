@@ -12,14 +12,16 @@
 
 ## Features
 
-Rclone Explorer gives rclone a full graphical interface, so you can manage cloud files without the command line:
+Rclone Explorer (formerly Rclone Browser) gives rclone a full graphical interface, so you can manage cloud files without the command line. Everything Rclone Browser did, and much more:
 
 - **Modern design** in black and gold or warm light, with a one-click **light / dark** switch next to the app name: the new theme spreads in a circle from the button
 - **All your clouds in one place**: Google Drive, OneDrive, Dropbox, pCloud, S3, SFTP, encrypted remotes and every other rclone storage type, using your existing rclone configuration. Logos for 34 popular services are included; you can [add your own](docs/remote-icons.md).
 - **File Explorer–style tabs**: open several remotes, or the same remote several times (Ctrl+T)
-- **Icons and Details views**: extra large to small icons (Ctrl + mouse wheel), or a sortable list with name, size, modified date, type, extension and path
+- **Icons and Details views**: extra large to small icons (Ctrl + mouse wheel), or a sortable list with name, size, modified date, type, extension and path. **Folder sizes** can show in the Size column too (⋯ → *Show folder sizes*)
+- **Search** a remote by name, subfolders included (Ctrl+Shift+F), and jump to any file or folder found
 - Upload, download, create folders, rename, move and delete; drag and drop files from your file manager to upload
-- **Transfers you can pause and resume**, with live progress, speed and time left
+- **Transfers you can pause and resume**, with live progress, speed and time left, and an optional **speed limit** for all of them (`10M`, or a timetable such as `08:00,2M 19:00,off`)
+- **Desktop notifications** when transfers and mirrors finish and when scheduled tasks start (can be turned off in Preferences)
 - A **sound** when a transfer finishes or fails, and the computer is **kept awake** while transfers run (both can be turned off in Preferences)
 - Saved **tasks**: store a transfer once, run it again with one click (or as a dry run), or **schedule** it to run by itself (every N minutes or hours, daily, or on chosen weekdays)
 - **Mirror**: keep a folder, or any sub-folder, identical on other remotes, each copy in a folder you choose (`Google Drive:Gallery/Trips` → `pCloud:Backups/Trips` and `Koofr:Photos`). See the size, file count and a Matches / Differs badge for every copy, **check** exactly what would be added, updated or removed before anything changes, then **sync** with one click or on a **schedule**. A folder on this PC works as a source or as a copy too. Files the source removed or replaced are kept in a `_SyncTrash` folder on the copy (or deleted, or left alone), with a **Clean up trash** tool and a **history** of every run. Skip files by pattern (`*.tmp`, `Thumbs.db`…); Google Docs are skipped unless you choose to copy them as Office files
@@ -34,7 +36,9 @@ Rclone Explorer gives rclone a full graphical interface, so you can manage cloud
 
 ![A running transfer](docs/transfers-dark.png)
 
-![Details view in light mode](docs/details-light.png)
+![Details view in light mode, with folder sizes](docs/details-light.png)
+
+![Search in a remote](docs/search-light.png)
 
 ## Mirror
 
@@ -62,8 +66,10 @@ Files the source removed or replaced are kept in `_SyncTrash/<date>/` on each co
 
 Two downloads on the [latest release](../../releases/latest), the same app:
 
-- **Installer:** `RcloneExplorer-<version>-windows-x64-setup.exe`. Choose **Install for me only** (the default: no administrator rights, into `%LOCALAPPDATA%\Programs\Rclone Explorer`, updates without prompts) or **Install for all users** (into `C:\Program Files\Rclone Explorer`, with an administrator prompt, also for updates). Start menu entry and uninstaller either way; settings live in your user profile.
-- **Portable:** `RcloneExplorer-<version>-windows-x64-portable.zip` (up to 5.4.2: `RcloneExplorer-<version>-windows-x64.zip`). Extract it to any folder (even a USB stick) and run `Rclone Explorer.exe`. Everything stays in that folder.
+- **Installer:** `RcloneExplorer-<version>-windows-x64-setup.exe`. Installs for your user, with no administrator rights and no questions, into `%LOCALAPPDATA%\Programs\Rclone Explorer`, with a Start menu entry and an uninstaller; updates run without prompts. To install for everyone on the PC (into `C:\Program Files\Rclone Explorer`, with an administrator prompt), run it as `RcloneExplorer-<version>-windows-x64-setup.exe /ALLUSERS`. Settings live in your user profile either way.
+- **Portable:** `RcloneExplorer-<version>-windows-x64-portable.zip`. Extract it to any folder (even a USB stick) and run `Rclone Explorer.exe`. Everything stays in that folder.
+
+Coming from 5.4.2 portable? It cannot update itself to 5.4.4 (the download was renamed): download the portable zip once by hand, as described below.
 
 Windows may show "Windows protected your PC" because the app is not code-signed: click **More info**, then **Run anyway**.
 
@@ -91,6 +97,9 @@ Works on most distributions (Ubuntu, Fedora, Debian, Mint, Arch, openSUSE…). I
 Your existing rclone remotes appear automatically on both systems. If you have none yet, click **New remote** on the Home page (or **+** next to *Remotes* in the sidebar) to set one up with rclone's assistant. The **[user guide](docs/Rclone-Explorer-Guide.pdf)** explains every feature in detail.
 
 ## Upgrading from Rclone Browser (4.x and older)
+
+Rclone Explorer is the new name of Rclone Browser, so your settings and saved tasks carry over.
+
 
 - **Windows, portable:** extract the new zip to a new folder, then copy your old `RcloneBrowser.ini` (4.x) or `RcloneExplorer.ini` (5.0), and `tasks.bin`, next to `Rclone Explorer.exe`. The settings are picked up automatically on the first start; the old file stays untouched as a backup.
 - **Windows, not portable (no ini file):** nothing to do, settings are kept.
@@ -120,6 +129,7 @@ Your existing rclone remotes appear automatically on both systems. If you have n
 |---|---|
 | Ctrl+T / Ctrl+W | New tab / close tab (or middle-click the tab) |
 | Ctrl+F | Filter the current folder |
+| Ctrl+Shift+F | Search this folder and its subfolders |
 | Ctrl+Shift+1 / Ctrl+Shift+2 | Icons view / Details view |
 | Ctrl + mouse wheel | Bigger / smaller icons |
 | Enter, double-click | Open folder |
@@ -133,6 +143,8 @@ Your existing rclone remotes appear automatically on both systems. If you have n
 - rclone updates are HTTPS-only, verified against rclone's SHA-256 checksums, size-limited and test-run before installation.
 - rclone and media players are started without a shell, so file names cannot inject commands.
 - The Windows build enables Control Flow Guard, CET shadow-stack compatibility, ASLR and DEP.
+- Settings, saved tasks and mirrors are written in place with a complete copy kept beside them until done, so a crash or a full disk cannot lose them.
+- To report a security problem, see [SECURITY.md](SECURITY.md).
 - Releases are built by GitHub Actions from this repository with every action and build tool pinned to an exact version and checksum; each release publishes SHA-256 checksums. Both packages are launched in a self-test before publishing.
 
 ## Code signing policy
@@ -142,6 +154,23 @@ Windows releases are not code-signed yet, so Windows may warn about `Rclone Expl
 - Every release is built from this repository by the [Update workflow](.github/workflows/update.yml) on GitHub Actions, never on a personal computer.
 - Committers, reviewers and release approvers: [Jackpison](https://github.com/Jackpison)
 - The download also contains files from other projects (the Qt libraries and rclone), as published by those projects.
+
+## FAQ
+
+**Is Rclone Explorer the same as Rclone Browser?**
+Yes. Rclone Explorer is the continuation of [Rclone Browser](https://github.com/mmozeiko/RcloneBrowser) (by mmozeiko, DinCahill and kapitainsky) under a new name, with a new design and new features such as mirrors, schedules and tabs. If you searched for an *Rclone Browser download* or an *Rclone Browser alternative*, this is it: settings and saved tasks of Rclone Browser carry over.
+
+**Is it free?**
+Yes, free and open source under the MIT license, with no account, no telemetry and no ads.
+
+**Do I need to install rclone separately?**
+No. The Windows and Linux downloads include rclone and keep it up to date. Your existing rclone remotes appear automatically.
+
+**Which cloud services work?**
+Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen, Amazon S3, Backblaze B2, SFTP, WebDAV, encrypted remotes and more than 70 others.
+
+**Is there an rclone GUI for Linux?**
+Yes, this one: an AppImage for 64-bit Linux that runs on Ubuntu, Fedora, Debian, Mint, Arch, openSUSE and others.
 
 ## Privacy
 

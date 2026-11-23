@@ -211,6 +211,10 @@ bool ItemModel::needsLoad(const QModelIndex &index) const {
   return item->isFolder && item->state == Item::Unknown;
 }
 
+bool ItemModel::isFolderLoading(const QModelIndex &index) const {
+  return index.isValid() && get(index)->isLoading();
+}
+
 void ItemModel::startOrQueueLoad(const std::function<void()> &start) {
   if (mActiveLoads < kMaxParallelLoads) {
     ++mActiveLoads;
@@ -227,6 +231,129 @@ void ItemModel::loadFinished() {
   while (mActiveLoads < kMaxParallelLoads && !mPendingLoads.isEmpty()) {
     ++mActiveLoads;
     mPendingLoads.takeFirst()();
+  }
+}
+
+void ItemModel::setShowFolderSizes(bool on) {
+  if (mShowFolderSizes == on) {
+    return;
+  }
+  mShowFolderSizes = on;
+  if (on) {
+    // the folders already listed; the ones listed later are queued as they come
+    std::function<void(const QModelIndex &, Item *)> walk =
+        [&](const QModelIndex &index, Item *folder) {
+          if (folder->state != Item::Ready) {
+            return;
+          }
+          queueFolderSizes(index, folder);
+          for (int i = 0; i < folder->childs.count(); ++i) {
+            Item *child = folder->childs[i];
+            if (child->isFolder && child->state == Item::Ready) {
+              walk(createIndex(i, 0, child), child);
+            }
+          }
+        };
+    for (int i = 0; i < mRoot->childs.count(); ++i) {
+      walk(createIndex(i, 0, mRoot->childs[i]), mRoot->childs[i]);
+    }
+    return;
+  }
+  // Off: stop the runs, forget what is waiting, and clear the column (the
+  // sizes also go out of date while they are not shown).
+  mPendingSizes.clear();
+  const QList<QProcess *> runs = mSizeRuns;
+  mSizeRuns.clear();
+  mActiveSizes = 0;
+  for (QProcess *p : runs) {
+    p->disconnect(this);
+    p->kill();
+    p->deleteLater();
+  }
+  std::function<void(Item *)> clear = [&](Item *folder) {
+    for (int i = 0; i < folder->childs.count(); ++i) {
+      Item *child = folder->childs[i];
+      if (child->isFolder && child->sizeState != Item::SizeUnknown) {
+        child->sizeState = Item::SizeUnknown;
+        child->size = 0;
+        const QModelIndex cell = createIndex(i, 1, child);
+        emit dataChanged(cell, cell, QVector<int>{Qt::DisplayRole});
+      }
+      if (child->isFolder) {
+        clear(child);
+      }
+    }
+  };
+  clear(mRoot);
+}
+
+void ItemModel::queueFolderSizes(const QModelIndex &parent, Item *folder) {
+  if (!mShowFolderSizes) {
+    return;
+  }
+  for (int i = 0; i < folder->childs.count(); ++i) {
+    Item *child = folder->childs[i];
+    if (child->isFolder && child->state != Item::Special &&
+        child->sizeState == Item::SizeUnknown) {
+      child->sizeState = Item::SizeQueued;
+      const QModelIndex cell = index(i, 1, parent);
+      emit dataChanged(cell, cell, QVector<int>{Qt::DisplayRole});
+      mPendingSizes.append(QPersistentModelIndex(index(i, 0, parent)));
+    }
+  }
+  startNextSize();
+}
+
+void ItemModel::startNextSize() {
+  while (mActiveSizes < kMaxParallelSizes && !mPendingSizes.isEmpty()) {
+    const QPersistentModelIndex target = mPendingSizes.takeFirst();
+    if (!target.isValid()) {
+      continue; // the folder went away (deleted, or its parent reloaded)
+    }
+    Item *item = get(target);
+    if (!item->isFolder || item->sizeState != Item::SizeQueued) {
+      continue;
+    }
+    auto *p = new QProcess(this);
+    mSizeRuns.append(p);
+    ++mActiveSizes;
+    auto done = [this, p, target]() {
+      if (!mSizeRuns.removeOne(p)) {
+        return; // stopped already
+      }
+      --mActiveSizes;
+      p->deleteLater();
+      if (target.isValid()) {
+        Item *folder = get(target);
+        bool ok = p->exitStatus() == QProcess::NormalExit && p->exitCode() == 0;
+        // {"count":12,"bytes":3456,"sizeless":0}
+        const QJsonObject o = QJsonDocument::fromJson(p->readAllStandardOutput()).object();
+        const qint64 bytes = o.value(QLatin1String("bytes")).toInteger(-1);
+        ok = ok && bytes >= 0;
+        folder->size = ok ? quint64(bytes) : 0;
+        folder->sizeState = ok ? Item::SizeKnown : Item::SizeUnknown;
+        const QModelIndex cell = target.sibling(target.row(), 1);
+        emit dataChanged(cell, cell, QVector<int>{Qt::DisplayRole});
+      }
+      startNextSize();
+    };
+    QObject::connect(p,
+                     static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(
+                         &QProcess::finished),
+                     this, done);
+    QObject::connect(p, &QProcess::errorOccurred, this,
+                     [done](QProcess::ProcessError e) {
+                       if (e == QProcess::FailedToStart) {
+                         done();
+                       }
+                     });
+    UseRclonePassword(p);
+    p->start(GetRclone(),
+             QStringList() << "size" << "--json" << GetRcloneConf()
+                           << GetDriveSharedWithMe() << GetShowHidden()
+                           << GetDefaultRcloneOptionsList()
+                           << mRemote + ":" + item->path.path(),
+             QIODevice::ReadOnly);
   }
 }
 
@@ -340,8 +467,17 @@ QVariant ItemModel::data(const QModelIndex &index, int role) const {
     case 0:
       return item->name;
     case 1:
-      if (item->isFolder || item->state == Item::Special) {
+      if (item->state == Item::Special) {
         return QString();
+      } else if (item->isFolder) {
+        switch (item->sizeState) {
+        case Item::SizeKnown:
+          return getNiceSize(item->size);
+        case Item::SizeQueued:
+          return QStringLiteral("\u2026"); // being worked out
+        default:
+          return QString();
+        }
       } else {
         return getNiceSize(item->size);
       }
@@ -496,6 +632,40 @@ void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
     ls->deleteLater();
     bool parsed = false;
     const auto entries = RcloneOutput::parseLsJson(ls->readAllStandardOutput(), &parsed);
+    const bool listed = parsed && ls->exitStatus() == QProcess::NormalExit && ls->exitCode() == 0;
+    if (!listed) {
+      // Offline, an expired login...: keep what was shown and say why,
+      // instead of making the folder look empty.
+      parent->state = Item::Ready;
+      timer->stop();
+      timer->deleteLater();
+      if (parent->isDeleted) {
+        delete parent;
+        return;
+      }
+      const int row = parent->childs.indexOf(loading);
+      if (row >= 0) {
+        emit beginRemoveRows(parentIndex, row, row);
+        delete parent->childs.takeAt(row);
+        emit endRemoveRows();
+      }
+      QString error;
+      const QStringList lines =
+          QString::fromUtf8(ls->readAllStandardError()).split('\n', Qt::SkipEmptyParts);
+      static const QRegularExpression stamp(R"(^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d \w+\s*: )");
+      for (auto it = lines.crbegin(); it != lines.crend() && error.isEmpty(); ++it) {
+        error = it->trimmed().remove(stamp);
+      }
+      // "Failed to lsjson with 2 errors: last error was: error in ListJSON:
+      // directory not found" says no more than "directory not found"
+      static const QRegularExpression wrapper(
+          R"(^(Failed to \w+( with \d+ errors?)?: )?(last error was: )?(error in \w+: )?)");
+      error.remove(wrapper);
+      emit loadFailed(mRemote + ":" + parent->path.path(),
+                      error.isEmpty() ? tr("rclone could not list it.") : error);
+      return;
+    }
+    emit loadSucceeded(mRemote + ":" + parent->path.path());
     for (const auto &e : entries) {
       Item *child = new Item();
       child->parent = parent;
@@ -538,15 +708,29 @@ void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
       }
       names.insert(item->name);
     }
-    if (ambiguous) {
-      for (int i = 0; i < parent->childs.count(); i++) {
-        if (parent->childs[i] != loading) {
-          emit beginRemoveRows(parentIndex, i, i);
-          delete parent->childs.takeAt(i);
-          emit endRemoveRows();
-          i--;
+    // Removes the rows `gone` picks, a run of neighbours at a time: one by
+    // one took minutes in a folder of tens of thousands of files, with the
+    // window frozen meanwhile.
+    auto removeRows = [this, &parentIndex, parent](const std::function<bool(Item *)> &gone) {
+      for (int end = parent->childs.count(); end > 0;) {
+        if (!gone(parent->childs[end - 1])) {
+          --end;
+          continue;
         }
+        int first = end - 1;
+        while (first > 0 && gone(parent->childs[first - 1])) {
+          --first;
+        }
+        emit beginRemoveRows(parentIndex, first, end - 1);
+        qDeleteAll(parent->childs.begin() + first, parent->childs.begin() + end);
+        parent->childs.erase(parent->childs.begin() + first, parent->childs.begin() + end);
+        emit endRemoveRows();
+        end = first;
       }
+    };
+
+    if (ambiguous) {
+      removeRows([loading](Item *item) { return item != loading; });
       existing.clear();
     }
 
@@ -561,15 +745,25 @@ void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
         item = nullptr;
       } else {
         Item *old = parent->childs[it.value()];
-        if (old->isFolder != item->isFolder ||
-            old->modified != item->modified || old->size != item->size) {
-          old->state = Item::Unknown;
+        // A folder's size is worked out separately (lsjson has none): it is
+        // worked out again, as what is inside may have changed.
+        const bool staleSize = old->isFolder && old->sizeState == Item::SizeKnown;
+        if (staleSize || old->isFolder != item->isFolder ||
+            old->modified != item->modified ||
+            (!old->isFolder && old->size != item->size)) {
+          if (old->isFolder != item->isFolder || old->modified != item->modified ||
+              (!old->isFolder && old->size != item->size)) {
+            old->state = Item::Unknown;
+            modified = true;
+          }
           old->isFolder = item->isFolder;
           old->modified = item->modified;
           old->size = item->size;
-          modified = true;
-          emit dataChanged(createIndex(it.value(), 0, parent),
-                           createIndex(it.value(), 2, parent),
+          if (staleSize || !old->isFolder) {
+            old->sizeState = Item::SizeUnknown;
+          }
+          emit dataChanged(createIndex(it.value(), 0, old),
+                           createIndex(it.value(), columnCount(QModelIndex()) - 1, old),
                            QVector<int>{Qt::DisplayRole});
         }
         existing.erase(it);
@@ -578,15 +772,9 @@ void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
 
     qDeleteAll(*cache);
 
-    for (int i = 0; i < parent->childs.count(); i++) {
-      if (parent->childs[i] == loading ||
-          existing.contains(parent->childs[i]->name)) {
-        emit beginRemoveRows(parentIndex, i, i);
-        delete parent->childs.takeAt(i);
-        emit endRemoveRows();
-        i--;
-      }
-    }
+    removeRows([loading, &existing](Item *item) {
+      return item == loading || existing.contains(item->name);
+    });
 
     if (!todo.isEmpty()) {
       modified = true;
@@ -599,6 +787,7 @@ void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
     if (modified) {
       sort(parentIndex, parent);
     }
+    queueFolderSizes(parentIndex, parent);
   };
 
   QObject::connect(ls,

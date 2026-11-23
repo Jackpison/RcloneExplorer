@@ -5,12 +5,14 @@
 #ifdef Q_OS_WIN
 #include <windows.h>
 #endif
+#include "rclone_commands.h"
 #include "rclone_updater.h"
 #include "app_updater.h"
 #include "job_options.h"
 #include "job_widget.h"
 #include "list_of_job_options.h"
 #include "mount_widget.h"
+#include "notifier.h"
 #include "preferences_dialog.h"
 #include "remote_widget.h"
 #include "schedule_dialog.h"
@@ -64,6 +66,7 @@ MainWindow::MainWindow() {
     mKeepAwake = settings->value("Settings/keepAwake", true).toBool();
 
     mSystemTray.setVisible(mAlwaysShowInTray);
+    mNotifier = new Notifier(&mSystemTray, [this]() { return mAlwaysShowInTray; }, this);
 
     // during first run the lastUsed keys might not exist
     if (!(settings->contains("Settings/lastUsedSourceFolder"))) {
@@ -134,6 +137,7 @@ MainWindow::MainWindow() {
       settings->setValue("Settings/closeToTray", dialog.getCloseToTray());
       settings->setValue("Settings/notifyFinishedTransfers",
                          dialog.getNotifyFinishedTransfers());
+      settings->setValue("Settings/bandwidthLimit", dialog.getBandwidthLimit());
       settings->setValue("Settings/playSounds", dialog.getPlaySounds());
       settings->setValue("Settings/keepAwake", dialog.getKeepAwake());
 
@@ -293,8 +297,22 @@ MainWindow::MainWindow() {
   QObject::connect(ui.buttonDeleteTask, &QPushButton::clicked, this, [=, this]() {
     JobOptionsListWidgetItem *item = static_cast<JobOptionsListWidgetItem *>(
         ui.tasksListWidget->currentItem());
+    if (!item) {
+      return;
+    }
     JobOptions *jo = item->GetData();
-    ListOfJobOptions::getInstance()->Forget(jo);
+    if (!Theme::confirm(this, tr("Delete task"),
+                        tr("Delete the task \u201C%1\u201D?")
+                            .arg(jo->description.isEmpty()
+                                     ? jo->source + QString::fromUtf8(" \u2192 ") + jo->dest
+                                     : jo->description),
+                        tr("Its schedule is removed too. Files are not touched."),
+                        tr("Delete"), tr("Cancel"))) {
+      return;
+    }
+    if (ListOfJobOptions::getInstance()->Forget(jo)) {
+      delete jo; // the list (and its items) no longer point to it
+    }
   });
 
   QObject::connect(ListOfJobOptions::getInstance(),
@@ -710,6 +728,12 @@ bool MainWindow::getConfigPassword(QProcess *p) {
 }
 
 bool MainWindow::canClose() {
+  if (mAppUpdater && mAppUpdater->isInstalling()) {
+    // quitting now would leave half the files of each version
+    QMessageBox::information(this, tr("Rclone Explorer update"),
+                             tr("The update is being installed. This takes a moment."));
+    return false;
+  }
   if (mJobCount == 0) {
     return true;
   }
@@ -732,8 +756,18 @@ bool MainWindow::canClose() {
   }
 
   if (stop) {
+    // Collected first: stopping a job removes its card from the list, which
+    // would make a loop over the list skip the card after it.
+    QList<QPointer<QWidget>> cards;
     for (int i = 0; i < ui.jobs->count(); i++) {
-      QWidget *widget = ui.jobs->itemAt(i)->widget();
+      if (QWidget *widget = ui.jobs->itemAt(i)->widget()) {
+        cards << widget;
+      }
+    }
+    for (const QPointer<QWidget> &widget : std::as_const(cards)) {
+      if (!widget) {
+        continue;
+      }
       if (auto mount = qobject_cast<MountWidget *>(widget)) {
         mount->cancel(true); // quitting: unmount before the app exits
       } else if (auto transfer = qobject_cast<JobWidget *>(widget)) {
@@ -917,8 +951,11 @@ void MainWindow::scheduleTick() {
                        [this, id]() { mScheduledRunning.remove(id); });
       QObject::connect(w, &QObject::destroyed, this,
                        [this, id]() { mScheduledRunning.remove(id); });
-      if (mSystemTray.isVisible()) {
-        mSystemTray.showMessage(tr("Scheduled task started"), jo->description);
+      if (mNotifyFinishedTransfers) {
+        mNotifier->notify(tr("Scheduled task started"),
+                          jo->description.isEmpty()
+                              ? jo->source + QString::fromUtf8(" \u2192 ") + jo->dest
+                              : jo->description);
       }
     }
   }
@@ -941,6 +978,9 @@ void MainWindow::editSelectedTask() {
   auto selection = ui.tasksListWidget->selectionModel()->currentIndex();
   JobOptionsListWidgetItem *item = static_cast<JobOptionsListWidgetItem *>(
       ui.tasksListWidget->currentItem());
+  if (!item) {
+    return; // nothing selected (a double-click on empty space, a shortcut)
+  }
   JobOptions *jo = item->GetData();
   bool isDownload = (jo->jobType == JobOptions::Download);
   QString remote = isDownload ? jo->source : jo->dest;
@@ -961,7 +1001,11 @@ JobWidget *MainWindow::addTransfer(const QString &message,
   QProcess *transfer = new QProcess(this);
   transfer->setProcessChannelMode(QProcess::MergedChannels);
 
-  auto widget = new JobWidget(transfer, message, args, source, dest);
+  // the speed limit from Preferences (a task's own --bwlimit wins); the
+  // card shows the command that runs
+  const QStringList runArgs = RcloneCommands::withBandwidth(
+      args, GetSettings()->value("Settings/bandwidthLimit").toString());
+  auto widget = new JobWidget(transfer, message, runArgs, source, dest);
 
   auto line = new QFrame();
   line->setFrameShape(QFrame::HLine);
@@ -989,12 +1033,12 @@ JobWidget *MainWindow::addTransfer(const QString &message,
           SoundPlayer::play(success ? SoundPlayer::Finished
                                     : SoundPlayer::Failed);
         }
-        if (mNotifyFinishedTransfers) {
+        // a mirror says it once for the whole run (MirrorPage::runFinished)
+        if (mNotifyFinishedTransfers && !widget->property("partOfMirror").toBool()) {
           qApp->alert(this);
           mLastFinished = widget;
-          mSystemTray.showMessage(
-              success ? tr("Transfer finished") : tr("Transfer failed"), info,
-              success ? QSystemTrayIcon::Information : QSystemTrayIcon::Warning);
+          mNotifier->notify(success ? tr("Transfer finished") : tr("Transfer failed"), info,
+                            !success);
         }
 
         if (--mJobCount == 0) {
@@ -1026,7 +1070,7 @@ JobWidget *MainWindow::addTransfer(const QString &message,
   setJobsTabText(QString("Jobs (%1)").arg(++mJobCount));
 
   UseRclonePassword(transfer);
-  transfer->start(GetRclone(), GetRcloneConf() + args, QIODevice::ReadOnly);
+  transfer->start(GetRclone(), GetRcloneConf() + runArgs, QIODevice::ReadOnly);
   return widget;
 }
 
@@ -1101,11 +1145,6 @@ void MainWindow::addMount(const QString &remote, const QString &folder,
     args << "--drive-shared-with-me";
     args << "--read-only";
   };
-
-  //	 default mount is now more generic. all options can be passed via
-  // preferences mount field
-  //       args << "--vfs-cache-mode";
-  //       args << "writes";
 
   args.append(GetRcloneConf());
   args.append(mountOptions);
@@ -1236,6 +1275,7 @@ void MainWindow::setupAppUpdater() {
     return; // a Flatpak is updated by Flathub
   }
   mAppUpdater = new AppUpdater(this);
+  mAppUpdater->setMayRestart([this]() { return mJobCount == 0; });
   QObject::connect(mAppVersion, &QLabel::linkActivated, this, [this](const QString &link) {
     if (link == "app-update") {
       offerAppUpdate(true);
@@ -1295,6 +1335,9 @@ void MainWindow::checkAppUpdate(bool interactive) {
   auto *ctx = new QObject(this);
   QObject::connect(mAppUpdater, &AppUpdater::found, ctx,
                    [this, ctx, interactive](const AppUpdate::Release &release) {
+                     // at once: offering the update below may start an install,
+                     // whose failure must not also reach this check's handlers
+                     mAppUpdater->disconnect(ctx);
                      ctx->deleteLater();
                      mStatusMessage->clear();
                      mLatestApp = release;
@@ -1305,6 +1348,7 @@ void MainWindow::checkAppUpdate(bool interactive) {
                    });
   QObject::connect(mAppUpdater, &AppUpdater::failed, ctx,
                    [this, ctx, interactive](const QString &error) {
+                     mAppUpdater->disconnect(ctx);
                      ctx->deleteLater();
                      mStatusMessage->clear();
                      if (interactive) {
@@ -1405,19 +1449,35 @@ void MainWindow::installAppUpdate() {
     }
   });
   QObject::connect(dlg, &QProgressDialog::canceled, mAppUpdater, &AppUpdater::cancel);
-  QObject::connect(mAppUpdater, &AppUpdater::failed, ctx, [this, dlg](const QString &error) {
+  QObject::connect(mAppUpdater, &AppUpdater::cancellable, ctx, [dlg](bool can) {
+    if (!can) {
+      dlg->setCancelButton(nullptr); // swapping files: it finishes or is put back
+    }
+  });
+  QObject::connect(mAppUpdater, &AppUpdater::failed, ctx, [this, dlg, ctx](const QString &error) {
+    mAppUpdater->disconnect(ctx);
     dlg->deleteLater();
     QMessageBox::warning(this, tr("Update failed"), error);
   });
-  QObject::connect(mAppUpdater, &AppUpdater::readyToRestart, ctx, [this, dlg]() {
+  QObject::connect(mAppUpdater, &AppUpdater::readyToRestart, ctx, [this, dlg, ctx]() {
+    mAppUpdater->disconnect(ctx);
     dlg->deleteLater();
-    if (AppUpdater::kind() == AppUpdate::Kind::PortableZip) {
+    const bool portable = AppUpdater::kind() == AppUpdate::Kind::PortableZip;
+    // Asks first if a job has started since (and stops it if you agree).
+    // The portable files are already in place: kept running, the new
+    // version simply starts next time.
+    if (portable && !canClose()) {
+      mStatusMessage->setText(tr("Rclone Explorer %1 is installed and starts the next time you "
+                                 "open the app.")
+                                  .arg(mLatestApp.version));
+      return;
+    }
+    if (portable) {
       // the new exe waits until this one has let go of the single-instance lock
       QProcess::startDetached(QCoreApplication::applicationFilePath(), {"--after-update"},
                               QCoreApplication::applicationDirPath());
     }
     mCloseToTray = false;
-    close();
     qApp->quit();
   });
   dlg->show();
@@ -1439,9 +1499,10 @@ void MainWindow::updateRcloneStatus() {
       RcloneUpdater::compareVersions(mLatestRclone, mRcloneVersion) > 0;
   if (newer) {
     mRcloneStatus->setText(tr("rclone v%1 — <a href=\"update\">update to %2</a>")
-                               .arg(mRcloneVersion, mLatestRclone));
+                               .arg(mRcloneVersion.toHtmlEscaped(),
+                                    mLatestRclone.toHtmlEscaped()));
   } else {
-    mRcloneStatus->setText(tr("rclone v%1").arg(mRcloneVersion));
+    mRcloneStatus->setText(tr("rclone v%1").arg(mRcloneVersion.toHtmlEscaped()));
   }
   mRcloneStatus->setToolTip(QDir::toNativeSeparators(GetRclone()));
 }
@@ -1478,6 +1539,8 @@ void MainWindow::checkRcloneUpdate(bool interactive) {
   QObject::connect(
       mUpdater, &RcloneUpdater::latestVersionFound, ctx,
       [this, ctx, interactive](const QString &latest) {
+        mUpdater->disconnect(ctx); // at once: a dialog below must not let a later
+                                   // failure reach these handlers too
         ctx->deleteLater();
         mStatusMessage->clear();
         mLatestRclone = latest;
@@ -1508,11 +1571,11 @@ void MainWindow::checkRcloneUpdate(bool interactive) {
         box.setIcon(QMessageBox::Information);
         box.setWindowTitle(tr("rclone update available"));
         box.setText(tr("<b>rclone %1 is available.</b><br>You have v%2.")
-                        .arg(latest, mRcloneVersion));
+                        .arg(latest.toHtmlEscaped(), mRcloneVersion.toHtmlEscaped()));
         QString info = tr("It will be downloaded from rclone.org, its "
                           "checksum verified, and installed to:<br>%1")
                            .arg(QDir::toNativeSeparators(
-                               RcloneUpdater::managedPath()));
+                               RcloneUpdater::managedPath()).toHtmlEscaped());
         if (QDir::cleanPath(GetRclone()) !=
             QDir::cleanPath(RcloneUpdater::managedPath())) {
           const bool bundled = !RcloneUpdater::bundledPath().isEmpty() &&
@@ -1524,7 +1587,7 @@ void MainWindow::checkRcloneUpdate(bool interactive) {
                       : tr("<br><br>Rclone Explorer will switch from your current "
                            "rclone (%1) to this copy. Your remotes and settings are "
                            "not affected.")
-                            .arg(QDir::toNativeSeparators(GetRclone()));
+                            .arg(QDir::toNativeSeparators(GetRclone()).toHtmlEscaped());
         }
         info += tr("<br><br><a href=\"https://rclone.org/changelog/\">What's "
                    "new in rclone</a>");
@@ -1543,6 +1606,8 @@ void MainWindow::checkRcloneUpdate(bool interactive) {
       });
   QObject::connect(mUpdater, &RcloneUpdater::failed, ctx,
                    [this, ctx, interactive](const QString &error) {
+                     mUpdater->disconnect(ctx); // at once: a dialog below must not let a later
+                                                // failure reach these handlers too
                      ctx->deleteLater();
                      mStatusMessage->clear();
                      if (interactive) {
@@ -1585,6 +1650,8 @@ void MainWindow::offerRcloneDownload() {
   mStatusMessage->setText(tr("Looking up the latest rclone…"));
   QObject::connect(mUpdater, &RcloneUpdater::latestVersionFound, ctx,
                    [this, ctx](const QString &latest) {
+                     mUpdater->disconnect(ctx); // at once: a dialog below must not let a later
+                                                // failure reach these handlers too
                      ctx->deleteLater();
                      mStatusMessage->clear();
                      mLatestRclone = latest;
@@ -1592,6 +1659,8 @@ void MainWindow::offerRcloneDownload() {
                    });
   QObject::connect(mUpdater, &RcloneUpdater::failed, ctx,
                    [this, ctx](const QString &error) {
+                     mUpdater->disconnect(ctx); // at once: a dialog below must not let a later
+                                                // failure reach these handlers too
                      ctx->deleteLater();
                      mStatusMessage->clear();
                      QMessageBox::warning(this, tr("Download failed"), error);
