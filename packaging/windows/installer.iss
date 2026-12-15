@@ -52,6 +52,9 @@ WizardStyle=modern dynamic
 WizardImageFile=wizard\wizard-*.png
 WizardImageBackColor=#0A0A0B
 WizardSmallImageFile=wizard\small-*.png
+WizardImageFileDynamicDark=wizard\wizard-*.png
+WizardImageBackColorDynamicDark=#0A0A0B
+WizardSmallImageFileDynamicDark=wizard\small-*.png
 DisableWelcomePage=no
 ; an update closes the running app (the app quits by itself first)
 CloseApplications=yes
