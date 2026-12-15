@@ -225,7 +225,7 @@ story += [Spacer(1, 18 * mm), logo, Spacer(1, 8),
                        "sync and mirror all your cloud storage. Formerly *Rclone Browser*."),
                     ParagraphStyle("lead", parent=BODY, fontSize=11, leading=16)),
           Spacer(1, 10 * mm)]
-shot("browser.png", "Browsing a remote in dark mode: tabs, command bar, breadcrumb and the Icons view.")
+shot("browser.png", "Browsing a remote in dark mode: tabs, address bar, command bar, the Icons view and the details pane.")
 
 # Contents are filled in after the chapters are known (see the end).
 CONTENTS_AT = len(story)
@@ -344,7 +344,7 @@ p("If your rclone configuration is encrypted, the app asks for its password once
   "never on a command line and never written to disk.")
 
 chapter("Browsing files")
-shot("details-light.png", "The Details view in light mode, with folder sizes in the Size column.")
+shot("details-light.png", "The Details view in light mode, with folder sizes in the Size column and a folder selected.")
 h2("Tabs")
 bullets("Clicking a remote in the sidebar opens it in a tab, or switches to it if it is open already.",
         "**Ctrl+T** or the **+** after the last tab opens the current remote in another tab, for "
@@ -352,19 +352,37 @@ bullets("Clicking a remote in the sidebar opens it in a tab, or switches to it i
         "Close a tab with its **×**, **Ctrl+W** or a middle-click. Drag tabs to reorder them.")
 h2("Icons and Details views")
 p("The two buttons at the right of the command bar switch the view. **Icons** (Ctrl+Shift+1) shows "
-  "large icons: double-click a folder or press Enter to open it. The arrow next to it chooses "
-  "extra large, large, medium or small icons, and Ctrl + mouse wheel zooms between them. "
-  "**Details** (Ctrl+Shift+2) is a list with name, size, modified date and type: click a column "
-  "header to sort, right-click it to also show *Extension* and *Path*. The choice is remembered.")
+  "large icons, and photos as small pictures of themselves; Ctrl + mouse wheel makes them bigger "
+  "or smaller. **Details** (Ctrl+Shift+2) is a list of the current folder with name, size, "
+  "modified date and type: click a column header to sort, right-click it to also show "
+  "*Extension* and *Path*. In both, double-click a folder or press Enter to open it. The choice "
+  "is remembered.")
+h2("The command bar")
+p("With nothing selected, the bar offers **New folder**, **Upload** and **Mount**. Select something "
+  "and it shows how many items are selected, with **Download**, **Rename** (one item), **Move** "
+  "and **Delete**; the **×** clears the selection. Everything else is under **⋯**, and the "
+  "right-click menu offers the same.")
+h2("The details pane")
+p("The **ⓘ** button (Alt+P) shows or hides a pane on the right. With nothing selected it describes "
+  "the current folder and how full the remote is (when the service reports it). Select a photo to "
+  "see a preview; any item shows its size, date and location. **Work it out** counts a folder's "
+  "size, and **Show** works out a file's checksum (MD5 or another the remote supports). With "
+  "several items selected it shows their total size and **Download all**.")
+h2("Photo previews")
+p("Photos up to 25 MB are downloaded in the background to make their previews, only for the "
+  "folder you are looking at, and kept in a private cache so the folder opens quickly next time. "
+  "Turn them off with **⋯ → Photo previews**.")
 h2("Folder sizes")
 p("Turn on **⋯ → Show folder sizes** (or right-click the column headers in the Details view) and "
   "each folder's size is worked out in the background and shown in the Size column, with **…** "
   "while it is being counted. You can keep browsing meanwhile. On a cloud remote this reads every "
   "file inside, so a big folder can take a while.")
-h2("Address bar and filter")
-bullets("The breadcrumb shows where you are; click any part to jump there. The up arrow "
-        "(**Alt+Up**) goes to the parent folder; the copy button copies the path in rclone "
-        "notation (`remote:path`).",
+h2("Moving around, address bar and filter")
+bullets("**Back** and **Forward** (Alt+Left, Alt+Right or the mouse's side buttons) go through the "
+        "folders you visited; **Up** (Alt+Up or Backspace) goes to the parent folder.",
+        "The address bar shows where you are; click any part to jump there. Click empty space in "
+        "it, or press **Ctrl+L**, to type or paste a path such as `Photos/2024`. The copy button "
+        "copies the path in rclone notation (`remote:path`).",
         "**Filter this folder** (Ctrl+F) hides the items whose names do not contain what you "
         "type. **Esc** clears it. To look in subfolders too, use **Search**.")
 h2("When a folder cannot be listed")
@@ -401,12 +419,19 @@ table(["Command", "What happens"], [
     ["**Delete** (Del)", "Deletes the selection after you confirm. This cannot be undone."],
     ["**Mount**", "Makes the folder a drive (see *Mounting and streaming*)."],
     ["**Refresh** (F5)", "Reloads the current folder."],
+    ["**Open** (Enter)", "Downloads a file to a private folder and opens it in its usual app. "
+     "Programs and scripts are never opened, and files over 200 MB ask first."],
+    ["⋯ **Make a copy**", "Puts a copy of the file in the same folder."],
+    ["⋯ **Copy path**", "Copies the item's path in rclone notation."],
+    ["⋯ **Open in new tab**", "Opens the folder in another tab."],
+    ["⋯ **Mirror this folder…**", "Starts a new mirror with this folder as the source (see *Mirror*)."],
     ["⋯ **Stream**", "Plays a video or audio file in your player without downloading it first."],
     ["⋯ **Folder size**", "Counts the files and the total size of the selected folder."],
     ["⋯ **Folder tree**", "Shows the folder structure as text."],
     ["⋯ **Export file list**", "Saves a list of the files as text or CSV."],
     ["⋯ **Copy public link**", "Creates a sharing link, where the service supports it."],
     ["⋯ **Show folder sizes**", "Shows each folder's size in the Details view (see *Browsing files*)."],
+    ["⋯ **Hidden files**, **Photo previews**", "Show or hide hidden files and photo previews."],
 ], (0.3, 0.7))
 h2("Tools")
 p("The **Tools** menu works on the current folder:")
@@ -676,8 +701,11 @@ table(["Shortcut", "Action"], [
     ["Ctrl+Shift+F", "Search this folder and its subfolders"],
     ["Ctrl+Shift+1 / Ctrl+Shift+2", "Icons view / Details view"],
     ["Ctrl + mouse wheel", "Bigger / smaller icons"],
-    ["Enter, double-click", "Open a folder"],
-    ["Alt+Up", "Parent folder"],
+    ["Enter, double-click", "Open a folder or file"],
+    ["Alt+Left / Alt+Right", "Back / Forward (or the mouse's side buttons)"],
+    ["Alt+Up, Backspace", "Parent folder"],
+    ["Ctrl+L", "Type a path in the address bar"],
+    ["Alt+P", "Show or hide the details pane"],
     ["F5", "Refresh"],
     ["F7", "New folder"],
     ["F2", "Rename"],
@@ -720,6 +748,8 @@ bullets("Cloud credentials stay in rclone's own configuration; the app never sto
         "published SHA-256 checksum before it is used.",
         "rclone and media players are started without a shell, so file names cannot inject "
         "commands. Folder listings use rclone's JSON output, which handles any file name safely.",
+        "**Open** never opens programs, scripts or shortcuts, and on Windows marks the downloaded "
+        "copy as coming from the internet, so Windows and Office treat it with the usual care.",
         "Settings, saved tasks and mirrors are saved with a complete copy kept beside them until "
         "the save is done, so a crash or a full disk cannot lose them.",
         "The Windows build uses Control Flow Guard, CET shadow-stack compatibility, ASLR and DEP.",
@@ -728,7 +758,8 @@ bullets("Cloud credentials stay in rclone's own configuration; the app never sto
 h2("Network connections")
 bullets("**Your storage:** rclone connects to the services and servers you set up, when you "
         "browse, transfer, mount, stream, sync or mirror, and when remembered drives are "
-        "mounted again at start.",
+        "mounted again at start. The details pane asks the remote how full it is; photo "
+        "previews download photos up to 25 MB from the folder you are looking at.",
         "**Rclone Explorer updates:** about once a day `api.github.com` is asked for the newest "
         "release; an update is downloaded from `github.com`.",
         "**rclone updates:** about once a day `downloads.rclone.org` is asked for the newest "

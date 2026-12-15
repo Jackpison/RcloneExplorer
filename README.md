@@ -28,7 +28,10 @@ Rclone Explorer (formerly Rclone Browser) gives rclone a full graphical interfac
 - Saved **tasks**: store a transfer once, run it again with one click (or as a dry run), or **schedule** it to run by itself (every N minutes or hours, daily, or on chosen weekdays)
 - **[Mirror](#mirror)**: keep a folder identical on your other clouds or on this PC. **Check** exactly what would change first, then **sync** with one click or on a **schedule**; removed files are kept in a trash folder on each copy
 - **Tools** on every remote: compare folders, copy between remotes (with a remote folder browser), two-way sync (bisync), remove duplicates and empty the trash
-- Breadcrumb address bar, filter the current folder (Ctrl+F); remotes and saved tasks sortable by name, type or (remotes) your own order
+- **File Explorer–style navigation**: Back, Forward and Up (Alt + arrow keys or the mouse's side buttons), an address bar you can also type a path into (Ctrl+L), and a filter for the current folder (Ctrl+F). The file buttons appear when something is selected, and **⋯** holds the rest; right-click offers the same
+- A **details pane** (the ⓘ button) shows a preview of the selected photo, its size, date and location, a checksum on request, the folder's size and how full the remote is. In Icons view, photos show as small pictures
+- **Open** a file in its usual app: it is downloaded to a private folder first; programs and scripts are never opened
+- Remotes and saved tasks sortable by name, type or (remotes) your own order
 - Mount remotes as drives with a choice of cache mode, **mounted again by themselves** when the app starts, and stream media to a player such as [VLC](https://www.videolan.org/)
 - **Start when you log in**, quietly in the system tray, so scheduled tasks, mirrors and drives are back after a restart (*Settings → Interface*). Starting the app again brings its window to the front
 - **Updates itself**: Rclone Explorer and the bundled rclone are kept up to date from inside the app, every download checksum-verified; your settings, tasks and mirrors are kept
@@ -118,8 +121,11 @@ Rclone Explorer is the new name of Rclone Browser, so your settings and saved ta
 | Settings / saved tasks | `Rclone Explorer.ini` / `tasks.bin` |
 | Mirrors / their history | `mirrors.json` / `mirror_history.json` (next to `tasks.bin`) |
 | Remote logos | `icons\remotes\<type>.png` (see [remote-icons.md](docs/remote-icons.md)) |
+| Photo previews | a `thumbnails` cache in your local app data, outside the app folder |
 | Documentation | `docs\` |
 | Qt plugins | `qt\plugins` (located via `qt.conf`) |
+
+Photo previews are cached in `%LOCALAPPDATA%\rclone-browser\rclone-browser\cache\thumbnails` on Windows and `~/.cache/rclone-browser/rclone-browser/thumbnails` on Linux. Files you **Open** are downloaded to `%TEMP%\RcloneExplorer-open` on Windows and `~/.cache/rclone-browser/rclone-browser/RcloneExplorer-open` on Linux; both folders are private to your user account and can be deleted at any time.
 
 *Start when I log in* adds `RcloneExplorer` under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` on Windows and `~/.config/autostart/rclone-explorer.desktop` on Linux; the Flatpak asks your desktop instead.
 
@@ -146,8 +152,11 @@ If *Start when I log in* is on, turn it off first in *Settings → Interface* (t
 | Ctrl+Shift+F | Search this folder and its subfolders |
 | Ctrl+Shift+1 / Ctrl+Shift+2 | Icons view / Details view |
 | Ctrl + mouse wheel | Bigger / smaller icons |
-| Enter, double-click | Open folder |
-| Alt+Up | Parent folder |
+| Enter, double-click | Open a folder or file |
+| Alt+Left / Alt+Right | Back / Forward (or the mouse's side buttons) |
+| Alt+Up, Backspace | Parent folder |
+| Ctrl+L | Type a path in the address bar |
+| Alt+P | Show or hide the details pane |
 | F5 · F7 · F2 · Del | Refresh · New folder · Rename · Delete |
 | Ctrl+U / Ctrl+D | Upload / Download |
 | Ctrl+Q | Quit (asks first if transfers, mounts or streams are running) |
@@ -158,6 +167,7 @@ If *Start when I log in* is on, turn it off first in *Settings → Interface* (t
 - *Add a remote* sends what you type to rclone in a request to its helper on this computer, never on a command line; the helper accepts only requests with a random password made for that window. Passwords are scrambled by rclone in `rclone.conf`, as `rclone config` does. A remote whose setup is cancelled or fails is removed again.
 - rclone updates are HTTPS-only, verified against rclone's SHA-256 checksums, size-limited and test-run before installation.
 - rclone and media players are started without a shell, so file names cannot inject commands.
+- **Open** refuses programs, scripts, shortcuts and installers, and asks before downloading a file over 200 MB. On Windows the copy is marked as downloaded from the internet, so Windows and Office treat it with the usual care. Photo previews are decoded only from images up to 25 MB, with a size check before decoding, so a crafted picture cannot exhaust memory.
 - Starting the app a second time only asks the running one to show its window, over a connection that only your user account can open. Drives remembered for mounting again are checked when read back, so an edited settings file cannot slip an option to rclone.
 - The Windows build enables Control Flow Guard, CET shadow-stack compatibility, ASLR and DEP.
 - Settings, saved tasks and mirrors are written in place with a complete copy kept beside them until done, so a crash or a full disk cannot lose them.
@@ -193,7 +203,7 @@ Yes, this one: an AppImage for 64-bit Linux that runs on Ubuntu, Fedora, Debian,
 
 Rclone Explorer has no account, no telemetry and no analytics. It only connects to other systems in these cases:
 
-- **Your storage:** it runs rclone against the cloud services and servers you set up, when you browse, transfer, mount, stream, sync or mirror, and when it mounts remembered drives again at start.
+- **Your storage:** it runs rclone against the cloud services and servers you set up, when you browse, transfer, mount, stream, sync or mirror, and when it mounts remembered drives again at start. The details pane asks the remote how full it is, and checksums or folder sizes only when you click. Photo previews download photos up to 25 MB from your own remote, only for the folder you are looking at (turn them off in ⋯ → *Photo previews*).
 - **Adding a remote:** rclone itself sets up the remote and, for services you sign in to in the browser, talks to that service's sign-in page. While the *Add a remote* window is open, the app talks to rclone through a private helper (`rclone rcd`) that listens only on this computer (127.0.0.1) and only answers the app. After setup, the app lists the new remote's top folder once to check that it works.
 - **Rclone Explorer updates:** at most about once a day it asks `api.github.com` for the newest Rclone Explorer release, and when you install an update it downloads it from `github.com`. Nothing about you or your files is sent. Turn the automatic check off with **Help → Check for Rclone Explorer updates automatically**. (The Flatpak does not check: Flathub updates it.)
 - **rclone updates:** at most about once a day it asks `downloads.rclone.org` for the newest rclone version number, and when you install an update it downloads rclone from `downloads.rclone.org` (or `github.com/rclone/rclone` as a fallback). Nothing about you or your files is sent. Turn the automatic check off with **Help → Check for rclone updates automatically**.

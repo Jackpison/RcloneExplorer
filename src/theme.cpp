@@ -245,7 +245,7 @@ QMap<QString, QString> buildTokens() {
   set("accentTint", d ? QColor(245, 183, 10, 38) : QColor(245, 183, 10, 40));
   set("successTint", d ? QColor(74, 222, 128, 30) : QColor(21, 128, 61, 22));
   set("criticalTint", d ? QColor(248, 113, 113, 32) : QColor(185, 28, 28, 20));
-  set("checkStroke", d ? QColor("#57534E") : QColor("#A8A29E"));
+  set("checkStroke", d ? QColor("#78716C") : QColor("#A8A29E"));
 
   t["fontFamilies"] = quoted(kFamilies);
   t["monoFamilies"] = quoted(kMonoFamilies);
@@ -524,6 +524,7 @@ QMenu::separator { height: 1px; background: @divider; margin: 4px 2px; }
 QMenu::icon { padding-left: 10px; }
 QMenu::indicator { width: 14px; height: 14px; left: 6px; }
 QMenu::indicator:checked { image: url(@imgCheck); background: @accentBtn; border-radius: 3px; }
+QMenu::indicator:non-exclusive:unchecked { border: 1px solid @checkStroke; border-radius: 3px; width: 12px; height: 12px; }
 QToolTip { background: @flyout; color: @text; border: 1px solid @flyoutStroke; padding: 5px 8px; }
 
 /* ---------- containers ---------- */

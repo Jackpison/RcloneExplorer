@@ -268,6 +268,12 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
   mLink->hide();
 
   auto addSizeButton = [this](const QModelIndex &index) {
+    // already worked out for the Size column (Show folder sizes)
+    if (const Item *known = mModel->item(index);
+        known && known->isFolder && known->sizeState == Item::SizeKnown) {
+      addRow(tr("Size"), niceSize(qint64(known->size)));
+      return;
+    }
     QLabel *b = addLinkRow(tr("Size"), tr("Work it out"));
     const QString spec = specOf(index);
     connect(b, &QLabel::linkActivated, this, [this, b, spec]() {

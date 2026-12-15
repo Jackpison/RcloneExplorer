@@ -135,6 +135,14 @@ QString root = isLocal ? "/" : QString();
     for (int c = 1; c < model->columnCount(QModelIndex()); ++c) {
       ui.tree->resizeColumnToContents(c);
     }
+    // sizes (folder sizes among them) arrive after the listing: keep room for any
+    QHeaderView *hdr = ui.tree->header();
+    const QFontMetrics fm = ui.tree->fontMetrics();
+    const int wide = qMax(fm.horizontalAdvance(QStringLiteral("999.9 MB")),
+                          fm.horizontalAdvance(QStringLiteral("1023 bytes"))) + 32;
+    if (hdr->sectionSize(1) < wide) {
+      hdr->resizeSection(1, wide);
+    }
   });
 
   QObject::connect(ui.tree->selectionModel(), &QItemSelectionModel::selectionChanged,
@@ -1299,11 +1307,6 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
     if (on) {
       QHeaderView *hdr = ui.tree->header();
       hdr->setSectionHidden(1, false); // the sizes go there
-      // room for "999.9 MB", which folders reach more often than files
-      const int wide = ui.tree->fontMetrics().horizontalAdvance(QStringLiteral("999.9 MB")) + 32;
-      if (hdr->sectionSize(1) < wide) {
-        hdr->resizeSection(1, wide);
-      }
     }
     model->setShowFolderSizes(on);
   });
@@ -2020,7 +2023,11 @@ void RemoteWidget::fillMoreMenu(QMenu *menu, bool forContextMenu) {
   if (forContextMenu) {
     if (n == 0) {
       menu->addAction(ui.mkdir);
-      menu->addAction(ui.upload);
+      // the button's own icon is drawn for the gold button, not for a menu
+      auto *upload = menu->addAction(Theme::icon("upload"), ui.upload->text(), ui.upload,
+                                     &QAction::trigger);
+      upload->setShortcut(ui.upload->shortcut());
+      upload->setEnabled(ui.upload->isEnabled());
       menu->addAction(ui.refresh);
     } else {
       if (oneFile) {
