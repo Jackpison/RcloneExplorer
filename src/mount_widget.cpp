@@ -94,9 +94,6 @@ void MountWidget::cancel(bool wait) {
     return;
   }
 
-#if defined(Q_OS_MACOS) || defined(Q_OS_FREEBSD)
-  QProcess::startDetached("umount", QStringList() << ui.folder->text());
-#else
 #if defined(Q_OS_WIN32)
   QProcess *p = new QProcess();
   QStringList args;
@@ -129,7 +126,6 @@ void MountWidget::cancel(bool wait) {
           : QStringLiteral("fusermount3");
   QProcess::startDetached(fusermount, QStringList()
                                           << "-u" << ui.folder->text());
-#endif
 #endif
 
   // The card closes when the mount has ended. If the unmount is held up (a

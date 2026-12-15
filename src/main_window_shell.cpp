@@ -245,7 +245,7 @@ void MainWindow::buildShell() {
   };
   addPage("home", tr("Home"), HomePage);
   mNavTransfers = addPage("transfers", tr("Transfers"), TransfersPage);
-  addPage("update", tr("Mirror"), MirrorTab);
+  addPage("mirror", tr("Mirror"), MirrorTab);
   addPage("tasks", tr("Saved tasks"), TasksPage);
   mNav->setFixedHeight(4 * 42 + 4);
   mNav->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);

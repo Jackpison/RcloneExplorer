@@ -55,16 +55,6 @@ unsigned int compareVersion(std::string version1, std::string version2) {
 }
 
 static QString GetIniFilename() {
-#ifdef Q_OS_MACOS
-  QFileInfo applicationPath = qApp->applicationFilePath();
-  // on macOS excecutable file is located in
-  // ./rclone-browser.app/Contents/MasOS/ to get actual bundle folder we have to
-  // traverse three levels up
-  QFileInfo MacOSPath = applicationPath.dir().path();
-  QFileInfo ContentsPath = MacOSPath.dir().path();
-  QFileInfo appBundlePath = ContentsPath.dir().path();
-  return appBundlePath.dir().filePath(appBundlePath.baseName() + ".ini");
-#else
 #ifdef Q_OS_WIN
   QFileInfo applicationPath(qApp->applicationFilePath());
   return applicationPath.dir().filePath(applicationPath.baseName() + ".ini");
@@ -76,7 +66,6 @@ static QString GetIniFilename() {
     return QString(); // not portable (previously pointed at /rclone-browser/)
   }
   return xdg_config_home + "/rclone-browser/rclone-browser.ini";
-#endif
 #endif
 }
 
@@ -294,18 +283,11 @@ QStringList GetRcloneConf() {
 
   QString conf = gRcloneConf;
   if (IsPortableMode() && QFileInfo(conf).isRelative()) {
-#ifdef Q_OS_MACOS
-    // on macOS excecutable file is located in
-    // ./rclone-browser.app/Contents/MasOS/rclone-browser to get actual bundle
-    // folder we have to traverse three levels up
-    conf = QDir(qApp->applicationDirPath() + "/../../..").filePath(conf);
-#else
 #ifdef Q_OS_WIN
     conf = QDir(qApp->applicationDirPath()).filePath(conf);
 #else
     QString xdg_config_home = qgetenv("XDG_CONFIG_HOME");
     conf = QDir(xdg_config_home + "/..").filePath(conf);
-#endif
 #endif
   }
   return QStringList() << "--config" << conf;
@@ -316,18 +298,11 @@ void SetRcloneConf(const QString &rcloneConf) { gRcloneConf = rcloneConf; }
 QString GetRclone() {
   QString rclone = gRclone;
   if (IsPortableMode() && QFileInfo(rclone).isRelative()) {
-#ifdef Q_OS_MACOS
-    // on macOS excecutable file is located in
-    // ./rclone-browser.app/Contents/MasOS/rclone-browser to get actual bundle
-    // folder we have to traverse three levels up
-    rclone = QDir(qApp->applicationDirPath() + "/../../..").filePath(rclone);
-#else
 #ifdef Q_OS_WIN
     rclone = QDir(qApp->applicationDirPath()).filePath(rclone);
 #else
     QString xdg_config_home = qgetenv("XDG_CONFIG_HOME");
     rclone = QDir(xdg_config_home + "/..").filePath(rclone);
-#endif
 #endif
   }
 

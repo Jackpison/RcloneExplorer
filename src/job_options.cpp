@@ -128,7 +128,7 @@ QStringList JobOptions::getOptions() const {
   }
 
   if (!excluded.isEmpty()) {
-    for (auto line : excluded.split('\n')) {
+    for (const QString &line : excluded.split('\n')) {
       list << "--exclude" << line;
     }
   }

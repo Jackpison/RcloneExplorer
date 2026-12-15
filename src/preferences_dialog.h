@@ -50,7 +50,12 @@ public:
   QString getHttpsProxy() const;
   QString getNoProxy() const;
 
+protected:
+  void showEvent(QShowEvent *e) override;
+
 private:
+  bool mFitted = false;
+  void fitScreen();
   Ui::PreferencesDialog ui;
   QLineEdit *mBandwidth = nullptr;
 };

@@ -228,17 +228,6 @@ PreferencesDialog::PreferencesDialog(QWidget *parent) : QDialog(parent) {
   }
   ui.theme->setCurrentIndex(ui.theme->findData(int(Theme::load())));
 
-// dark mode option for all systems but latest macOS
-// on macOS Mojave or newer dark mode is managed by OS
-#if defined(Q_OS_MACOS)
-  QString sysInfo = QSysInfo::productVersion();
-  if (sysInfo == "10.9" || sysInfo == "10.10" || sysInfo == "10.11" ||
-      sysInfo == "10.12" || sysInfo == "10.13") {
-  } else {
-    ui.theme->hide();
-    ui.themeLabel->hide();
-  }
-#endif
 
   if ((settings->value("Settings/iconSize").toString()) == "small") {
     ui.cb_small->setChecked(true);
@@ -268,7 +257,50 @@ PreferencesDialog::PreferencesDialog(QWidget *parent) : QDialog(parent) {
   ui.no_proxy->setText(settings->value("Settings/no_proxy").toString());
 }
 
+void PreferencesDialog::showEvent(QShowEvent *e) {
+  QDialog::showEvent(e);
+  if (!mFitted) { // sizes are final only now, with the app's fonts applied
+    mFitted = true;
+    fitScreen();
+  }
+}
+
 PreferencesDialog::~PreferencesDialog() {}
+
+// On a small screen (a 1366 x 768 laptop) the tabs scroll instead of the
+// dialog growing past the screen with OK and Cancel out of reach.
+void PreferencesDialog::fitScreen() {
+  const QScreen *shown = screen();
+  if (!shown) {
+    return;
+  }
+  const QRect avail = shown->availableGeometry();
+  const int maxWidth = avail.width() - 40;
+  const int maxHeight = avail.height() - 60; // the title bar
+  if (height() > maxHeight) {
+    for (int i = 0; i < ui.tabWidget->count(); ++i) {
+      QWidget *page = ui.tabWidget->widget(i);
+      const QString title = ui.tabWidget->tabText(i);
+      const bool current = ui.tabWidget->currentIndex() == i;
+      ui.tabWidget->removeTab(i);
+      auto *scroll = new QScrollArea();
+      scroll->setWidgetResizable(true);
+      scroll->setFrameShape(QFrame::NoFrame);
+      scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+      scroll->setWidget(page);
+      ui.tabWidget->insertTab(i, scroll, title);
+      if (current) {
+        ui.tabWidget->setCurrentIndex(i);
+      }
+    }
+  }
+  if (height() > maxHeight || width() > maxWidth) {
+    layout()->activate(); // the new, smaller minimum size
+    setMinimumSize(0, 0);
+    resize(qMin(width(), maxWidth), qMin(height(), maxHeight));
+    move(avail.left() + (avail.width() - width()) / 2, avail.top() + 10);
+  }
+}
 
 QString PreferencesDialog::getBandwidthLimit() const {
   return mBandwidth->text().trimmed();

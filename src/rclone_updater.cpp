@@ -121,8 +121,6 @@ int RcloneUpdater::compareVersions(const QString &a, const QString &b) {
 QString RcloneUpdater::platformSuffix() {
 #if defined(Q_OS_WIN)
   const QString os = "windows";
-#elif defined(Q_OS_MACOS)
-  const QString os = "osx";
 #else
   const QString os = "linux";
 #endif

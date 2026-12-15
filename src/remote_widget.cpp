@@ -1458,9 +1458,24 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
                      if (mSyncingFromGrid) {
                        return;
                      }
-                     QItemSelection sel;
+                     // copied as runs of rows: one range per item made selecting
+                     // all of a big folder take a minute (Qt checks every range)
+                     const QModelIndex parent = mGrid->rootIndex();
+                     const int lastColumn = model->columnCount(parent) - 1;
+                     QList<int> rows;
                      for (const QModelIndex &i : mGrid->selectionModel()->selectedIndexes()) {
-                       sel.select(i, i.siblingAtColumn(model->columnCount(i.parent()) - 1));
+                       rows << i.row();
+                     }
+                     std::sort(rows.begin(), rows.end());
+                     QItemSelection sel;
+                     for (qsizetype k = 0; k < rows.size();) {
+                       qsizetype end = k;
+                       while (end + 1 < rows.size() && rows[end + 1] <= rows[end] + 1) {
+                         ++end;
+                       }
+                       sel.append(QItemSelectionRange(model->index(rows[k], 0, parent),
+                                                      model->index(rows[end], lastColumn, parent)));
+                       k = end + 1;
                      }
                      mSyncingFromGrid = true;
                      const QModelIndex cur = mGrid->currentIndex();

@@ -112,116 +112,47 @@ int main(int argc, char *argv[]) {
   };
 
   // enforce one instance of Rclone Explorer per user
+  // The folder the app must be able to write to: a portable copy's own
+  // folder, otherwise the temp folder.
   QString tmpDir;
-  QString applicationNameBase;
-  QFileInfo applicationPath;
-  QFileInfo applicationUserPath;
-
-  // QString xdg_config_home = qgetenv("XDG_CONFIG_HOME");
-
-  // QString APPIMAGE = qgetenv("APPIMAGE");
-
-  QFileInfo appBundlePath;
-
+  QString portableFolder; // shown to the user
+  QString portableSwitch; // what turns portable mode on
   if (IsPortableMode()) {
-
-    //  applicationPath = qApp->applicationFilePath();
-#ifdef Q_OS_MACOS
-    // on macOS excecutable file is located in
-    // ./rclone-browser.app/Contents/MasOS/
-    // to get actual bundle folder we have
-    // to traverse three levels up
-    applicationPath = qApp->applicationFilePath();
-    tmpDir = applicationPath.absolutePath() + "/../../..";
-
-    // get bundle name
-    QFileInfo MacOSPath = applicationPath.dir().path();
-    QFileInfo ContentsPath = MacOSPath.dir().path();
-    appBundlePath = ContentsPath.dir().path();
-
-#else
-    // not macOS
 #ifdef Q_OS_WIN
-    applicationPath = QFileInfo(qApp->applicationFilePath());
-    tmpDir = applicationPath.absolutePath();
+    const QFileInfo exe(qApp->applicationFilePath());
+    tmpDir = exe.absolutePath();
+    portableFolder = tmpDir;
+    portableSwitch = QObject::tr("Or remove the file %1.ini from that folder").arg(exe.baseName());
 #else
-    QString xdg_config_home = qgetenv("XDG_CONFIG_HOME");
-    tmpDir = xdg_config_home + "/rclone-browser";
-    // create ./rclone-browser folder
-    if (!QDir(tmpDir).exists()) {
-      QDir().mkdir(tmpDir);
-    }
-#endif
+    const QString config = qEnvironmentVariable("XDG_CONFIG_HOME"); // "<AppImage>.config"
+    tmpDir = config + "/rclone-browser";
+    QDir().mkpath(tmpDir);
+    portableFolder = config;
+    portableSwitch = QObject::tr("Or remove that folder");
 #endif
   } else {
-    // not portable mode
-    // get tmp folder from Qt  - OS dependend
     tmpDir = QDir::tempPath();
   }
 
-  // check if tmpDir writable
-  // as isWritable does weird things on Windows
-  // we do this old fashioned way by creating temp file
+  // isWritable() is unreliable on Windows: try to create a file instead
   QTemporaryFile tempfile(tmpDir + "/rclone-browserXXXXXX.test");
-
   if (tempfile.open()) {
     tempfile.close();
     tempfile.remove();
   } else {
-    // folder has no write access
+    QMessageBox msgBox;
+    msgBox.setIcon(QMessageBox::Warning);
+    msgBox.setTextFormat(Qt::PlainText);
     if (IsPortableMode()) {
-      QMessageBox msgBox;
-      msgBox.setIcon(QMessageBox::Warning);
-      msgBox.setText("You need write "
-                     "access to this folder:\n\n"
-#ifdef Q_OS_MACOS
-                     + appBundlePath.absolutePath() +
-#else
-#ifdef Q_OS_WIN
-                     + tmpDir +
-#else
-                     + tmpDir.left(tmpDir.length() - 15) +
-#endif
-#endif
-                     "\n\n"
-#ifdef Q_OS_MACOS
-                     "Or remove file:\n\n" +
-                     appBundlePath.baseName() +
-                     ".ini \n\nfrom the above folder "
-#else
-#ifdef Q_OS_WIN
-                     "Or remove file:\n\n" +
-                     applicationPath.baseName() +
-                     ".ini \n\nfrom the above folder "
-#else
-                     "Or remove folder:\n\n" +
-                     tmpDir.left(tmpDir.length() - 15) +
-                     "\n\n"
-#endif
-#endif
-                     "to disable portable mode.");
-      msgBox.exec();
+      msgBox.setText(QObject::tr("You need write access to this folder:\n\n%1\n\n%2 "
+                                 "to turn portable mode off.")
+                         .arg(QDir::toNativeSeparators(portableFolder), portableSwitch));
     } else {
-      QMessageBox msgBox;
-      msgBox.setIcon(QMessageBox::Warning);
-      msgBox.setText("You need write "
-                     "access to this folder: \n\n"
-#ifdef Q_OS_MACOS
-                     + tmpDir
-#else
-
-#ifdef Q_OS_WIN
-                     + tmpDir
-#else
-
-                     + tmpDir.left(tmpDir.length() - 15)
-#endif
-#endif
-      );
-      msgBox.exec();
+      msgBox.setText(QObject::tr("You need write access to this folder:\n\n%1")
+                         .arg(QDir::toNativeSeparators(tmpDir)));
     }
-    return static_cast<int>(
-        0x80004004); // exit immediately if folder not writable
+    msgBox.exec();
+    return static_cast<int>(0x80004004); // exit immediately if folder not writable
   }
 
 

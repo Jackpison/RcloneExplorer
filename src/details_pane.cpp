@@ -6,7 +6,6 @@
 
 namespace {
 constexpr int kPaneWidth = 290;
-constexpr int kPreviewSide = 256;
 
 QString niceSize(qint64 bytes) { return NiceSize(bytes); }
 
@@ -283,7 +282,7 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
     const QString spec = specOf(index);
     connect(b, &QLabel::linkActivated, this, [this, b, spec]() {
       setNote(b, tr("Counting…"));
-      runRclone({"size", "--json", spec}, [this, b](bool ok, const QByteArray &out) {
+      runRclone({"size", "--json", spec}, [b](bool ok, const QByteArray &out) {
         const QJsonObject o = QJsonDocument::fromJson(out).object();
         if (!ok || !o.value("bytes").isDouble()) {
           setNote(b, tr("Couldn't count"));

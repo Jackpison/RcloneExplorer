@@ -826,7 +826,7 @@ void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
   timer->start(100);
   // a process that cannot even start never reports "finished"
   QObject::connect(ls, &QProcess::errorOccurred, this,
-                   [=, this](QProcess::ProcessError e) {
+                   [=](QProcess::ProcessError e) {
                      if (e == QProcess::FailedToStart) {
                        release();
                      }

@@ -698,7 +698,7 @@ QWidget *MirrorPage::emptyState() {
   auto *v = new QVBoxLayout(w);
   v->addStretch(1);
   auto *icon = new QLabel;
-  icon->setPixmap(Theme::icon("update", Theme::accent()).pixmap(56, 56));
+  icon->setPixmap(Theme::icon("mirror", Theme::accent()).pixmap(56, 56));
   icon->setAlignment(Qt::AlignCenter);
   v->addWidget(icon);
   const bool enough = !mRemotes.isEmpty(); // one remote and this PC are enough

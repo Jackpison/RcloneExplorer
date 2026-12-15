@@ -102,7 +102,7 @@ bool write(bool on, QString *error) {
   }
   return true;
 }
-#elif !defined(Q_OS_MACOS)
+#else
 QString desktopFile() {
   return QDir(QStandardPaths::writableLocation(
                   QStandardPaths::GenericConfigLocation))
@@ -207,22 +207,13 @@ void askPortal(bool on, QObject *context,
 } // namespace
 
 bool available() {
-#if defined(Q_OS_MACOS)
-  return false;
-#else
   return true;
-#endif
 }
 
 bool isOn() { return GetSettings()->value(kSetting, false).toBool(); }
 
 void set(bool on, QObject *context,
          const std::function<void(bool, const QString &)> &done) {
-#if defined(Q_OS_MACOS)
-  Q_UNUSED(on);
-  Q_UNUSED(context);
-  done(false, QObject::tr("Not available on this system."));
-#else
 #if !defined(Q_OS_WIN)
   if (IsFlatpak()) {
     askPortal(on, context, done);
@@ -236,11 +227,9 @@ void set(bool on, QObject *context,
     saveSetting(on);
   }
   done(ok, error);
-#endif
 }
 
 void refresh() {
-#if !defined(Q_OS_MACOS)
 #if !defined(Q_OS_WIN)
   if (IsFlatpak()) {
     return; // the desktop keeps it; asking again could show its question
@@ -262,7 +251,6 @@ void refresh() {
       saveSetting(true);
     }
   }
-#endif
 }
 
 } // namespace Autostart

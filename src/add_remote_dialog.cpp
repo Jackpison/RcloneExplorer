@@ -188,7 +188,7 @@ QWidget *AddRemoteDialog::buildChoose() {
   grid->setSpacing(8);
   const QStringList types = popularTypes();
   for (int i = 0; i < types.size(); ++i) {
-    const QString type = types[i];
+    const QString &type = types[i];
     Provider p;
     p.name = type;
     auto *tile = new QToolButton;

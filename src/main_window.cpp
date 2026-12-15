@@ -88,19 +88,10 @@ MainWindow::MainWindow() {
       // if defaultDownloadOptions does not exist create new empty key
       settings->setValue("Settings/defaultDownloadOptions", "");
     };
-#ifdef Q_OS_MACOS
-    // for macOS by default exclude .DS_Store files from uploads
-    if (!(settings->contains("Settings/defaultUploadOptions"))) {
-      // if defaultDownloadOptions does not exist create new empty key
-      settings->setValue("Settings/defaultUploadOptions",
-                         "--exclude .DS_Store");
-    };
-#else
     if (!(settings->contains("Settings/defaultUploadOptions"))) {
       // if defaultDownloadOptions does not exist create new empty key
       settings->setValue("Settings/defaultUploadOptions", "");
     };
-#endif
     if (!(settings->contains("Settings/defaultRcloneOptions"))) {
       // if defaultRcloneOptions does not exist create new empty key
       settings->setValue("Settings/defaultRcloneOptions", "--fast-list");
@@ -509,48 +500,17 @@ void MainWindow::rcloneGetVersion() {
             counter++;
           };
 
-          QFileInfo appBundlePath;
-#ifdef Q_OS_MACOS
+          // a portable AppImage's rclone is shown relative to it
+          QString rclonePath = GetRclone();
+#ifndef Q_OS_WIN
           if (IsPortableMode()) {
-
-            QFileInfo applicationPath = qApp->applicationFilePath();
-            QFileInfo MacOSPath = applicationPath.dir().path();
-            QFileInfo ContentsPath = MacOSPath.dir().path();
-            appBundlePath = ContentsPath.dir().path();
-
-            mStatusMessage->setText(
-                rclone_info1 + " in " +
-                QDir::toNativeSeparators(GetRclone().replace(
-                    appBundlePath.fileName() + "/Contents/MacOS/../../../",
-                    "")) +
-                ", " + rclone_info2 + ", " + rclone_info3);
-
-          } else {
-
-            mStatusMessage->setText(rclone_info1 + " in " +
-                                    QDir::toNativeSeparators(GetRclone()) +
-                                    ", " + rclone_info2 + ", " + rclone_info3);
+            const QString config = qEnvironmentVariable("XDG_CONFIG_HOME");
+            rclonePath.replace(config.mid(config.lastIndexOf('/')) + "/..", "");
           }
-#else
-#ifdef Q_OS_WIN
+#endif
           mStatusMessage->setText(rclone_info1 + " in " +
-                                  QDir::toNativeSeparators(GetRclone()) + ", " +
+                                  QDir::toNativeSeparators(rclonePath) + ", " +
                                   rclone_info2 + ", " + rclone_info3);
-#else
-          if (IsPortableMode()) {
-            QString xdg_config_home = qgetenv("XDG_CONFIG_HOME");
-            QString appImageConfigFolder = xdg_config_home.right(xdg_config_home.length()-xdg_config_home.lastIndexOf("/"));
-
-            mStatusMessage->setText(rclone_info1 + " in " +
-                                  QDir::toNativeSeparators(GetRclone().replace(appImageConfigFolder + "/..",  "")) + ", " +
-                                  rclone_info2 + ", " + rclone_info3);
-          } else {
-            mStatusMessage->setText(rclone_info1 + " in " +
-                                  QDir::toNativeSeparators(GetRclone()) + ", " +
-                                  rclone_info2 + ", " + rclone_info3);
-         }
-#endif
-#endif
 
           rcloneListRemotes();
         } else {
@@ -600,93 +560,57 @@ void MainWindow::rcloneGetVersion() {
 }
 
 void MainWindow::rcloneConfig() {
-
-  // for macOS and Linux we have to take care of possible spaces in rclone and
-  // rclone.conf paths by using "" around them
-  QString terminalRcloneCmd;
-  if (!GetRcloneConf().isEmpty()) {
-    terminalRcloneCmd = "\"" + GetRclone() + "\"" + " config" + " --config " +
-                        "\"" + GetRcloneConf().at(1) + "\"";
-  } else {
-    terminalRcloneCmd = "\"" + GetRclone() + "\"" + " config";
-  }
-
-#if defined(Q_OS_WIN32) && (QT_VERSION < QT_VERSION_CHECK(5, 7, 0))
-  QProcess::startDetached(GetRclone(), QStringList()
-                                           << "config" << GetRcloneConf());
-  return;
-#else
-
-  QProcess *p = new QProcess(this);
-
-  QObject::connect(p,
-                   static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(
-                       &QProcess::finished),
-                   this, [=, this](int code, QProcess::ExitStatus) {
-                     if (code == 0) {
-                       emit rcloneListRemotes();
-                     }
-                     p->deleteLater();
-                   });
-#endif
+  // rclone's own questions in a terminal window; the remotes are listed again
+  // when it ends
+  QStringList args = QStringList() << "config" << GetRcloneConf();
+  auto *p = new QProcess(this);
+  QObject::connect(p, &QProcess::finished, this, [=, this](int code, QProcess::ExitStatus) {
+    if (code == 0) {
+      emit rcloneListRemotes();
+    }
+    p->deleteLater();
+  });
 
 #if defined(Q_OS_WIN32)
-#if QT_VERSION >= QT_VERSION_CHECK(5, 7, 0)
-  p->setCreateProcessArgumentsModifier(
-      [](QProcess::CreateProcessArguments *args) {
-        args->flags |= CREATE_NEW_CONSOLE;
-        args->startupInfo->dwFlags &= ~STARTF_USESTDHANDLES;
-      });
+  p->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *a) {
+    a->flags |= CREATE_NEW_CONSOLE;
+    a->startupInfo->dwFlags &= ~STARTF_USESTDHANDLES;
+  });
   p->setProgram(GetRclone());
-  p->setArguments(QStringList() << "config" << GetRcloneConf());
-#endif
-
-#elif defined(Q_OS_MACOS)
-  auto tmp = new QFile("/tmp/rclone_config.command");
-  tmp->open(QIODevice::WriteOnly);
-  QTextStream(tmp) << "#!/bin/sh\n" << terminalRcloneCmd << "\n";
-  tmp->close();
-  tmp->setPermissions(QFileDevice::ReadUser | QFileDevice::WriteUser |
-                      QFileDevice::ExeUser | QFileDevice::ReadGroup |
-                      QFileDevice::ExeGroup | QFileDevice::ReadOther |
-                      QFileDevice::ExeOther);
-  p->setProgram("open");
-  p->setArguments(QStringList() << tmp->fileName());
+  p->setArguments(args);
 #else
-  QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-  QString terminal = env.value("TERMINAL");
+  // The command is passed as separate arguments, never as one shell string,
+  // so no path can be read as shell code.
+  QString terminal = qEnvironmentVariable("TERMINAL");
+  QString runFlag = "-e"; // xterm, konsole, x-terminal-emulator: -e program args...
   if (terminal.isEmpty()) {
-    terminal = QStandardPaths::findExecutable("gnome-terminal");
-    if (terminal.isEmpty()) {
-      terminal = QStandardPaths::findExecutable("xfce4-terminal");
-      if (terminal.isEmpty()) {
-        terminal = QStandardPaths::findExecutable("xterm");
-        if (terminal.isEmpty()) {
-          terminal = QStandardPaths::findExecutable("x-terminal-emulator");
-          if (terminal.isEmpty()) {
-            terminal = QStandardPaths::findExecutable("konsole");
-            if (terminal.isEmpty()) {
-              QMessageBox::critical(this, "Error",
-                                    "Not sure how to launch terminal!\n"
-                                    "Please set path to terminal executable in "
-                                    "$TERMINAL environment variable.",
-                                    QMessageBox::Ok);
-              return;
-            }
-          }
-        }
+    for (const char *t : {"gnome-terminal", "xfce4-terminal", "konsole", "xterm",
+                             "x-terminal-emulator"}) {
+      terminal = QStandardPaths::findExecutable(t);
+      if (!terminal.isEmpty()) {
+        break;
       }
     }
   }
-
-  p->setArguments(QStringList() << "-e" << terminalRcloneCmd);
+  if (terminal.isEmpty()) {
+    p->deleteLater();
+    Theme::warn(this, tr("No terminal found"), tr("rclone config needs a terminal window."),
+                tr("Install a terminal such as xterm, or set the TERMINAL environment "
+                   "variable to the one you use."));
+    return;
+  }
+  const QString name = QFileInfo(terminal).fileName();
+  if (name == "gnome-terminal") {
+    runFlag = "--"; // its -e takes one shell string
+  } else if (name == "xfce4-terminal") {
+    runFlag = "-x"; // its -e takes one shell string
+  }
   p->setProgram(terminal);
+  p->setArguments(QStringList() << runFlag << GetRclone() << args);
 #endif
 
-#if !defined(Q_OS_WIN32) || (QT_VERSION >= QT_VERSION_CHECK(5, 7, 0))
   UseRclonePassword(p);
   p->start(QIODevice::NotOpen);
-#endif
 }
 
 void MainWindow::addRemote() {
