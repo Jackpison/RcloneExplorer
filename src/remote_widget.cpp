@@ -7,6 +7,8 @@
 #include "rclone_output.h"
 #include "export_dialog.h"
 #include "item_model.h"
+#include "drop_upload.h"
+#include "job_options.h"
 #include "list_of_job_options.h"
 #include "progress_dialog.h"
 #include "transfer_dialog.h"
@@ -647,9 +649,11 @@ QString root = isLocal ? "/" : QString();
     }
   });
 
+  // Files from the file manager. Queued: the file manager is not kept waiting
+  // while our dialog is open.
   QObject::connect(
       model, &ItemModel::drop, this,
-      [=, this](const QDir &path, const QModelIndex &target) {
+      [=, this](const QStringList &localPaths, const QString &folder) {
         auto settings = GetSettings();
         bool driveShared = ui.checkBoxShared->checkState();
         (driveShared
@@ -657,23 +661,101 @@ QString root = isLocal ? "/" : QString();
              : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
         activateWindow(); // the window the files were dropped on comes to the front
-        QDir destPath = model->path(target);
-        QString dest = QFileInfo(path.path()).isDir()
-                           ? destPath.filePath(path.dirName())
-                           : destPath.path();
-
-        TransferDialog t(false, true, remote, dest, true, this);
-        t.setSource(path.path());
-
-        if (t.exec() == QDialog::Accepted) {
-          QString src = t.getSource();
-          QString dst = t.getDest();
-
-          QStringList args = t.getOptions();
-          emit addTransfer(QString("%1 from %2").arg(t.getMode()).arg(src), src,
-                           dst, args);
+        if (driveShared) {
+          QMessageBox::information(this, tr("Upload"),
+                                   tr("Files cannot be uploaded to \"Shared with me\"."));
+          return;
         }
-      });
+        const QStringList paths = DropUpload::normalize(localPaths);
+        if (paths.isEmpty()) {
+          return;
+        }
+        const QDir destPath(folder);
+
+        if (paths.size() == 1) {
+          const QString path = paths.front();
+          const QString name = QFileInfo(path).fileName();
+          QString dest = QFileInfo(path).isDir() && !name.isEmpty()
+                             ? destPath.filePath(name)
+                             : destPath.path();
+          TransferDialog t(false, true, remote, dest, true, this);
+          t.setSource(path);
+
+          if (t.exec() == QDialog::Accepted) {
+            QString src = t.getSource();
+            QString dst = t.getDest();
+
+            QStringList args = t.getOptions();
+            emit addTransfer(QString("%1 from %2").arg(t.getMode()).arg(src), src,
+                             dst, args);
+          }
+          return;
+        }
+
+        // several items: one question, then as few rclone runs as possible
+        // the top of the remote is "." here: shown and passed as "remote:"
+        const QString folderPath = destPath.path() == "." ? QString() : destPath.path();
+        const QString target = remote + ":" + folderPath;
+        QStringList names;
+        for (const QString &p : paths) {
+          const QString n = QFileInfo(p).fileName();
+          names << (n.isEmpty() ? QDir::toNativeSeparators(p) : n);
+        }
+        const int shown = 8;
+        QString list = QStringList(names.mid(0, shown)).join('\n');
+        if (names.size() > shown) {
+          list += '\n' + tr("… and %n more", nullptr, int(names.size() - shown));
+        }
+        // all in the main text, which is plain text: file names are not markup
+        QMessageBox box(QMessageBox::Question, tr("Upload"),
+                        tr("Upload %n items to %1?", nullptr, int(paths.size())).arg(target) +
+                            "\n\n" + list,
+                        QMessageBox::Cancel, this);
+        box.setTextFormat(Qt::PlainText);
+        QPushButton *copy = box.addButton(tr("Copy"), QMessageBox::AcceptRole);
+        QPushButton *move = box.addButton(tr("Move"), QMessageBox::AcceptRole);
+        move->setToolTip(tr("Upload, then delete them on this computer"));
+        box.setDefaultButton(copy);
+        box.exec();
+        if (box.clickedButton() != copy && box.clickedButton() != move) {
+          return;
+        }
+        const bool isMove = box.clickedButton() == move;
+
+        // the upload dialog's defaults, and the default upload options
+        JobOptions jo(false);
+        jo.operation = isMove ? JobOptions::Move : JobOptions::Copy;
+        jo.compare = true;
+        jo.compareOption = JobOptions::SizeAndModTime;
+        jo.transfers = "4";
+        jo.checkers = "8";
+        jo.connectTimeout = "60";
+        jo.idleTimeout = "300";
+        jo.retries = "3";
+        jo.lowLevelRetries = "10";
+        jo.extra = settings->value("Settings/defaultUploadOptions").toString();
+
+        for (const DropUpload::Run &run : DropUpload::plan(paths)) {
+          jo.source = run.source;
+          jo.dest = run.destSuffix.isEmpty()
+                        ? target
+                        : remote + ":" +
+                              (folderPath.isEmpty() ? run.destSuffix
+                                                    : folderPath + "/" + run.destSuffix);
+          QStringList args = jo.getOptions();
+          for (int i = 0; i < run.filters.size(); ++i) {
+            args.insert(args.size() - 2, run.filters[i]); // before source and destination
+          }
+          const int files = int(run.filters.size() / 2) - 1;
+          const QString what =
+              run.filters.isEmpty()
+                  ? QDir::toNativeSeparators(run.source)
+                  : tr("%n file(s) in %1", nullptr, files).arg(QDir::toNativeSeparators(run.source));
+          emit addTransfer(QString("%1 from %2").arg(isMove ? tr("Move") : tr("Copy"), what),
+                           run.source, jo.dest, args);
+        }
+      },
+      Qt::QueuedConnection);
 
   QObject::connect(
       ui.tree, &QWidget::customContextMenuRequested, this,
@@ -1119,6 +1201,9 @@ void RemoteWidget::buildFluentUi(ItemModel *model, const QString &remote,
   mGrid->setAcceptDrops(true);
   mGrid->setDragDropMode(QAbstractItemView::DropOnly);
   mGrid->setDropIndicatorShown(true);
+  // drops arrive at the viewport, which does not accept them by itself
+  mGrid->viewport()->setAcceptDrops(true);
+  ui.tree->viewport()->setAcceptDrops(true);
   lc->addWidget(mGrid);
 
   // mirror the grid selection into the tree: all actions read the tree's

@@ -102,7 +102,9 @@ public:
                     int column, const QModelIndex &parent) override;
 
 signals:
-  void drop(const QDir &path, const QModelIndex &parent);
+  // files or folders from the file manager, dropped on `folder` (the folder's
+  // path on the remote, taken at the time of the drop)
+  void drop(const QStringList &localPaths, const QString &folder);
   // rclone could not list a folder; what was shown of it is kept
   void loadFailed(const QString &folder, const QString &error);
   void loadSucceeded(const QString &folder); // "remote:path", as above
