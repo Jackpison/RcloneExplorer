@@ -23,6 +23,11 @@ public:
 private slots:
   void rcloneGetVersion();
   void rcloneConfig();
+  void addRemote();
+  void signInAgain(const QString &name, const QString &type);
+  void removeRemote(const QString &name);
+  // Sign in again / Edit in rclone config / Remove, for a remote's menu
+  void addRemoteActions(QMenu *menu, const QString &name, const QString &type);
   void rcloneListRemotes();
   void listTasks();
 

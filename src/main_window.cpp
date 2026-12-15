@@ -1,4 +1,6 @@
 #include "main_window.h"
+#include "add_remote_dialog.h"
+#include "remote_setup.h"
 #include "natural_sort.h"
 #include <algorithm>
 #include "theme.h"
@@ -242,8 +244,25 @@ MainWindow::MainWindow() {
   QObject::connect(ui.remotes, &QListWidget::itemActivated, ui.open,
                    &QPushButton::clicked);
 
-  QObject::connect(ui.config, &QPushButton::clicked, this,
-                   &MainWindow::rcloneConfig);
+  QObject::connect(ui.config, &QPushButton::clicked, this, &MainWindow::addRemote);
+  ui.remotes->setContextMenuPolicy(Qt::CustomContextMenu);
+  QObject::connect(ui.remotes, &QWidget::customContextMenuRequested, this,
+                   [this](const QPoint &pos) {
+                     QListWidgetItem *item = ui.remotes->itemAt(pos);
+                     if (!item) {
+                       return;
+                     }
+                     const QString name = item->text();
+                     const QString type = item->data(Qt::UserRole).toString();
+                     QMenu menu;
+                     menu.addAction(Theme::icon("open"), tr("Open"), this,
+                                    [=, this]() { openRemote(name, type); });
+                     menu.addAction(Theme::icon("new_tab"), tr("Open in new tab"), this,
+                                    [=, this]() { openRemote(name, type, true); });
+                     menu.addSeparator();
+                     addRemoteActions(&menu, name, type);
+                     menu.exec(ui.remotes->viewport()->mapToGlobal(pos));
+                   });
   QObject::connect(ui.refresh, &QPushButton::clicked, this,
                    &MainWindow::rcloneListRemotes);
 
@@ -650,6 +669,76 @@ void MainWindow::rcloneConfig() {
   UseRclonePassword(p);
   p->start(QIODevice::NotOpen);
 #endif
+}
+
+void MainWindow::addRemote() {
+  QStringList names;
+  for (int i = 0; i < ui.remotes->count(); ++i) {
+    names << ui.remotes->item(i)->text();
+  }
+  auto *d = new AddRemoteDialog(names, this);
+  d->setAttribute(Qt::WA_DeleteOnClose);
+  QObject::connect(d, &QDialog::finished, this, [this, d](int result) {
+    if (result == AddRemoteDialog::UseRcloneConfig) {
+      rcloneConfig();
+      return;
+    }
+    if (result == QDialog::Accepted) {
+      rcloneListRemotes();
+      if (d->openRequested()) {
+        openRemote(d->remoteName(), d->remoteType());
+      }
+    }
+  });
+  d->open();
+}
+
+void MainWindow::signInAgain(const QString &name, const QString &type) {
+  auto *d = new AddRemoteDialog(name, type, this);
+  d->setAttribute(Qt::WA_DeleteOnClose);
+  QObject::connect(d, &QDialog::finished, this, [this, d](int result) {
+    if (result == QDialog::Accepted && d->openRequested()) {
+      openRemote(d->remoteName(), d->remoteType());
+    }
+  });
+  d->open();
+}
+
+void MainWindow::removeRemote(const QString &name) {
+  if (!Theme::confirm(this, tr("Remove remote"),
+                      tr("Remove the remote \u201C%1\u201D?").arg(name),
+                      tr("This only removes it from rclone.conf. The files stored there are "
+                         "not touched, and you can add it again later. Tasks, mirrors and "
+                         "drives that use it stop working."),
+                      tr("Remove"), tr("Cancel"))) {
+    return;
+  }
+  closeRemote(name);
+  auto *p = new QProcess(this);
+  QObject::connect(p, &QProcess::finished, this, [this, p, name](int code, QProcess::ExitStatus st) {
+    if (st != QProcess::NormalExit || code != 0) {
+      Theme::warn(this, tr("Remove remote"), tr("rclone couldn't remove \u201C%1\u201D.").arg(name),
+                  QString::fromUtf8(p->readAllStandardError()).trimmed());
+    }
+    p->deleteLater();
+    rcloneListRemotes();
+  });
+  UseRclonePassword(p);
+  p->start(GetRclone(),
+           QStringList() << "config" << "delete" << name << GetRcloneConf()
+                         << "--ask-password=false",
+           QIODevice::ReadOnly);
+}
+
+void MainWindow::addRemoteActions(QMenu *menu, const QString &name, const QString &type) {
+  if (RemoteSetup::usesBrowserSignIn(type)) {
+    menu->addAction(Theme::icon("refresh"), tr("Sign in again…"), this,
+                    [=, this]() { signInAgain(name, type); });
+  }
+  menu->addAction(Theme::icon("edit"), tr("Edit in rclone config"), this,
+                  &MainWindow::rcloneConfig);
+  menu->addAction(Theme::icon("delete"), tr("Remove…"), this,
+                  [=, this]() { removeRemote(name); });
 }
 
 void MainWindow::rcloneListRemotes() {

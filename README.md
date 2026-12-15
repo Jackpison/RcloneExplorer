@@ -94,7 +94,7 @@ Settings, saved tasks, mirrors and the bundled rclone are kept when Scoop update
 
 Works on most distributions (Ubuntu, Fedora, Debian, Mint, Arch, openSUSE…). If it does not start, install FUSE 2 (`sudo apt install libfuse2t64` on Ubuntu 24.04+, `libfuse2` on older releases) or run it with `--appimage-extract-and-run`. Mounting needs FUSE 3 (`fuse3`).
 
-Your existing rclone remotes appear automatically on both systems. If you have none yet, click **New remote** on the Home page (or **+** next to *Remotes* in the sidebar) to set one up with rclone's assistant. The **[user guide (PDF)](docs/Rclone-Explorer-Guide.pdf)** explains every feature in detail, with screenshots.
+Your existing rclone remotes appear automatically on both systems. If you have none yet, click **New remote** on the Home page (or **+** next to *Remotes* in the sidebar) to set one up: pick the service, give it a name and sign in with your browser (or fill in a short form for servers such as SFTP or WebDAV). You can also choose **Set up in rclone config** to answer rclone's own questions in a terminal. Right-click a remote to sign in again, edit it in rclone config or remove it. The **[user guide (PDF)](docs/Rclone-Explorer-Guide.pdf)** explains every feature in detail, with screenshots.
 
 ## Upgrading from Rclone Browser (4.x and older)
 
@@ -124,7 +124,7 @@ Rclone Explorer is the new name of Rclone Browser, so your settings and saved ta
 
 ## Removing Rclone Explorer
 
-Your rclone remotes (`rclone.conf`) are never deleted by any of these; remove them with `rclone config` if you want.
+Your rclone remotes (`rclone.conf`) are never deleted by any of these; remove them first with right-click → **Remove…** on the Home page if you want.
 
 - **Windows, installed:** *Settings → Apps → Installed apps → Rclone Explorer → Uninstall*. It asks whether to also delete your settings, saved tasks and mirrors.
 - **Windows, portable:** delete the folder. Everything the app wrote is in it.
@@ -150,6 +150,7 @@ Your rclone remotes (`rclone.conf`) are never deleted by any of these; remove th
 ## Security
 
 - Cloud credentials stay in rclone's own configuration; the app never stores them. A config password is kept only in memory and passed to rclone via an environment variable.
+- *Add a remote* sends what you type to rclone in a request to its helper on this computer, never on a command line; the helper accepts only requests with a random password made for that window. Passwords are scrambled by rclone in `rclone.conf`, as `rclone config` does. A remote whose setup is cancelled or fails is removed again.
 - rclone updates are HTTPS-only, verified against rclone's SHA-256 checksums, size-limited and test-run before installation.
 - rclone and media players are started without a shell, so file names cannot inject commands.
 - The Windows build enables Control Flow Guard, CET shadow-stack compatibility, ASLR and DEP.
@@ -187,6 +188,7 @@ Yes, this one: an AppImage for 64-bit Linux that runs on Ubuntu, Fedora, Debian,
 Rclone Explorer has no account, no telemetry and no analytics. It only connects to other systems in these cases:
 
 - **Your storage:** it runs rclone against the cloud services and servers you set up, when you browse, transfer, mount, stream, sync or mirror.
+- **Adding a remote:** rclone itself sets up the remote and, for services you sign in to in the browser, talks to that service's sign-in page. While the *Add a remote* window is open, the app talks to rclone through a private helper (`rclone rcd`) that listens only on this computer (127.0.0.1) and only answers the app. After setup, the app lists the new remote's top folder once to check that it works.
 - **Rclone Explorer updates:** at most about once a day it asks `api.github.com` for the newest Rclone Explorer release, and when you install an update it downloads it from `github.com`. Nothing about you or your files is sent. Turn the automatic check off with **Help & Update → Check for Rclone Explorer updates automatically**. (The Flatpak does not check: Flathub updates it.)
 - **rclone updates:** at most about once a day it asks `downloads.rclone.org` for the newest rclone version number, and when you install an update it downloads rclone from `downloads.rclone.org` (or `github.com/rclone/rclone` as a fallback). Nothing about you or your files is sent. Turn the automatic check off with **Help & Update → Check for rclone updates automatically**.
 - **Links:** the website, GitHub and documentation links open in your browser only when you click them.

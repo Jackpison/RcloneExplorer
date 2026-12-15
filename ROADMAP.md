@@ -4,7 +4,7 @@ Ideas for future updates. They are collected here and shipped together in one
 release rather than one at a time. Tick an item off (or remove it) once it is
 in a release, and mention it in `CHANGELOG.md`.
 
-## Planned for 5.4.5
+## Planned for 5.5.0
 
 Collected here until there is enough for a release (5.4.4 had about 30
 changes). Done items are ticked; the changelog section and the `VERSION`
@@ -16,6 +16,7 @@ bump are written only when the release is ready.
 - [x] **Installer, part 2**: a page asks who it is for again (*Only for me* or *Anyone who uses this computer*), now inside the wizard instead of a plain box before it; the folder page shows the free space on the drive; the *Ready to Install* page is gone (it only repeated the folder); uninstalling by hand asks whether to also delete settings, saved tasks and mirrors (rclone's remotes are always kept). *Check on Windows: choosing "Anyone" asks for administrator permission and installs in Program Files.*
 - [x] **The other builds to match**: the winget manifests offer both choices (`winget install` for you, `--scope machine` for everyone); the README and the guide say how to remove each version (installer, portable, Scoop, AppImage, Flatpak), with or without your settings.
 - [x] **README**: a contents line, a shorter Mirror bullet, Ctrl+Q, and up-to-date release and guide-building notes.
+- [x] **Add a remote inside the app**: *New remote* opens a window instead of rclone config in a terminal: pick a service (12 common ones as tiles, search, or all 70+ that the installed rclone knows), give it a name, then sign in with the browser or fill in a short form (SFTP, S3, WebDAV, …). rclone does every step itself through a private `rclone rcd` on 127.0.0.1, and the questions it asks (such as Google's client-ID warning) are shown in the window. A remote is checked by listing it before it counts as done; a cancelled or failed setup is removed again. *Set up in rclone config* is still offered on every page. Right-click a remote: *Sign in again*, *Edit in rclone config*, *Remove…*. *Not tested here: a real sign-in to Google, Microsoft or Dropbox (the sign-in itself was tested against a stand-in sign-in server).*
 - [ ] **Start at login, in the tray**: an option in Preferences so scheduled tasks and mirrors run after a restart without opening the app by hand (Windows: the Run key; Linux: an autostart entry, the Flatpak through the Background portal).
 - [ ] **Remount drives on start**: an option to remember mounted remotes and mount them again when the app starts.
 - [ ] **Drag and drop with the file manager**: drop files and folders from Explorer or the desktop to upload, drag files out to download. Needs thorough testing.

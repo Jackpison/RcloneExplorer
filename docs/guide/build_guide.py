@@ -271,9 +271,9 @@ p("If it does not start, install FUSE 2 (`libfuse2t64` on Ubuntu 24.04 and newer
   "older releases) or start it with `--appimage-extract-and-run`.")
 h2("First start")
 p("Your rclone remotes appear on the Home page and in the sidebar. If you have none yet, click "
-  "**New remote** on the Home page, or **+** next to *Remotes* in the sidebar. This opens rclone's "
-  "setup assistant, which asks for the storage type and guides you through signing in. When it "
-  "finishes, the new remote appears in the app.")
+  "**New remote** on the Home page, or **+** next to *Remotes* in the sidebar, pick your service "
+  "and sign in (see *Adding, editing and removing remotes*). The new remote then appears in the "
+  "app.")
 note("Tip", "If rclone is missing, the app offers to download the latest official version for you. "
      "The download is checked against rclone's published checksum before it is used.")
 h2("Coming from Rclone Browser")
@@ -291,7 +291,8 @@ table(["Area", "What it does"], [
     ["Sidebar: **Saved tasks**", "Transfers you saved to run again, by hand or on a schedule."],
     ["Sidebar: **Mirror**", "Folders kept identical on your other remotes (see *Mirror*)."],
     ["Sidebar: **Remotes**", "Every remote with its logo. Click to open it; right-click for "
-     "*Open in new tab*, *Close all tabs* and *Reload remotes*. **+** adds a remote, the sort "
+     "*Open in new tab*, *Close all tabs*, *Sign in again*, *Edit in rclone config*, *Remove* "
+     "and *Reload remotes*. **+** adds a remote, the sort "
      "button orders the list."],
     ["Sun / moon button", "Next to the app name: switches between light and dark. The new theme "
      "spreads in a circle from the button."],
@@ -306,8 +307,32 @@ p("A remote is one storage location set up in rclone: your Google Drive, a OneDr
   "S3 bucket, an SFTP server and so on. Rclone Explorer reads them from rclone's configuration "
   "file, so every remote you made with rclone is there.")
 h2("Adding, editing and removing remotes")
-p("Click **New remote**. rclone's assistant opens and offers `n` (new remote), `e` (edit), `d` "
-  "(delete), `r` (rename) and more. When you close it, the sidebar and the Home page refresh.")
+p("Click **New remote** (or **+** next to *Remotes*). The *Add a remote* window opens:")
+bullets(
+    "**Pick the service.** The common ones are tiles; type in the search box, or click "
+    "*All services*, for the 70+ others your rclone knows.",
+    "**Give it a name.** A free name is filled in; change it if you like.",
+    "**Sign in.** For Google Drive, OneDrive, Dropbox and other services with a web sign-in, "
+    "click *Sign in with browser*: the service's own page opens in your browser, you allow "
+    "rclone access there, and the window carries on by itself. The app never sees your "
+    "password. If the page did not open, use *Copy the sign-in link*. For servers such as SFTP, "
+    "WebDAV or S3 storage, fill in the short form and click *Connect*; less common settings are "
+    "under *More options*.",
+    "**Questions from rclone.** When rclone needs to know something more (for example Google "
+    "Drive's warning about its shared client ID), the question is shown in the window.",
+    "**Done.** The app lists the new remote's top folder once to check that it works. If it "
+    "does not, you see rclone's message and can go back to the settings or keep the remote "
+    "anyway. A setup you cancel, or that fails, is removed again, so nothing half made stays "
+    "behind.",
+)
+p("rclone does all of this itself, through a private helper that only listens on your computer, "
+  "and keeps the remote in its own `rclone.conf`, exactly as `rclone config` would. **Set up in "
+  "rclone config** on every page opens rclone's own questions in a terminal instead, with every "
+  "option.")
+p("Right-click a remote on the Home page or in the sidebar for **Sign in again…** (when its "
+  "sign-in has expired; cancelling leaves the remote as it was), **Edit in rclone config** and "
+  "**Remove…** (it only removes the remote from `rclone.conf`; the files stored there are not "
+  "touched).")
 h2("Logos and sorting")
 p("Each remote shows the logo of its service, or a colour-coded tile for its storage type. Logos "
   "for 34 popular services are included, and you can add your own (see *Custom remote icons*). "
@@ -605,8 +630,8 @@ p("The folders are still called *rclone-browser* on purpose, so settings from Rc
   "carry over.")
 
 h2("Removing Rclone Explorer")
-p("Your rclone remotes (`rclone.conf`) are never deleted by any of these; remove them with "
-  "`rclone config` if you want.")
+p("Your rclone remotes (`rclone.conf`) are never deleted by any of these; remove them first with "
+  "right-click → **Remove…** on the Home page if you want.")
 table(["Version", "How to remove it"], [
     ["Windows, installed", "*Settings → Apps → Installed apps → Rclone Explorer → Uninstall*. It asks "
      "whether to also delete your settings, saved tasks and mirrors."],

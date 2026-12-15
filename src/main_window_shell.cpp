@@ -438,7 +438,7 @@ void MainWindow::buildShell() {
 
     ui.config->setText(tr("New remote"));
     ui.config->setProperty("accent", true);
-    ui.config->setToolTip(tr("Add or edit remotes with rclone config"));
+    ui.config->setToolTip(tr("Add a cloud drive, server or folder"));
     ui.refresh->setText(QString());
     ui.refresh->setIcon(Theme::icon("refresh"));
     ui.refresh->setToolTip(tr("Reload remotes"));
@@ -467,7 +467,7 @@ void MainWindow::buildShell() {
 
     mHomeEmpty = new QLabel(
         tr("<b>No remotes yet</b><br><br>Click <b>New remote</b> to connect a "
-           "cloud drive, server or folder with rclone's setup assistant."));
+           "cloud drive, server or folder."));
     mHomeEmpty->setAlignment(Qt::AlignCenter);
     mHomeEmpty->setProperty("secondary", true);
     mHomeEmpty->hide();
@@ -623,6 +623,8 @@ void MainWindow::buildShell() {
                      QAction *close = menu.addAction(Theme::icon("close"), tr("Close all tabs"), this,
                                                      [=, this]() { closeRemote(name); });
                      close->setEnabled(remoteTab(name) >= 0);
+                     menu.addSeparator();
+                     addRemoteActions(&menu, name, item->data(TypeRole).toString());
                      menu.addSeparator();
                      menu.addAction(Theme::icon("refresh"), tr("Reload remotes"), this,
                                     &MainWindow::rcloneListRemotes);

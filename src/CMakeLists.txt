@@ -23,6 +23,9 @@ set(SOURCES
   rclone_output.cpp rclone_output.h
   legacy_ini.cpp legacy_ini.h
   rclone_updater.cpp rclone_updater.h
+  rclone_rc.cpp rclone_rc.h
+  remote_setup.cpp remote_setup.h
+  add_remote_dialog.cpp add_remote_dialog.h
   theme.cpp theme.h
   theme_reveal.cpp theme_reveal.h
   app_update.cpp app_update.h
@@ -165,6 +168,12 @@ if(RB_BUILD_TESTS)
     target_link_libraries(test_drop_upload PRIVATE Qt::Core Qt::Test)
     set_target_properties(test_drop_upload PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME drop_upload COMMAND test_drop_upload)
+
+    add_executable(test_remote_setup ../tests/test_remote_setup.cpp remote_setup.cpp remote_setup.h)
+    target_include_directories(test_remote_setup PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_remote_setup PRIVATE Qt::Core Qt::Test)
+    set_target_properties(test_remote_setup PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME remote_setup COMMAND test_remote_setup)
 
     add_executable(test_safe_file ../tests/test_safe_file.cpp safe_file.cpp safe_file.h)
     target_include_directories(test_safe_file PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
