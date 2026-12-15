@@ -23,6 +23,11 @@ public:
   // name -> type of every configured remote; `order` as in the sidebar
   void setRemotes(const QMap<QString, QString> &remotes, const QStringList &order);
 
+  // Adds the mirrors not already here (by id), with their schedules, and
+  // saves. Returns how many were added.
+  int importPlans(const QList<Mirror::Plan> &plans, const QHash<QUuid, Schedule> &schedules);
+  bool hasPlan(const QUuid &id) const { return find(id) != nullptr; }
+
 signals:
   // a check or sync has ended (not when it was stopped): for a notification
   void runFinished(const QString &title, const QString &text, bool problem);

@@ -218,7 +218,36 @@ const Mirror::Plan *MirrorPage::find(const QUuid &id) const {
   return nullptr;
 }
 
-void MirrorPage::save() { MirrorStore::savePlans(mPlans); }
+void MirrorPage::save() {
+  if (!MirrorStore::savePlans(mPlans)) {
+    Theme::warn(this, tr("Mirrors not saved"), tr("Your mirrors could not be saved."),
+                tr("Check that this folder can be written to and the disk is not "
+                   "full:\n%1")
+                    .arg(QDir::toNativeSeparators(MirrorStore::plansPath())));
+  }
+}
+
+int MirrorPage::importPlans(const QList<Mirror::Plan> &plans,
+                            const QHash<QUuid, Schedule> &schedules) {
+  int added = 0;
+  for (const Mirror::Plan &p : plans) {
+    if (p.id.isNull() || find(p.id)) {
+      continue;
+    }
+    mPlans.append(p);
+    ++added;
+    const Schedule s = schedules.value(p.id);
+    if (s.enabled()) {
+      GetSettings()->setValue(scheduleKey(p.id), s.serialize());
+      mSchedules.insert(p.id, s);
+    }
+  }
+  if (added > 0) {
+    save();
+    rebuild();
+  }
+  return added;
+}
 
 // ------------------------------------------------------------- sizes --
 

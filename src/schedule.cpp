@@ -1,6 +1,7 @@
 #include "schedule.h"
 
 #include <QLocale>
+#include <QRegularExpression>
 #include <QStringList>
 
 bool Schedule::enabled() const {
@@ -38,7 +39,10 @@ QDateTime Schedule::next(const QDateTime &after) const {
 }
 
 QString Schedule::describe() const {
-  const QString t = QLocale().toString(time, QLocale::ShortFormat);
+  // the locale's short time, without seconds (some locales include them)
+  QString format = QLocale().timeFormat(QLocale::ShortFormat);
+  format.remove(QRegularExpression("[:.]ss"));
+  const QString t = QLocale().toString(time, format);
   switch (kind) {
   case Interval:
     if (intervalMinutes % 60 == 0) {

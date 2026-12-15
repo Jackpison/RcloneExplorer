@@ -652,6 +652,12 @@ table(["What", "Where"], [
     ["Remote logos", "`icons\\remotes\\`"],
     ["Documentation", "`docs\\` (README, changelog, license, this guide)"],
 ])
+p("**Settings → Tasks & mirrors** shows where this copy keeps its saved tasks and mirrors, with an "
+  "**Open** button. A new portable folder starts without them; the app offers to bring them over "
+  "from the installed copy or a portable folder next to it, and **Import from another copy…** "
+  "takes them from any folder you choose, with their schedules. Tasks and mirrors already here "
+  "are skipped, and the other copy keeps its own. If they cannot be saved (a read-only folder, a "
+  "full disk), the app tells you.")
 note("Security", "`rclone.conf` holds the access tokens for your cloud accounts. If you carry it "
      "on a USB stick, protect it with rclone's own encryption: run `rclone config`, choose `s` "
      "and set a configuration password.")

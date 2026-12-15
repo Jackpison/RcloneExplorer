@@ -126,6 +126,10 @@ private:
   void setSchedule(const QUuid &task, const Schedule &s);
   void scheduleTick();
   void editSelectedSchedule();
+  // Saved tasks and mirrors of another copy (see data_store.h)
+  void importFromFolder(QWidget *parent);
+  void importData(const QString &dir, QWidget *parent, bool offered);
+  void offerImport();
   QIcon mUploadIcon;
   QIcon mDownloadIcon;
 

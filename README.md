@@ -77,7 +77,7 @@ Coming from 5.4.2 portable? It cannot update itself to 5.4.4 or later (the downl
 
 Windows may show "Windows protected your PC" because the app is not code-signed: click **More info**, then **Run anyway**.
 
-**Updating:** Rclone Explorer checks for a new version once a day and offers it; a gold dot on **Help** in the sidebar shows an update is ready (or use **Help → Check for updates…**, which checks Rclone Explorer and rclone together). **Update now** downloads it, checks it against the published checksum, installs it and restarts; your settings, saved tasks, mirrors, rclone and remotes are kept. To update the portable version by hand instead, do not delete the old folder: extract the new zip elsewhere and copy `Rclone Explorer.ini`, `tasks.bin`, `mirrors.json`, `mirror_history.json` and the `rclone` folder into it.
+**Updating:** Rclone Explorer checks for a new version once a day and offers it; a gold dot on **Help** in the sidebar shows an update is ready (or use **Help → Check for updates…**, which checks Rclone Explorer and rclone together). **Update now** downloads it, checks it against the published checksum, installs it and restarts; your settings, saved tasks, mirrors, rclone and remotes are kept. To update the portable version by hand instead, do not delete the old folder: extract the new zip elsewhere and copy `Rclone Explorer.ini`, `tasks.bin`, `mirrors.json`, `mirror_history.json` and the `rclone` folder into it. A new portable folder that starts without saved tasks and mirrors offers to bring them over from the installed copy or a portable folder next to it, and **Settings → Tasks & mirrors** shows where they are kept and imports them from any other copy, with their schedules.
 
 Mounting remotes as drive letters needs [WinFsp](https://winfsp.dev/).
 
@@ -128,6 +128,8 @@ Rclone Explorer is the new name of Rclone Browser, so your settings and saved ta
 Photo previews are cached in `%LOCALAPPDATA%\rclone-browser\rclone-browser\cache\thumbnails` on Windows and `~/.cache/rclone-browser/rclone-browser/thumbnails` on Linux. Files you **Open** are downloaded to `%TEMP%\RcloneExplorer-open` on Windows and `~/.cache/rclone-browser/rclone-browser/RcloneExplorer-open` on Linux; both folders are private to your user account and can be deleted at any time.
 
 *Start when I log in* adds `RcloneExplorer` under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` on Windows and `~/.config/autostart/rclone-explorer.desktop` on Linux; the Flatpak asks your desktop instead.
+
+**Settings → Tasks & mirrors** shows the folder this copy uses, with an **Open** button, and **Import from another copy…** brings over another copy's saved tasks and mirrors (those already here are skipped). If saving tasks or mirrors fails, for example in a read-only folder or on a full disk, the app says so instead of losing them silently.
 
 **Linux:** settings in `~/.config/rclone-browser/`, the rclone updated by the app in `~/.local/share/rclone-browser/rclone-browser/`, your rclone configuration in its usual place (`~/.config/rclone/rclone.conf`). To make the AppImage portable, create a folder named like the AppImage plus `.config` next to it (for example `RcloneExplorer-<version>-x86_64.AppImage.config`); settings and an updated rclone then stay beside the AppImage. Your own remote logos go in `~/.local/share/rclone-browser/rclone-browser/icons/remotes/` (or `icons/remotes/` next to the AppImage in portable mode).
 

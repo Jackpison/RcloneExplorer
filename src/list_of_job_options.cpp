@@ -4,6 +4,7 @@
 #include <qlogging.h>
 #include <qstandardpaths.h>
 #include <utils.h>
+#include "data_store.h"
 
 static QDataStream &operator>>(QDataStream &dataStream, JobOptions &jo);
 static QDataStream &operator<<(QDataStream &dataStream, JobOptions &jo);
@@ -48,36 +49,7 @@ bool ListOfJobOptions::Forget(JobOptions *jo) {
 }
 
 QString ListOfJobOptions::persistencePath() {
-  QDir outputDir;
-
-  if (IsPortableMode()) {
-    // in portable mode tasks' file will be saved in the same folder as
-    // excecutable
-#ifdef Q_OS_MACOS
-    // on macOS excecutable file is located in
-    // ./rclone-browser.app/Contents/MasOS/ to get actual bundle folder we have
-    // to traverse three levels up
-    outputDir = QDir(qApp->applicationDirPath() + "/../../..");
-#else
-#ifdef Q_OS_WIN
-    outputDir = QDir(qApp->applicationDirPath());
-#else
-    QString xdg_config_home = qgetenv("XDG_CONFIG_HOME");
-    outputDir = QDir(xdg_config_home + "/rclone-browser");
-#endif
-#endif
-
-  } else {
-
-    // get data location folder from Qt  - OS dependend
-    outputDir =
-        QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
-  }
-
-  if (!outputDir.exists()) {
-    outputDir.mkpath(".");
-  }
-  return outputDir.absoluteFilePath(persistenceFileName);
+  return QDir(DataStore::folder()).filePath(persistenceFileName); // see data_store.h
 }
 
 namespace {
@@ -134,6 +106,35 @@ bool ListOfJobOptions::RestoreFromUserData(ListOfJobOptions &dataIn) {
   return ok;
 }
 
+bool ListOfJobOptions::readFile(const QString &path, QList<JobOptions *> *out) {
+  const QByteArray data = DataStore::readDataFile(path);
+  return !data.isEmpty() && readTasks(data, out);
+}
+
+QString ListOfJobOptions::fileIn(const QString &dir) {
+  return QDir(dir).filePath(persistenceFileName);
+}
+
+int ListOfJobOptions::importTasks(QList<JobOptions *> incoming) {
+  int added = 0;
+  for (JobOptions *jo : incoming) {
+    bool known = false;
+    for (const JobOptions *t : std::as_const(tasks)) {
+      known = known || t->uniqueId == jo->uniqueId;
+    }
+    if (known || jo->uniqueId.isNull()) {
+      delete jo;
+    } else {
+      tasks.append(jo);
+      ++added;
+    }
+  }
+  if (added > 0) {
+    PersistToUserData();
+  }
+  return added;
+}
+
 bool ListOfJobOptions::PersistToUserData() {
   QByteArray data;
   {
@@ -145,6 +146,9 @@ bool ListOfJobOptions::PersistToUserData() {
   }
   const bool saved = WriteFileSafely(persistencePath(), data); // see utils.h
   emit tasksListUpdated();
+  if (!saved) {
+    emit saveFailed(persistencePath());
+  }
   return saved;
 }
 

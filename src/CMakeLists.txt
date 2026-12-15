@@ -39,6 +39,7 @@ set(SOURCES
   app_updater.cpp app_updater.h
   utils.cpp utils.h
   safe_file.cpp safe_file.h
+  data_store.cpp data_store.h
   command_args.h elided_label.h
   sound_player.cpp sound_player.h
   power_inhibitor.cpp power_inhibitor.h

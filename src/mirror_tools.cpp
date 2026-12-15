@@ -1,4 +1,5 @@
 #include "mirror_tools.h"
+#include "data_store.h"
 #include "elided_label.h"
 #include "rclone_output.h"
 #include "theme.h"
@@ -6,32 +7,21 @@
 
 namespace MirrorStore {
 
-QString dataDir() {
-  QDir dir;
-  if (IsPortableMode()) {
-#ifdef Q_OS_WIN
-    dir = QDir(qApp->applicationDirPath());
-#else
-    dir = QDir(QString::fromLocal8Bit(qgetenv("XDG_CONFIG_HOME")) + "/rclone-browser");
-#endif
-  } else {
-    dir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
-  }
-  if (!dir.exists()) {
-    dir.mkpath(".");
-  }
-  return dir.absolutePath();
-}
+QString dataDir() { return DataStore::folder(); } // see data_store.h
 
 namespace {
-QString plansFile() { return QDir(dataDir()).filePath("mirrors.json"); }
-QString historyFile() { return QDir(dataDir()).filePath("mirror_history.json"); }
+QString plansFile(const QString &dir = dataDir()) {
+  return QDir(dir).filePath("mirrors.json");
+}
+QString historyFile(const QString &dir = dataDir()) {
+  return QDir(dir).filePath("mirror_history.json");
+}
 
 QJsonDocument readJson(const QString &path) {
   // what an interrupted save left complete beside the file is the newest
   for (const QString &file : {PendingSaveFile(path), path}) {
     QFile f(file);
-    if (!f.open(QIODevice::ReadOnly)) {
+    if (!f.open(QIODevice::ReadOnly) || f.size() > 32 * 1024 * 1024) {
       continue;
     }
     QJsonParseError error;
@@ -43,8 +33,8 @@ QJsonDocument readJson(const QString &path) {
   return {};
 }
 
-void writeJson(const QString &path, const QJsonDocument &doc) {
-  WriteFileSafely(path, doc.toJson(QJsonDocument::Indented)); // see utils.h
+bool writeJson(const QString &path, const QJsonDocument &doc) {
+  return WriteFileSafely(path, doc.toJson(QJsonDocument::Indented)); // see utils.h
 }
 
 QJsonArray capped(const QStringList &l) {
@@ -59,10 +49,30 @@ QStringList strings(const QJsonValue &v) {
 }
 } // namespace
 
-QList<Mirror::Plan> loadPlans() { return Mirror::fromJson(readJson(plansFile()).array()); }
+QList<Mirror::Plan> loadPlans() { return loadPlansFrom(dataDir()); }
 
-void savePlans(const QList<Mirror::Plan> &plans) {
-  writeJson(plansFile(), QJsonDocument(Mirror::toJson(plans)));
+QList<Mirror::Plan> loadPlansFrom(const QString &dir) {
+  return Mirror::fromJson(readJson(plansFile(dir)).array());
+}
+
+bool savePlans(const QList<Mirror::Plan> &plans) {
+  return writeJson(plansFile(), QJsonDocument(Mirror::toJson(plans)));
+}
+
+QString plansPath() { return plansFile(); }
+
+bool importHistory(const QString &dir) {
+  if (!readJson(historyFile()).array().isEmpty()) {
+    return false; // this copy has its own: keep it
+  }
+  QJsonArray other = readJson(historyFile(dir)).array();
+  QJsonArray kept;
+  for (const QJsonValue &v : other) {
+    if (v.isObject() && kept.size() < 100) {
+      kept.append(v);
+    }
+  }
+  return !kept.isEmpty() && writeJson(historyFile(), QJsonDocument(kept));
 }
 
 QList<HistEntry> loadHistory() {

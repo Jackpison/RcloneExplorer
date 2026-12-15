@@ -1,11 +1,59 @@
 #include "preferences_dialog.h"
 #include "autostart.h"
+#include "data_store.h"
+#include "elided_label.h"
 #include "rclone_commands.h"
 #include "theme.h"
 #include "utils.h"
 
 PreferencesDialog::PreferencesDialog(QWidget *parent) : QDialog(parent) {
   ui.setupUi(this);
+
+  {
+    // Where this copy keeps saved tasks and mirrors (see data_store.h)
+    auto *box = new QGroupBox(tr("Saved tasks and mirrors"));
+    auto *v = new QVBoxLayout(box);
+    v->setContentsMargins(12, 12, 12, 12);
+    auto *where = new QLabel(IsPortableMode()
+                                 ? tr("This portable copy keeps them in its own folder:")
+                                 : tr("Kept in:"));
+    where->setWordWrap(true);
+    v->addWidget(where);
+    auto *row = new QHBoxLayout();
+    const QString dir = QDir::toNativeSeparators(DataStore::folder());
+    auto *path = new ElidedLabel(dir);
+    path->setAutoToolTip(true);
+    path->setTextFormat(Qt::PlainText);
+    path->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    row->addWidget(path, 1);
+    auto *open = new QPushButton(tr("Open"));
+    QObject::connect(open, &QPushButton::clicked, this, [] {
+      QDesktopServices::openUrl(QUrl::fromLocalFile(DataStore::folder()));
+    });
+    open->setAutoDefault(false);
+    row->addWidget(open);
+    auto *import = new QPushButton(tr("Import from another copy\u2026"));
+    import->setToolTip(tr("Bring over the saved tasks and mirrors of another copy of "
+                          "Rclone Explorer, such as an older portable folder"));
+    QObject::connect(import, &QPushButton::clicked, this,
+                     &PreferencesDialog::importRequested);
+    import->setAutoDefault(false);
+    row->addWidget(import);
+    v->addLayout(row);
+    auto *note = new QLabel(
+        tr("A new portable folder starts empty. Import brings them over from another "
+           "copy, such as an older portable folder, with their schedules. That copy "
+           "keeps its own."));
+    note->setWordWrap(true);
+    note->setProperty("secondary", true);
+    v->addSpacing(6);
+    v->addWidget(note);
+    auto *page = new QWidget();
+    auto *pv = new QVBoxLayout(page);
+    pv->addWidget(box);
+    pv->addStretch(1);
+    ui.tabWidget->insertTab(1, page, tr("Tasks && mirrors"));
+  }
 
   QObject::connect(ui.rcloneBrowse, &QPushButton::clicked, this, [=, this]() {
     QString rclone = QFileDialog::getOpenFileName(

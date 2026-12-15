@@ -24,6 +24,9 @@
 #include "stream_widget.h"
 #include "transfer_dialog.h"
 #include "utils.h"
+#include "data_store.h"
+#include "mirror_page.h"
+#include "mirror_tools.h"
 
 MainWindow::MainWindow() {
   ui.setupUi(this);
@@ -106,6 +109,8 @@ MainWindow::MainWindow() {
 
   QObject::connect(ui.preferences, &QAction::triggered, this, [=, this]() {
     PreferencesDialog dialog(this);
+    QObject::connect(&dialog, &PreferencesDialog::importRequested, this,
+                     [this, &dialog] { importFromFolder(&dialog); });
     if (dialog.exec() == QDialog::Accepted) {
       auto settings = GetSettings();
       settings->setValue("Settings/rclone", dialog.getRclone().trimmed());
@@ -340,6 +345,17 @@ MainWindow::MainWindow() {
       delete jo; // the list (and its items) no longer point to it
     }
   });
+
+  QObject::connect(ListOfJobOptions::getInstance(), &ListOfJobOptions::saveFailed, this,
+                   [this](const QString &path) {
+                     Theme::warn(this, tr("Tasks not saved"),
+                                 tr("Your saved tasks could not be saved."),
+                                 tr("Check that this folder can be written to and the "
+                                    "disk is not full:\n%1")
+                                     .arg(QDir::toNativeSeparators(path)));
+                   });
+  // a copy that starts empty offers another copy's tasks and mirrors
+  QTimer::singleShot(2000, this, &MainWindow::offerImport);
 
   QObject::connect(ListOfJobOptions::getInstance(),
                    &ListOfJobOptions::tasksListUpdated, this,
@@ -1977,4 +1993,147 @@ void MainWindow::installRclone(const QString &version) {
                    });
 
   mUpdater->install(version);
+}
+
+// ------------------------------------------- another copy's tasks and mirrors
+
+void MainWindow::importFromFolder(QWidget *parent) {
+  QDir start(QCoreApplication::applicationDirPath());
+  start.cdUp();
+  const QString picked = QFileDialog::getExistingDirectory(
+      parent, tr("Choose the folder of the other copy"), start.absolutePath());
+  if (!picked.isEmpty()) {
+    importData(DataStore::resolve(picked), parent, false);
+  }
+}
+
+void MainWindow::importData(const QString &dir, QWidget *parent, bool offered) {
+  const QString shown = QDir::toNativeSeparators(dir);
+  if (DataStore::sameFolder(dir, DataStore::folder())) {
+    if (!offered) {
+      QMessageBox::information(parent, tr("Import"),
+                               tr("This is the folder this copy already uses."));
+    }
+    return;
+  }
+  // read and check everything first; nothing is changed before the question
+  QList<JobOptions *> tasks;
+  ListOfJobOptions::readFile(ListOfJobOptions::fileIn(dir), &tasks); // damaged: what is readable
+  const QList<Mirror::Plan> plans = MirrorStore::loadPlansFrom(dir);
+  QSet<QUuid> known;
+  for (const JobOptions *t : ListOfJobOptions::getInstance()->getTasks()) {
+    known.insert(t->uniqueId);
+  }
+  QList<QUuid> newTasks, newPlans;
+  for (const JobOptions *t : std::as_const(tasks)) {
+    if (!t->uniqueId.isNull() && !known.contains(t->uniqueId) && !newTasks.contains(t->uniqueId)) {
+      newTasks << t->uniqueId;
+    }
+  }
+  for (const Mirror::Plan &p : plans) {
+    if (!p.id.isNull() && !(mMirror && mMirror->hasPlan(p.id)) && !newPlans.contains(p.id)) {
+      newPlans << p.id;
+    }
+  }
+  if (newTasks.isEmpty() && newPlans.isEmpty()) {
+    qDeleteAll(tasks);
+    if (!offered) {
+      if (tasks.isEmpty() && plans.isEmpty()) {
+        Theme::warn(parent, tr("Nothing to import"),
+                    tr("No saved tasks or mirrors were found in this folder:"), shown);
+      } else {
+        QMessageBox::information(parent, tr("Import"),
+                                 tr("Everything in that folder is already here."));
+      }
+    }
+    return;
+  }
+
+  // their schedules, from that copy's settings
+  QHash<QUuid, Schedule> taskSchedules, mirrorSchedules;
+  if (auto other = DataStore::settingsOf(dir)) {
+    for (const QUuid &id : std::as_const(newTasks)) {
+      const Schedule s = Schedule::parse(
+          other->value("Schedules/" + id.toString(QUuid::WithoutBraces)).toString());
+      if (s.enabled()) {
+        taskSchedules.insert(id, s);
+      }
+    }
+    for (const QUuid &id : std::as_const(newPlans)) {
+      const Schedule s = Schedule::parse(
+          other->value("MirrorSchedules/" + id.toString(QUuid::WithoutBraces)).toString());
+      if (s.enabled()) {
+        mirrorSchedules.insert(id, s);
+      }
+    }
+  }
+
+  QStringList what;
+  if (!newTasks.isEmpty()) {
+    what << MirrorUtil::plural(newTasks.size(), tr("%1 saved task"), tr("%1 saved tasks"));
+  }
+  if (!newPlans.isEmpty()) {
+    what << MirrorUtil::plural(newPlans.size(), tr("%1 mirror"), tr("%1 mirrors"));
+  }
+  const QString found = what.join(tr(" and "));
+  const int scheduled = int(taskSchedules.size() + mirrorSchedules.size());
+  QString detail =
+      offered ? tr("This copy has none yet. Another copy of Rclone Explorer has %1 in:\n%2")
+                    .arg(found, shown)
+              : tr("Found %1 in:\n%2").arg(found, shown);
+  detail += "\n\n" + tr("They are copied here; the other copy keeps its own.");
+  if (scheduled > 0) {
+    detail += " " + MirrorUtil::plural(scheduled, tr("%1 schedule comes along and runs from this copy."),
+                                       tr("%1 schedules come along and run from this copy."));
+  }
+  if (!Theme::confirm(parent, tr("Import"),
+                      offered ? tr("Bring over your saved tasks and mirrors?")
+                              : tr("Import %1?").arg(found),
+                      detail, offered ? tr("Bring them over") : tr("Import"),
+                      offered ? tr("Not now") : tr("Cancel"))) {
+    qDeleteAll(tasks);
+    return;
+  }
+
+  const int addedTasks = ListOfJobOptions::getInstance()->importTasks(tasks); // owns them now
+  for (auto it = taskSchedules.cbegin(); it != taskSchedules.cend(); ++it) {
+    setSchedule(it.key(), it.value());
+  }
+  const int addedPlans = mMirror ? mMirror->importPlans(plans, mirrorSchedules) : 0;
+  MirrorStore::importHistory(dir);
+  listTasks();
+
+  QStringList done;
+  if (addedTasks > 0) {
+    done << MirrorUtil::plural(addedTasks, tr("%1 saved task"), tr("%1 saved tasks"));
+  }
+  if (addedPlans > 0) {
+    done << MirrorUtil::plural(addedPlans, tr("%1 mirror"), tr("%1 mirrors"));
+  }
+  QMessageBox::information(parent, tr("Import"),
+                           tr("Brought over %1.").arg(done.join(tr(" and "))));
+}
+
+void MainWindow::offerImport() {
+  if (GetSettings()->value("Settings/importOffered", false).toBool() ||
+      DataStore::hasData(DataStore::folder())) {
+    return;
+  }
+  if (!isVisible()) { // started in the tray: ask once the window is shown
+    QTimer::singleShot(5000, this, &MainWindow::offerImport);
+    return;
+  }
+  // looking at the other folders can be slow (a network drive): not on this thread
+  auto result = std::make_shared<QStringList>();
+  QThread *thread = QThread::create([result] { *result = DataStore::otherCopies(); });
+  QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+  QObject::connect(thread, &QThread::finished, this, [this, result] {
+    if (result->isEmpty() || DataStore::hasData(DataStore::folder()) ||
+        QApplication::activeModalWidget()) {
+      return; // asked again next start
+    }
+    GetSettings()->setValue("Settings/importOffered", true); // asked once
+    importData(result->first(), this, true);
+  });
+  thread->start();
 }

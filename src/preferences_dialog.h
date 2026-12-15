@@ -23,6 +23,12 @@ public:
   QString getBandwidthLimit() const; // rclone --bwlimit, "" for none
 
   bool getCheckAppUpdates() const;
+
+signals:
+  // "Import from another copy…" in the "Saved tasks and mirrors" group
+  void importRequested();
+
+public:
   bool getCheckRcloneUpdates() const;
 
   bool getAlwaysShowInTray() const;
