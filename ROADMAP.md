@@ -16,6 +16,10 @@ bump are written only when the release is ready.
 - [x] **Installer, part 2**: a page asks who it is for again (*Only for me* or *Anyone who uses this computer*), now inside the wizard instead of a plain box before it; the folder page shows the free space on the drive; the *Ready to Install* page is gone (it only repeated the folder); uninstalling by hand asks whether to also delete settings, saved tasks and mirrors (rclone's remotes are always kept). *Check on Windows: choosing "Anyone" asks for administrator permission and installs in Program Files.*
 - [x] **The other builds to match**: the winget manifests offer both choices (`winget install` for you, `--scope machine` for everyone); the README and the guide say how to remove each version (installer, portable, Scoop, AppImage, Flatpak), with or without your settings.
 - [x] **README**: a contents line, a shorter Mirror bullet, Ctrl+Q, and up-to-date release and guide-building notes.
+- [ ] **Start at login, in the tray**: an option in Preferences so scheduled tasks and mirrors run after a restart without opening the app by hand (Windows: the Run key; Linux: an autostart entry, the Flatpak through the Background portal).
+- [ ] **Remount drives on start**: an option to remember mounted remotes and mount them again when the app starts.
+- [ ] **Drag and drop with the file manager**: drop files and folders from Explorer or the desktop to upload, drag files out to download. Needs thorough testing.
+- [ ] **Image previews**: thumbnails of photos in the Icons view, and a quick preview with the space bar.
 
 ## Shipped in 5.4.4
 
@@ -50,3 +54,7 @@ which also hides the restyling pause; shadowed-name warnings tidied.
 ## Linux desktop
 
 - [ ] **Submit the Flatpak to Flathub** (an owner's step, see `packaging/flatpak/README.md`): take the `flathub-manifest-x.y.z` artifact of a release and open the pull request to `flathub/flathub`. Reviewers may ask about the home folder access and the bundled rclone binary.
+
+## Later
+
+- [ ] **Translations**, only if users ask for them.
