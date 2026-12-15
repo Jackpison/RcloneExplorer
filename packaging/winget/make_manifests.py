@@ -39,7 +39,6 @@ ManifestVersion: {SCHEMA}
 PackageIdentifier: {PKG}
 PackageVersion: {ver}
 InstallerType: inno
-Scope: user
 InstallModes:
 - interactive
 - silent
@@ -52,9 +51,21 @@ AppsAndFeaturesEntries:
   ProductCode: '{{36FF6A8B-39E2-49C1-8A42-DE716F7CB67D}}_is1'
 ReleaseDate: {datetime.date.today().isoformat()}
 Installers:
+# the same setup for both: "winget install" is for you only,
+# "winget install --scope machine" for everyone (an administrator prompt)
 - Architecture: x64
+  Scope: user
   InstallerUrl: {REPO}/releases/download/v{ver}/RcloneExplorer-{ver}-windows-x64-setup.exe
   InstallerSha256: {sha}
+  InstallerSwitches:
+    Custom: /CURRENTUSER
+- Architecture: x64
+  Scope: machine
+  ElevationRequirement: elevatesSelf
+  InstallerUrl: {REPO}/releases/download/v{ver}/RcloneExplorer-{ver}-windows-x64-setup.exe
+  InstallerSha256: {sha}
+  InstallerSwitches:
+    Custom: /ALLUSERS
 ManifestType: installer
 ManifestVersion: {SCHEMA}
 """,

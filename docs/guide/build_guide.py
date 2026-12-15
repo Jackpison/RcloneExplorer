@@ -604,6 +604,22 @@ table(["What", "Where"], [
 p("The folders are still called *rclone-browser* on purpose, so settings from Rclone Browser "
   "carry over.")
 
+h2("Removing Rclone Explorer")
+p("Your rclone remotes (`rclone.conf`) are never deleted by any of these; remove them with "
+  "`rclone config` if you want.")
+table(["Version", "How to remove it"], [
+    ["Windows, installed", "*Settings → Apps → Installed apps → Rclone Explorer → Uninstall*. It asks "
+     "whether to also delete your settings, saved tasks and mirrors."],
+    ["Windows, portable", "Delete the folder. Everything the app wrote is in it."],
+    ["Scoop", "`scoop uninstall rclone-explorer` keeps your settings, saved tasks and mirrors; "
+     "`scoop uninstall --purge rclone-explorer` deletes them too."],
+    ["Linux, AppImage", "Delete the `.AppImage` file. To also delete your settings, saved tasks and "
+     "mirrors, delete `~/.config/rclone-browser/` and `~/.local/share/rclone-browser/` (or the "
+     "`.config` folder next to a portable AppImage)."],
+    ["Linux, Flatpak", "`flatpak uninstall io.github.jackpison.RcloneExplorer` keeps your settings; "
+     "add `--delete-data` to delete them too."],
+])
+
 chapter("Custom remote icons")
 p("To use your own picture for a storage type, put a file named after the type in the logo "
   "folder, then restart the app or right-click a remote and choose **Reload remotes**.")

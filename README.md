@@ -122,6 +122,16 @@ Rclone Explorer is the new name of Rclone Browser, so your settings and saved ta
 
 **Linux:** settings in `~/.config/rclone-browser/`, the rclone updated by the app in `~/.local/share/rclone-browser/rclone-browser/`, your rclone configuration in its usual place (`~/.config/rclone/rclone.conf`). To make the AppImage portable, create a folder named like the AppImage plus `.config` next to it (for example `RcloneExplorer-<version>-x86_64.AppImage.config`); settings and an updated rclone then stay beside the AppImage. Your own remote logos go in `~/.local/share/rclone-browser/rclone-browser/icons/remotes/` (or `icons/remotes/` next to the AppImage in portable mode).
 
+## Removing Rclone Explorer
+
+Your rclone remotes (`rclone.conf`) are never deleted by any of these; remove them with `rclone config` if you want.
+
+- **Windows, installed:** *Settings → Apps → Installed apps → Rclone Explorer → Uninstall*. It asks whether to also delete your settings, saved tasks and mirrors.
+- **Windows, portable:** delete the folder. Everything the app wrote is in it.
+- **Scoop:** `scoop uninstall rclone-explorer` keeps your settings, saved tasks and mirrors for a later install; `scoop uninstall --purge rclone-explorer` deletes them too.
+- **Linux, AppImage:** delete the `.AppImage` file. To also delete your settings, saved tasks and mirrors, delete `~/.config/rclone-browser/` and `~/.local/share/rclone-browser/` (or the `.config` folder next to a portable AppImage).
+- **Linux, Flatpak:** `flatpak uninstall io.github.jackpison.RcloneExplorer` keeps your settings; add `--delete-data` to delete them too.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action |
