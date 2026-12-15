@@ -128,13 +128,6 @@ MainWindow::MainWindow() {
                          dialog.getCheckAppUpdates());
       settings->setValue("Settings/checkRcloneUpdates",
                          dialog.getCheckRcloneUpdates());
-      // the same two settings are also in the Help menu
-      if (mAutoCheckAction) {
-        mAutoCheckAction->setChecked(dialog.getCheckRcloneUpdates());
-      }
-      if (mAppAutoCheckAction) {
-        mAppAutoCheckAction->setChecked(dialog.getCheckAppUpdates());
-      }
 
       settings->setValue("Settings/alwaysShowInTray",
                          dialog.getAlwaysShowInTray());
@@ -242,6 +235,8 @@ MainWindow::MainWindow() {
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok);
     buttons->button(QDialogButtonBox::Ok)->setProperty("accent", true);
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    auto *aboutQt = buttons->addButton(tr("About Qt"), QDialogButtonBox::HelpRole);
+    QObject::connect(aboutQt, &QPushButton::clicked, &dlg, [&dlg]() { QMessageBox::aboutQt(&dlg); });
     col->addWidget(buttons);
 
     dlg.setMinimumWidth(500);
@@ -1462,23 +1457,6 @@ void MainWindow::setupRcloneUpdater() {
     return; // Flathub keeps the bundled rclone up to date
   }
 
-  // Help menu entries.
-  ui.menuHelp->insertSeparator(ui.menuHelp->actions().value(0));
-  auto *checkNow = new QAction(tr("Check for rclone &updates…"), this);
-  ui.menuHelp->insertAction(ui.menuHelp->actions().value(0), checkNow);
-  QObject::connect(checkNow, &QAction::triggered, this,
-                   [this]() { checkRcloneUpdate(true); });
-
-  mAutoCheckAction =
-      new QAction(tr("Check for rclone updates &automatically"), this);
-  mAutoCheckAction->setCheckable(true);
-  mAutoCheckAction->setChecked(
-      GetSettings()->value("Settings/checkRcloneUpdates", true).toBool());
-  ui.menuHelp->insertAction(ui.menuHelp->actions().value(1), mAutoCheckAction);
-  QObject::connect(mAutoCheckAction, &QAction::toggled, this, [](bool on) {
-    GetSettings()->setValue("Settings/checkRcloneUpdates", on);
-  });
-
   updateRcloneStatus();
 }
 
@@ -1495,18 +1473,35 @@ void MainWindow::setupAppUpdater() {
       offerAppUpdate(true);
     }
   });
+}
 
-  auto *checkNow = new QAction(tr("Check for Rclone &Explorer updates…"), this);
-  ui.menuHelp->insertAction(ui.menuHelp->actions().value(0), checkNow);
-  QObject::connect(checkNow, &QAction::triggered, this, [this]() { checkAppUpdate(true); });
+void MainWindow::checkAllUpdates() {
+  if (mCheckAllStage != 0) {
+    return;
+  }
+  mCheckAllShown = false;
+  mCheckAllStage = 1;
+  if (mAppUpdater) {
+    checkAppUpdate(true);
+  } else {
+    nextUpdateCheck();
+  }
+}
 
-  auto *autoCheck = new QAction(tr("Check for Rclone Explorer updates automatically"), this);
-  mAppAutoCheckAction = autoCheck;
-  autoCheck->setCheckable(true);
-  autoCheck->setChecked(GetSettings()->value("Settings/checkAppUpdates", true).toBool());
-  ui.menuHelp->insertAction(ui.menuHelp->actions().value(1), autoCheck);
-  QObject::connect(autoCheck, &QAction::toggled, this,
-                   [](bool on) { GetSettings()->setValue("Settings/checkAppUpdates", on); });
+void MainWindow::nextUpdateCheck() {
+  if (mCheckAllStage == 1) {
+    mCheckAllStage = 2;
+    checkRcloneUpdate(true);
+    return;
+  }
+  mCheckAllStage = 0;
+  if (!mCheckAllShown) {
+    QMessageBox::information(
+        this, tr("Everything is up to date"),
+        mAppUpdater ? tr("You have the latest Rclone Explorer (%1) and rclone (v%2).")
+                          .arg(QStringLiteral(RCLONE_BROWSER_VERSION), mRcloneVersion)
+                    : tr("You have the latest rclone (v%1).").arg(mRcloneVersion));
+  }
 }
 
 void MainWindow::updateAppVersionLabel() {
@@ -1542,6 +1537,9 @@ void MainWindow::maybeAutoCheckApp() {
 
 void MainWindow::checkAppUpdate(bool interactive) {
   if (!mAppUpdater || mAppUpdater->isBusy()) {
+    if (interactive && mCheckAllStage == 1) {
+      nextUpdateCheck();
+    }
     return;
   }
   if (interactive) {
@@ -1560,6 +1558,9 @@ void MainWindow::checkAppUpdate(bool interactive) {
                                              QDateTime::currentDateTimeUtc());
                      updateAppVersionLabel();
                      offerAppUpdate(interactive);
+                     if (interactive && mCheckAllStage == 1) {
+                       nextUpdateCheck();
+                     }
                    });
   QObject::connect(mAppUpdater, &AppUpdater::failed, ctx,
                    [this, ctx, interactive](const QString &error) {
@@ -1567,7 +1568,11 @@ void MainWindow::checkAppUpdate(bool interactive) {
                      ctx->deleteLater();
                      mStatusMessage->clear();
                      if (interactive) {
+                       mCheckAllShown = true;
                        QMessageBox::warning(this, tr("Update check failed"), error);
+                       if (mCheckAllStage == 1) {
+                         nextUpdateCheck();
+                       }
                      }
                    });
   mAppUpdater->check();
@@ -1577,11 +1582,14 @@ void MainWindow::offerAppUpdate(bool interactive) {
   const QString current = QStringLiteral(RCLONE_BROWSER_VERSION);
   if (mLatestApp.version.isEmpty() ||
       AppUpdate::compareVersions(mLatestApp.version, current) <= 0) {
-    if (interactive) {
+    if (interactive && mCheckAllStage == 0) {
       QMessageBox::information(this, tr("Rclone Explorer is up to date"),
                                tr("You have the latest version (%1).").arg(current));
     }
     return;
+  }
+  if (interactive) {
+    mCheckAllShown = true;
   }
   auto settings = GetSettings();
   if (!interactive &&
@@ -1760,6 +1768,9 @@ void MainWindow::maybeAutoCheckRclone() {
 
 void MainWindow::checkRcloneUpdate(bool interactive) {
   if (mUpdater->isBusy()) {
+    if (interactive && mCheckAllStage == 2) {
+      nextUpdateCheck();
+    }
     return;
   }
   if (interactive) {
@@ -1785,10 +1796,13 @@ void MainWindow::checkRcloneUpdate(bool interactive) {
         const bool newer =
             RcloneUpdater::compareVersions(latest, mRcloneVersion) > 0;
         if (!newer) {
-          if (interactive) {
+          if (interactive && mCheckAllStage == 0) {
             QMessageBox::information(
                 this, tr("rclone is up to date"),
                 tr("You have the latest rclone (v%1).").arg(mRcloneVersion));
+          }
+          if (interactive && mCheckAllStage == 2) {
+            nextUpdateCheck();
           }
           return;
         }
@@ -1829,7 +1843,13 @@ void MainWindow::checkRcloneUpdate(bool interactive) {
         auto *skip = box.addButton(tr("Skip this version"), QMessageBox::RejectRole);
         box.addButton(tr("Later"), QMessageBox::RejectRole);
         box.setDefaultButton(update);
+        if (interactive) {
+          mCheckAllShown = true;
+        }
         box.exec();
+        if (interactive && mCheckAllStage == 2) {
+          nextUpdateCheck(); // before installing: that may take a while
+        }
         if (box.clickedButton() == update) {
           installRclone(latest);
         } else if (box.clickedButton() == skip) {
@@ -1843,8 +1863,12 @@ void MainWindow::checkRcloneUpdate(bool interactive) {
                      ctx->deleteLater();
                      mStatusMessage->clear();
                      if (interactive) {
+                       mCheckAllShown = true;
                        QMessageBox::warning(this, tr("Update check failed"),
                                             error);
+                       if (mCheckAllStage == 2) {
+                         nextUpdateCheck();
+                       }
                      }
                    });
   mUpdater->checkLatest();

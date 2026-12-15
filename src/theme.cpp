@@ -690,11 +690,14 @@ private:
   bool mPending = false;
 };
 
+void installMessageBoxFix();
+
 void installGuards() {
   static bool done = false;
   if (!done) {
     done = true;
     qApp->installEventFilter(new FontGuard(qApp));
+    installMessageBoxFix();
   }
 }
 
@@ -1174,16 +1177,41 @@ void polishText(QMessageBox &box) {
     if (l->objectName() == "qt_msgbox_informativelabel") {
       l->setTextFormat(Qt::PlainText); // whatever the Qt version does
     }
-    if (l->objectName() == "qt_msgbox_label") {
-      // a heading that fits on one line gets at least its own width (longer
-      // ones are wrapped by the box itself)
-      const int w = l->fontMetrics().horizontalAdvance(l->text()) + 12;
-      if (w <= 480) {
-        l->setMinimumWidth(w);
+    if (l->objectName() == "qt_msgbox_label" ||
+        l->objectName() == "qt_msgbox_informativelabel") {
+      // a line that fits gets at least its own width; a longer one wraps,
+      // and its height is reserved here: the box measured it too short
+      int widest = 0;
+      for (const QString &line : l->text().split('\n')) {
+        widest = qMax(widest, l->fontMetrics().horizontalAdvance(line) + 12);
+      }
+      if (widest <= 480) {
+        l->setMinimumWidth(widest);
+      } else {
+        l->setWordWrap(true);
+        l->setMinimumWidth(480);
+        l->setMinimumHeight(l->heightForWidth(480));
       }
     }
   }
 }
+// Every other message box (QMessageBox::information and friends) gets the
+// same treatment just before it measures itself, or a heading longer than the
+// box's minimum width was cut off.
+class MessageBoxFix : public QObject {
+public:
+  using QObject::QObject;
+  bool eventFilter(QObject *o, QEvent *e) override {
+    if (e->type() == QEvent::Show) {
+      if (auto *box = qobject_cast<QMessageBox *>(o)) {
+        polishText(*box);
+      }
+    }
+    return false;
+  }
+};
+
+void installMessageBoxFix() { qApp->installEventFilter(new MessageBoxFix(qApp)); }
 } // namespace
 
 bool confirm(QWidget *parent, const QString &title, const QString &question,

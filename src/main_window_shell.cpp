@@ -349,13 +349,13 @@ void MainWindow::buildShell() {
                                     tr("Update rclone to %1…").arg(mLatestRclone));
       QObject::connect(a, &QAction::triggered, this, [this]() { installRclone(mLatestRclone); });
     }
-    if (!helpMenu->isEmpty()) {
+    if (!IsFlatpak()) { // Flathub updates both
+      auto *check = helpMenu->addAction(Theme::icon("update"), tr("Check for updates…"));
+      QObject::connect(check, &QAction::triggered, this, [this]() { checkAllUpdates(); });
+      helpMenu->addSeparator();
+    } else if (!helpMenu->isEmpty()) {
       helpMenu->addSeparator();
     }
-    for (QAction *a : ui.menuHelp->actions()) {
-      helpMenu->addAction(a);
-    }
-    helpMenu->addSeparator();
     auto *guide = helpMenu->addAction(Theme::icon("help"), tr("User guide"));
     QObject::connect(guide, &QAction::triggered, this, []() {
       // the copy next to the program (zip and installer), else the website's
@@ -370,6 +370,7 @@ void MainWindow::buildShell() {
     QObject::connect(github, &QAction::triggered, this, []() {
       QDesktopServices::openUrl(QUrl("https://github.com/Jackpison/RcloneExplorer"));
     });
+    helpMenu->addAction(ui.about);
     helpMenu->addSeparator();
     helpMenu->addAction(ui.quit);
   };
@@ -391,6 +392,7 @@ void MainWindow::buildShell() {
   updateThemeButton();
 
   ui.about->setIcon(Theme::icon("info"));
+  ui.about->setText(tr("About Rclone Explorer"));
   ui.quit->setIcon(Theme::icon("quit"));
   // The menu bar is hidden, which also switches off its shortcuts: Ctrl+Q
   // works through the window instead.

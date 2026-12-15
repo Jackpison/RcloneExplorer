@@ -135,7 +135,7 @@ QPushButton *AddRemoteDialog::rcloneConfigButton(bool large) {
               "border-radius: 10px; background: transparent; padding: 0; "
               "min-height: 60px; max-height: 60px; }"
               "QPushButton#RcloneConfigRow:hover { background: %2; }")
-          .arg(Theme::color("text3").name(), Theme::color("subtleHover").name()));
+          .arg(Theme::color("text3").name(), Theme::color("subtleHover").name(QColor::HexArgb)));
   auto *h = new QHBoxLayout(b);
   h->setContentsMargins(14, 8, 14, 8);
   h->setSpacing(12);

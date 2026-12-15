@@ -296,8 +296,9 @@ table(["Area", "What it does"], [
      "button orders the list."],
     ["Sun / moon button", "Next to the app name: switches between light and dark. The new theme "
      "spreads in a circle from the button."],
-    ["Sidebar footer", "**Settings** (Preferences), **GitHub** (the project page) and **Help & "
-     "Update** (update checks, About, Quit)."],
+    ["Sidebar footer", "**Settings** and **Help**: *Check for updates…*, the user guide, "
+     "GitHub, About and Quit. A gold dot on Help means an update is ready; it is then listed "
+     "first in the menu."],
     ["Status bar", "The app version and messages on the left, the rclone version on the right. "
      "When an rclone update is available, the rclone version becomes a link."],
 ])
@@ -434,7 +435,8 @@ table(["Command", "What happens"], [
     ["⋯ **Hidden files**, **Photo previews**", "Show or hide hidden files and photo previews."],
 ], (0.3, 0.7))
 h2("Tools")
-p("The **Tools** menu works on the current folder:")
+p("The **Tools** button next to *Search* (also in the right-click menu) works on the selected "
+  "folder, or the folder you are in:")
 table(["Tool", "What it does"], [
     ["**Compare with…**", "Compares this folder with another one (on any remote or on this "
      "PC) and lists the differences, without changing anything. *Compare sizes only* is faster."],
@@ -610,7 +612,8 @@ chapter("Updates")
 h2("Rclone Explorer")
 bullets("Once a day the app asks GitHub whether there is a new version, and offers it: **Update "
         "now**, **Skip this version** or **Later**. Check by hand with **Help → Check for "
-        "Rclone Explorer updates…**; switch the daily check off in the same menu or in Settings.",
+        "updates…**, which looks for a new Rclone Explorer and a new rclone at once and says "
+        "so if both are up to date; switch the daily checks off in **Settings → General**.",
         "**Update now** downloads the new version, checks it against the release's published "
         "SHA-256 checksum, installs it and restarts. Your settings, saved tasks, mirrors, rclone "
         "and remotes are kept. The portable version swaps its files in place, and puts everything "
@@ -621,7 +624,7 @@ bullets("Once a day the app asks GitHub whether there is a new version, and offe
         "Linux the release page opens.")
 h2("rclone")
 bullets("Once a day the app asks downloads.rclone.org (GitHub as a fallback) for the newest rclone "
-        "and offers it. Check by hand with **Help → Check for rclone updates…**.",
+        "and offers it. **Help → Check for updates…** checks it by hand.",
         "Downloads come only over HTTPS, are checked against rclone's published SHA-256 "
         "checksums, and the new rclone must run and report the expected version before it "
         "replaces the old one.",
@@ -764,8 +767,8 @@ bullets("**Your storage:** rclone connects to the services and servers you set u
         "release; an update is downloaded from `github.com`.",
         "**rclone updates:** about once a day `downloads.rclone.org` is asked for the newest "
         "version; an update comes from there (or from GitHub as a fallback).",
-        "Nothing about you or your files is sent. Both checks can be switched off in **Help & "
-        "Update** or in Settings.")
+        "Nothing about you or your files is sent. Both checks can be switched off in **Settings "
+        "→ General → Updates**.")
 p("To report a security problem privately, see `SECURITY.md` on the project page.")
 
 chapter("For developers")

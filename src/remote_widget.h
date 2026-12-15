@@ -80,6 +80,7 @@ private:
   QToolButton *mMore = nullptr;
   QMenu *mMoreMenu = nullptr;
   QMenu *mToolsMenu = nullptr;
+  QToolButton *mToolsButton = nullptr;
   QToolButton *mPaneButton = nullptr;
   QList<QAction *> mFolderTools; // compare, copy to, two-way sync
   QAction *mOpen = nullptr;

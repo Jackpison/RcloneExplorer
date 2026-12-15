@@ -76,7 +76,6 @@ private:
   // rclone download / update
   RcloneUpdater *mUpdater = nullptr;
   QLabel *mRcloneStatus = nullptr;
-  QAction *mAutoCheckAction = nullptr;
   QString mRcloneVersion;      // installed, without leading "v"
   QString mLatestRclone;       // e.g. "v1.75.1", empty if unknown
   void setupRcloneUpdater();
@@ -97,9 +96,14 @@ private:
   void updateAppVersionLabel();
   void maybeAutoCheckApp();
   void checkAppUpdate(bool interactive);
+  // Help -> Check for updates: Rclone Explorer, then rclone, with one
+  // "up to date" message when neither has anything new
+  void checkAllUpdates();
+  void nextUpdateCheck();
+  int mCheckAllStage = 0; // 0 none, 1 Rclone Explorer, 2 rclone
+  bool mCheckAllShown = false; // a dialog was shown along the way
   void offerAppUpdate(bool interactive);
   void installAppUpdate();
-  QAction *mAppAutoCheckAction = nullptr;
   int mJobCount = 0;
 
   bool canClose();

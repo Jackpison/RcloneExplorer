@@ -1194,6 +1194,17 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   clear->setObjectName("ClearSelection");
   bar->addStretch(1);
 
+  // Tools: compare, copy to, two-way sync and more, on the folder you are in
+  // or a selected folder (the menu itself is made below)
+  mToolsButton = new QToolButton;
+  mToolsButton->setIcon(Theme::icon("tools"));
+  mToolsButton->setIconSize(QSize(18, 18));
+  mToolsButton->setText(tr("Tools"));
+  mToolsButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  mToolsButton->setPopupMode(QToolButton::InstantPopup);
+  mToolsButton->setToolTip(tr("Compare, copy to another remote, two-way sync and more"));
+  bar->addWidget(mToolsButton);
+
   // Search: this folder and everything inside it (the filter only looks at
   // what is already shown)
   auto *search = new QToolButton;
@@ -1314,7 +1325,8 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   // ---- Tools: compare, remove duplicates, copy to, two-way sync, clean up.
   // They work on a selected folder, or the folder you are in.
   mToolsMenu = new QMenu(tr("Tools"), this);
-  mToolsMenu->setIcon(Theme::icon("tasks"));
+  mToolsMenu->setIcon(Theme::icon("tools"));
+  mToolsButton->setMenu(mToolsMenu);
   auto runTool = [this](ToolDialog::Tool tool) {
     const QModelIndex f = targetFolder();
     if (!f.isValid()) {
@@ -1326,18 +1338,18 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
                        dialog.args() + GetDefaultRcloneOptionsList());
     }
   };
-  auto *compare = mToolsMenu->addAction(tr("Compare with…"));
+  auto *compare = mToolsMenu->addAction(Theme::icon("tool_compare"), tr("Compare with…"));
   QObject::connect(compare, &QAction::triggered, this, [=]() { runTool(ToolDialog::Compare); });
-  auto *copyTo = mToolsMenu->addAction(tr("Copy to another remote…"));
+  auto *copyTo = mToolsMenu->addAction(Theme::icon("tool_copyto"), tr("Copy to another remote…"));
   QObject::connect(copyTo, &QAction::triggered, this, [=]() { runTool(ToolDialog::CopyTo); });
-  auto *bisync = mToolsMenu->addAction(tr("Two-way sync…"));
+  auto *bisync = mToolsMenu->addAction(Theme::icon("tool_sync"), tr("Two-way sync…"));
   QObject::connect(bisync, &QAction::triggered, this, [=]() { runTool(ToolDialog::Bisync); });
   mFolderTools = {compare, copyTo, bisync};
   if (!isLocal) {
     mToolsMenu->addSeparator();
-    auto *dedupe = mToolsMenu->addAction(tr("Remove duplicates…"));
+    auto *dedupe = mToolsMenu->addAction(Theme::icon("tool_dupes"), tr("Remove duplicates…"));
     QObject::connect(dedupe, &QAction::triggered, this, [=]() { runTool(ToolDialog::Dedupe); });
-    auto *cleanup = mToolsMenu->addAction(tr("Empty trash / clean up…"));
+    auto *cleanup = mToolsMenu->addAction(Theme::icon("delete"), tr("Empty trash / clean up…"));
     QObject::connect(cleanup, &QAction::triggered, this, [=, this]() {
       if (Theme::confirm(this, tr("Clean up"),
                          tr("Clean up %1?").arg(remote),
@@ -1897,6 +1909,7 @@ void RemoteWidget::updateSelectionUi() {
   for (QAction *a : std::as_const(mFolderTools)) {
     a->setEnabled(tf.isValid());
   }
+  mToolsButton->setEnabled(tf.isValid());
 
   mHereGroup->setVisible(n == 0);
   mSelectionGroup->setVisible(n > 0);
@@ -2104,7 +2117,7 @@ void RemoteWidget::fillMoreMenu(QMenu *menu, bool forContextMenu) {
     addMenuHeading(menu, tr("%n items", nullptr, n));
     menu->addAction(mCopyPath);
   }
-  if (currentFolder().isValid()) {
+  if (forContextMenu && currentFolder().isValid()) {
     menu->addSeparator();
     menu->addMenu(mToolsMenu);
   }
@@ -2275,9 +2288,9 @@ void RemoteWidget::updateCommandBar() {
     return b->fontMetrics().horizontalAdvance(b->text()) + b->iconSize().width() + 32;
   };
   auto iconWidth = [](QToolButton *b) { return b->iconSize().width() + 22; };
-  // badge, ⋯, ×, Search, view switch, pane button and gaps
+  // badge, ⋯, ×, Tools, Search, view switch, pane button and gaps
   const int fixed = (mCount && mCount->isVisible() ? mCount->sizeHint().width() + 8 : 0) +
-                    3 * 40 + 130 + 90;
+                    3 * 40 + 130 + 90 + labelWidth(mToolsButton);
   const int avail = ui.buttons->width();
   int full = fixed, partial = fixed;
   for (int i = 0; i < shown.size(); ++i) {
@@ -2291,6 +2304,9 @@ void RemoteWidget::updateCommandBar() {
     b->setToolButtonStyle(text ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
     b->setMinimumWidth(text ? labelWidth(b) : 0);
   }
+  // Tools keeps its label unless even the first buttons had to lose theirs
+  mToolsButton->setToolButtonStyle(labelled > 0 || shown.isEmpty() ? Qt::ToolButtonTextBesideIcon
+                                                                   : Qt::ToolButtonIconOnly);
 }
 
 void RemoteWidget::applyIconSize(int px) {
