@@ -60,6 +60,11 @@ jobs:
           $dir = "dist\Rclone Explorer"
           New-Item -ItemType Directory -Force $dir | Out-Null
           Copy-Item build\build\RcloneExplorer.exe "$dir\Rclone Explorer.exe"
+          # Properties > Details of the exe must show this version too
+          $fv = (Get-Item "$dir\Rclone Explorer.exe").VersionInfo
+          if ($fv.ProductVersion -ne $ver -or $fv.FileVersion -ne $ver) {
+            throw "exe version is $($fv.ProductVersion)/$($fv.FileVersion), expected $ver"
+          }
 
           # Qt plugins go into qt\plugins (found via qt.conf) instead of seven
           # folders next to the exe; plugin types the app does not use are

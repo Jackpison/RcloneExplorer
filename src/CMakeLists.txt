@@ -48,6 +48,9 @@ set(SOURCES
 if(WIN32)
   set(TARGET_NAME RcloneExplorer)
   list(APPEND SOURCES resources.rc)
+  # The version in the exe's Properties > Details, from the VERSION file
+  set_source_files_properties(resources.rc PROPERTIES COMPILE_DEFINITIONS
+    "RB_VERSION_COMMA=${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0;RB_VERSION_STR=\"${RCLONE_BROWSER_VERSION}\"")
 else()
   set(TARGET_NAME rclone-explorer)
 endif()

@@ -6,8 +6,10 @@ in a release, and mention it in `CHANGELOG.md`.
 
 ## Planned for 5.4.5
 
-Nothing yet. Add ideas here. When work on them starts, `VERSION` goes to
-5.4.5 straight away, so the release is just a tag.
+`VERSION` already says 5.4.5, so the release is just a tag.
+
+- [x] **The Windows exe showed version 5.3.7** in Properties → Details (the number was typed into `src/resources.rc` and forgotten). It now comes from `VERSION`, and CI checks it.
+- [ ] **The user guide (PDF) is from 5.3.1**: old download names, no installer, no in-app updates, no Mirror, Search, folder sizes, speed limit or notifications. The script that made it is not in the repository; write a new one and rebuild the guide.
 
 ## Shipped in 5.4.4
 
