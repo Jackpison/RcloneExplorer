@@ -10,6 +10,8 @@
 
 ![Browsing a remote with tabs in dark mode](docs/browser.png)
 
+**On this page:** [Features](#features) · [Mirror](#mirror) · [Getting started](#getting-started) · [Upgrading from Rclone Browser](#upgrading-from-rclone-browser-4x-and-older) · [Where things are stored](#where-things-are-stored) · [Keyboard shortcuts](#keyboard-shortcuts) · [Security](#security) · [FAQ](#faq) · [Privacy](#privacy) · [Building from source](#building-from-source)
+
 ## Features
 
 Rclone Explorer (formerly Rclone Browser) gives rclone a full graphical interface, so you can manage cloud files without the command line. Everything Rclone Browser did, and much more:
@@ -24,11 +26,9 @@ Rclone Explorer (formerly Rclone Browser) gives rclone a full graphical interfac
 - **Desktop notifications** when transfers and mirrors finish and when scheduled tasks start (can be turned off in Preferences)
 - A **sound** when a transfer finishes or fails, and the computer is **kept awake** while transfers run (both can be turned off in Preferences)
 - Saved **tasks**: store a transfer once, run it again with one click (or as a dry run), or **schedule** it to run by itself (every N minutes or hours, daily, or on chosen weekdays)
-- **Mirror**: keep a folder, or any sub-folder, identical on other remotes, each copy in a folder you choose (`Google Drive:Gallery/Trips` → `pCloud:Backups/Trips` and `Koofr:Photos`). See the size, file count and a Matches / Differs badge for every copy, **check** exactly what would be added, updated or removed before anything changes, then **sync** with one click or on a **schedule**. A folder on this PC works as a source or as a copy too. Files the source removed or replaced are kept in a `_SyncTrash` folder on the copy (or deleted, or left alone), with a **Clean up trash** tool and a **history** of every run. Skip files by pattern (`*.tmp`, `Thumbs.db`…); Google Docs are skipped unless you choose to copy them as Office files
+- **[Mirror](#mirror)**: keep a folder identical on your other clouds or on this PC. **Check** exactly what would change first, then **sync** with one click or on a **schedule**; removed files are kept in a trash folder on each copy
 - **Tools** on every remote: compare folders, copy between remotes (with a remote folder browser), two-way sync (bisync), remove duplicates and empty the trash
-- Sidebar remotes sortable by name, type or your own order (drag and drop)
-- Saved tasks sortable by name or type
-- Breadcrumb address bar, filter the current folder (Ctrl+F)
+- Breadcrumb address bar, filter the current folder (Ctrl+F); remotes and saved tasks sortable by name, type or (remotes) your own order
 - Mount remotes as drives with a choice of cache mode, and stream media to a player such as [VLC](https://www.videolan.org/)
 - **Updates itself**: Rclone Explorer and the bundled rclone are kept up to date from inside the app, every download checksum-verified; your settings, tasks and mirrors are kept
 
@@ -69,7 +69,7 @@ Two downloads on the [latest release](../../releases/latest), the same app:
 - **Installer:** `RcloneExplorer-<version>-windows-x64-setup.exe`. Installs for your user, with no administrator rights and no questions, into `%LOCALAPPDATA%\Programs\Rclone Explorer`, with a Start menu entry and an uninstaller; updates run without prompts. To install for everyone on the PC (into `C:\Program Files\Rclone Explorer`, with an administrator prompt), run it as `RcloneExplorer-<version>-windows-x64-setup.exe /ALLUSERS`. Settings live in your user profile either way.
 - **Portable:** `RcloneExplorer-<version>-windows-x64-portable.zip`. Extract it to any folder (even a USB stick) and run `Rclone Explorer.exe`. Everything stays in that folder.
 
-Coming from 5.4.2 portable? It cannot update itself to 5.4.4 (the download was renamed): download the portable zip once by hand, as described below.
+Coming from 5.4.2 portable? It cannot update itself to 5.4.4 or later (the download was renamed): download the portable zip once by hand, as described below.
 
 Windows may show "Windows protected your PC" because the app is not code-signed: click **More info**, then **Run anyway**.
 
@@ -94,12 +94,11 @@ Settings, saved tasks, mirrors and the bundled rclone are kept when Scoop update
 
 Works on most distributions (Ubuntu, Fedora, Debian, Mint, Arch, openSUSE…). If it does not start, install FUSE 2 (`sudo apt install libfuse2t64` on Ubuntu 24.04+, `libfuse2` on older releases) or run it with `--appimage-extract-and-run`. Mounting needs FUSE 3 (`fuse3`).
 
-Your existing rclone remotes appear automatically on both systems. If you have none yet, click **New remote** on the Home page (or **+** next to *Remotes* in the sidebar) to set one up with rclone's assistant. The **[user guide](docs/Rclone-Explorer-Guide.pdf)** explains every feature in detail.
+Your existing rclone remotes appear automatically on both systems. If you have none yet, click **New remote** on the Home page (or **+** next to *Remotes* in the sidebar) to set one up with rclone's assistant. The **[user guide (PDF)](docs/Rclone-Explorer-Guide.pdf)** explains every feature in detail, with screenshots.
 
 ## Upgrading from Rclone Browser (4.x and older)
 
 Rclone Explorer is the new name of Rclone Browser, so your settings and saved tasks carry over.
-
 
 - **Windows, portable:** extract the new zip to a new folder, then copy your old `RcloneBrowser.ini` (4.x) or `RcloneExplorer.ini` (5.0), and `tasks.bin`, next to `Rclone Explorer.exe`. The settings are picked up automatically on the first start; the old file stays untouched as a backup.
 - **Windows, not portable (no ini file):** nothing to do, settings are kept.
@@ -136,6 +135,7 @@ Rclone Explorer is the new name of Rclone Browser, so your settings and saved ta
 | Alt+Up | Parent folder |
 | F5 · F7 · F2 · Del | Refresh · New folder · Rename · Delete |
 | Ctrl+U / Ctrl+D | Upload / Download |
+| Ctrl+Q | Quit (asks first if transfers, mounts or streams are running) |
 
 ## Security
 
@@ -189,7 +189,7 @@ Feedback and bug reports are welcome! Please [open an issue](../../issues) and i
 
 ## Building from source
 
-Every push is built by GitHub Actions (`.github/workflows/update.yml`) for Windows and Linux; pushing a tag such as `v4.0.0` publishes a release with both packages.
+Every push is built and tested by GitHub Actions (`.github/workflows/update.yml`) for Windows, Linux and the Flatpak. Pushing a tag that matches `VERSION`, such as `v5.4.4`, publishes a release with the Windows installer and portable zip, the AppImage and their checksums.
 
 **Windows:** Visual Studio 2022 or newer (C++ desktop development), CMake 3.21+, Ninja and Qt 6.10+ for MSVC 64-bit (including Qt SVG). From a *x64 Native Tools Command Prompt*:
 
@@ -207,7 +207,7 @@ cmake --build build
 ./build/build/rclone-explorer
 ```
 
-The user guide is generated with `python docs/guide/build_guide.py` (needs `pip install reportlab`). The website lives in `site/` and is published to GitHub Pages by `.github/workflows/pages.yml`.
+The user guide is generated with `python docs/guide/build_guide.py` (needs `pip install reportlab pillow` and the DejaVu fonts, `fonts-dejavu-core` and `fonts-dejavu-extra` on Ubuntu); the screenshots come from a demo set-up in `tools/screenshots/`. The website lives in `site/` and is published to GitHub Pages by `.github/workflows/pages.yml`.
 
 ## Credits
 

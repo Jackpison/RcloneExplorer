@@ -11,7 +11,8 @@ changes). Done items are ticked; the changelog section and the `VERSION`
 bump are written only when the release is ready.
 
 - [x] **The Windows exe showed version 5.3.7** in Properties → Details (the number was typed into `src/resources.rc` and forgotten). It now comes from `VERSION`, and CI checks it.
-- [ ] **The user guide (PDF) is from 5.3.1**: old download names, no installer, no in-app updates, no Mirror, Search, folder sizes, speed limit or notifications. The script that made it is not in the repository; write a new one and rebuild the guide.
+- [x] **The user guide (PDF) was from 5.3.1**: old download names, no installer, no in-app updates, no Mirror, Search, folder sizes, speed limit or notifications. Rewritten for 5.4.4 (22 pages, 19 chapters) by a new `docs/guide/build_guide.py`, which takes the version, screenshots and remote icon tables from the repository.
+- [x] **README**: a contents line, a shorter Mirror bullet, Ctrl+Q, and up-to-date release and guide-building notes.
 
 ## Shipped in 5.4.4
 
