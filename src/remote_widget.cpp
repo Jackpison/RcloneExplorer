@@ -2128,21 +2128,21 @@ void RemoteWidget::openItem(const QModelIndex &indexIn) {
   const QString name = mModel->data(index, Qt::DisplayRole).toString();
   // Programs and scripts are not started straight from the cloud: a file
   // someone shared could do anything with this computer.
-  if (OpenFile::isRisky(name)) {
+  if (OpenLocally::isRisky(name)) {
     Theme::warn(this, tr("Open"),
                 tr("Programs and scripts are not opened from here."),
                 tr("For safety, download %1 first and check it before running it.")
                     .arg(ForMessage(name)));
     return;
   }
-  if (it && it->size > OpenFile::kAskAbove &&
+  if (it && it->size > OpenLocally::kAskAbove &&
       !Theme::confirm(this, tr("Open"), tr("Download %1 to open it?").arg(ForMessage(name)),
                       tr("It is %1. It goes to a temporary folder.")
                           .arg(NiceSize(qint64(it->size))),
                       tr("Download and open"), tr("Cancel"))) {
     return;
   }
-  const QString local = OpenFile::temporaryPathFor(name);
+  const QString local = OpenLocally::temporaryPathFor(name);
   if (local.isEmpty()) {
     Theme::warn(this, tr("Open"), tr("No temporary folder could be made."), QString());
     return;
@@ -2171,7 +2171,7 @@ void RemoteWidget::makeCopy(const QModelIndex &indexIn) {
     taken.insert(mModel->data(mModel->index(r, 0, folder), Qt::DisplayRole).toString().toLower());
   }
   const QString name = mModel->data(index, Qt::DisplayRole).toString();
-  const QString copyName = OpenFile::copyName(name, mModel->isFolder(index), taken);
+  const QString copyName = OpenLocally::copyName(name, mModel->isFolder(index), taken);
   const QString from = mModel->path(index).path();
   const QString parent = mModel->path(folder).path();
   const QString to = (parent == "." ? QString() : parent + "/") + copyName;

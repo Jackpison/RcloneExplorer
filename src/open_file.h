@@ -5,7 +5,7 @@
 // "Open" for a file on a remote: it is downloaded to a temporary folder of
 // this user and handed to its usual app. Kept free of widgets so it can be
 // tested.
-namespace OpenFile {
+namespace OpenLocally {
 
 // Files above this size need a "Download and open?" first.
 constexpr quint64 kAskAbove = 200ull * 1024 * 1024;
@@ -30,4 +30,4 @@ void cleanUpOldFiles();
 // (lower-case names already in the folder).
 QString copyName(const QString &name, bool isFolder, const QSet<QString> &takenLower);
 
-} // namespace OpenFile
+} // namespace OpenLocally

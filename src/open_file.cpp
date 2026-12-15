@@ -1,6 +1,6 @@
 #include "open_file.h"
 
-namespace OpenFile {
+namespace OpenLocally {
 
 namespace {
 QString baseFolder() {
@@ -116,4 +116,4 @@ QString copyName(const QString &name, bool isFolder, const QSet<QString> &takenL
   return stem + " (copy " + QUuid::createUuid().toString(QUuid::WithoutBraces).left(8) + ")" + ext;
 }
 
-} // namespace OpenFile
+} // namespace OpenLocally

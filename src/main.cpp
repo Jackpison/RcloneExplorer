@@ -342,7 +342,7 @@ int main(int argc, char *argv[]) {
   QTimer::singleShot(3000, qApp, []() { Autostart::refresh(); });
   // housekeeping in the background: files opened on earlier days, old previews
   QTimer::singleShot(5000, qApp, []() {
-    OpenFile::cleanUpOldFiles();
+    OpenLocally::cleanUpOldFiles();
     Thumbnails::trimDiskCache();
   });
 
