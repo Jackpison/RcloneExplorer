@@ -43,6 +43,23 @@ jobs:
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
             [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
             [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+            public delegate bool EnumProc(IntPtr h, IntPtr p);
+            [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr p);
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+            public static string List() {
+              var sb = new System.Text.StringBuilder();
+              EnumWindows((h, p) => {
+                if (IsWindowVisible(h)) {
+                  var t = new System.Text.StringBuilder(256); var c = new System.Text.StringBuilder(256);
+                  GetWindowText(h, t, 256); GetClassName(h, c, 256);
+                  sb.AppendLine(c + " | " + t);
+                }
+                return true;
+              }, IntPtr.Zero);
+              return sb.ToString();
+            }
           }
           "@
           [Win]::SetProcessDPIAware() | Out-Null
@@ -109,7 +126,8 @@ jobs:
             $g = [System.Drawing.Graphics]::FromImage($bmp)
             $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
             $bmp.Save("shots\failed-screen.png", [System.Drawing.Imaging.ImageFormat]::Png)
-            Get-Process | Where-Object MainWindowTitle | Format-Table Name, MainWindowTitle | Out-String | Write-Host
+            Write-Host "visible windows:"; Write-Host ([Win]::List())
+            Get-Process | Where-Object { $_.Name -like "unins*" -or $_.Name -like "_iu*" -or $_.Name -like "*.tmp" -or $_.Name -like "*setup*" } | Format-Table Name, Id, MainWindowTitle | Out-String | Write-Host
             throw "no message box '$title'"
           }
           function Press($h, $keys) {
@@ -122,13 +140,15 @@ jobs:
           $reg = "HKCU:\Software\rclone-browser\rclone-browser"
           $conf = "$env:APPDATA\rclone\rclone.conf"
           foreach ($answer in @(@{ name = "no"; keys = "{ENTER}"; kept = $true }, @{ name = "yes"; keys = "y"; kept = $false })) {
-            Start-Process -FilePath $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/CURRENTUSER","/NOLAUNCH" -Wait
+            $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/CURRENTUSER","/NOLAUNCH","/LOG=$PWD\shots\install-$($answer.name).log" -PassThru -Wait
+            Write-Host "install exit code $($p.ExitCode); in the folder: $((Get-ChildItem $app -Name) -join ', ')"
+            if (-not (Test-Path "$app\unins000.exe")) { throw "no uninstaller after the silent install" }
             New-Item -ItemType Directory -Force $data, (Split-Path $conf) | Out-Null
             Set-Content "$data\tasks.bin" "test"
             Set-Content $conf "[test]"
             New-Item -Force $reg | Out-Null
             Set-ItemProperty $reg test 1
-            Start-Process -FilePath "$app\unins000.exe"
+            Start-Process -FilePath "$app\unins000.exe" -ArgumentList "/LOG=$PWD\shots\uninstall-$($answer.name).log"
             Press (Find-Box "Rclone Explorer Uninstall") "{ENTER}"   # "Are you sure ...?" Yes
             Start-Sleep -Seconds 4
             $h = Find-Box "Rclone Explorer Uninstall"
