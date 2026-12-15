@@ -1,0 +1,96 @@
+name: Installer screenshots
+
+# Started by hand (Actions → Installer screenshots → Run workflow) with the id
+# of an Update run: its setup is opened on a real Windows machine and every
+# page up to "Ready to Install" is photographed, in light and in dark mode.
+# Nothing is installed. The pictures are an artifact of this run.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Update run whose setup to show (the number in its URL)"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  shots:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-windows
+          path: dist
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Photograph each page
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public static class Win {
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+          }
+          "@
+          [Win]::SetProcessDPIAware() | Out-Null
+          $setup = (Get-ChildItem dist\*-setup.exe).FullName
+          New-Item -ItemType Directory -Force shots | Out-Null
+
+          function Find-Wizard {
+            for ($i = 0; $i -lt 60; $i++) {
+              $p = Get-Process | Where-Object { $_.MainWindowTitle -like "Setup - Rclone Explorer*" } | Select-Object -First 1
+              if ($p) { return $p.MainWindowHandle }
+              Start-Sleep -Milliseconds 500
+            }
+            throw "the setup window did not appear"
+          }
+          function Shot($h, $file) {
+            [Win]::SetForegroundWindow($h) | Out-Null
+            Start-Sleep -Milliseconds 900
+            $r = New-Object Win+RECT
+            [Win]::GetWindowRect($h, [ref]$r) | Out-Null
+            $bmp = New-Object System.Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size)
+            $bmp.Save("shots\$file", [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+          }
+
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+          New-Item -Force $key | Out-Null
+          foreach ($mode in @(@{ name = "light"; value = 1 }, @{ name = "dark"; value = 0 })) {
+            # Setup reads the Windows app mode once, when it starts
+            Set-ItemProperty $key AppsUseLightTheme $mode.value -Type DWord
+            $p = Start-Process -FilePath $setup -ArgumentList "/NOLAUNCH" -PassThru
+            $h = Find-Wizard
+            $pages = "1-welcome", "2-folder", "3-tasks", "4-ready"
+            for ($i = 0; $i -lt $pages.Count; $i++) {
+              Shot $h "$($mode.name)-$($pages[$i]).png"
+              if ($i -lt $pages.Count - 1) {
+                [Win]::SetForegroundWindow($h) | Out-Null
+                [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")   # Next
+                Start-Sleep -Seconds 1
+              }
+            }
+            # stop before installing anything
+            Get-Process | Where-Object { $_.MainWindowTitle -like "*Rclone Explorer*" -or $_.Name -like "*setup*" -or $_.Name -like "*.tmp" } |
+              Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
+          }
+          Get-ChildItem shots | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-screenshots
+          path: shots
+          if-no-files-found: error
