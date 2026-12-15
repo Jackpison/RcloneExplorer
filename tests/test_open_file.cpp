@@ -51,8 +51,12 @@ private slots:
     QCOMPARE(QFileInfo(p).fileName(), QString(".._.._evil.txt"));
     const QFileInfo dir(QFileInfo(p).path());
     QVERIFY(dir.isDir());
+#ifndef Q_OS_WIN
+    // Windows keeps access in ACLs, which QFileInfo does not report by default;
+    // the user's own temporary folder is private there already
     QCOMPARE(dir.permissions() & (QFile::ReadGroup | QFile::ReadOther | QFile::WriteOther),
              QFileDevice::Permissions());
+#endif
     QDir(dir.absoluteFilePath()).removeRecursively();
   }
 

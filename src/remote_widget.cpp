@@ -1923,7 +1923,7 @@ void RemoteWidget::updateFooter() {
     mFooter->setText(tr("Loading…"));
     return;
   }
-  int files = 0, folders = 0, shown = 0;
+  int files = 0, folders = 0, shown = 0, shownFolders = 0;
   const int rows = mModel->rowCount(folder);
   for (int r = 0; r < rows; ++r) {
     const QModelIndex c = mModel->index(r, 0, folder);
@@ -1933,6 +1933,7 @@ void RemoteWidget::updateFooter() {
     (mModel->isFolder(c) ? folders : files)++;
     if (!ui.tree->isRowHidden(r, folder)) {
       ++shown;
+      shownFolders += mModel->isFolder(c) ? 1 : 0;
     }
   }
   const int total = files + folders;
@@ -1942,8 +1943,11 @@ void RemoteWidget::updateFooter() {
   } else {
     parts << tr("%n item(s)", nullptr, total);
   }
-  if (folders > 0 && files > 0) {
+  // while filtering, the folders among those shown
+  if (folders > 0 && files > 0 && shown == total) {
     parts << tr("%n folder(s)", nullptr, folders);
+  } else if (shown != total && shownFolders > 0 && shownFolders < shown) {
+    parts << tr("%n folder(s)", nullptr, shownFolders);
   }
   const QModelIndexList sel = selectedItems();
   if (!sel.isEmpty()) {
