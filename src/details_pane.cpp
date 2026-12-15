@@ -148,8 +148,7 @@ void DetailsPane::stopJobs() {
   ++mGeneration;
   for (QProcess *p : std::as_const(mJobs)) {
     p->disconnect(this);
-    p->kill();
-    p->waitForFinished(200);
+    p->kill(); // without waiting: the window must not stall
     p->deleteLater();
   }
   mJobs.clear();

@@ -18,6 +18,11 @@ Thumbnails *Thumbnails::instance() {
 
 Thumbnails::Thumbnails(QObject *parent) : QObject(parent) {
   mMemory.setMaxCost(96 * 1024 * 1024); // bytes of decoded pictures
+  // pictures still being decoded report back to this object: let them finish
+  // before it goes away with the app
+  connect(qApp, &QCoreApplication::aboutToQuit, this, []() {
+    QThreadPool::globalInstance()->waitForDone(3000);
+  });
 }
 
 bool Thumbnails::canPreview(const QString &name) {
@@ -159,7 +164,11 @@ void Thumbnails::startNext() {
           const QString disk = diskPath(job.key);
           QThreadPool::globalInstance()->start([this, job, bytes, disk]() {
             const QImage img = decode(bytes, kSide);
-            if (!img.isNull() && !disk.isEmpty() && QDir().mkpath(QFileInfo(disk).path())) {
+            const QString folder = QFileInfo(disk).path();
+            if (!img.isNull() && !disk.isEmpty() && QDir().mkpath(folder)) {
+              // previews of private photos: only this user may look inside
+              QFile::setPermissions(folder, QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+                                                QFileDevice::ExeOwner);
               img.save(disk, "JPG", 85);
             }
             QMetaObject::invokeMethod(this, [this, job, img]() { finished(job, img); },

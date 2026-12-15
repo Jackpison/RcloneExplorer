@@ -1,10 +1,20 @@
 #include "open_file.h"
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 namespace OpenLocally {
 
 namespace {
 QString baseFolder() {
+#ifdef Q_OS_WIN
+  // the user's own temporary folder
   const QString temp = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+#else
+  // /tmp is shared by every user of the computer: the user's cache instead
+  const QString temp = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+#endif
   return temp.isEmpty() ? QString() : QDir(temp).filePath("RcloneExplorer-open");
 }
 } // namespace
@@ -27,7 +37,12 @@ bool riskyExtension(const QString &nameIn) {
       "sh", "bash", "zsh", "csh", "ksh", "run", "bin", "desktop", "appimage",
       "command", "app", "pkg", "dmg", "deb", "rpm", "apk", "flatpakref",
       // scripts an interpreter would run
-      "py", "pyw", "pl", "rb", "php", "lua", "tcl"};
+      "py", "pyw", "pl", "rb", "php", "lua", "tcl",
+      // more that Windows runs or hands to a program that runs them
+      "jnlp", "msp", "mst", "sct", "wsc", "ws", "shb", "shs", "xll", "iqy", "slk",
+      "ppkg", "search-ms", "searchconnector-ms", "xbap", "vb", "mde", "ade", "adp",
+      "ins", "isp", "mof", "msh", "msh1", "msh2", "mshxml", "msh1xml", "msh2xml",
+      "ps1xml", "ps2", "ps2xml", "psc1", "psc2", "vsmacros", "vsw", "website"};
   return risky.contains(ext);
 }
 } // namespace
@@ -68,6 +83,8 @@ QString temporaryPathFor(const QString &name) {
   if (base.isEmpty() || !QDir().mkpath(base)) {
     return QString();
   }
+  QFile::setPermissions(base, QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+                                  QFileDevice::ExeOwner);
   QTemporaryDir dir(QDir(base).filePath("XXXXXX"));
   if (!dir.isValid()) {
     return QString();
@@ -77,6 +94,25 @@ QString temporaryPathFor(const QString &name) {
   QFile::setPermissions(dir.path(), QFileDevice::ReadOwner | QFileDevice::WriteOwner |
                                         QFileDevice::ExeOwner);
   return QDir(dir.path()).filePath(safeName(name));
+}
+
+void markAsDownloaded(const QString &path) {
+#ifdef Q_OS_WIN
+  // The "Mark of the Web": Windows, Office and other apps then treat the
+  // file as one from the internet (Protected View, no macros without asking),
+  // as they would after a browser download.
+  const QString stream = QDir::toNativeSeparators(path) + ":Zone.Identifier";
+  HANDLE h = CreateFileW(reinterpret_cast<LPCWSTR>(stream.utf16()), GENERIC_WRITE, 0,
+                         nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (h != INVALID_HANDLE_VALUE) {
+    const char text[] = "[ZoneTransfer]\r\nZoneId=3\r\n";
+    DWORD written = 0;
+    WriteFile(h, text, DWORD(sizeof(text) - 1), &written, nullptr);
+    CloseHandle(h);
+  }
+#else
+  Q_UNUSED(path);
+#endif
 }
 
 void cleanUpOldFiles() {

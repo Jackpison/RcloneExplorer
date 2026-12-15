@@ -25,6 +25,9 @@ QString temporaryPathFor(const QString &name);
 
 // Removes folders of opened files from earlier days (in the background).
 void cleanUpOldFiles();
+// Marks a downloaded file as coming from the internet (Windows; elsewhere
+// nothing), so the apps that open it are as careful as with a browser download.
+void markAsDownloaded(const QString &path);
 
 // "Beach (copy).jpg", "Beach (copy 2).jpg"... not yet in `takenLower`
 // (lower-case names already in the folder).

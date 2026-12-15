@@ -2156,6 +2156,7 @@ void RemoteWidget::openItem(const QModelIndex &indexIn) {
   process.setProcessChannelMode(QProcess::MergedChannels);
   ProgressDialog progress(tr("Open"), tr("Downloading…"), ForMessage(name), &process, this);
   if (progress.exec() == QDialog::Accepted && QFileInfo::exists(local)) {
+    OpenLocally::markAsDownloaded(local);
     QDesktopServices::openUrl(QUrl::fromLocalFile(local));
   }
 }
