@@ -246,10 +246,11 @@ p("The latest release on GitHub (*Releases* on the project page, or the *Downloa
   "website) has two downloads for Windows. They are the same app; pick one.")
 table(["Download", "What it does"], [
     [f"**Installer**: `RcloneExplorer-{VERSION}-windows-x64-setup.exe`",
-     "Installs for your user, with no questions and no administrator rights, into "
-     "`%LOCALAPPDATA%\\Programs\\Rclone Explorer`, with a Start menu entry and an uninstaller. "
-     "To install for everyone on the PC (into `C:\\Program Files\\Rclone Explorer`, with an "
-     "administrator prompt), run it with `/ALLUSERS` added to the command line."],
+     "Asks who it is for. *Only for me* (the default) needs no administrator rights and installs "
+     "into `%LOCALAPPDATA%\\Programs\\Rclone Explorer`. *Anyone who uses this computer* installs "
+     "into `C:\\Program Files\\Rclone Explorer` after an administrator prompt. It adds a Start menu "
+     "entry and an uninstaller, which asks whether to also delete your settings, saved tasks and "
+     "mirrors; your rclone remotes are always kept."],
     [f"**Portable**: `RcloneExplorer-{VERSION}-windows-x64-portable.zip`",
      "Right-click the zip, choose *Extract All* and pick any folder: Documents, `D:\\Tools` or a "
      "USB stick all work. Run `Rclone Explorer.exe`. Everything the app writes stays in that folder."],

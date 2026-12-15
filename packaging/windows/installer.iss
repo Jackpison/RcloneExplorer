@@ -1,12 +1,12 @@
 ; Rclone Explorer setup for Windows, built by the Update workflow with Inno Setup 6.
 ;   ISCC.exe /DMyVersion=5.4.2 /DSource=<folder with Rclone Explorer.exe> /O<out dir> installer.iss
-; Installs for the current user (no administrator rights, into
-; %LOCALAPPDATA%\Programs\Rclone Explorer, updated silently), with no question
-; before the wizard. Administrators who want it for all users run it with
-; /ALLUSERS (into C:\Program Files\Rclone Explorer, with an administrator
-; prompt, also for updates). Without "Rclone Explorer.ini" the
+; A page of the wizard asks who it is for: only me (the default: no
+; administrator rights, into %LOCALAPPDATA%\Programs\Rclone Explorer, updated
+; silently) or anyone who uses this computer (into C:\Program Files\Rclone
+; Explorer, with an administrator prompt, also for updates). /CURRENTUSER or
+; /ALLUSERS on the command line choose without asking. Without "Rclone Explorer.ini" the
 ; app runs in normal mode: settings live in the user profile, so updates never
-; touch them, and an uninstall leaves them in place.
+; touch them; an uninstall by hand asks whether to delete them.
 
 #ifndef MyVersion
   #error Pass /DMyVersion=x.y.z
@@ -29,10 +29,9 @@ DefaultDirName={autopf}\Rclone Explorer
 DefaultGroupName=Rclone Explorer
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-; For you by default; /ALLUSERS on the command line installs for everyone.
-; No separate "for me / for all users" box: it appeared before the wizard and
-; looked out of place. An update keeps the earlier choice (also for copies
-; installed for all users with 5.4.3).
+; Only /ALLUSERS or /CURRENTUSER: Inno's own "for me / for all users" box
+; appeared before the wizard and looked out of place, so the question is a
+; page of the wizard instead (see [Code]). An update keeps the earlier choice.
 PrivilegesRequiredOverridesAllowed=commandline
 UsePreviousPrivileges=yes
 ArchitecturesAllowed=x64compatible
@@ -56,6 +55,8 @@ WizardImageFileDynamicDark=wizard\wizard-*.png
 WizardImageBackColorDynamicDark=#0A0A0B
 WizardSmallImageFileDynamicDark=wizard\small-*.png
 DisableWelcomePage=no
+; Ready to Install only repeated the folder; the Tasks page now says Install
+DisableReadyPage=yes
 ; an update closes the running app (the app quits by itself first)
 CloseApplications=yes
 RestartApplications=no
@@ -85,6 +86,132 @@ Filename: "{app}\Rclone Explorer.exe"; Description: "{cm:LaunchProgram,Rclone Ex
 function Launch: Boolean;
 begin
   Result := Pos('/NOLAUNCH', UpperCase(GetCmdTail)) = 0;
+end;
+
+const
+  UninstKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{36FF6A8B-39E2-49C1-8A42-DE716F7CB67D}_is1';
+
+var
+  ScopePage: TInputOptionWizardPage;
+  Relaunched: Boolean;
+  DiskLabelText: String;
+
+function HasParam(const Name: String): Boolean;
+begin
+  Result := Pos(UpperCase(Name), UpperCase(GetCmdTail)) > 0;
+end;
+
+// "Install for: only me / anyone who uses this computer", a page of the
+// wizard. Not shown for an update (it keeps the earlier choice), when
+// /ALLUSERS or /CURRENTUSER is on the command line, or when silent.
+function AskScope: Boolean;
+begin
+  Result := not HasParam('/ALLUSERS') and not HasParam('/CURRENTUSER') and
+            not RegKeyExists(HKCU, UninstKey) and not RegKeyExists(HKLM, UninstKey);
+end;
+
+procedure InitializeWizard;
+begin
+  ScopePage := CreateInputOptionPage(wpWelcome,
+    'Install for', 'Who should be able to use Rclone Explorer on this computer?',
+    'Choose who Rclone Explorer is installed for, then click Next.',
+    True, False);
+  ScopePage.Add('Only for me (' + GetUserNameString + ')' + #13#10 +
+                'No administrator rights needed. Updates install by themselves.');
+  ScopePage.Add('Anyone who uses this computer' + #13#10 +
+                'Installs in Program Files. Asks for administrator permission, also for updates.');
+  ScopePage.Values[0] := True;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := False;
+  if PageID = ScopePage.ID then
+    Result := not AskScope
+  else if PageID = wpWelcome then
+    Result := HasParam('/SCOPECHOSEN'); // started again for everyone: seen already
+end;
+
+// Free space on the drive of the chosen folder, under Setup's own
+// "At least ... MB of free disk space is required."
+procedure UpdateDiskSpace(Sender: TObject);
+var
+  Free, Total: Int64;
+  Drive: String;
+begin
+  Drive := ExtractFileDrive(WizardDirValue);
+  if (Drive <> '') and GetSpaceOnDisk64(AddBackslash(Drive), Free, Total) then
+    WizardForm.DiskSpaceLabel.Caption := DiskLabelText + #13#10 +
+      Format('Available on %s %.1f GB.', [Drive, Free / 1073741824.0])
+  else
+    WizardForm.DiskSpaceLabel.Caption := DiskLabelText;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = wpSelectDir then
+  begin
+    if DiskLabelText = '' then
+    begin
+      DiskLabelText := WizardForm.DiskSpaceLabel.Caption;
+      WizardForm.DiskSpaceLabel.AutoSize := False;
+      WizardForm.DiskSpaceLabel.Top := WizardForm.DiskSpaceLabel.Top - WizardForm.DiskSpaceLabel.Height;
+      WizardForm.DiskSpaceLabel.Height := WizardForm.DiskSpaceLabel.Height * 2;
+      WizardForm.DiskSpaceLabel.WordWrap := True;
+      WizardForm.DirEdit.OnChange := @UpdateDiskSpace;
+    end;
+    UpdateDiskSpace(nil);
+  end;
+end;
+
+// "Anyone who uses this computer" while running for this user only: start
+// this setup again with administrator rights for all users, then close.
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Params: String;
+  Err: Integer;
+begin
+  Result := True;
+  if (CurPageID = ScopePage.ID) and ScopePage.Values[1] and not IsAdminInstallMode then
+  begin
+    Params := '/ALLUSERS /SCOPECHOSEN';
+    if HasParam('/NOLAUNCH') then
+      Params := Params + ' /NOLAUNCH';
+    if ShellExec('runas', ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err) then
+    begin
+      Relaunched := True;
+      WizardForm.Close;
+    end
+    else
+      MsgBox('Rclone Explorer can only be installed for everyone with administrator permission. ' +
+             'You can install it for yourself instead.', mbInformation, MB_OK);
+    Result := False;
+  end;
+end;
+
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+begin
+  if Relaunched then
+    Confirm := False;
+end;
+
+// Uninstalling by hand asks whether to also delete the app's own data: its
+// settings (in the registry), saved tasks, mirrors, the rclone it downloaded
+// and added remote logos. The names are still the old "rclone-browser" ones.
+// rclone's own config (the remotes, in %APPDATA%\rclone) is never touched.
+// A silent uninstall keeps everything.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
+    if MsgBox('Also delete your Rclone Explorer settings, saved tasks and mirrors?' + #13#10#13#10 +
+              'Your rclone remotes are kept either way.',
+              mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    begin
+      RegDeleteKeyIncludingSubkeys(HKCU, 'Software\rclone-browser\rclone-browser');
+      RegDeleteKeyIfEmpty(HKCU, 'Software\rclone-browser');
+      DelTree(ExpandConstant('{localappdata}\rclone-browser\rclone-browser'), True, True, True);
+      RemoveDir(ExpandConstant('{localappdata}\rclone-browser'));
+    end;
 end;
 
 [UninstallDelete]

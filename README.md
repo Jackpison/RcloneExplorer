@@ -66,7 +66,7 @@ Files the source removed or replaced are kept in `_SyncTrash/<date>/` on each co
 
 Two downloads on the [latest release](../../releases/latest), the same app:
 
-- **Installer:** `RcloneExplorer-<version>-windows-x64-setup.exe`. Installs for your user, with no administrator rights and no questions, into `%LOCALAPPDATA%\Programs\Rclone Explorer`, with a Start menu entry and an uninstaller; updates run without prompts. To install for everyone on the PC (into `C:\Program Files\Rclone Explorer`, with an administrator prompt), run it as `RcloneExplorer-<version>-windows-x64-setup.exe /ALLUSERS`. Settings live in your user profile either way.
+- **Installer:** `RcloneExplorer-<version>-windows-x64-setup.exe`. It asks who it's for: **only you** (the default: no administrator rights, into `%LOCALAPPDATA%\Programs\Rclone Explorer`, updates run without prompts) or **anyone who uses this computer** (into `C:\Program Files\Rclone Explorer`, with an administrator prompt). `/CURRENTUSER` or `/ALLUSERS` on the command line choose without asking. It adds a Start menu entry and an uninstaller, which asks whether to also delete your settings, saved tasks and mirrors (your rclone remotes are always kept). Settings live in your user profile either way.
 - **Portable:** `RcloneExplorer-<version>-windows-x64-portable.zip`. Extract it to any folder (even a USB stick) and run `Rclone Explorer.exe`. Everything stays in that folder.
 
 Coming from 5.4.2 portable? It cannot update itself to 5.4.4 or later (the download was renamed): download the portable zip once by hand, as described below.

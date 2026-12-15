@@ -2,8 +2,10 @@ name: Installer screenshots
 
 # Started by hand (Actions → Installer screenshots → Run workflow) with the id
 # of an Update run: its setup is opened on a real Windows machine and every
-# page up to "Ready to Install" is photographed, in light and in dark mode.
-# Nothing is installed. The pictures are an artifact of this run.
+# page up to the Install button is photographed, in light and in dark mode,
+# without installing. Then the uninstall question is tested: "No" keeps the
+# app's settings, "Yes" deletes them, and rclone's own config stays either way.
+# The pictures are an artifact of this run.
 on:
   workflow_dispatch:
     inputs:
@@ -40,6 +42,7 @@ jobs:
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
             [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
           }
           "@
           [Win]::SetProcessDPIAware() | Out-Null
@@ -73,7 +76,8 @@ jobs:
             Set-ItemProperty $key AppsUseLightTheme $mode.value -Type DWord
             $p = Start-Process -FilePath $setup -ArgumentList "/NOLAUNCH" -PassThru
             $h = Find-Wizard
-            $pages = "1-welcome", "2-folder", "3-tasks", "4-ready"
+            # the last page's button is Install: not pressed
+            $pages = "1-welcome", "2-install-for", "3-folder", "4-tasks"
             for ($i = 0; $i -lt $pages.Count; $i++) {
               Shot $h "$($mode.name)-$($pages[$i]).png"
               if ($i -lt $pages.Count - 1) {
@@ -86,6 +90,49 @@ jobs:
             Get-Process | Where-Object { $_.MainWindowTitle -like "*Rclone Explorer*" -or $_.Name -like "*setup*" -or $_.Name -like "*.tmp" } |
               Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
+          }
+          Set-ItemProperty $key AppsUseLightTheme 1 -Type DWord
+
+          # Uninstall question, once with No (the default) and once with Yes
+          function Find-Box($title) {
+            for ($i = 0; $i -lt 60; $i++) {
+              $h = [Win]::FindWindow("#32770", $title)
+              if ($h -ne [IntPtr]::Zero) { return $h }
+              Start-Sleep -Milliseconds 500
+            }
+            throw "no message box '$title'"
+          }
+          function Press($h, $keys) {
+            [Win]::SetForegroundWindow($h) | Out-Null
+            Start-Sleep -Milliseconds 500
+            [System.Windows.Forms.SendKeys]::SendWait($keys)
+          }
+          $app = "$env:LOCALAPPDATA\Programs\Rclone Explorer"
+          $data = "$env:LOCALAPPDATA\rclone-browser\rclone-browser"
+          $reg = "HKCU:\Software\rclone-browser\rclone-browser"
+          $conf = "$env:APPDATA\rclone\rclone.conf"
+          foreach ($answer in @(@{ name = "no"; keys = "{ENTER}"; kept = $true }, @{ name = "yes"; keys = "y"; kept = $false })) {
+            Start-Process -FilePath $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/CURRENTUSER","/NOLAUNCH" -Wait
+            New-Item -ItemType Directory -Force $data, (Split-Path $conf) | Out-Null
+            Set-Content "$data\tasks.bin" "test"
+            Set-Content $conf "[test]"
+            New-Item -Force $reg | Out-Null
+            Set-ItemProperty $reg test 1
+            Start-Process -FilePath "$app\unins000.exe"
+            Press (Find-Box "Rclone Explorer Uninstall") "{ENTER}"   # "Are you sure ...?" Yes
+            Start-Sleep -Seconds 4
+            $h = Find-Box "Rclone Explorer Uninstall"
+            Shot $h "uninstall-question.png"
+            Press $h $answer.keys
+            Start-Sleep -Seconds 2
+            $done = Find-Box "Rclone Explorer Uninstall"              # "... was removed"
+            Press $done "{ENTER}"
+            Start-Sleep -Seconds 3
+            $kept = (Test-Path "$data\tasks.bin") -and (Test-Path $reg)
+            Write-Host "answer $($answer.name): settings kept = $kept, rclone.conf kept = $(Test-Path $conf), app removed = $(-not (Test-Path "$app\Rclone Explorer.exe"))"
+            if ($kept -ne $answer.kept) { throw "answer $($answer.name): the settings were not handled as asked" }
+            if (-not (Test-Path $conf)) { throw "rclone.conf was deleted" }
+            if (Test-Path "$app\Rclone Explorer.exe") { throw "the app was not removed" }
           }
           Get-ChildItem shots | Format-Table Name, Length
 
