@@ -149,7 +149,7 @@ jobs:
             New-Item -Force $reg | Out-Null
             Set-ItemProperty $reg test 1
             Start-Process -FilePath "$app\unins000.exe" -ArgumentList "/LOG=$PWD\shots\uninstall-$($answer.name).log"
-            Press (Find-Box "Rclone Explorer Uninstall") "{ENTER}"   # "Are you sure ...?" Yes
+            Press (Find-Box "Rclone Explorer Uninstall") "y"   # "Are you sure ...?" Yes (No is the default)
             Start-Sleep -Seconds 4
             $h = Find-Box "Rclone Explorer Uninstall"
             Shot $h "uninstall-question-$($answer.name).png"
