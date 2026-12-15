@@ -21,7 +21,7 @@ Rclone Explorer (formerly Rclone Browser) gives rclone a full graphical interfac
 - **File Explorer–style tabs**: open several remotes, or the same remote several times (Ctrl+T)
 - **Icons and Details views**: extra large to small icons (Ctrl + mouse wheel), or a sortable list with name, size, modified date, type, extension and path. **Folder sizes** can show in the Size column too (⋯ → *Show folder sizes*)
 - **Search** a remote by name, subfolders included (Ctrl+Shift+F), and jump to any file or folder found
-- Upload, download, create folders, rename, move and delete; drag and drop files from your file manager to upload
+- Upload, download, create folders, rename, move and delete; drag files and folders from your file manager onto the list or onto a folder to upload them
 - **Transfers you can pause and resume**, with live progress, speed and time left, and an optional **speed limit** for all of them (`10M`, or a timetable such as `08:00,2M 19:00,off`)
 - **Desktop notifications** when transfers and mirrors finish and when scheduled tasks start (can be turned off in Preferences)
 - A **sound** when a transfer finishes or fails, and the computer is **kept awake** while transfers run (both can be turned off in Preferences)

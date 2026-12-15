@@ -671,13 +671,16 @@ QString root = isLocal ? "/" : QString();
           return;
         }
         const QDir destPath(folder);
+        // the top of the remote is "." here: shown and passed as "remote:"
+        const QString folderPath = destPath.path() == "." ? QString() : destPath.path();
 
         if (paths.size() == 1) {
           const QString path = paths.front();
           const QString name = QFileInfo(path).fileName();
-          QString dest = QFileInfo(path).isDir() && !name.isEmpty()
-                             ? destPath.filePath(name)
-                             : destPath.path();
+          QString dest = folderPath;
+          if (QFileInfo(path).isDir() && !name.isEmpty()) {
+            dest = folderPath.isEmpty() ? name : folderPath + "/" + name;
+          }
           TransferDialog t(false, true, remote, dest, true, this);
           t.setSource(path);
 
@@ -693,8 +696,6 @@ QString root = isLocal ? "/" : QString();
         }
 
         // several items: one question, then as few rclone runs as possible
-        // the top of the remote is "." here: shown and passed as "remote:"
-        const QString folderPath = destPath.path() == "." ? QString() : destPath.path();
         const QString target = remote + ":" + folderPath;
         QStringList names;
         for (const QString &p : paths) {

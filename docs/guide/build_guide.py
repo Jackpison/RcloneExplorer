@@ -394,7 +394,7 @@ p("Select one or more items, then use the command bar, the right-click menu or a
 table(["Command", "What happens"], [
     ["**New folder** (F7)", "Creates a folder in the current folder."],
     ["**Upload** (Ctrl+U)", "Opens the transfer dialog to copy files from your computer. You "
-     "can also drag files from your file manager onto the file list."],
+     "can also drag files and folders from your file manager onto the file list, or straight onto a folder in it."],
     ["**Download** (Ctrl+D)", "Opens the transfer dialog to copy the selection to your computer."],
     ["**Rename** (F2)", "Renames the selected file or folder."],
     ["**Move**", "Moves the selection to another folder on the same remote."],
