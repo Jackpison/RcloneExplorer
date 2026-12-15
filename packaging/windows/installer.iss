@@ -119,11 +119,12 @@ begin
     'Install for', 'Who should be able to use Rclone Explorer on this computer?',
     'Choose who Rclone Explorer is installed for, then click Next.',
     True, False);
-  ScopePage.Add('Only for me' + #13#10 +
-                'No administrator rights needed. Updates install by themselves.');
-  ScopePage.Add('Anyone who uses this computer' + #13#10 +
+  // index 0: everyone, 1: only me (the default), as in Windows' own wording
+  ScopePage.Add('Anyone who uses this computer (all users)' + #13#10 +
                 'Installs in Program Files. Asks for administrator permission, also for updates.');
-  ScopePage.Values[0] := True;
+  ScopePage.Add('Only for me (' + GetUserNameString + ')' + #13#10 +
+                'No administrator rights needed. Updates install by themselves.');
+  ScopePage.Values[1] := True;
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -178,7 +179,7 @@ var
   Err: Integer;
 begin
   Result := True;
-  if (CurPageID = ScopePage.ID) and ScopePage.Values[1] and not IsAdminInstallMode then
+  if (CurPageID = ScopePage.ID) and ScopePage.Values[0] and not IsAdminInstallMode then
   begin
     Params := '/ALLUSERS /SCOPECHOSEN';
     if HasParam('/NOLAUNCH') then
