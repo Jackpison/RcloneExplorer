@@ -38,14 +38,21 @@ UsePreviousPrivileges=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
-LicenseFile={#Source}\docs\LICENSE
 SetupIconFile=..\..\src\icon.ico
 UninstallDisplayIcon={app}\Rclone Explorer.exe
 UninstallDisplayName=Rclone Explorer
 OutputBaseFilename=RcloneExplorer-{#MyVersion}-windows-x64-setup
 Compression=lzma2/max
 SolidCompression=yes
-WizardStyle=modern
+; Looks: follows Windows' light or dark mode; the gold logo in the corner,
+; and a dark panel with it on the Welcome and Finish pages (pictures made by
+; wizard\make_images.py, one per display scaling, Setup picks the best fit).
+; No license page: the MIT license asks nothing of users (it is in docs\).
+WizardStyle=modern dynamic
+WizardImageFile=wizard\wizard-*.png
+WizardImageBackColor=#0A0A0B
+WizardSmallImageFile=wizard\small-*.png
+DisableWelcomePage=no
 ; an update closes the running app (the app quits by itself first)
 CloseApplications=yes
 RestartApplications=no
