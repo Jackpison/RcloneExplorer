@@ -148,8 +148,13 @@ void DetailsPane::stopJobs() {
   ++mGeneration;
   for (QProcess *p : std::as_const(mJobs)) {
     p->disconnect(this);
-    p->kill(); // without waiting: the window must not stall
-    p->deleteLater();
+    if (p->state() == QProcess::NotRunning) {
+      p->deleteLater();
+    } else {
+      // without waiting, so the window never stalls; gone once rclone has stopped
+      QObject::connect(p, &QProcess::finished, p, &QObject::deleteLater);
+      p->kill();
+    }
   }
   mJobs.clear();
 }
