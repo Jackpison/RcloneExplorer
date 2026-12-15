@@ -1,10 +1,5 @@
 # Changelog
 
-## [5.4.5] - unreleased
-
-### Fixed
--   Windows: the program's *Properties → Details* showed version 5.3.7. It now shows the real version, and the build checks it
-
 ## [5.4.4] - 2026-11-23
 
 ### Added

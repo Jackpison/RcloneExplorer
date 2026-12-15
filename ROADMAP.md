@@ -6,7 +6,9 @@ in a release, and mention it in `CHANGELOG.md`.
 
 ## Planned for 5.4.5
 
-Collected here; `VERSION` is bumped only when I say I'm releasing.
+Collected here until there is enough for a release (5.4.4 had about 30
+changes). Done items are ticked; the changelog section and the `VERSION`
+bump are written only when the release is ready.
 
 - [x] **The Windows exe showed version 5.3.7** in Properties → Details (the number was typed into `src/resources.rc` and forgotten). It now comes from `VERSION`, and CI checks it.
 - [ ] **The user guide (PDF) is from 5.3.1**: old download names, no installer, no in-app updates, no Mirror, Search, folder sizes, speed limit or notifications. The script that made it is not in the repository; write a new one and rebuild the guide.
