@@ -17,7 +17,8 @@ enum NavRole {
   TargetRole,                  // page index or remote name
   TypeRole,                    // remote type
   BadgeRole,                   // number shown on the right (0 = none)
-  FilledIconRole               // icon used while selected (Windows 11 style)
+  FilledIconRole,              // icon used while selected (Windows 11 style)
+  DotRole                      // true: a small gold dot on the right (update ready)
 };
 
 // Sidebar entry: rounded highlight, gold text and icon when selected,
@@ -73,6 +74,14 @@ public:
       p->setFont(f);
       p->setPen(selected ? Theme::color("accentText") : Theme::color("text"));
       textRect.setRight(pill.left() - 8);
+    }
+    if (index.data(DotRole).toBool()) {
+      const QPointF c(r.right() - 18, r.center().y());
+      p->setPen(Qt::NoPen);
+      p->setBrush(Theme::color("accentText"));
+      p->drawEllipse(c, 4.5, 4.5);
+      textRect.setRight(c.x() - 12);
+      p->setPen(selected ? Theme::color("accentText") : Theme::color("text"));
     }
     const QString text = QFontMetrics(f).elidedText(
         index.data(Qt::DisplayRole).toString(), Qt::ElideRight, int(textRect.width()));
@@ -319,20 +328,51 @@ void MainWindow::buildShell() {
     it->setData(FilledIconRole, Theme::icon(icon + "_filled"));
   };
   addAction("settings", tr("Settings"), "settings");
-  addAction("github", tr("GitHub"), "github");
-  addAction("help", tr("Help & Update"), "help");
-  footer->setFixedHeight(3 * 42 + 4);
+  addAction("help", tr("Help"), "help");
+  mHelpItem = footer->item(1);
+  footer->setFixedHeight(2 * 42 + 4);
   navLayout->addWidget(footer);
 
   auto *helpMenu = new QMenu(this);
-  QObject::connect(helpMenu, &QMenu::aboutToShow, this, [=, this]() {
+  auto fillHelpMenu = [=, this]() {
     helpMenu->clear();
+    // an update that is ready comes first
+    const QString current = RCLONE_BROWSER_VERSION;
+    if (!mLatestApp.version.isEmpty() &&
+        AppUpdate::compareVersions(mLatestApp.version, current) > 0) {
+      auto *a = helpMenu->addAction(Theme::icon("update", Theme::color("accentText")),
+                                    tr("Update Rclone Explorer to %1…").arg(mLatestApp.version));
+      QObject::connect(a, &QAction::triggered, this, [this]() { offerAppUpdate(true); });
+    }
+    if (rcloneUpdateReady()) {
+      auto *a = helpMenu->addAction(Theme::icon("update", Theme::color("accentText")),
+                                    tr("Update rclone to %1…").arg(mLatestRclone));
+      QObject::connect(a, &QAction::triggered, this, [this]() { installRclone(mLatestRclone); });
+    }
+    if (!helpMenu->isEmpty()) {
+      helpMenu->addSeparator();
+    }
     for (QAction *a : ui.menuHelp->actions()) {
       helpMenu->addAction(a);
     }
     helpMenu->addSeparator();
+    auto *guide = helpMenu->addAction(Theme::icon("help"), tr("User guide"));
+    QObject::connect(guide, &QAction::triggered, this, []() {
+      // the copy next to the program (zip and installer), else the website's
+      const QString local = QDir(QCoreApplication::applicationDirPath())
+                                .filePath("docs/Rclone-Explorer-Guide.pdf");
+      QDesktopServices::openUrl(
+          QFileInfo::exists(local)
+              ? QUrl::fromLocalFile(local)
+              : QUrl("https://jackpison.github.io/RcloneExplorer/Rclone-Explorer-Guide.pdf"));
+    });
+    auto *github = helpMenu->addAction(Theme::icon("github"), tr("GitHub"));
+    QObject::connect(github, &QAction::triggered, this, []() {
+      QDesktopServices::openUrl(QUrl("https://github.com/Jackpison/RcloneExplorer"));
+    });
+    helpMenu->addSeparator();
     helpMenu->addAction(ui.quit);
-  });
+  };
   QObject::connect(footer, &QListWidget::itemClicked, this,
                    [=, this](QListWidgetItem *item) {
                      const QString id = item->data(TargetRole).toString();
@@ -341,11 +381,11 @@ void MainWindow::buildShell() {
                      footer->setCurrentItem(nullptr);
                      if (id == "settings") {
                        ui.preferences->trigger();
-                     } else if (id == "github") {
-                       QDesktopServices::openUrl(
-                           QUrl("https://github.com/Jackpison/RcloneExplorer"));
                      } else {
-                       helpMenu->exec(footer->viewport()->mapToGlobal(r.topRight()));
+                       // opens upwards from the row: it sits at the bottom
+                       fillHelpMenu();
+                       const QPoint bottom = footer->viewport()->mapToGlobal(r.bottomRight());
+                       helpMenu->exec(bottom - QPoint(0, helpMenu->sizeHint().height()));
                      }
                    });
   updateThemeButton();

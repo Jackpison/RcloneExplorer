@@ -71,6 +71,9 @@ private:
 
   // updates of Rclone Explorer itself
   AppUpdater *mAppUpdater = nullptr;
+  QListWidgetItem *mHelpItem = nullptr; // sidebar "Help": dotted when an update is ready
+  bool rcloneUpdateReady() const;
+  void updateHelpDot();
   QLabel *mAppVersion = nullptr; // status bar, left: the version, or an update link
   AppUpdate::Release mLatestApp; // empty version: unknown
   void setupAppUpdater();

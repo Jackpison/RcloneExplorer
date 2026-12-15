@@ -1385,6 +1385,7 @@ void MainWindow::setupAppUpdater() {
 }
 
 void MainWindow::updateAppVersionLabel() {
+  updateHelpDot();
   if (!mAppVersion) {
     return;
   }
@@ -1573,7 +1574,24 @@ void MainWindow::installAppUpdate() {
   mAppUpdater->install(mLatestApp);
 }
 
+bool MainWindow::rcloneUpdateReady() const {
+  return !IsFlatpak() && !mRcloneVersion.isEmpty() && !mLatestRclone.isEmpty() &&
+         RcloneUpdater::compareVersions(mLatestRclone, mRcloneVersion) > 0;
+}
+
+void MainWindow::updateHelpDot() {
+  if (!mHelpItem) {
+    return;
+  }
+  const bool app = !mLatestApp.version.isEmpty() &&
+                   AppUpdate::compareVersions(mLatestApp.version, RCLONE_BROWSER_VERSION) > 0;
+  const bool on = app || rcloneUpdateReady();
+  mHelpItem->setData(Qt::UserRole + 6, on); // DotRole
+  mHelpItem->setToolTip(on ? tr("An update is ready") : QString());
+}
+
 void MainWindow::updateRcloneStatus() {
+  updateHelpDot();
   if (!mRcloneStatus) {
     return;
   }

@@ -73,7 +73,7 @@ Coming from 5.4.2 portable? It cannot update itself to 5.4.4 or later (the downl
 
 Windows may show "Windows protected your PC" because the app is not code-signed: click **More info**, then **Run anyway**.
 
-**Updating:** Rclone Explorer checks for a new version once a day and offers it (or use **Help & Update → Check for Rclone Explorer updates…**). **Update now** downloads it, checks it against the published checksum, installs it and restarts; your settings, saved tasks, mirrors, rclone and remotes are kept. To update the portable version by hand instead, do not delete the old folder: extract the new zip elsewhere and copy `Rclone Explorer.ini`, `tasks.bin`, `mirrors.json`, `mirror_history.json` and the `rclone` folder into it.
+**Updating:** Rclone Explorer checks for a new version once a day and offers it; a gold dot on **Help** in the sidebar shows an update is ready (or use **Help → Check for Rclone Explorer updates…**). **Update now** downloads it, checks it against the published checksum, installs it and restarts; your settings, saved tasks, mirrors, rclone and remotes are kept. To update the portable version by hand instead, do not delete the old folder: extract the new zip elsewhere and copy `Rclone Explorer.ini`, `tasks.bin`, `mirrors.json`, `mirror_history.json` and the `rclone` folder into it.
 
 Mounting remotes as drive letters needs [WinFsp](https://winfsp.dev/).
 
@@ -189,8 +189,8 @@ Rclone Explorer has no account, no telemetry and no analytics. It only connects 
 
 - **Your storage:** it runs rclone against the cloud services and servers you set up, when you browse, transfer, mount, stream, sync or mirror.
 - **Adding a remote:** rclone itself sets up the remote and, for services you sign in to in the browser, talks to that service's sign-in page. While the *Add a remote* window is open, the app talks to rclone through a private helper (`rclone rcd`) that listens only on this computer (127.0.0.1) and only answers the app. After setup, the app lists the new remote's top folder once to check that it works.
-- **Rclone Explorer updates:** at most about once a day it asks `api.github.com` for the newest Rclone Explorer release, and when you install an update it downloads it from `github.com`. Nothing about you or your files is sent. Turn the automatic check off with **Help & Update → Check for Rclone Explorer updates automatically**. (The Flatpak does not check: Flathub updates it.)
-- **rclone updates:** at most about once a day it asks `downloads.rclone.org` for the newest rclone version number, and when you install an update it downloads rclone from `downloads.rclone.org` (or `github.com/rclone/rclone` as a fallback). Nothing about you or your files is sent. Turn the automatic check off with **Help & Update → Check for rclone updates automatically**.
+- **Rclone Explorer updates:** at most about once a day it asks `api.github.com` for the newest Rclone Explorer release, and when you install an update it downloads it from `github.com`. Nothing about you or your files is sent. Turn the automatic check off with **Help → Check for Rclone Explorer updates automatically**. (The Flatpak does not check: Flathub updates it.)
+- **rclone updates:** at most about once a day it asks `downloads.rclone.org` for the newest rclone version number, and when you install an update it downloads rclone from `downloads.rclone.org` (or `github.com/rclone/rclone` as a fallback). Nothing about you or your files is sent. Turn the automatic check off with **Help → Check for rclone updates automatically**.
 - **Links:** the website, GitHub and documentation links open in your browser only when you click them.
 
 Settings, saved tasks, mirrors and their history are stored only on your computer (see [Where things are stored](#where-things-are-stored)). Cloud credentials stay in rclone's own configuration.

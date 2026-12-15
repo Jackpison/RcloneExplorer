@@ -573,7 +573,7 @@ p("*Use system settings*, or a manual `http_proxy`, `https_proxy` and `no_proxy`
 chapter("Updates")
 h2("Rclone Explorer")
 bullets("Once a day the app asks GitHub whether there is a new version, and offers it: **Update "
-        "now**, **Skip this version** or **Later**. Check by hand with **Help & Update → Check for "
+        "now**, **Skip this version** or **Later**. Check by hand with **Help → Check for "
         "Rclone Explorer updates…**; switch the daily check off in the same menu or in Settings.",
         "**Update now** downloads the new version, checks it against the release's published "
         "SHA-256 checksum, installs it and restarts. Your settings, saved tasks, mirrors, rclone "
@@ -585,7 +585,7 @@ bullets("Once a day the app asks GitHub whether there is a new version, and offe
         "Linux the release page opens.")
 h2("rclone")
 bullets("Once a day the app asks downloads.rclone.org (GitHub as a fallback) for the newest rclone "
-        "and offers it. Check by hand with **Help & Update → Check for rclone updates…**.",
+        "and offers it. Check by hand with **Help → Check for rclone updates…**.",
         "Downloads come only over HTTPS, are checked against rclone's published SHA-256 "
         "checksums, and the new rclone must run and report the expected version before it "
         "replaces the old one.",
