@@ -660,6 +660,18 @@ void MainWindow::openRemote(const QString &name, const QString &type,
                      [this, remote]() { closeRemoteWidget(remote); });
     QObject::connect(remote, &RemoteWidget::newTabRequested, this,
                      [this, name, type]() { openRemote(name, type, true); });
+    QObject::connect(remote, &RemoteWidget::openInNewTab, this,
+                     [this, name, type](const QString &path) {
+                       openRemote(name, type, true);
+                       if (auto *w = qobject_cast<RemoteWidget *>(ui.tabs->currentWidget())) {
+                         w->openPath(path);
+                       }
+                     });
+    QObject::connect(remote, &RemoteWidget::mirrorRequested, this,
+                     [this, name](const QString &path) {
+                       showPage(MirrorTab);
+                       mMirror->newMirrorOf(name, path);
+                     });
     QObject::connect(remote, &RemoteWidget::showRequested, this, [this, remote]() {
       ui.tabs->setCurrentWidget(remote);
       showPage(BrowserPage);

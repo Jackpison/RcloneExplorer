@@ -19,6 +19,9 @@ static void advanceSpinner(QString &text) {
 }
 
 QString getNiceSize(quint64 size) {
+  if (size == 1) {
+    return QObject::tr("1 byte");
+  }
   // "6.7 MB" style, as in Windows 11 File Explorer details view
   return QLocale().formattedDataSize(qint64(size), 1,
                                      QLocale::DataSizeTraditionalFormat);
@@ -553,7 +556,15 @@ Qt::ItemFlags ItemModel::flags(const QModelIndex &index) const {
 
   // also the empty area below the last row of the Details view: a drop there
   // goes to the top folder (dropMimeData)
+  if (index.isValid() && get(index)->state == Item::Special) {
+    // the "Loading..." line can be neither selected nor worked on
+    return Qt::ItemIsDropEnabled | (defaultFlags & ~Qt::ItemIsSelectable);
+  }
   return Qt::ItemIsDropEnabled | defaultFlags;
+}
+
+bool ItemModel::isSpecial(const QModelIndex &index) const {
+  return index.isValid() && get(index)->state == Item::Special;
 }
 
 bool ItemModel::canDropMimeData(const QMimeData *data, Qt::DropAction action,

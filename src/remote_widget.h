@@ -3,7 +3,16 @@
 #include "pch.h"
 #include "ui_remote_widget.h"
 
+class ItemModel;
+class DetailsPane;
 
+// A remote's page: a navigation row (Back, Forward, Up, Refresh, the address
+// box and the filter), a command row that follows the selection, and the
+// folder's contents in Icons or Details view, with a details pane beside it.
+//
+// The folder you are in (currentFolder) is separate from what is selected:
+// both views show that folder's contents, and the buttons work on the
+// selection, or on the folder itself when nothing is selected.
 class RemoteWidget : public QWidget {
   Q_OBJECT
 
@@ -15,6 +24,9 @@ public:
   // Shown under the remote name in the page header (e.g. "drive").
   void setRemoteType(const QString &type);
 
+  // Opens a folder by its path on the remote ("Photos/Trips"; "" = the top).
+  void openPath(const QString &path);
+
 signals:
   void addTransfer(const QString &message, const QString &source,
                    const QString &remote, const QStringList &args);
@@ -23,39 +35,106 @@ signals:
   void addStream(const QString &remote, const QString &stream);
   void closeRequested();
   void newTabRequested();
+  // "Open in new tab" on a folder: its path on the remote
+  void openInNewTab(const QString &path);
+  // "Mirror this folder…": its path on the remote
+  void mirrorRequested(const QString &path);
   // wants to be the tab in front (a search result is shown in it)
   void showRequested();
 
 private:
   Ui::RemoteWidget ui;
+  ItemModel *mModel = nullptr;
+  QString mRemote;
+  bool mIsLocal = false;
+  bool mMountSupported = true;
+
+  // where you are, and where you have been
+  QPersistentModelIndex mFolder;
+  QList<QPersistentModelIndex> mBack;
+  QList<QPersistentModelIndex> mForward;
+
+  QLabel *mTitle = nullptr;
   QLabel *mTypeLabel = nullptr;
   QString mLoadErrorFolder;
   QLabel *mLoadError = nullptr;
   QLineEdit *mFilter = nullptr;
   QTimer *mFilterTimer = nullptr; // coalesces typing and model updates
   bool mApplyingFilter = false;   // applyFilter must not re-enter itself
-  QToolButton *mUp = nullptr;
-  QWidget *mCrumbs = nullptr;
   QPersistentModelIndex mFilterFolder;
+
+  // navigation row
+  QToolButton *mBackButton = nullptr;
+  QToolButton *mForwardButton = nullptr;
+  QToolButton *mUp = nullptr;
+  QStackedWidget *mAddress = nullptr; // breadcrumbs, or the path being typed
+  QWidget *mCrumbs = nullptr;
+  QLineEdit *mPathEdit = nullptr;
+
+  // command row: what you can do here, or with the selection
+  QWidget *mHereGroup = nullptr;
+  QWidget *mSelectionGroup = nullptr;
+  QLabel *mCount = nullptr;
+  QToolButton *mMore = nullptr;
+  QMenu *mMoreMenu = nullptr;
+  QMenu *mToolsMenu = nullptr;
+  QToolButton *mPaneButton = nullptr;
+  QList<QAction *> mFolderTools; // compare, copy to, two-way sync
+  QAction *mOpen = nullptr;
+  QAction *mCopyPath = nullptr;
+  QAction *mMakeCopy = nullptr;
+  QAction *mNewTab = nullptr;
+  QAction *mMirror = nullptr;
+  QAction *mShowHidden = nullptr;
+  QAction *mPreviews = nullptr;
+  QAction *mSharedWithMe = nullptr;
+
   class QListView *mGrid = nullptr;
   QToolButton *mViewIcons = nullptr;
   QToolButton *mViewDetails = nullptr;
   QAction *mFolderSizes = nullptr; // "Show folder sizes" (Details view)
   bool mSyncingFromGrid = false;
   QList<QToolButton *> mPrimaryButtons;
-  bool mCompactBar = false;
   int mIconPx = 64;
   QActionGroup *mSizeGroup = nullptr;
+  QLabel *mFooter = nullptr;
+  DetailsPane *mPane = nullptr;
+  QTimer *mSelectionTimer = nullptr;
+
   void applyIconSize(int px);
   void updateCommandBar();
   bool eventFilter(QObject *o, QEvent *e) override;
-  void setIconView(bool icons, class ItemModel *model);
-  void showFolderInGrid(const QModelIndex &folder, class ItemModel *model);
+  void setIconView(bool icons);
+  void showFolderInGrid(const QModelIndex &folder);
 
-  void buildFluentUi(class ItemModel *model, const QString &remote,
-                     bool isLocal);
-  void updateBreadcrumbs(class ItemModel *model, const QString &remote);
-  void applyFilter(class ItemModel *model);
-  void revealPath(class ItemModel *model, const QPersistentModelIndex &at,
-                  QStringList rest);
+  void buildFluentUi(const QString &remote, bool isLocal);
+  void updateBreadcrumbs();
+  void applyFilter();
+  void revealPath(const QPersistentModelIndex &at, QStringList rest, bool open);
+
+  // the folder you are in (invalid: the list of drives on Windows)
+  QModelIndex currentFolder() const { return mFolder; }
+  void navigateTo(const QModelIndex &folder, bool remember = true);
+  void goBack();
+  void goForward();
+  void goUp();
+  void startTypingPath();
+  void finishTypingPath(bool go);
+
+  // what is selected in the folder, in column 0, in display order
+  QModelIndexList selectedItems() const;
+  // the one selected item, or the folder you are in when nothing is selected
+  QModelIndex targetItem() const;
+  // a selected folder, or the folder you are in
+  QModelIndex targetFolder() const;
+  void selectOnly(const QModelIndex &index);
+  void clearSelection();
+  void scheduleSelectionUpdate();
+  void updateSelectionUi();
+  void updateFooter();
+  void fillMoreMenu(QMenu *menu, bool forContextMenu);
+  void showContextMenu(const QPoint &globalPos, const QModelIndex &at);
+  void openItem(const QModelIndex &index);
+  void makeCopy(const QModelIndex &index);
+  QString spec(const QModelIndex &index) const; // "remote:path"
 };

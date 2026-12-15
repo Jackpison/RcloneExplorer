@@ -72,6 +72,10 @@ public:
   bool needsLoad(const QModelIndex &index) const;
   // True while the folder at `index` is being listed.
   bool isFolderLoading(const QModelIndex &index) const;
+  // The "Loading..." line shown while a folder is listed: not a real item.
+  bool isSpecial(const QModelIndex &index) const;
+  // The item behind an index (size, date, name), for the details pane.
+  const Item *item(const QModelIndex &index) const { return get(index); }
 
   QModelIndex addRoot(const QString &name, const QString &path);
 

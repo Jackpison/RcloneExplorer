@@ -472,3 +472,10 @@ void ListRemoteNames(
   QTimer::singleShot(10000, p, [p]() { p->kill(); });
   p->start(QIODevice::ReadOnly);
 }
+
+QString NiceSize(qint64 bytes) {
+  if (bytes == 1) {
+    return QObject::tr("1 byte");
+  }
+  return QLocale().formattedDataSize(bytes, 1, QLocale::DataSizeTraditionalFormat);
+}

@@ -1,6 +1,9 @@
 #include "app_update.h"
 #include <cstdio>
 #include "main_window.h"
+#include "plurals.h"
+#include "open_file.h"
+#include "thumbnails.h"
 #include "theme.h"
 #include "utils.h"
 
@@ -28,6 +31,10 @@ int main(int argc, char *argv[]) {
 #endif
 
   QApplication app(argc, argv);
+  // English plurals: tr("%n file(s)", nullptr, n) reads "1 file" / "2 files"
+  // (without a translator Qt would show "file(s)")
+  static EnglishPlurals plurals;
+  app.installTranslator(&plurals);
 
   //  app.setApplicationDisplayName("Rclone Explorer");
   app.setApplicationName("rclone-browser");
@@ -264,6 +271,11 @@ int main(int argc, char *argv[]) {
 
   MainWindow w;
   w.show();
+  // housekeeping in the background: files opened on earlier days, old previews
+  QTimer::singleShot(5000, qApp, []() {
+    OpenFile::cleanUpOldFiles();
+    Thumbnails::trimDiskCache();
+  });
 
   return app.exec();
 }

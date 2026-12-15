@@ -106,7 +106,12 @@ private:
   QWidget *destRow(const Mirror::Plan &p, int t, const Size &source);
   QWidget *emptyState();
   const Mirror::Plan *find(const QUuid &id) const;
-  void editPlan(const QUuid &id); // null id: new mirror
+  void editPlan(const QUuid &id, const QString &presetRemote = QString(),
+                const QString &presetPath = QString()); // null id: new mirror
+public:
+  // "Mirror this folder…" from a remote's page: a new mirror, source picked
+  void newMirrorOf(const QString &remote, const QString &path);
+private:
   void removePlan(const QUuid &id);
   void save();
 };

@@ -112,6 +112,22 @@ MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringL
 
 MirrorDialog::~MirrorDialog() { stopLoading(); }
 
+void MirrorDialog::presetSource(const QString &remote, const QString &path) {
+  const int i = mSource->findData(remote);
+  if (i < 0 || mEditing) {
+    return;
+  }
+  mPlan.sourceRemote = remote;
+  mPlan.sourcePath = path;
+  mSourcePath = path;
+  mWalk = !path.isEmpty(); // the tree opens down to it as it is listed
+  if (mSource->currentIndex() == i) {
+    setSource();
+  } else {
+    mSource->setCurrentIndex(i);
+  }
+}
+
 QString MirrorDialog::sourceRemote() const { return mSource->currentData().toString(); }
 
 QString MirrorDialog::selectedPath() const { return mSourcePath; }

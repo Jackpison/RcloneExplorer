@@ -298,9 +298,17 @@ QString MirrorPage::sizeText(const Size &s) const {
 
 // ------------------------------------------------------------ editing --
 
-void MirrorPage::editPlan(const QUuid &id) {
+void MirrorPage::newMirrorOf(const QString &remote, const QString &path) {
+  editPlan(QUuid(), remote, path);
+}
+
+void MirrorPage::editPlan(const QUuid &id, const QString &presetRemote,
+                          const QString &presetPath) {
   const Mirror::Plan *existing = id.isNull() ? nullptr : find(id);
   MirrorDialog dialog(mRemotes, mOrder, mPlans, existing, this);
+  if (!existing && !presetRemote.isEmpty()) {
+    dialog.presetSource(presetRemote, presetPath);
+  }
   if (dialog.exec() != QDialog::Accepted) {
     return;
   }
