@@ -64,6 +64,9 @@ RestartApplications=no
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[Messages]
+SelectTasksLabel2=Select the additional tasks you would like Setup to perform while installing [name], then click Install.
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
@@ -149,6 +152,9 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
+  // no Ready page: the Tasks page starts the install
+  if CurPageID = wpSelectTasks then
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
   if CurPageID = wpSelectDir then
   begin
     if DiskLabelText = '' then
