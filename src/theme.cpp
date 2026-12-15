@@ -1170,6 +1170,9 @@ namespace {
 void polishText(QMessageBox &box) {
   for (QLabel *l : box.findChildren<QLabel *>()) {
     l->ensurePolished();
+    if (l->objectName() == "qt_msgbox_informativelabel") {
+      l->setTextFormat(Qt::PlainText); // whatever the Qt version does
+    }
     if (l->objectName() == "qt_msgbox_label") {
       // a heading that fits on one line gets at least its own width (longer
       // ones are wrapped by the box itself)
@@ -1194,8 +1197,9 @@ bool confirm(QWidget *parent, const QString &title, const QString &question,
   box.setTextFormat(Qt::PlainText);
   box.setText(question);
   if (!detail.isEmpty()) {
-    // plain text from the callers, often with folder names: never read as HTML
-    box.setInformativeText(detail.toHtmlEscaped().replace('\n', "<br>"));
+    // plain text (setTextFormat covers this part too), often with folder
+    // names: never read as HTML; its line breaks show as they are
+    box.setInformativeText(detail);
   }
   QPushButton *accept = box.addButton(acceptText, QMessageBox::AcceptRole);
   QPushButton *reject = box.addButton(rejectText, QMessageBox::RejectRole);
@@ -1215,7 +1219,7 @@ void warn(QWidget *parent, const QString &title, const QString &text, const QStr
   // normal weight, so the line could be cut off
   box.setTextFormat(Qt::PlainText);
   box.setText(text);
-  box.setInformativeText(detail.toHtmlEscaped().replace('\n', "<br>"));
+  box.setInformativeText(detail); // plain text, like the heading
   polishText(box);
   box.exec();
 }

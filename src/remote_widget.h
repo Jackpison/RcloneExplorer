@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pch.h"
+#include "rclone_commands.h"
 #include "ui_remote_widget.h"
 
 class ItemModel;
@@ -30,8 +31,9 @@ public:
 signals:
   void addTransfer(const QString &message, const QString &source,
                    const QString &remote, const QStringList &args);
+  // `remember`: mount it again when the app starts
   void addMount(const QString &remote, const QString &folder,
-                const QStringList &mountOptions);
+                const RcloneCommands::MountOptions &options, bool remember);
   void addStream(const QString &remote, const QString &stream);
   void closeRequested();
   void newTabRequested();

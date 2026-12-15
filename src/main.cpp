@@ -1,6 +1,7 @@
 #include "app_update.h"
 #include <cstdio>
 #include "main_window.h"
+#include "autostart.h"
 #include "plurals.h"
 #include "open_file.h"
 #include "thumbnails.h"
@@ -249,10 +250,47 @@ int main(int argc, char *argv[]) {
   QLockFile lockFile(QDir(lockDir).filePath("RcloneExplorer_" +
                                             QString::fromLatin1(installId) + ".lock"));
 
+  // A second start (from the menu, or at login while it already runs) brings
+  // the running window to the front instead. The connection is private to
+  // this user: a socket in the user's own runtime folder on Linux, a pipe
+  // only this user may open on Windows.
+#ifdef Q_OS_WIN
+  const QString userId = QString::fromLatin1(
+      QCryptographicHash::hash(QDir::homePath().toUtf8(), QCryptographicHash::Sha256)
+          .toHex()
+          .left(12));
+  const QString serverName =
+      "RcloneExplorer_" + QString::fromLatin1(installId) + "_" + userId;
+#else
+  QString serverName =
+      QDir(lockDir).filePath("RcloneExplorer_" + QString::fromLatin1(installId) + ".sock");
+  if (serverName.toUtf8().size() > 100) {
+    // a socket path is limited to about 100 bytes; Qt then puts a plain name
+    // in the temporary folder, still only usable by this user
+    serverName = "RcloneExplorer_" + QString::fromLatin1(installId) + "_" +
+                 QString::fromLatin1(QCryptographicHash::hash(lockDir.toUtf8(),
+                                                              QCryptographicHash::Sha256)
+                                         .toHex()
+                                         .left(12));
+  }
+#endif
+  const bool trayStart = QCoreApplication::arguments().contains("--tray");
+
   // Started by an update: the old version is still closing, so wait for it.
   const bool afterUpdate = QCoreApplication::arguments().contains("--after-update");
   if (!lockFile.tryLock(afterUpdate ? 20000 : 100)) {
-    // if already running display warning and quit
+    QLocalSocket other;
+    other.connectToServer(serverName);
+    if (other.waitForConnected(2000)) {
+      // started at login while it already runs: nothing to show
+      if (!trayStart) {
+        other.write("show\n");
+        other.waitForBytesWritten(2000);
+      }
+      other.disconnectFromServer();
+      return 0;
+    }
+    // an older version that cannot be asked: say so, as before
     QMessageBox msgBox;
     msgBox.setIcon(QMessageBox::Warning);
     msgBox.setText("Rclone Explorer is already running."
@@ -270,7 +308,38 @@ int main(int argc, char *argv[]) {
   Theme::apply();
 
   MainWindow w;
-  w.show();
+  if (trayStart) {
+    w.startInTray();
+  } else {
+    w.show();
+  }
+
+  QLocalServer::removeServer(serverName); // left by a crash (the lock is ours)
+  QLocalServer server;
+  server.setSocketOptions(QLocalServer::UserAccessOption);
+  if (server.listen(serverName)) {
+    QObject::connect(&server, &QLocalServer::newConnection, &w, [&server, &w]() {
+      while (QLocalSocket *s = server.nextPendingConnection()) {
+        QObject::connect(s, &QLocalSocket::disconnected, s, &QObject::deleteLater);
+        QObject::connect(s, &QLocalSocket::readyRead, &w, [s, &w]() {
+          // one short word is all that is ever sent; anything else is ignored
+          const QByteArray msg = s->read(16);
+          if (msg == "show\n") {
+            w.bringToFront();
+          }
+          s->disconnectFromServer();
+        });
+        // a connection that sends nothing is dropped
+        QTimer::singleShot(5000, s, [s]() { s->abort(); });
+      }
+    });
+  } else {
+    qWarning("Second starts cannot reach this one: %s",
+             qPrintable(server.errorString()));
+  }
+
+  // "Start when I log in": keep the entry pointing at this copy of the app
+  QTimer::singleShot(3000, qApp, []() { Autostart::refresh(); });
   // housekeeping in the background: files opened on earlier days, old previews
   QTimer::singleShot(5000, qApp, []() {
     OpenFile::cleanUpOldFiles();

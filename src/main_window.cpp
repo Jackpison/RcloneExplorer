@@ -1,4 +1,6 @@
 #include "main_window.h"
+#include "autostart.h"
+#include "remembered_mounts.h"
 #include "add_remote_dialog.h"
 #include "remote_setup.h"
 #include "natural_sort.h"
@@ -137,6 +139,16 @@ MainWindow::MainWindow() {
       settings->setValue("Settings/alwaysShowInTray",
                          dialog.getAlwaysShowInTray());
       settings->setValue("Settings/closeToTray", dialog.getCloseToTray());
+      if (dialog.getStartAtLogin() != Autostart::isOn()) {
+        // the setting changes only once it worked
+        Autostart::set(dialog.getStartAtLogin(), this,
+                       [this](bool ok, const QString &error) {
+                         if (!ok) {
+                           Theme::warn(this, tr("Start when I log in"),
+                                       tr("This could not be changed."), error);
+                         }
+                       });
+      }
       settings->setValue("Settings/notifyFinishedTransfers",
                          dialog.getNotifyFinishedTransfers());
       settings->setValue("Settings/bandwidthLimit", dialog.getBandwidthLimit());
@@ -365,15 +377,8 @@ MainWindow::MainWindow() {
 
   QMenu *trayMenu = new QMenu(this);
   QObject::connect(
-      trayMenu->addAction("&Show"), &QAction::triggered, this, [=, this]() {
-        MainWindow::setWindowState((windowState() & ~Qt::WindowMinimized) |
-                                   Qt::WindowActive);
-        MainWindow::show();  // bring window to top on macOS
-        MainWindow::raise(); // bring window from minimized state on macOS
-        MainWindow::activateWindow(); // bring window to front/unminimize on
-                                      // windows
-        mSystemTray.setVisible(mAlwaysShowInTray);
-      });
+      trayMenu->addAction("&Show"), &QAction::triggered, this,
+      &MainWindow::bringToFront);
   QObject::connect(trayMenu->addAction("&Quit"), &QAction::triggered, this,
                    &QWidget::close);
   mSystemTray.setContextMenu(trayMenu);
@@ -460,6 +465,8 @@ void MainWindow::rcloneGetVersion() {
           auto settings = GetSettings();
           settings->setValue("Settings/rcloneVersion", rclone_version_no);
           mRcloneVersion = rclone_version_no;
+          // rclone works: bring back the remembered drives (once)
+          QTimer::singleShot(0, this, &MainWindow::remountRemembered);
 
 #if defined(Q_OS_WIN32)
           // check if required version
@@ -832,12 +839,20 @@ bool MainWindow::canClose() {
   showPage(1);
   showNormal();
 
+  bool remembered = false;
+  {
+    auto settings = GetSettings();
+    remembered = !RememberedMounts::load(*settings).isEmpty();
+  }
   const bool stop = Theme::confirm(
       this, tr("Rclone Explorer"),
       mJobCount == 1 ? tr("Stop the running job and quit?")
                      : tr("Stop %1 running jobs and quit?").arg(mJobCount),
       tr("Transfers, mounts and streams that are still running will be "
-         "stopped."),
+         "stopped.") +
+          (remembered ? "\n\n" + tr("Drives set to mount again come back "
+                                     "when Rclone Explorer starts.")
+                      : QString()),
       tr("Stop and quit"), tr("Keep running"));
 
   if (!wasVisible) {
@@ -845,6 +860,7 @@ bool MainWindow::canClose() {
   }
 
   if (stop) {
+    mQuitting = true; // mounts stopped now are mounted again next time
     // Collected first: stopping a job removes its card from the list, which
     // would make a loop over the list skip the card after it.
     QList<QPointer<QWidget>> cards;
@@ -1163,8 +1179,111 @@ JobWidget *MainWindow::addTransfer(const QString &message,
   return widget;
 }
 
+void MainWindow::bringToFront() {
+  setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
+  show();
+  raise();
+  activateWindow();
+  mSystemTray.setVisible(mAlwaysShowInTray);
+}
+
+void MainWindow::startInTray() {
+  if (QSystemTrayIcon::isSystemTrayAvailable()) {
+    mSystemTray.show(); // the window stays hidden; the icon brings it back
+  } else {
+    showMinimized();
+  }
+}
+
+void MainWindow::remountRemembered() {
+  if (mRemountDone) {
+    return;
+  }
+  mRemountDone = true;
+  QList<RememberedMounts::Entry> entries;
+  {
+    auto settings = GetSettings();
+    entries = RememberedMounts::load(*settings);
+  }
+  if (entries.isEmpty()) {
+    return;
+  }
+
+  auto mountAll = [this, entries]() {
+#if defined(Q_OS_WIN)
+    if (compareVersion(mRcloneVersion.toStdString(), "1.50") == 2) {
+      return; // too old to mount (the app said so when it started)
+    }
+#endif
+    for (const RememberedMounts::Entry &e : entries) {
+#if defined(Q_OS_WIN)
+      if (QDir(e.folder + "/").exists()) {
+        continue; // the drive letter is taken (already mounted, or a disk)
+      }
+#endif
+      RcloneCommands::MountOptions o;
+      o.cacheMode = e.cacheMode;
+      o.readOnly = e.readOnly;
+      o.volumeName = e.volumeName;
+      o.extra = e.extra;
+      startMount(e.remote, e.folder, o, e.driveShared);
+    }
+  };
+
+  // At login the network often comes up a few seconds after the app, and a
+  // cloud mount started without it fails. Wait for it, up to a minute, where
+  // Qt can tell; otherwise mount at once.
+  QNetworkInformation::loadBackendByFeatures(
+      QNetworkInformation::Feature::Reachability);
+  QNetworkInformation *net = QNetworkInformation::instance();
+  if (!net || net->reachability() == QNetworkInformation::Reachability::Online ||
+      net->reachability() == QNetworkInformation::Reachability::Unknown) {
+    mountAll();
+    return;
+  }
+  auto done = std::make_shared<bool>(false);
+  auto go = [done, mountAll]() {
+    if (!*done) {
+      *done = true;
+      mountAll();
+    }
+  };
+  QObject::connect(net, &QNetworkInformation::reachabilityChanged, this,
+                   [go](QNetworkInformation::Reachability r) {
+                     if (r == QNetworkInformation::Reachability::Online) {
+                       go();
+                     }
+                   });
+  QTimer::singleShot(60000, this, go);
+}
+
 void MainWindow::addMount(const QString &remote, const QString &folder,
-                          const QStringList &mountOptions) {
+                          const RcloneCommands::MountOptions &options,
+                          bool remember) {
+  const bool driveShared = GetSettings()->value("Settings/driveShared").toBool();
+  {
+    auto settings = GetSettings();
+    if (remember) {
+      RememberedMounts::Entry e;
+      e.remote = remote;
+      e.folder = folder;
+      e.cacheMode = options.cacheMode;
+      e.readOnly = options.readOnly;
+      e.volumeName = options.volumeName;
+      e.extra = options.extra;
+      e.driveShared = driveShared;
+      RememberedMounts::remember(*settings, e);
+    } else {
+      // mounting it without the tick replaces an earlier remembered mount
+      RememberedMounts::forget(*settings, remote, folder);
+    }
+  }
+  startMount(remote, folder, options, driveShared);
+}
+
+void MainWindow::startMount(const QString &remote, const QString &folder,
+                            const RcloneCommands::MountOptions &options,
+                            bool driveShared) {
   QProcess *mount = new QProcess(this);
   mount->setProcessChannelMode(QProcess::MergedChannels);
 
@@ -1183,6 +1302,12 @@ void MainWindow::addMount(const QString &remote, const QString &folder,
   });
 
   QObject::connect(widget, &MountWidget::closed, this, [=, this]() {
+    // unmounted or its card closed by the user: not mounted again next time
+    // (quitting unmounts too, but those stay remembered)
+    if (!mQuitting) {
+      auto settings = GetSettings();
+      RememberedMounts::forget(*settings, remote, folder);
+    }
     ui.jobs->removeWidget(widget);
     ui.jobs->removeWidget(line);
     widget->deleteLater();
@@ -1201,7 +1326,6 @@ void MainWindow::addMount(const QString &remote, const QString &folder,
   setJobsTabText(QString("Jobs (%1)").arg(++mJobCount));
 
   auto settings = GetSettings();
-  bool driveShared = settings->value("Settings/driveShared").toBool();
 
   QStringList args;
   args << "mount";
@@ -1236,7 +1360,8 @@ void MainWindow::addMount(const QString &remote, const QString &folder,
   };
 
   args.append(GetRcloneConf());
-  args.append(mountOptions);
+  args.append(RcloneCommands::mountArgs(
+      options, settings->value("Settings/mount").toString()));
   args << remote << folder;
 
   mount->start(GetRclone(), args, QIODevice::ReadOnly);

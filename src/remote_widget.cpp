@@ -402,10 +402,8 @@ QString root = isLocal ? "/" : QString();
 
     MountDialog dialog(remote + ":" + path, this);
     if (dialog.exec() == QDialog::Accepted) {
-      emit addMount(remote + ":" + path, dialog.target(),
-                    RcloneCommands::mountArgs(
-                        dialog.options(),
-                        settings->value("Settings/mount").toString()));
+      emit addMount(remote + ":" + path, dialog.target(), dialog.options(),
+                    dialog.remount());
     }
   });
 

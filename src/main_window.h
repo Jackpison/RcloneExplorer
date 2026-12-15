@@ -8,6 +8,7 @@
 class RcloneUpdater;
 class AppUpdater;
 #include "app_update.h"
+#include "rclone_commands.h"
 #include "ui_main_window.h"
 
 class JobWidget;
@@ -34,11 +35,27 @@ private slots:
   JobWidget *addTransfer(const QString &message, const QString &source,
                          const QString &dest, const QStringList &args);
   void addMount(const QString &remote, const QString &folder,
-                const QStringList &mountOptions);
+                const RcloneCommands::MountOptions &options, bool remember);
   void addStream(const QString &remote, const QString &stream);
+
+public:
+  // Brings the window to the front (the tray's Show, a second launch).
+  void bringToFront();
+  // Started with --tray (at login): stays in the tray, or minimized where
+  // there is no tray.
+  void startInTray();
 
 private:
   Ui::MainWindow ui;
+
+  // Starts rclone mount; `driveShared` as it was when the mount was made.
+  void startMount(const QString &remote, const QString &folder,
+                  const RcloneCommands::MountOptions &options, bool driveShared);
+  // Mounts remembered with "Mount again when Rclone Explorer starts", once,
+  // after rclone was found; waits a little for the network first.
+  void remountRemembered();
+  bool mRemountDone = false;
+  bool mQuitting = false; // mounts ended by quitting stay remembered
 
   QSystemTrayIcon mSystemTray;
   class Notifier *mNotifier = nullptr; // desktop notifications

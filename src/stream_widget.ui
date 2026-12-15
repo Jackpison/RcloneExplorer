@@ -46,7 +46,7 @@
        </widget>
       </item>
       <item>
-       <widget class="QLabel" name="info"/>
+       <widget class="ElidedLabel" name="info"/>
       </item>
       <item>
        <widget class="QToolButton" name="cancel">
@@ -166,4 +166,11 @@
  </tabstops>
  <resources/>
  <connections/>
+ <customwidgets>
+  <customwidget>
+   <class>ElidedLabel</class>
+   <extends>QLabel</extends>
+   <header>elided_label.h</header>
+  </customwidget>
+ </customwidgets>
 </ui>

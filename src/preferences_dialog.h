@@ -27,6 +27,7 @@ public:
 
   bool getAlwaysShowInTray() const;
   bool getCloseToTray() const;
+  bool getStartAtLogin() const;
   bool getNotifyFinishedTransfers() const;
   bool getPlaySounds() const;
   bool getKeepAwake() const;

@@ -1,4 +1,5 @@
 #include "preferences_dialog.h"
+#include "autostart.h"
 #include "rclone_commands.h"
 #include "theme.h"
 #include "utils.h"
@@ -160,6 +161,8 @@ PreferencesDialog::PreferencesDialog(QWidget *parent) : QDialog(parent) {
     ui.closeToTray->setChecked(false);
     ui.closeToTray->setDisabled(true);
   }
+  ui.startAtLogin->setChecked(Autostart::isOn());
+  ui.startAtLogin->setVisible(Autostart::available());
   // not tied to the tray: on Linux the desktop shows them without one
   ui.notifyFinishedTransfers->setChecked(
       settings->value("Settings/notifyFinishedTransfers", true).toBool());
@@ -265,6 +268,10 @@ bool PreferencesDialog::getCheckRcloneUpdates() const {
 
 bool PreferencesDialog::getAlwaysShowInTray() const {
   return ui.alwaysShowInTray->isChecked();
+}
+
+bool PreferencesDialog::getStartAtLogin() const {
+  return ui.startAtLogin->isChecked();
 }
 
 bool PreferencesDialog::getCloseToTray() const {

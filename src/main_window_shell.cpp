@@ -392,6 +392,9 @@ void MainWindow::buildShell() {
 
   ui.about->setIcon(Theme::icon("info"));
   ui.quit->setIcon(Theme::icon("quit"));
+  // The menu bar is hidden, which also switches off its shortcuts: Ctrl+Q
+  // works through the window instead.
+  QWidget::addAction(ui.quit);
   ui.preferences->setIcon(Theme::icon("settings"));
 
   // ------------------------------------------------------ content area --

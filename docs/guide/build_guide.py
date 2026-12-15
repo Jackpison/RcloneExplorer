@@ -466,7 +466,8 @@ p("Select a task and click **Schedule…**. Choose *Repeat every…* a number of
   "*Every day* at a time, or *On selected days* at a time. *Not scheduled* switches it off.")
 note("Good to know", "Schedules run while Rclone Explorer is running, also when it is minimised "
      "to the system tray (turn on *Close to system tray* in Settings for that). Times missed "
-     "while the app was closed are skipped, not caught up later.")
+     "while the app was closed are skipped, not caught up later. Turn on *Start when I log in* "
+     "so the app is running after a restart too.")
 
 chapter("Mirror")
 p("A mirror keeps a folder, or any sub-folder, identical on your other remotes, each copy in a "
@@ -517,9 +518,14 @@ bullets("**Windows:** install WinFsp from winfsp.dev first. Choose a free drive 
         "**Linux:** install FUSE 3 (package `fuse3`) and choose an empty folder as the mount point.",
         "**Cache:** *Writes (recommended)* suits most uses; *Full* is best for apps and media "
         "players; *Off* and *Minimal* use less disk but files cannot be edited in place. "
-        "*Read-only* prevents changes.")
+        "*Read-only* prevents changes.",
+        "**Mount again when Rclone Explorer starts** (on by default): the drive comes back by "
+        "itself the next time the app starts, also after a restart. The app first waits up to a "
+        "minute for the network.")
 p("The mount is listed under Transfers. To unmount, click its **×** and confirm; programs still "
-  "using the drive lose access to its files. Default mount options are set in Settings.")
+  "using the drive lose access to its files, and it is no longer mounted again at start. "
+  "Quitting the app also unmounts its drives, but those set to mount again come back next time. "
+  "Default mount options are set in Settings.")
 h2("Stream media")
 p("Set **Stream command** in Settings, for example `\"C:\\Program Files\\VideoLAN\\VLC\\vlc.exe\" -` "
   "on Windows or `mpv -` on Linux, then use **⋯ → Stream** on a video or audio file. The stream "
@@ -536,10 +542,14 @@ table(["Option", "What it does"], [
     ["Keep the computer awake…", "Stops the computer from going to sleep while transfers run. "
      "The screen can still turn off."],
 ])
-h2("System tray")
+h2("Start and system tray")
 p("*Always show in system tray* keeps an icon there; *Close to system tray* keeps the app (and "
   "its schedules) running when you close the window. Right-click the tray icon for *Show* and "
   "*Quit*.")
+p("*Start when I log in, in the system tray* starts the app by itself when you log in, with only "
+  "its tray icon showing (or minimised where there is no tray), so scheduled tasks, mirrors and "
+  "remembered drives are ready. In the Flatpak your desktop is asked first. Starting the app "
+  "while it already runs brings its window to the front.")
 
 chapter("Settings")
 p("Open **Settings** at the bottom of the sidebar. The sun / moon button next to the app name "
@@ -561,7 +571,8 @@ table(["Setting", "Meaning"], [
 h2("Interface")
 table(["Setting", "Meaning"], [
     ["Theme", "Follow the system, Light or Dark."],
-    ["System tray", "*Always show in system tray*, *Close to system tray*."],
+    ["Start and system tray", "*Always show in system tray*, *Close to system tray*, *Start "
+     "when I log in*."],
     ["Notifications, sounds and sleep", "See the chapter of that name."],
     ["User interface", "File and folder icons, alternating row colours, and hidden files and "
      "folders. Reopen open tabs to see the change."],
@@ -631,7 +642,8 @@ p("The folders are still called *rclone-browser* on purpose, so settings from Rc
 
 h2("Removing Rclone Explorer")
 p("Your rclone remotes (`rclone.conf`) are never deleted by any of these; remove them first with "
-  "right-click → **Remove…** on the Home page if you want.")
+  "right-click → **Remove…** on the Home page if you want. If *Start when I log in* is on, turn "
+  "it off first in *Settings → Interface* (the Windows uninstaller removes it by itself).")
 table(["Version", "How to remove it"], [
     ["Windows, installed", "*Settings → Apps → Installed apps → Rclone Explorer → Uninstall*. It asks "
      "whether to also delete your settings, saved tasks and mirrors."],
@@ -715,7 +727,8 @@ bullets("Cloud credentials stay in rclone's own configuration; the app never sto
         "pinned to an exact version, and each release lists the SHA-256 of every download.")
 h2("Network connections")
 bullets("**Your storage:** rclone connects to the services and servers you set up, when you "
-        "browse, transfer, mount, stream, sync or mirror.",
+        "browse, transfer, mount, stream, sync or mirror, and when remembered drives are "
+        "mounted again at start.",
         "**Rclone Explorer updates:** about once a day `api.github.com` is asked for the newest "
         "release; an update is downloaded from `github.com`.",
         "**rclone updates:** about once a day `downloads.rclone.org` is asked for the newest "

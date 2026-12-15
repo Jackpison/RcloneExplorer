@@ -29,7 +29,8 @@ Rclone Explorer (formerly Rclone Browser) gives rclone a full graphical interfac
 - **[Mirror](#mirror)**: keep a folder identical on your other clouds or on this PC. **Check** exactly what would change first, then **sync** with one click or on a **schedule**; removed files are kept in a trash folder on each copy
 - **Tools** on every remote: compare folders, copy between remotes (with a remote folder browser), two-way sync (bisync), remove duplicates and empty the trash
 - Breadcrumb address bar, filter the current folder (Ctrl+F); remotes and saved tasks sortable by name, type or (remotes) your own order
-- Mount remotes as drives with a choice of cache mode, and stream media to a player such as [VLC](https://www.videolan.org/)
+- Mount remotes as drives with a choice of cache mode, **mounted again by themselves** when the app starts, and stream media to a player such as [VLC](https://www.videolan.org/)
+- **Start when you log in**, quietly in the system tray, so scheduled tasks, mirrors and drives are back after a restart (*Settings → Interface*). Starting the app again brings its window to the front
 - **Updates itself**: Rclone Explorer and the bundled rclone are kept up to date from inside the app, every download checksum-verified; your settings, tasks and mirrors are kept
 
 ![Remotes on the Home page](docs/home.png)
@@ -120,11 +121,15 @@ Rclone Explorer is the new name of Rclone Browser, so your settings and saved ta
 | Documentation | `docs\` |
 | Qt plugins | `qt\plugins` (located via `qt.conf`) |
 
+*Start when I log in* adds `RcloneExplorer` under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` on Windows and `~/.config/autostart/rclone-explorer.desktop` on Linux; the Flatpak asks your desktop instead.
+
 **Linux:** settings in `~/.config/rclone-browser/`, the rclone updated by the app in `~/.local/share/rclone-browser/rclone-browser/`, your rclone configuration in its usual place (`~/.config/rclone/rclone.conf`). To make the AppImage portable, create a folder named like the AppImage plus `.config` next to it (for example `RcloneExplorer-<version>-x86_64.AppImage.config`); settings and an updated rclone then stay beside the AppImage. Your own remote logos go in `~/.local/share/rclone-browser/rclone-browser/icons/remotes/` (or `icons/remotes/` next to the AppImage in portable mode).
 
 ## Removing Rclone Explorer
 
 Your rclone remotes (`rclone.conf`) are never deleted by any of these; remove them first with right-click → **Remove…** on the Home page if you want.
+
+If *Start when I log in* is on, turn it off first in *Settings → Interface* (the Windows uninstaller removes it by itself).
 
 - **Windows, installed:** *Settings → Apps → Installed apps → Rclone Explorer → Uninstall*. It asks whether to also delete your settings, saved tasks and mirrors.
 - **Windows, portable:** delete the folder. Everything the app wrote is in it.
@@ -153,6 +158,7 @@ Your rclone remotes (`rclone.conf`) are never deleted by any of these; remove th
 - *Add a remote* sends what you type to rclone in a request to its helper on this computer, never on a command line; the helper accepts only requests with a random password made for that window. Passwords are scrambled by rclone in `rclone.conf`, as `rclone config` does. A remote whose setup is cancelled or fails is removed again.
 - rclone updates are HTTPS-only, verified against rclone's SHA-256 checksums, size-limited and test-run before installation.
 - rclone and media players are started without a shell, so file names cannot inject commands.
+- Starting the app a second time only asks the running one to show its window, over a connection that only your user account can open. Drives remembered for mounting again are checked when read back, so an edited settings file cannot slip an option to rclone.
 - The Windows build enables Control Flow Guard, CET shadow-stack compatibility, ASLR and DEP.
 - Settings, saved tasks and mirrors are written in place with a complete copy kept beside them until done, so a crash or a full disk cannot lose them.
 - To report a security problem, see [SECURITY.md](SECURITY.md).
@@ -187,7 +193,7 @@ Yes, this one: an AppImage for 64-bit Linux that runs on Ubuntu, Fedora, Debian,
 
 Rclone Explorer has no account, no telemetry and no analytics. It only connects to other systems in these cases:
 
-- **Your storage:** it runs rclone against the cloud services and servers you set up, when you browse, transfer, mount, stream, sync or mirror.
+- **Your storage:** it runs rclone against the cloud services and servers you set up, when you browse, transfer, mount, stream, sync or mirror, and when it mounts remembered drives again at start.
 - **Adding a remote:** rclone itself sets up the remote and, for services you sign in to in the browser, talks to that service's sign-in page. While the *Add a remote* window is open, the app talks to rclone through a private helper (`rclone rcd`) that listens only on this computer (127.0.0.1) and only answers the app. After setup, the app lists the new remote's top folder once to check that it works.
 - **Rclone Explorer updates:** at most about once a day it asks `api.github.com` for the newest Rclone Explorer release, and when you install an update it downloads it from `github.com`. Nothing about you or your files is sent. Turn the automatic check off with **Help → Check for Rclone Explorer updates automatically**. (The Flatpak does not check: Flathub updates it.)
 - **rclone updates:** at most about once a day it asks `downloads.rclone.org` for the newest rclone version number, and when you install an update it downloads rclone from `downloads.rclone.org` (or `github.com/rclone/rclone` as a fallback). Nothing about you or your files is sent. Turn the automatic check off with **Help → Check for rclone updates automatically**.

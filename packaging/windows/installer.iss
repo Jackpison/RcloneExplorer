@@ -208,7 +208,17 @@ end;
 // rclone's own config (the remotes, in %APPDATA%\rclone) is never touched.
 // A silent uninstall keeps everything.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  StartCommand: String;
 begin
+  // "Start when I log in" (Settings): its entry goes with the app, also in a
+  // silent uninstall, but only when it starts this copy
+  if CurUninstallStep = usUninstall then
+    if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run',
+                           'RcloneExplorer', StartCommand) and
+       (Pos(Lowercase(ExpandConstant('{app}\')), Lowercase(StartCommand)) > 0) then
+      RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'RcloneExplorer');
+
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
     if MsgBox('Also delete your Rclone Explorer settings, saved tasks and mirrors?' + #13#10#13#10 +
               'Your rclone remotes are kept either way.',
