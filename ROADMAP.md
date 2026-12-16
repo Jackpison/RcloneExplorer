@@ -18,6 +18,13 @@ ready.
 - [x] **Installer looks**: the Install for page has two plain options and one
   line under them, as other installers do; the folder page says
   "Space required" and "Space available".
+- [x] **Mounting without WinFsp**: the mount window said only "Needs WinFsp
+  to be installed" and a failed mount showed just "Error" on its card in
+  Transfers, so a drive letter silently never appeared. Now the mount window
+  checks for WinFsp and, if it's missing, says so with a download link and
+  greys out Mount; a mount that fails shows rclone's reason in a message (a
+  tray notification for drives mounted again at start) and isn't remembered
+  for next time; drives set to mount again aren't tried without WinFsp.
 - [ ] Results of the remaining Windows tests (remount, unmount, Protected
   View, 150 % scaling, Scoop, Search on `C:\`, import, rclone config window,
   Google Drive and Dropbox sign-in).

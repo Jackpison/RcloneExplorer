@@ -26,6 +26,9 @@ public slots:
 
 signals:
   void finished();
+  // the mount ended by itself with an error (not unmounted here): rclone's
+  // last lines, to show the user
+  void failed(const QString &output);
   void closed();
 
 private:

@@ -93,9 +93,19 @@ MountDialog::MountDialog(const QString &remote, QWidget *parent)
 
   auto *layout = new QVBoxLayout(this);
 #if defined(Q_OS_WIN)
-  auto *note = new QLabel(tr("Needs WinFsp to be installed."));
-  note->setProperty("secondary", true);
-  layout->addWidget(note);
+  // without WinFsp rclone cannot make a drive letter: say so before Mount
+  if (!WinFspInstalled()) {
+    auto *note = new QLabel(
+        tr("WinFsp isn't installed, and Windows needs it to mount a drive. "
+           "<a href=\"%1\">Download WinFsp</a>, install it, then open this "
+           "window again.").arg(WinFspUrl));
+    note->setProperty("status", "error");
+    note->setWordWrap(true);
+    note->setTextFormat(Qt::RichText);
+    note->setOpenExternalLinks(true);
+    layout->addWidget(note);
+    buttons->button(QDialogButtonBox::Ok)->setEnabled(false);
+  }
 #endif
   layout->addLayout(form);
   layout->addWidget(buttons);

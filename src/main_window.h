@@ -49,8 +49,11 @@ private:
   Ui::MainWindow ui;
 
   // Starts rclone mount; `driveShared` as it was when the mount was made.
+  // `atStart`: a remembered mount, so a failure is a tray notification
+  // instead of a message box
   void startMount(const QString &remote, const QString &folder,
-                  const RcloneCommands::MountOptions &options, bool driveShared);
+                  const RcloneCommands::MountOptions &options, bool driveShared,
+                  bool atStart = false);
   // Mounts remembered with "Mount again when Rclone Explorer starts", once,
   // after rclone was found; waits a little for the network first.
   void remountRemembered();
