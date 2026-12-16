@@ -140,6 +140,7 @@ jobs:
             Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 2
           Get-Content shots\anyone.log -ErrorAction SilentlyContinue | Select-String "TRY" | Write-Host
+          Get-Content "$env:TEMP\re-diag.txt" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "DIAG $_" }
           if (-not $again) { throw "Anyone who uses this computer: the setup did not start again for everyone" }
           Write-Host "Anyone who uses this computer: started again as $($again.CommandLine)"
 

@@ -205,6 +205,9 @@ begin
     if HasParam('/NOLAUNCH') then
       Params := Params + ' /NOLAUNCH';
     // TEMP diagnostics: which way of starting again works
+    Log('TRY srcexe=' + ExpandConstant('{srcexe}') + ' exists=' + IntToStr(Ord(FileExists(ExpandConstant('{srcexe}')))));
+    Exec(ExpandConstant('{cmd}'), '/c (whoami /groups | findstr /i "Mandatory Label" & icacls "' + ExpandConstant('{srcexe}') + '" & copy /y "' + ExpandConstant('{srcexe}') + '" "%TEMP%\re-copy.exe" & dir "%TEMP%\re-copy.exe") > "' + ExpandConstant('{%TEMP}') + '\re-diag.txt" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, Err);
+    Log('TRY diag exit ' + IntToStr(Err));
     CopyPath := AddBackslash(GetTempDir) + 'RcloneExplorer-setup-test.exe';
     Ok := FileCopy(ExpandConstant('{srcexe}'), CopyPath, False);
     Log(Format('TRY copy: %d', [Ord(Ok)]));
