@@ -110,6 +110,38 @@ jobs:
           }
           Set-ItemProperty $key AppsUseLightTheme 1 -Type DWord
 
+          # "Anyone who uses this computer": Next must start the setup again
+          # with administrator rights (here without a prompt: the runner is an
+          # administrator) and close this one; nothing is installed.
+          $p = Start-Process -FilePath $setup -ArgumentList "/NOLAUNCH" -PassThru
+          $h = Find-Wizard
+          [Win]::SetForegroundWindow($h) | Out-Null
+          [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")          # Welcome → Install for
+          Start-Sleep -Seconds 1
+          [Win]::SetForegroundWindow($h) | Out-Null
+          [System.Windows.Forms.SendKeys]::SendWait("{UP}")             # Anyone who uses this computer
+          Start-Sleep -Milliseconds 500
+          Shot $h "anyone-1-chosen.png"
+          [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")          # Next
+          $again = $null
+          for ($i = 0; $i -lt 30 -and -not $again; $i++) {
+            Start-Sleep -Milliseconds 500
+            $again = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*/SCOPECHOSEN*" } | Select-Object -First 1
+          }
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+          $bmp.Save("shots\anyone-2-after-next.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+          Write-Host "visible windows:"; Write-Host ([Win]::List())
+          Get-CimInstance Win32_Process | Where-Object { $_.Name -like "*setup*" -or $_.Name -like "*.tmp" } | Format-Table ProcessId, Name, CommandLine -AutoSize | Out-String -Width 400 | Write-Host
+          Get-Process | Where-Object { $_.MainWindowTitle -like "*Rclone Explorer*" -or $_.Name -like "*setup*" -or $_.Name -like "*.tmp" } |
+            Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          if (-not $again) { throw "Anyone who uses this computer: the setup did not start again for everyone" }
+          Write-Host "Anyone who uses this computer: started again as $($again.CommandLine)"
+
           # Uninstall question, once with No (the default) and once with Yes
           # the uninstaller's message boxes are titled "Uninstall" or
           # "Rclone Explorer Uninstall" depending on the Inno version

@@ -189,9 +189,14 @@ begin
       Relaunched := True;
       WizardForm.Close;
     end
+    else if Err = 1223 then // ERROR_CANCELLED: No in Windows' prompt
+      MsgBox('Installing for everyone needs administrator permission, and Windows'' prompt was answered No. ' +
+             'Click Next to be asked again, or choose "Only for me".', mbInformation, MB_OK)
     else
-      MsgBox('Rclone Explorer can only be installed for everyone with administrator permission. ' +
-             'You can install it for yourself instead.', mbInformation, MB_OK);
+      MsgBox('Setup could not start again with administrator permission:' + #13#10 +
+             SysErrorMessage(Err) + ' (code ' + IntToStr(Err) + ')' + #13#10#13#10 +
+             'You can choose "Only for me", or start the setup with a right-click and "Run as administrator".',
+             mbError, MB_OK);
     Result := False;
   end;
 end;
