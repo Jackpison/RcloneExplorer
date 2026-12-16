@@ -65,6 +65,7 @@ RestartApplications=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
+DiskSpaceMBLabel=Space required: [mb] MB
 SelectTasksLabel2=Select the additional tasks you would like Setup to perform while installing [name], then click Install.
 
 [Tasks]
@@ -98,6 +99,7 @@ var
   ScopePage: TInputOptionWizardPage;
   Relaunched: Boolean;
   DiskLabelText: String;
+  ScopeNote: TNewStaticText;
 
 function HasParam(const Name: String): Boolean;
 begin
@@ -113,18 +115,34 @@ begin
             not RegKeyExists(HKCU, UninstKey) and not RegKeyExists(HKLM, UninstKey);
 end;
 
+// one line under the choice, as other installers do
+procedure UpdateScopeNote(Sender: TObject);
+begin
+  if ScopePage.Values[0] then
+    ScopeNote.Caption := 'Fresh install for all users. (will prompt for admin credentials)'
+  else
+    ScopeNote.Caption := 'Fresh install for me only.';
+end;
+
 procedure InitializeWizard;
 begin
   ScopePage := CreateInputOptionPage(wpWelcome,
     'Install for', 'Who should be able to use Rclone Explorer on this computer?',
-    'Choose who Rclone Explorer is installed for, then click Next.',
+    'Please select whether you wish to make this software available to all users or just yourself.',
     True, False);
   // index 0: everyone, 1: only me (the default), as in Windows' own wording
-  ScopePage.Add('Anyone who uses this computer (all users)' + #13#10 +
-                'Installs in Program Files. Asks for administrator permission, also for updates.');
-  ScopePage.Add('Only for me (' + GetUserNameString + ')' + #13#10 +
-                'No administrator rights needed. Updates install by themselves.');
+  ScopePage.Add('Anyone who uses this computer (all users)');
+  ScopePage.Add('Only for me (' + GetUserNameString + ')');
   ScopePage.Values[1] := True;
+  ScopeNote := TNewStaticText.Create(ScopePage);
+  ScopeNote.Parent := ScopePage.Surface;
+  ScopeNote.Left := 0;
+  ScopeNote.Width := ScopePage.SurfaceWidth;
+  ScopePage.CheckListBox.Height := ScaleY(52);
+  ScopeNote.Top := ScopePage.CheckListBox.Top + ScopePage.CheckListBox.Height + ScaleY(16);
+  ScopeNote.AutoSize := True;
+  ScopePage.CheckListBox.OnClickCheck := @UpdateScopeNote;
+  UpdateScopeNote(nil);
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -146,7 +164,7 @@ begin
   Drive := ExtractFileDrive(WizardDirValue);
   if (Drive <> '') and GetSpaceOnDisk64(AddBackslash(Drive), Free, Total) then
     WizardForm.DiskSpaceLabel.Caption := DiskLabelText + #13#10 +
-      Format('Available on %s %.1f GB.', [Drive, Free / 1073741824.0])
+      Format('Space available: %.1f GB', [Free / 1073741824.0])
   else
     WizardForm.DiskSpaceLabel.Caption := DiskLabelText;
 end;
@@ -172,27 +190,39 @@ begin
 end;
 
 // "Anyone who uses this computer" while running for this user only: start
-// this setup again with administrator rights for all users, then close.
+// this setup file again with /ALLUSERS, so Setup asks Windows for
+// administrator permission itself (the same prompt as "Run as
+// administrator"), and wait for it. Setup's own process may not open its
+// file, so cmd starts it. Exit code 0: installed; 2: cancelled in the new
+// wizard. Anything else (the permission prompt answered No, for one) brings
+// this wizard back.
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
   Params: String;
-  Err: Integer;
+  Code: Integer;
 begin
   Result := True;
   if (CurPageID = ScopePage.ID) and ScopePage.Values[0] and not IsAdminInstallMode then
   begin
+    Result := False;
     Params := '/ALLUSERS /SCOPECHOSEN';
     if HasParam('/NOLAUNCH') then
       Params := Params + ' /NOLAUNCH';
-    if ShellExec('runas', ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err) then
+    WizardForm.Hide;
+    if Exec(ExpandConstant('{cmd}'), '/c start "" /wait "' + ExpandConstant('{srcexe}') + '" ' + Params,
+            '', SW_HIDE, ewWaitUntilTerminated, Code) and ((Code = 0) or (Code = 2)) then
     begin
+      Log(Format('Installed for everyone by the new setup (exit code %d)', [Code]));
       Relaunched := True;
       WizardForm.Close;
     end
     else
-      MsgBox('Rclone Explorer can only be installed for everyone with administrator permission. ' +
-             'You can install it for yourself instead.', mbInformation, MB_OK);
-    Result := False;
+    begin
+      Log(Format('Installing for everyone did not go ahead (exit code %d)', [Code]));
+      WizardForm.Show;
+      MsgBox('Installing for everyone needs administrator permission. ' +
+             'Click Next to be asked again, or choose "Only for me".', mbInformation, MB_OK);
+    end;
   end;
 end;
 
