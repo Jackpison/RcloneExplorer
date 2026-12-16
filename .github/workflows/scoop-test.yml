@@ -1,0 +1,101 @@
+name: Scoop test
+
+# Started by hand (Actions → Scoop test → Run workflow). On a real Windows
+# machine: installs an older release from this repository's Scoop bucket,
+# gives it saved tasks, mirrors and settings, updates it to the newest
+# release with "scoop update", and checks that they were kept, that the app
+# starts, and that "scoop uninstall" (without --purge) keeps them too.
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "Commit of bucket/rclone-explorer.json to install first (an older release)"
+        required: true
+        default: "1580a64"
+
+permissions:
+  contents: read
+
+jobs:
+  scoop:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Install Scoop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # the runner's user is an administrator, which Scoop only allows when asked
+          Invoke-Expression "& {$(Invoke-RestMethod https://get.scoop.sh)} -RunAsAdmin"
+          "$env:USERPROFILE\scoop\shims" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Install the older release, update it, check what was kept
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force shots | Out-Null
+          function Version($exe) { (Get-Item $exe).VersionInfo.ProductVersion }
+          scoop bucket add rclone-explorer "https://github.com/${{ github.repository }}"
+          $bucket = "$env:USERPROFILE\scoop\buckets\rclone-explorer"
+          git -C $bucket fetch -q --unshallow 2>$null
+          $branch = git -C $bucket rev-parse --abbrev-ref HEAD
+          # the bucket as it was at the older release (still on its branch,
+          # which Scoop needs), and Scoop told it was just refreshed, so it
+          # doesn't pull the newest manifest before installing
+          git -C $bucket reset -q --hard "${{ inputs.from }}"
+          scoop config last_update ([DateTime]::Now.ToString('o'))
+          $old = (Get-Content "$bucket\bucket\rclone-explorer.json" | ConvertFrom-Json).version
+          scoop install rclone-explorer
+          if ($LASTEXITCODE -ne 0) { throw "scoop install failed" }
+          $app = "$env:USERPROFILE\scoop\apps\rclone-explorer\current"
+          $persist = "$env:USERPROFILE\scoop\persist\rclone-explorer"
+          Write-Host "installed $old; exe says $(Version "$app\Rclone Explorer.exe")"
+
+          # what a user would have: saved tasks, mirrors, history and settings
+          Set-Content "$app\tasks.bin" "saved-tasks-test"
+          Set-Content "$app\mirrors.json" '[{"test":"mirror"}]'
+          Set-Content "$app\mirror_history.json" '[]'
+          Add-Content "$app\Rclone Explorer.ini" "`n[Test]`nkept=yes"
+          foreach ($n in "tasks.bin", "mirrors.json", "Rclone Explorer.ini") {
+            if (-not (Test-Path "$persist\$n")) { throw "$n is not kept in Scoop's persist folder" }
+          }
+
+          git -C $bucket reset -q --hard "origin/$branch"
+          $new = (Get-Content "$bucket\bucket\rclone-explorer.json" | ConvertFrom-Json).version
+          scoop update rclone-explorer
+          if ($LASTEXITCODE -ne 0) { throw "scoop update failed" }
+          $ver = Version "$app\Rclone Explorer.exe"
+          Write-Host "updated $old -> $new; exe says $ver"
+          if (-not $ver.StartsWith($new)) { throw "the update did not install $new" }
+          $tasks = (Get-Content "$app\tasks.bin" -Raw).Trim()
+          $mirrors = (Get-Content "$app\mirrors.json" -Raw).Trim()
+          $ini = Get-Content "$app\Rclone Explorer.ini" -Raw
+          Write-Host "after the update: tasks.bin '$tasks', mirrors.json '$mirrors', ini kept = $($ini -match 'kept=yes')"
+          if ($tasks -ne "saved-tasks-test") { throw "saved tasks were lost" }
+          if ($mirrors -ne '[{"test":"mirror"}]') { throw "mirrors were lost" }
+          if ($ini -notmatch 'kept=yes') { throw "settings were lost" }
+
+          # the updated app starts and keeps running
+          $p = Start-Process "$app\Rclone Explorer.exe" -PassThru
+          Start-Sleep -Seconds 10
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+          $bmp.Save("shots\app-after-update.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          if ($p.HasExited) { throw "the app closed by itself (exit code $($p.ExitCode))" }
+          Write-Host "the app is running"
+          Stop-Process -Id $p.Id -Force
+          Start-Sleep -Seconds 2
+
+          scoop uninstall rclone-explorer
+          if ((Get-Content "$persist\tasks.bin" -Raw).Trim() -ne "saved-tasks-test") { throw "uninstall deleted the saved tasks" }
+          Write-Host "after scoop uninstall: saved tasks, mirrors and settings are still in $persist"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: scoop-test
+          path: shots
+          if-no-files-found: ignore

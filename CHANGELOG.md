@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.5.1] - 2026-12-16
+
+### Fixed
+-   **Installer, "Anyone who uses this computer"**: choosing it showed "Access is denied" instead of asking for administrator permission. Setup now starts itself again for all users, Windows asks for permission, and answering No brings the installer back so you can try again or choose *Only for me*
+-   **Mounting a drive letter without WinFsp**: the drive silently never appeared. The mount window now says when WinFsp is missing, links to its download page and greys out *Mount*. A mount that fails shows rclone's reason (a tray notification for drives mounted again at start) and isn't remembered for next time
+
+### Changed
+-   **Simpler installer text**: the *Install for* page has the two options and one line under them, and the folder page shows *Space required* and *Space available*
+
+### Tests
+-   New Windows checks on GitHub's machine, started by hand: a Scoop update from 5.4.4 that must keep saved tasks and mirrors, mounting with and without WinFsp, mounting again at start, unmounting on quit, the import offer, and the installer's *Anyone* option
+
 ## [5.5.0] - 2026-12-16
 
 ### Added

@@ -11,6 +11,13 @@ std::unique_ptr<QSettings> GetSettings();
 // (FUSE) are not available in the sandbox.
 bool IsFlatpak();
 
+// Windows: whether WinFsp, which rclone needs to mount a drive letter, is
+// installed (its own registry entry, else its default folder). Elsewhere true.
+bool WinFspInstalled();
+
+// The WinFsp download page, opened only when the user clicks a link.
+inline const char *WinFspUrl = "https://winfsp.dev/rel/";
+
 // "6.7 MB", "1 byte"
 QString NiceSize(qint64 bytes);
 

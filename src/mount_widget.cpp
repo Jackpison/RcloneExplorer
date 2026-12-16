@@ -75,6 +75,10 @@ MountWidget::MountWidget(QProcess *process, const QString &remote,
                      } else {
                        Theme::setStatus(ui.showDetails, "error");
                        ui.showDetails->setText("Error");
+                       if (!mClosing) {
+                         QStringList lines = ui.output->toPlainText().split('\n', Qt::SkipEmptyParts);
+                         emit failed(lines.mid(qMax(0, lines.size() - 6)).join('\n'));
+                       }
                      }
                      ui.cancel->setToolTip("Close");
                      emit finished();

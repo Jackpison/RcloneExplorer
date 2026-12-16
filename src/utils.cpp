@@ -313,6 +313,31 @@ void SetRclone(const QString &rclone) { gRclone = rclone.trimmed(); }
 
 bool IsFlatpak() { return !qEnvironmentVariableIsEmpty("FLATPAK_ID"); }
 
+bool WinFspInstalled() {
+#if defined(Q_OS_WIN)
+  // WinFsp's installer writes its folder to the 32-bit registry view, where
+  // rclone looks for it too
+  QSettings reg("HKEY_LOCAL_MACHINE\\SOFTWARE\\WinFsp", QSettings::Registry32Format);
+  QStringList dirs;
+  const QString dir = reg.value("InstallDir").toString();
+  if (!dir.isEmpty()) {
+    dirs << dir;
+  }
+  const QString pf86 = qEnvironmentVariable("ProgramFiles(x86)");
+  if (!pf86.isEmpty()) {
+    dirs << pf86 + "/WinFsp";
+  }
+  for (const QString &d : dirs) {
+    if (QFileInfo::exists(d + "/bin/winfsp-x64.dll")) {
+      return true;
+    }
+  }
+  return false;
+#else
+  return true;
+#endif
+}
+
 QString ForMessage(const QString &text) {
   // Message boxes only wrap at spaces: a longer stretch without one would be
   // cut off at the edge, so it is shortened in the middle, keeping its start

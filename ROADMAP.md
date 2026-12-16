@@ -4,11 +4,27 @@ Ideas for future updates. They are collected here and shipped together in one
 release rather than one at a time. Tick an item off (or remove it) once it is
 in a release, and mention it in `CHANGELOG.md`.
 
-## Planned for 5.5.1
+## Planned for 5.5.2
 
-Nothing yet. Add ideas here; they are collected until there is enough for a
-release. Done items are ticked; the changelog section and the `VERSION` bump
-are written only when the release is ready.
+Collected until there is enough for a release. Done items are ticked; the
+changelog section and the `VERSION` bump are written only when the release is
+ready.
+
+- [ ] Still to try on a real PC: Settings → Import from another copy,
+  150 % scaling (optional).
+
+## Shipped in 5.5.1
+
+The installer's *Anyone who uses this computer* option works again (it asks
+for administrator permission instead of "Access is denied"); simpler installer
+text with *Space required* and *Space available*; mounting without WinFsp says
+so, links to its download and shows rclone's reason when a mount fails. Tested
+on a real PC: update from 5.4.4, start at login, tray notifications, Protected
+View, Search on `C:\`, the rclone config window, OneDrive, Google Drive and
+Dropbox sign-in, mount, remount after a restart, unmount with a file open,
+and the *Anyone* option (administrator prompt, Yes and No).
+Tested on GitHub's Windows machine: Scoop update, mounting, the import offer
+and the installer.
 
 ## Shipped in 5.5.0
 

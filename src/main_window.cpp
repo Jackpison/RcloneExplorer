@@ -1149,6 +1149,13 @@ void MainWindow::remountRemembered() {
     if (compareVersion(mRcloneVersion.toStdString(), "1.50") == 2) {
       return; // too old to mount (the app said so when it started)
     }
+    if (!WinFspInstalled()) {
+      mNotifier->notify(tr("Drives were not mounted"),
+                        tr("WinFsp isn't installed, and Windows needs it to mount a drive. "
+                           "Install it from %1.").arg(WinFspUrl),
+                        true);
+      return;
+    }
 #endif
     for (const RememberedMounts::Entry &e : entries) {
 #if defined(Q_OS_WIN)
@@ -1161,7 +1168,7 @@ void MainWindow::remountRemembered() {
       o.readOnly = e.readOnly;
       o.volumeName = e.volumeName;
       o.extra = e.extra;
-      startMount(e.remote, e.folder, o, e.driveShared);
+      startMount(e.remote, e.folder, o, e.driveShared, true);
     }
   };
 
@@ -1218,7 +1225,7 @@ void MainWindow::addMount(const QString &remote, const QString &folder,
 
 void MainWindow::startMount(const QString &remote, const QString &folder,
                             const RcloneCommands::MountOptions &options,
-                            bool driveShared) {
+                            bool driveShared, bool atStart) {
   QProcess *mount = new QProcess(this);
   mount->setProcessChannelMode(QProcess::MergedChannels);
 
@@ -1233,6 +1240,29 @@ void MainWindow::startMount(const QString &remote, const QString &folder,
       setJobsTabText("Jobs");
     } else {
       setJobsTabText(QString("Jobs (%1)").arg(mJobCount));
+    }
+  });
+
+  QObject::connect(widget, &MountWidget::failed, this, [=, this](const QString &output) {
+    if (mQuitting) {
+      return;
+    }
+    QString detail = output.trimmed();
+#if defined(Q_OS_WIN)
+    if (!WinFspInstalled()) {
+      detail = tr("WinFsp isn't installed, and Windows needs it to mount a drive. "
+                  "Install it from %1, then mount again.").arg(WinFspUrl);
+    }
+#endif
+    if (atStart) {
+      // kept: the network or the drive may be back next time
+      mNotifier->notify(tr("%1 was not mounted").arg(folder), detail, true);
+    } else {
+      // mounting it by hand failed: don't try it again at every start
+      auto settings = GetSettings();
+      RememberedMounts::forget(*settings, remote, folder);
+      Theme::warn(this, tr("Mount"), tr("%1 could not be mounted.").arg(folder),
+                  ForMessage(detail));
     }
   });
 
