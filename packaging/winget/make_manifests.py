@@ -81,7 +81,7 @@ License: MIT
 LicenseUrl: {REPO}/blob/main/LICENSE
 ShortDescription: rclone GUI for browsing, transferring and syncing cloud storage.
 Description: |-
-  Rclone Explorer (formerly Rclone Browser) is a modern GUI for rclone. Browse, upload, download and sync
+  Rclone Explorer, an improved fork of Rclone Browser, is a modern GUI for rclone. Browse, upload, download and sync
   files on Google Drive, OneDrive, Dropbox, pCloud, S3 and 70+ other services, with tabs, icon and details
   views, pausable transfers and saved tasks. rclone is bundled and kept up to date.
 Moniker: rclone-explorer

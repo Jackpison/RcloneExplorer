@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rclone Explorer (formerly Rclone Browser) – free rclone GUI for Windows and Linux</title>
-<meta name="description" content="Rclone Explorer (formerly Rclone Browser) is a free, open-source rclone GUI for Windows and Linux: browse, upload, download, sync and mirror files on Google Drive, OneDrive, Dropbox, pCloud, S3 and 70+ cloud services. Portable, no install.">
+<title>Rclone Explorer – free rclone GUI for Windows and Linux, an improved Rclone Browser</title>
+<meta name="description" content="Rclone Explorer, an improved fork of Rclone Browser, is a free, open-source rclone GUI for Windows and Linux: browse, upload, download, sync and mirror files on Google Drive, OneDrive, Dropbox, pCloud, S3 and 70+ cloud services. Portable, no install.">
 <meta name="keywords" content="rclone gui, rclone explorer, rclone browser, rclone gui windows, rclone gui linux, rclone frontend, rclone graphical interface, cloud file manager, mirror folders between clouds, cloud to cloud sync, cloud backup, google drive, onedrive, dropbox, pcloud, s3">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="author" content="Jackpison">
@@ -13,7 +13,7 @@
 <link rel="alternate" type="application/atom+xml" title="Rclone Explorer releases" href="https://github.com/Jackpison/RcloneExplorer/releases.atom">
 <meta property="og:site_name" content="Rclone Explorer">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Rclone Explorer (formerly Rclone Browser) – rclone GUI for Windows and Linux">
+<meta property="og:title" content="Rclone Explorer – rclone GUI for Windows and Linux, an improved Rclone Browser">
 <meta property="og:description" content="A modern rclone GUI for Windows and Linux: browse, transfer, sync and mirror files on all your cloud storage. Portable, free and open source.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jackpison.github.io/RcloneExplorer/">
@@ -22,7 +22,7 @@
 <meta property="og:image:width" content="1400">
 <meta property="og:image:height" content="820">
 <meta property="og:image:alt" content="Rclone Explorer browsing a cloud remote with tabs, in dark mode">
-<meta name="twitter:title" content="Rclone Explorer (formerly Rclone Browser) – rclone GUI">
+<meta name="twitter:title" content="Rclone Explorer – rclone GUI, an improved Rclone Browser">
 <meta name="twitter:description" content="Browse, transfer, sync and mirror files on Google Drive, OneDrive, Dropbox, pCloud, S3 and 70+ clouds. Free, open source, for Windows and Linux.">
 <meta name="twitter:image" content="https://jackpison.github.io/RcloneExplorer/img/browser.png">
 <meta name="color-scheme" content="dark light">
@@ -67,8 +67,8 @@
   "@context": "https://schema.org",
   "@type": "FAQPage",
   "mainEntity": [
-    { "@type": "Question", "name": "Is Rclone Explorer the same as Rclone Browser?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Rclone Explorer is the continuation of Rclone Browser (by mmozeiko, DinCahill and kapitainsky) under a new name, with a new design and many new features. Settings and saved tasks of Rclone Browser are picked up automatically." } },
+    { "@type": "Question", "name": "How is Rclone Explorer related to Rclone Browser?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Rclone Explorer is an improved fork of Rclone Browser (by mmozeiko, DinCahill and kapitainsky), with a new design, current rclone, regular releases and many new features. Settings and saved tasks of Rclone Browser are picked up automatically." } },
     { "@type": "Question", "name": "Is Rclone Explorer free?",
       "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is free and open source under the MIT license, with no account, no telemetry and no ads." } },
     { "@type": "Question", "name": "Do I need to install rclone separately?",
@@ -78,7 +78,7 @@
     { "@type": "Question", "name": "Does Rclone Explorer work on Linux?",
       "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is available as an AppImage for 64-bit Linux and works on Ubuntu, Fedora, Debian, Mint, Arch, openSUSE and others." } },
     { "@type": "Question", "name": "Is Rclone Browser still maintained?",
-      "acceptedAnswer": { "@type": "Answer", "text": "The original Rclone Browser projects are no longer updated. Rclone Explorer continues them with a new design, current rclone and regular releases, and picks up Rclone Browser's settings and saved tasks." } },
+      "acceptedAnswer": { "@type": "Answer", "text": "The original Rclone Browser projects have had no releases for years. Rclone Explorer is an improved fork with a new design, current rclone and regular releases, and it picks up Rclone Browser's settings and saved tasks." } },
     { "@type": "Question", "name": "How is Rclone Explorer different from rclone's built-in web GUI?",
       "acceptedAnswer": { "@type": "Answer", "text": "rclone gui runs in a web browser. Rclone Explorer is a desktop app with tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and self-updates, and it includes rclone." } }
   ]
@@ -125,7 +125,7 @@
         </a>
       </div>
       <div class="meta"><a href="https://github.com/Jackpison/RcloneExplorer">View source on GitHub</a></div>
-      <div class="meta">Rclone Explorer, formerly known as Rclone Browser</div>
+      <div class="meta">An improved fork of Rclone Browser</div>
       <div class="meta" id="download-meta">Windows 10/11: installer or portable zip · Linux: AppImage · 64-bit</div>
       <div class="shot-hero">
         <img class="only-dark" src="img/browser.png" alt="Rclone Explorer, an rclone GUI for Windows, in dark mode" width="1400" height="820">
@@ -292,8 +292,8 @@
     <div class="wrap">
       <div class="section-title"><span class="pill">FAQ</span><h2>Questions and answers</h2></div>
       <div class="faq">
-        <details><summary>Is Rclone Explorer the same as Rclone Browser?</summary><p>Yes. Rclone Explorer is the continuation of <a href="https://github.com/mmozeiko/RcloneBrowser">Rclone Browser</a> (by mmozeiko, DinCahill and kapitainsky) under a new name, with a new design and many new features such as mirrors, schedules and tabs. Settings and saved tasks of Rclone Browser are picked up automatically.</p></details>
-        <details><summary>Is Rclone Browser still maintained?</summary><p>The original Rclone Browser projects are no longer updated. Rclone Explorer continues them: the same idea, with a new design, current rclone and regular releases. See <a href="rclone-browser.html">Rclone Browser is now Rclone Explorer</a>.</p></details>
+        <details><summary>How is Rclone Explorer related to Rclone Browser?</summary><p>Rclone Explorer is an improved fork of <a href="https://github.com/mmozeiko/RcloneBrowser">Rclone Browser</a> (by mmozeiko, DinCahill and kapitainsky), with a new design, current rclone and many new features such as mirrors, schedules and tabs. Settings and saved tasks of Rclone Browser are picked up automatically.</p></details>
+        <details><summary>Is Rclone Browser still maintained?</summary><p>The original Rclone Browser projects have had no releases for years. Rclone Explorer is an improved fork of it, with a new design, current rclone and regular releases. See <a href="rclone-browser.html">Rclone Explorer, an improved Rclone Browser</a>.</p></details>
         <details><summary>How is it different from rclone's built-in web GUI?</summary><p><code>rclone gui</code> runs in your web browser. Rclone Explorer is a desktop app: it has tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and updates itself, and it comes with rclone included.</p></details>
         <details><summary>Is it free?</summary><p>Yes. It is free and open source under the MIT license, with no account, no telemetry and no ads.</p></details>
         <details><summary>Do I need to install rclone separately?</summary><p>No. The Windows and Linux downloads include <a href="https://rclone.org/">rclone</a> and keep it up to date. Your existing rclone remotes appear automatically.</p></details>
@@ -319,7 +319,7 @@
 
 <footer>
   <div class="wrap">
-    <span>© 2026 <a href="https://github.com/Jackpison">Jackpison</a> · MIT License · Formerly Rclone Browser, based on the original by <a href="https://github.com/mmozeiko/RcloneBrowser">Martins Mozeiko</a></span>
+    <span>© 2026 <a href="https://github.com/Jackpison">Jackpison</a> · MIT License · An improved fork of Rclone Browser, based on the original by <a href="https://github.com/mmozeiko/RcloneBrowser">Martins Mozeiko</a></span>
     <span>Powered by <a href="https://rclone.org/">rclone</a></span>
   </div>
 </footer>

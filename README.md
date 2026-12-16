@@ -2,7 +2,7 @@
 
 <h1 align="center">Rclone Explorer</h1>
 
-<p align="center"><b>A modern rclone GUI for Windows and Linux.</b><br>Browse, transfer, mirror and mount all your cloud storage from one window, powered by <a href="https://rclone.org/">rclone</a>.<br><i>The successor of <b>Rclone Browser</b>: same project, new name.</i></p>
+<p align="center"><b>A modern rclone GUI for Windows and Linux.</b><br>Browse, transfer, mirror and mount all your cloud storage from one window, powered by <a href="https://rclone.org/">rclone</a>.<br><i>An improved fork of <b>Rclone Browser</b>.</i></p>
 
 <p align="center">
   <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Jackpison/RcloneExplorer?label=release&color=F5B70A&labelColor=1C1C1C"></a>
@@ -201,7 +201,7 @@ None of these delete your rclone remotes (`rclone.conf`). To remove a remote too
 
 ## Upgrading from Rclone Browser
 
-Rclone Explorer is the new name of Rclone Browser (4.x and older), so your settings and saved tasks carry over. The original Rclone Browser projects are no longer updated; see [Rclone Browser is now Rclone Explorer](https://jackpison.github.io/RcloneExplorer/rclone-browser.html) for what changed.
+Rclone Explorer is an improved fork of Rclone Browser (4.x and older), so your settings and saved tasks carry over. See [Rclone Explorer, an improved Rclone Browser](https://jackpison.github.io/RcloneExplorer/rclone-browser.html) for what's new.
 
 - **Windows, portable:** extract the new zip to a new folder, then copy your old `RcloneBrowser.ini` (4.x) or `RcloneExplorer.ini` (5.0), and `tasks.bin`, next to `Rclone Explorer.exe`. The settings are picked up on the first start; the old file stays untouched as a backup.
 - **Windows, not portable:** nothing to do, your settings are kept.
@@ -243,8 +243,8 @@ Windows releases are not code-signed yet, so Windows may warn the first time `Rc
 
 ## FAQ
 
-**Is Rclone Explorer the same as Rclone Browser?**
-Yes. It continues [Rclone Browser](https://github.com/mmozeiko/RcloneBrowser) (by mmozeiko, DinCahill and kapitainsky) under a new name, with a new design and new features such as mirrors, schedules, tabs and *Add a remote*. If you were looking for a *Rclone Browser download* or an *Rclone Browser alternative*, this is it, and your settings and saved tasks carry over.
+**How is it related to Rclone Browser?**
+It's an improved fork of [Rclone Browser](https://github.com/mmozeiko/RcloneBrowser) (by mmozeiko, DinCahill and kapitainsky), with a new design, current rclone, regular releases and new features such as mirrors, schedules, tabs and *Add a remote*. If you were looking for a *Rclone Browser download* or an *Rclone Browser alternative*, this is it, and your settings and saved tasks carry over.
 
 **Is it free?**
 Yes. Free and open source under the [MIT license](LICENSE), with no account, telemetry or ads.

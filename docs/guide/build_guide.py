@@ -222,7 +222,7 @@ story += [Spacer(1, 18 * mm), logo, Spacer(1, 8),
               "s", parent=BODY, fontSize=13, leading=18, textColor=AMBER)),
           Rule(width=50 * mm),
           Paragraph(md("The rclone GUI for Windows and Linux: browse, transfer, "
-                       "sync and mirror all your cloud storage. Formerly *Rclone Browser*."),
+                       "sync and mirror all your cloud storage. An improved fork of *Rclone Browser*."),
                     ParagraphStyle("lead", parent=BODY, fontSize=11, leading=16)),
           Spacer(1, 10 * mm)]
 shot("browser.png", "Browsing a remote in dark mode: tabs, address bar, command bar, the Icons view and the details pane.")
@@ -277,7 +277,7 @@ p("Your rclone remotes appear on the Home page and in the sidebar. If you have n
 note("Tip", "If rclone is missing, the app offers to download the latest official version for you. "
      "The download is checked against rclone's published checksum before it is used.")
 h2("Coming from Rclone Browser")
-p("Rclone Explorer is the new name of Rclone Browser, so settings and saved tasks carry over. On "
+p("Rclone Explorer is an improved fork of Rclone Browser, so settings and saved tasks carry over. On "
   "Linux and in a non-portable Windows setup there is nothing to do. For a portable Windows setup, "
   "copy your old `RcloneBrowser.ini` (or `RcloneExplorer.ini`) and `tasks.bin` next to "
   "`Rclone Explorer.exe`; they are picked up on the first start and the old file stays as a backup.")
