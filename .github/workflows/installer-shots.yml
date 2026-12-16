@@ -139,8 +139,7 @@ jobs:
           Get-Process | Where-Object { $_.MainWindowTitle -like "*Rclone Explorer*" -or $_.Name -like "*setup*" -or $_.Name -like "*.tmp" } |
             Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 2
-          Get-Content shots\anyone.log -ErrorAction SilentlyContinue | Select-String "TRY" | Write-Host
-          Get-Content "$env:TEMP\re-diag.txt" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "DIAG $_" }
+          Get-Content shots\anyone.log -ErrorAction SilentlyContinue | Select-String "for everyone" | Write-Host
           if (-not $again) { throw "Anyone who uses this computer: the setup did not start again for everyone" }
           Write-Host "Anyone who uses this computer: started again as $($again.CommandLine)"
 

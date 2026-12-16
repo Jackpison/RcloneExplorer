@@ -190,67 +190,39 @@ begin
 end;
 
 // "Anyone who uses this computer" while running for this user only: start
-// this setup again with administrator rights for all users, then close.
+// this setup file again with /ALLUSERS, so Setup asks Windows for
+// administrator permission itself (the same prompt as "Run as
+// administrator"), and wait for it. Setup's own process may not open its
+// file, so cmd starts it. Exit code 0: installed; 2: cancelled in the new
+// wizard. Anything else (the permission prompt answered No, for one) brings
+// this wizard back.
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
   Params: String;
-  Err: Integer;
-  Ok: Boolean;
-  CopyPath: String;
+  Code: Integer;
 begin
   Result := True;
   if (CurPageID = ScopePage.ID) and ScopePage.Values[0] and not IsAdminInstallMode then
   begin
+    Result := False;
     Params := '/ALLUSERS /SCOPECHOSEN';
     if HasParam('/NOLAUNCH') then
       Params := Params + ' /NOLAUNCH';
-    // TEMP diagnostics: which way of starting again works
-    Log('TRY srcexe=' + ExpandConstant('{srcexe}') + ' exists=' + IntToStr(Ord(FileExists(ExpandConstant('{srcexe}')))));
-    Exec(ExpandConstant('{cmd}'), '/c (whoami /groups | findstr /i "Mandatory Label" & icacls "' + ExpandConstant('{srcexe}') + '" & copy /y "' + ExpandConstant('{srcexe}') + '" "%TEMP%\re-copy.exe" & dir "%TEMP%\re-copy.exe") > "' + ExpandConstant('{%TEMP}') + '\re-diag.txt" 2>&1', '', SW_HIDE, ewWaitUntilTerminated, Err);
-    Log('TRY diag exit ' + IntToStr(Err));
-    CopyPath := AddBackslash(GetTempDir) + 'RcloneExplorer-setup-test.exe';
-    Ok := FileCopy(ExpandConstant('{srcexe}'), CopyPath, False);
-    Log(Format('TRY copy: %d', [Ord(Ok)]));
-    if Ok then
+    WizardForm.Hide;
+    if Exec(ExpandConstant('{cmd}'), '/c start "" /wait "' + ExpandConstant('{srcexe}') + '" ' + Params,
+            '', SW_HIDE, ewWaitUntilTerminated, Code) and ((Code = 0) or (Code = 2)) then
     begin
-      Ok := ShellExec('runas', CopyPath, Params, '', SW_SHOW, ewNoWait, Err);
-      Log(Format('TRY copy-runas: %d err %d', [Ord(Ok), Err]));
-    end;
-    if not Ok then
-    Ok := ShellExecAsOriginalUser('runas', ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err);
-    Log(Format('TRY origuser-runas: %d err %d', [Ord(Ok), Err]));
-    if not Ok then
-    begin
-      Ok := ExecAsOriginalUser(ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err);
-      Log(Format('TRY origuser-exec: %d err %d', [Ord(Ok), Err]));
-    end;
-    if not Ok then
-    Ok := ShellExec('runas', ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err);
-    Log(Format('TRY runas: %d err %d', [Ord(Ok), Err]));
-    if not Ok then
-    begin
-      Ok := Exec(ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err);
-      Log(Format('TRY exec: %d err %d', [Ord(Ok), Err]));
-    end;
-    if not Ok then
-    begin
-      Ok := ShellExec('', ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err);
-      Log(Format('TRY open: %d err %d', [Ord(Ok), Err]));
-    end;
-    if Ok then
-    begin
+      Log(Format('Installed for everyone by the new setup (exit code %d)', [Code]));
       Relaunched := True;
       WizardForm.Close;
     end
-    else if Err = 1223 then // ERROR_CANCELLED: No in Windows' prompt
-      MsgBox('Installing for everyone needs administrator permission, and Windows'' prompt was answered No. ' +
-             'Click Next to be asked again, or choose "Only for me".', mbInformation, MB_OK)
     else
-      MsgBox('Setup could not start again with administrator permission:' + #13#10 +
-             SysErrorMessage(Err) + ' (code ' + IntToStr(Err) + ')' + #13#10#13#10 +
-             'You can choose "Only for me", or start the setup with a right-click and "Run as administrator".',
-             mbError, MB_OK);
-    Result := False;
+    begin
+      Log(Format('Installing for everyone did not go ahead (exit code %d)', [Code]));
+      WizardForm.Show;
+      MsgBox('Installing for everyone needs administrator permission. ' +
+             'Click Next to be asked again, or choose "Only for me".', mbInformation, MB_OK);
+    end;
   end;
 end;
 
