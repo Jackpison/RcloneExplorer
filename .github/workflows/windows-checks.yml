@@ -1,0 +1,154 @@
+name: Windows checks
+
+# Started by hand (Actions → Windows checks → Run workflow) with the id of an
+# Update run: its portable build runs on a real Windows machine.
+#  1. Without WinFsp, a drive set to "mount again" is not mounted, the app
+#     keeps running, and it says why.
+#  2. With WinFsp, that drive (Z:) appears when the app starts, goes away
+#     when the app quits, and comes back on the next start.
+#  3. A new portable copy offers to bring over the saved tasks of the
+#     installed copy.
+# Screenshots of each step are an artifact of this run.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Update run whose Windows build to test (the number in its URL)"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  checks:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-windows
+          path: dist
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Mount again, with and without WinFsp; import offer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+          New-Item -ItemType Directory -Force shots | Out-Null
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+            $bmp.Save("shots\$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+          }
+          # clicks a button by its text in any window of the process
+          function Click($procId, $text) {
+            $root = [System.Windows.Automation.AutomationElement]::RootElement
+            for ($i = 0; $i -lt 30; $i++) {
+              $cond = New-Object System.Windows.Automation.AndCondition(
+                (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $procId)),
+                (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $text)))
+              $el = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+              if ($el) {
+                $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                return
+              }
+              Start-Sleep -Milliseconds 500
+            }
+            throw "no button '$text'"
+          }
+          function WaitFor($what, $test, $seconds) {
+            for ($i = 0; $i -lt $seconds; $i++) { if (& $test) { return $true }; Start-Sleep -Seconds 1 }
+            return $false
+          }
+
+          # the portable build, with rclone and a local remote
+          Expand-Archive (Get-ChildItem dist\*-portable.zip).FullName -DestinationPath app
+          $app = (Resolve-Path "app\Rclone Explorer").Path
+          $v = "v1.76.1"
+          Invoke-WebRequest "https://downloads.rclone.org/$v/rclone-$v-windows-amd64.zip" -OutFile rclone.zip
+          Invoke-WebRequest "https://downloads.rclone.org/$v/SHA256SUMS" -OutFile SUMS
+          $hash = (Get-FileHash rclone.zip -Algorithm SHA256).Hash.ToLower()
+          if (-not (Select-String -Path SUMS -SimpleMatch "$hash  rclone-$v-windows-amd64.zip")) { throw "rclone checksum mismatch" }
+          Expand-Archive rclone.zip -DestinationPath rc
+          New-Item -ItemType Directory -Force "$app\rclone" | Out-Null
+          Copy-Item "rc\rclone-$v-windows-amd64\rclone.exe" "$app\rclone\rclone.exe"
+          New-Item -ItemType Directory -Force C:\mounttest | Out-Null
+          Set-Content C:\mounttest\hello.txt "hello from the mount test"
+          Set-Content "$app\rclone\rclone.conf" "[localtest]`ntype = local`n"
+          $remembered = '[{\"cacheMode\":\"writes\",\"driveShared\":false,\"extra\":\"\",\"folder\":\"Z:\",\"readOnly\":false,\"remote\":\"localtest:C:/mounttest\",\"volumeName\":\"\"}]'
+          Set-Content "$app\Rclone Explorer.ini" "[Settings]`nrclone=rclone/rclone.exe`nimportOffered=true`ncheckRcloneUpdates=false`ncheckAppUpdates=false`n`n[Mounts]`nremembered=`"$remembered`"`n"
+          Get-Content "$app\Rclone Explorer.ini" | Write-Host
+
+          # 1. no WinFsp: nothing mounted, the app keeps running
+          $p = Start-Process "$app\Rclone Explorer.exe" -PassThru
+          Start-Sleep -Seconds 15
+          Shot "1-no-winfsp"
+          if ($p.HasExited) { throw "1: the app closed by itself (exit code $($p.ExitCode))" }
+          if (Test-Path Z:\) { throw "1: Z: was mounted without WinFsp?" }
+          Write-Host "1. without WinFsp: no Z:, the app is running"
+          Stop-Process -Id $p.Id -Force
+          Start-Sleep -Seconds 2
+
+          # 2. with WinFsp: Z: comes, goes on quit, comes back
+          choco install winfsp -y --no-progress | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "WinFsp could not be installed" }
+          $p = Start-Process "$app\Rclone Explorer.exe" -PassThru
+          $ok = WaitFor "Z:" { Test-Path Z:\hello.txt } 45
+          Shot "2-mounted"
+          if (-not $ok) { throw "2: Z: did not appear" }
+          Write-Host "2. with WinFsp: Z: appeared; Z:\hello.txt says '$(Get-Content Z:\hello.txt)'"
+          # quit with Ctrl+Q and answer "Stop and quit"
+          $h = $p.MainWindowHandle
+          Add-Type @"
+          using System; using System.Runtime.InteropServices;
+          public static class W { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); }
+          "@
+          [W]::SetForegroundWindow($h) | Out-Null
+          Start-Sleep -Milliseconds 500
+          [System.Windows.Forms.SendKeys]::SendWait("^q")
+          Start-Sleep -Seconds 1
+          Shot "2-quit-question"
+          Click $p.Id "Stop and quit"
+          $gone = WaitFor "quit" { $p.HasExited -and -not (Test-Path Z:\) } 30
+          Shot "2-after-quit"
+          if (-not $gone) { throw "2: after quitting, Z: is still there or the app still runs" }
+          Write-Host "2. after quitting: the app has ended and Z: is gone"
+          $p = Start-Process "$app\Rclone Explorer.exe" -PassThru
+          $ok = WaitFor "Z: again" { Test-Path Z:\hello.txt } 45
+          Shot "2-mounted-again"
+          if (-not $ok) { throw "2: Z: did not come back on the next start" }
+          Write-Host "2. next start: Z: came back by itself"
+          Stop-Process -Id $p.Id -Force
+          Get-Process rclone -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+
+          # 3. a new portable copy offers to import the installed copy's tasks
+          $installed = "$env:LOCALAPPDATA\rclone-browser\rclone-browser"
+          New-Item -ItemType Directory -Force $installed | Out-Null
+          Copy-Item "$app\..\..\app" new -Recurse
+          $new = (Resolve-Path "new\Rclone Explorer").Path
+          Set-Content "$installed\tasks.bin" "saved-tasks-test"
+          Set-Content "$new\Rclone Explorer.ini" "[Settings]`nrclone=rclone/rclone.exe`ncheckRcloneUpdates=false`ncheckAppUpdates=false`n"
+          $p = Start-Process "$new\Rclone Explorer.exe" -PassThru
+          Start-Sleep -Seconds 12
+          Shot "3-import-offer"
+          $root = [System.Windows.Automation.AutomationElement]::RootElement
+          $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p.Id)
+          $texts = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique
+          Write-Host "3. texts on screen: $($texts -join ' | ')"
+          Stop-Process -Id $p.Id -Force
+          if (-not ($texts -match 'Import|bring|saved task')) { throw "3: no import offer" }
+          Write-Host "3. the new portable copy offered to bring the saved tasks over"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-checks
+          path: shots
+          if-no-files-found: ignore
