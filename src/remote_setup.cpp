@@ -331,6 +331,54 @@ bool autoAnswer(const Option &q, bool signingInAgain, QString *answer) {
     *answer = QStringLiteral("true");
     return true;
   }
+  // Questions rclone asks after signing in, with an answer that fits nearly
+  // everyone. Anything else (a SharePoint site, a Shared Drive) is still
+  // there in "Set up in rclone config".
+  auto isChoice = [&q](const QString &v) {
+    for (const Example &e : q.examples) {
+      if (e.value == v) {
+        return true;
+      }
+    }
+    return false;
+  };
+  if (q.name == QLatin1String("config_type") && !q.defaultStr.isEmpty() &&
+      isChoice(q.defaultStr)) { // OneDrive: "OneDrive Personal or Business"
+    *answer = q.defaultStr;
+    return true;
+  }
+  if (q.name == QLatin1String("config_driveid")) {
+    // A personal account also lists hidden system drives (long codes,
+    // "Bundles_…", "ODCMetadataArchive"); the files are in the one named
+    // "OneDrive". Asked only when that can't be told.
+    if (!q.defaultStr.isEmpty() && isChoice(q.defaultStr)) {
+      *answer = q.defaultStr;
+      return true;
+    }
+    QStringList main;
+    for (const Example &e : q.examples) {
+      if (e.help.startsWith(QLatin1String("OneDrive ("))) {
+        main << e.value;
+      }
+    }
+    if (main.size() == 1) {
+      *answer = main.first();
+      return true;
+    }
+    if (q.examples.size() == 1) {
+      *answer = q.examples.first().value; // the only drive this account has
+      return true;
+    }
+    return false;
+  }
+  if (q.name == QLatin1String("config_drive_ok")) { // "Is that the right drive?"
+    *answer = QStringLiteral("true");
+    return true;
+  }
+  if (q.name == QLatin1String("config_change_team_drive") && !q.defaultStr.isEmpty()) {
+    *answer = q.defaultStr; // Google Drive: not a Shared Drive
+    return true;
+  }
   return false;
 }
 

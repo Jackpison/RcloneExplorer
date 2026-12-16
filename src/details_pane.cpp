@@ -130,7 +130,15 @@ DetailsPane::DetailsPane(const QString &remote, bool isLocal, ItemModel *model, 
   });
 }
 
-DetailsPane::~DetailsPane() { stopJobs(); }
+DetailsPane::~DetailsPane() {
+  stopJobs();
+  if (mStorageJob) { // without waiting for it: gone once rclone has stopped
+    mStorageJob->disconnect(this);
+    mStorageJob->setParent(nullptr);
+    QObject::connect(mStorageJob, &QProcess::finished, mStorageJob, &QObject::deleteLater);
+    mStorageJob->kill();
+  }
+}
 
 QString DetailsPane::specOf(const QModelIndex &index) const {
   QString p = mModel->path(index).path();
@@ -251,19 +259,62 @@ void DetailsPane::setPreview(const QModelIndex &index) {
   mPreview->setPixmap(icon.pixmap(QSize(96, 96)));
 }
 
-void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, bool shared) {
-  stopJobs();
-  clearRows();
-  mStorage->hide();
-  mPreviewSpec.clear();
-  mPreviewIndex = QPersistentModelIndex();
+void DetailsPane::hideEvent(QHideEvent *e) {
+  QFrame::hideEvent(e);
+  if (!e->spontaneous()) { // turned off, not a minimised window
+    mShown.clear();        // filled in afresh when it shows again
+  }
+}
 
+void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, bool shared) {
   QModelIndexList sel;
   for (const QModelIndex &i : selIn) {
     if (i.isValid() && !mModel->isSpecial(i)) {
       sel << i.siblingAtColumn(0);
     }
   }
+
+  // The list calls this for every update while a folder loads. Rebuilding
+  // the same rows each time made the pane flicker and stopped a running
+  // "Work it out", so only a real change rebuilds it.
+  auto describe = [this](const QModelIndex &index) {
+    const Item *it = index.isValid() ? mModel->item(index) : nullptr;
+    if (!it) {
+      return QStringLiteral("-");
+    }
+    int folders = 0;
+    if (it->state == Item::Ready) {
+      for (const Item *c : it->childs) {
+        folders += (c->state != Item::Special && c->isFolder) ? 1 : 0;
+      }
+    }
+    return QStringList{specOf(index), QString::number(it->state),
+                       QString::number(it->childs.size()), QString::number(folders),
+                       QString::number(it->sizeState), QString::number(it->size),
+                       index.siblingAtColumn(2).data().toString(),
+                       index.siblingAtColumn(3).data().toString()}
+        .join('\x1f');
+  };
+  QStringList shown{shared ? "shared" : "", sel.isEmpty() ? describe(folder) : QString()};
+  for (const QModelIndex &i : std::as_const(sel)) {
+    shown << describe(i);
+  }
+  const QString now = shown.join('\x1e');
+  if (now == mShown) {
+    return;
+  }
+  mShown = now;
+
+  // drawn once, when every row is in place
+  setUpdatesEnabled(false);
+  const auto drawn = qScopeGuard([this]() { setUpdatesEnabled(true); });
+
+  stopJobs();
+  clearRows();
+  mStorageWanted = false;
+  mStorage->hide();
+  mPreviewSpec.clear();
+  mPreviewIndex = QPersistentModelIndex();
 
   mOpen->hide();
   mNewTab->hide();
@@ -438,36 +489,52 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
   mDownload->show();
 }
 
-void DetailsPane::showStorage() {
-  auto paint = [this](const Storage &s) {
-    if (!s.known || s.total <= 0) {
-      mStorage->hide();
-      return;
-    }
-    const qint64 used = s.used >= 0 ? s.used : (s.free >= 0 ? s.total - s.free : -1);
-    if (used < 0) {
-      mStorage->hide();
-      return;
-    }
-    mStorageBar->setValue(int(qBound(qint64(0), used * 1000 / s.total, qint64(1000))));
-    mStorageBar->setProperty("full", used * 10 >= s.total * 9);
-    mStorageBar->style()->unpolish(mStorageBar);
-    mStorageBar->style()->polish(mStorageBar);
-    mStorageText->setText(tr("%1 of %2 used").arg(niceSize(used), niceSize(s.total)) +
-                          (s.free >= 0 ? "\n" + tr("%1 free").arg(niceSize(s.free)) : QString()));
-    mStorage->show();
-  };
-  auto &cache = storageCache();
-  auto found = cache.constFind(mRemote);
-  if (found != cache.constEnd() && found->at.secsTo(QDateTime::currentDateTimeUtc()) < 300) {
-    paint(*found);
+void DetailsPane::paintStorage() {
+  const auto found = storageCache().constFind(mRemote);
+  if (!mStorageWanted || found == storageCache().constEnd()) {
     return;
   }
+  const Storage &s = *found;
+  if (!s.known || s.total <= 0) {
+    mStorage->hide();
+    return;
+  }
+  const qint64 used = s.used >= 0 ? s.used : (s.free >= 0 ? s.total - s.free : -1);
+  if (used < 0) {
+    mStorage->hide();
+    return;
+  }
+  mStorageBar->setValue(int(qBound(qint64(0), used * 1000 / s.total, qint64(1000))));
+  mStorageBar->setProperty("full", used * 10 >= s.total * 9);
+  mStorageBar->style()->unpolish(mStorageBar);
+  mStorageBar->style()->polish(mStorageBar);
+  mStorageText->setText(tr("%1 of %2 used").arg(niceSize(used), niceSize(s.total)) +
+                        (s.free >= 0 ? "\n" + tr("%1 free").arg(niceSize(s.free)) : QString()));
+  mStorage->show();
+}
+
+void DetailsPane::showStorage() {
+  // The last known figures show at once, so the bar never blinks away while
+  // a newer one is asked for. The request is not tied to the selection: it
+  // keeps running when the pane changes, and fills the cache for next time.
+  mStorageWanted = true;
+  paintStorage();
+  const auto found = storageCache().constFind(mRemote);
+  if ((found != storageCache().constEnd() &&
+       found->at.secsTo(QDateTime::currentDateTimeUtc()) < 300) ||
+      mStorageJob) {
+    return;
+  }
+  auto *p = new QProcess(this);
+  mStorageJob = p;
+  UseRclonePassword(p);
   const QString remote = mRemote;
-  runRclone({"about", "--json", remote + ":"}, [paint, remote](bool ok, const QByteArray &out) {
+  auto finish = [this, p, remote](bool ok) {
+    mStorageJob = nullptr;
+    p->deleteLater();
     Storage s;
     s.at = QDateTime::currentDateTimeUtc();
-    const QJsonObject o = QJsonDocument::fromJson(out).object();
+    const QJsonObject o = QJsonDocument::fromJson(ok ? p->readAllStandardOutput() : QByteArray()).object();
     auto num = [&o](const char *k) {
       const QJsonValue v = o.value(k);
       return v.isDouble() && v.toDouble() >= 0 ? qint64(v.toDouble()) : qint64(-1);
@@ -479,6 +546,17 @@ void DetailsPane::showStorage() {
       s.known = s.total > 0;
     }
     storageCache().insert(remote, s);
-    paint(s);
+    paintStorage();
+  };
+  connect(p, &QProcess::finished, this, [finish](int code, QProcess::ExitStatus st) {
+    finish(code == 0 && st == QProcess::NormalExit);
   });
+  connect(p, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError e) {
+    if (e == QProcess::FailedToStart) {
+      finish(false);
+    }
+  });
+  p->setStandardErrorFile(QProcess::nullDevice());
+  p->start(GetRclone(), GetRcloneConf() + GetDriveSharedWithMe() + QStringList{"about", "--json", remote + ":"},
+           QIODevice::ReadOnly);
 }

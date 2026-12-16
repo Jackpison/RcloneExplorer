@@ -17,7 +17,7 @@ selection buttons, ⋯ menu, details pane, photo thumbnails, Open); drag and dro
 from the file manager; start at login and remount drives; *Settings → Tasks &
 mirrors* with import from another copy; a new installer (who it is for, free
 space, delete settings on uninstall, light and dark look); Tools button and a
-shorter Help menu; rewritten user guide and README; plus fixes from two full
+clearer Help menu; fewer questions when signing in to OneDrive; rewritten user guide and README; plus fixes from two full
 code reviews (select-all freeze, Ctrl+Q, wrong exe version, silent save
 failures, safer rclone config and file opening).
 

@@ -17,6 +17,8 @@
 ### Changed
 -   **The installer looks new**: it follows Windows' light or dark mode, with the gold logo and a branded Welcome page. The license page and the *Ready to Install* page are gone
 -   **Tools** is a button next to *Search*, with icons
+-   **The Help menu** is in a clearer order (User guide, GitHub; Check for updates…, About; Quit), with solid icons, and Quit in red
+-   **Signing in to OneDrive** no longer asks rclone's follow-up questions that nearly everyone answers the same way: the connection type, which drive (personal accounts also list hidden system drives), and "Drive OK?". A Google Drive is set up as your own drive, not a Shared Drive. SharePoint sites and Shared Drives are still in *Set up in rclone config*
 -   **The sidebar footer** is just *Settings* and *Help*. Help holds *Check for updates…* (for Rclone Explorer and rclone together, with one "up to date" message), the user guide and GitHub, and a gold dot shows when an update is ready. The "check automatically" switches are in *Settings → General → Updates*; *About Qt* is in the About window
 -   The Details view is a flat list of the current folder (folders no longer expand inside it)
 -   The Mirror page has its own "repeat" icon
@@ -26,6 +28,7 @@
 
 ### Fixed
 -   **Select all in a very large folder froze the window** for about 40 seconds (20,000 items in the Icons view) and showed "1 selected"
+-   **The details pane flickered** while a folder loaded: it was rebuilt for every update of the list, which also stopped a running *Work it out*. The storage bar no longer blinks away when you open another folder
 -   **The Windows exe showed version 5.3.7** in *Properties → Details*; it now always matches, and the build checks it
 -   **Ctrl+Q did nothing**
 -   Drops in the Icons view and below the last row did nothing, and a single dropped item got a wrong `./` destination
@@ -45,7 +48,7 @@
 -   Photo previews are decoded only from images up to 25 MB, with a size check first, so a crafted picture cannot exhaust memory
 
 ### Tests
--   `test_remote_setup`: services read from the real rclone, the remote-name rule matches rclone's own, the setup steps and the requests sent to rclone
+-   `test_remote_setup`: services read from the real rclone, the remote-name rule matches rclone's own, the setup steps and the requests sent to rclone, and the OneDrive and Google Drive questions answered by themselves
 -   `test_drop_upload`: names with pattern characters, duplicates and nested items, drive roots, very long lists, and a real copy with rclone
 -   `test_open_file`: refused file types, safe file names and the download folder
 -   `test_start_and_mounts`: the login entry's quoting, and remembered drives saved, read back, and refused when bad or damaged

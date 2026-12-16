@@ -522,6 +522,10 @@ QMenu::item:selected { background: @subtleHover; color: @text; }
 QMenu::item:disabled { color: @text3; }
 QMenu::separator { height: 1px; background: @divider; margin: 4px 2px; }
 QMenu::icon { padding-left: 10px; }
+QWidget#DangerMenuRow { border-radius: 4px; margin: 1px 0; }
+QWidget#DangerMenuRow:hover, QWidget#DangerMenuRow:focus { background: @criticalTint; }
+QWidget#DangerMenuRow QLabel { color: @critical; background: transparent; }
+QWidget#DangerMenuRow QLabel#Shortcut { color: @text3; }
 QMenu::indicator { width: 14px; height: 14px; left: 6px; }
 QMenu::indicator:checked { image: url(@imgCheck); background: @accentBtn; border-radius: 3px; }
 QMenu::indicator:non-exclusive:unchecked { border: 1px solid @checkStroke; border-radius: 3px; width: 12px; height: 12px; }

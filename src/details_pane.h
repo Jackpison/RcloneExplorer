@@ -18,6 +18,9 @@ public:
   // `folder` is the folder being shown, `sel` the selected rows (column 0).
   void show(const QModelIndex &folder, const QModelIndexList &sel, bool shared);
 
+protected:
+  void hideEvent(QHideEvent *e) override;
+
 signals:
   void openRequested();
   void downloadRequested();
@@ -34,6 +37,7 @@ private:
   void runRclone(const QStringList &args, std::function<void(bool ok, const QByteArray &out)> done);
   void stopJobs();
   void showStorage();
+  void paintStorage();
   void setPreview(const QModelIndex &index);
 
   ItemModel *mModel;
@@ -41,6 +45,7 @@ private:
   bool mIsLocal;
   QString mPreviewSpec;
   QPersistentModelIndex mPreviewIndex;
+  QString mShown; // what the pane shows now: unchanged updates are skipped
 
   QLabel *mPreview;
   QLabel *mName;
@@ -55,4 +60,6 @@ private:
   QPushButton *mNewTab;
   QList<QProcess *> mJobs;
   quint64 mGeneration = 0;
+  QProcess *mStorageJob = nullptr; // `rclone about`, kept across updates
+  bool mStorageWanted = false;     // the pane shows a storage bar now
 };

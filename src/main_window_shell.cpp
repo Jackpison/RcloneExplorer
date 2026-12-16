@@ -171,6 +171,55 @@ void setPageMargins(QLayout *l) {
   l->setSpacing(10);
 }
 
+// A menu row in the warning colour, for Quit. QMenu can't colour one item, so
+// this small widget behaves like one: hover and keyboard highlight, click or
+// Enter to run it, the arrow keys move on through the menu.
+class DangerMenuRow : public QWidget {
+public:
+  DangerMenuRow(QAction *action, const QString &iconName, QMenu *menu)
+      : QWidget(menu), mAction(action), mMenu(menu) {
+    setObjectName("DangerMenuRow");
+    setAttribute(Qt::WA_Hover);
+    setAttribute(Qt::WA_StyledBackground);
+    setFocusPolicy(Qt::StrongFocus);
+    auto *row = new QHBoxLayout(this);
+    row->setContentsMargins(4, 7, 12, 7);
+    row->setSpacing(10);
+    auto *icon = new QLabel(this);
+    icon->setPixmap(Theme::icon(iconName, Theme::color("critical"))
+                        .pixmap(QSize(16, 16), devicePixelRatioF()));
+    auto *text = new QLabel(QString(action->text()).remove('&'), this);
+    auto *keys = new QLabel(action->shortcut().toString(QKeySequence::NativeText), this);
+    keys->setObjectName("Shortcut");
+    row->addWidget(icon);
+    row->addWidget(text, 1);
+    row->addWidget(keys);
+  }
+
+protected:
+  void mouseReleaseEvent(QMouseEvent *e) override {
+    if (rect().contains(e->position().toPoint())) {
+      run();
+    }
+  }
+  void keyPressEvent(QKeyEvent *e) override {
+    if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter ||
+        e->key() == Qt::Key_Space) {
+      run();
+    } else {
+      QWidget::keyPressEvent(e); // the menu moves on
+    }
+  }
+
+private:
+  void run() {
+    mMenu->close();
+    QTimer::singleShot(0, mAction, &QAction::trigger); // after the menu is gone
+  }
+  QAction *mAction;
+  QMenu *mMenu;
+};
+
 } // namespace
 
 void MainWindow::buildShell() {
@@ -349,14 +398,10 @@ void MainWindow::buildShell() {
                                     tr("Update rclone to %1…").arg(mLatestRclone));
       QObject::connect(a, &QAction::triggered, this, [this]() { installRclone(mLatestRclone); });
     }
-    if (!IsFlatpak()) { // Flathub updates both
-      auto *check = helpMenu->addAction(Theme::icon("update"), tr("Check for updates…"));
-      QObject::connect(check, &QAction::triggered, this, [this]() { checkAllUpdates(); });
-      helpMenu->addSeparator();
-    } else if (!helpMenu->isEmpty()) {
+    if (!helpMenu->isEmpty()) {
       helpMenu->addSeparator();
     }
-    auto *guide = helpMenu->addAction(Theme::icon("help"), tr("User guide"));
+    auto *guide = helpMenu->addAction(Theme::icon("guide_filled"), tr("User guide"));
     QObject::connect(guide, &QAction::triggered, this, []() {
       // the copy next to the program (zip and installer), else the website's
       const QString local = QDir(QCoreApplication::applicationDirPath())
@@ -370,9 +415,16 @@ void MainWindow::buildShell() {
     QObject::connect(github, &QAction::triggered, this, []() {
       QDesktopServices::openUrl(QUrl("https://github.com/Jackpison/RcloneExplorer"));
     });
+    helpMenu->addSeparator();
+    if (!IsFlatpak()) { // Flathub updates both
+      auto *check = helpMenu->addAction(Theme::icon("check_updates_filled"), tr("Check for updates…"));
+      QObject::connect(check, &QAction::triggered, this, [this]() { checkAllUpdates(); });
+    }
     helpMenu->addAction(ui.about);
     helpMenu->addSeparator();
-    helpMenu->addAction(ui.quit);
+    auto *quit = new QWidgetAction(helpMenu); // drawn in red
+    quit->setDefaultWidget(new DangerMenuRow(ui.quit, "quit_filled", helpMenu));
+    helpMenu->addAction(quit);
   };
   QObject::connect(footer, &QListWidget::itemClicked, this,
                    [=, this](QListWidgetItem *item) {
@@ -391,7 +443,7 @@ void MainWindow::buildShell() {
                    });
   updateThemeButton();
 
-  ui.about->setIcon(Theme::icon("info"));
+  ui.about->setIcon(Theme::icon("info_filled"));
   ui.about->setText(tr("About Rclone Explorer"));
   ui.quit->setIcon(Theme::icon("quit"));
   // The menu bar is hidden, which also switches off its shortcuts: Ctrl+Q

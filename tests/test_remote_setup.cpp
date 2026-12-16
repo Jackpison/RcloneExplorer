@@ -251,6 +251,42 @@ private slots:
     Option other;
     other.name = "config_shared_client_id"; // a real choice: always asked
     QVERIFY(!autoAnswer(other, true, &a));
+
+    // OneDrive after signing in: the type, the drive and "Drive OK?"
+    Option type;
+    type.name = "config_type";
+    type.defaultStr = "onedrive";
+    type.examples = {{"onedrive", "OneDrive Personal or Business", ""},
+                     {"sharepoint", "Root Sharepoint site", ""}};
+    QVERIFY(autoAnswer(type, false, &a));
+    QCOMPARE(a, QString("onedrive"));
+    type.defaultStr = "nonsense"; // not one of the choices: asked
+    QVERIFY(!autoAnswer(type, false, &a));
+
+    Option drive; // a personal account, as rclone lists it
+    drive.name = "config_driveid";
+    drive.examples = {{"2974e5ed-d5e3", "2974e5ed-d5e3 (personal)", ""},
+                      {"b!bundles", "Bundles_b896 (personal)", ""},
+                      {"ODCMetadataArchive", "ODCMetadataArchive (personal)", ""},
+                      {"D70C5C043E9FD75F", "OneDrive (personal)", ""}};
+    QVERIFY(autoAnswer(drive, false, &a));
+    QCOMPARE(a, QString("D70C5C043E9FD75F"));
+    drive.examples = {{"x1", "Documents (business)", ""}, {"x2", "Team (business)", ""}};
+    QVERIFY(!autoAnswer(drive, false, &a)); // can't tell: asked
+    drive.examples = {{"x1", "Documents (business)", ""}};
+    QVERIFY(autoAnswer(drive, false, &a));
+    QCOMPARE(a, QString("x1"));
+
+    Option ok;
+    ok.name = "config_drive_ok";
+    QVERIFY(autoAnswer(ok, false, &a));
+    QCOMPARE(a, QString("true"));
+
+    Option team; // Google Drive: "Configure this as a Shared Drive?"
+    team.name = "config_change_team_drive";
+    team.defaultStr = "false";
+    QVERIFY(autoAnswer(team, false, &a));
+    QCOMPARE(a, QString("false"));
   }
 
   void links() {
