@@ -39,7 +39,11 @@ jobs:
           $bucket = "$env:USERPROFILE\scoop\buckets\rclone-explorer"
           git -C $bucket fetch -q --unshallow 2>$null
           $branch = git -C $bucket rev-parse --abbrev-ref HEAD
-          git -C $bucket checkout -q "${{ inputs.from }}"
+          # the bucket as it was at the older release (still on its branch,
+          # which Scoop needs), and Scoop told it was just refreshed, so it
+          # doesn't pull the newest manifest before installing
+          git -C $bucket reset -q --hard "${{ inputs.from }}"
+          scoop config last_update ([DateTime]::Now.ToString('o'))
           $old = (Get-Content "$bucket\bucket\rclone-explorer.json" | ConvertFrom-Json).version
           scoop install rclone-explorer
           if ($LASTEXITCODE -ne 0) { throw "scoop install failed" }
@@ -56,7 +60,7 @@ jobs:
             if (-not (Test-Path "$persist\$n")) { throw "$n is not kept in Scoop's persist folder" }
           }
 
-          git -C $bucket checkout -q $branch
+          git -C $bucket reset -q --hard "origin/$branch"
           $new = (Get-Content "$bucket\bucket\rclone-explorer.json" | ConvertFrom-Json).version
           scoop update rclone-explorer
           if ($LASTEXITCODE -ne 0) { throw "scoop update failed" }
