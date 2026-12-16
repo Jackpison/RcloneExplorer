@@ -4,36 +4,27 @@ Ideas for future updates. They are collected here and shipped together in one
 release rather than one at a time. Tick an item off (or remove it) once it is
 in a release, and mention it in `CHANGELOG.md`.
 
-## Planned for 5.5.1
+## Planned for 5.5.2
 
 Collected until there is enough for a release. Done items are ticked; the
 changelog section and the `VERSION` bump are written only when the release is
 ready.
 
-- [x] **Installer, "Anyone who uses this computer"**: failed with "Access is
-  denied" instead of asking for administrator permission (Setup may not open
-  its own file since Inno Setup 6.7, so it couldn't start itself again). It now
-  starts again through cmd with `/ALLUSERS`, Windows asks for permission, and a
-  No brings the wizard back. The CI installer test now clicks this option.
-- [x] **Installer looks**: the Install for page has two plain options and one
-  line under them, as other installers do; the folder page says
-  "Space required" and "Space available".
-- [x] **Mounting without WinFsp**: the mount window said only "Needs WinFsp
-  to be installed" and a failed mount showed just "Error" on its card in
-  Transfers, so a drive letter silently never appeared. Now the mount window
-  checks for WinFsp and, if it's missing, says so with a download link and
-  greys out Mount; a mount that fails shows rclone's reason in a message (a
-  tray notification for drives mounted again at start) and isn't remembered
-  for next time; drives set to mount again aren't tried without WinFsp.
-- [x] Windows tests of 5.5.0. Checked on a real PC: update from 5.4.4,
-  start at login, tray notifications, Protected View, Search on `C:\`, the
-  rclone config window, OneDrive, Google Drive and Dropbox sign-in. Checked
-  on GitHub's Windows machine (`scoop-test.yml`, `windows-checks.yml`): Scoop
-  update from 5.4.4 keeps tasks and mirrors, mount with WinFsp, remount at
-  start, unmount on quit, no mount without WinFsp, the import offer.
-- [ ] Still to try on a real PC: remount after installing WinFsp, the unmount
-  button with a file open on the drive, the "Anyone" UAC prompt (Yes and No),
-  Settings → Import from another copy, 150 % scaling (optional).
+- [ ] Still to try on a real PC: Settings → Import from another copy,
+  150 % scaling (optional).
+
+## Shipped in 5.5.1
+
+The installer's *Anyone who uses this computer* option works again (it asks
+for administrator permission instead of "Access is denied"); simpler installer
+text with *Space required* and *Space available*; mounting without WinFsp says
+so, links to its download and shows rclone's reason when a mount fails. Tested
+on a real PC: update from 5.4.4, start at login, tray notifications, Protected
+View, Search on `C:\`, the rclone config window, OneDrive, Google Drive and
+Dropbox sign-in, mount, remount after a restart, unmount with a file open,
+and the *Anyone* option (administrator prompt, Yes and No).
+Tested on GitHub's Windows machine: Scoop update, mounting, the import offer
+and the installer.
 
 ## Shipped in 5.5.0
 
