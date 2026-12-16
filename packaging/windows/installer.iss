@@ -196,6 +196,7 @@ var
   Params: String;
   Err: Integer;
   Ok: Boolean;
+  CopyPath: String;
 begin
   Result := True;
   if (CurPageID = ScopePage.ID) and ScopePage.Values[0] and not IsAdminInstallMode then
@@ -204,8 +205,15 @@ begin
     if HasParam('/NOLAUNCH') then
       Params := Params + ' /NOLAUNCH';
     // TEMP diagnostics: which way of starting again works
-    Ok := Exec(ExpandConstant('{cmd}'), '/c exit 0', '', SW_HIDE, ewWaitUntilTerminated, Err);
-    Log(Format('TRY cmd: %d err %d', [Ord(Ok), Err]));
+    CopyPath := AddBackslash(GetTempDir) + 'RcloneExplorer-setup-test.exe';
+    Ok := FileCopy(ExpandConstant('{srcexe}'), CopyPath, False);
+    Log(Format('TRY copy: %d', [Ord(Ok)]));
+    if Ok then
+    begin
+      Ok := ShellExec('runas', CopyPath, Params, '', SW_SHOW, ewNoWait, Err);
+      Log(Format('TRY copy-runas: %d err %d', [Ord(Ok), Err]));
+    end;
+    if not Ok then
     Ok := ShellExecAsOriginalUser('runas', ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err);
     Log(Format('TRY origuser-runas: %d err %d', [Ord(Ok), Err]));
     if not Ok then
