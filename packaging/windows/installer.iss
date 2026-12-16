@@ -33,10 +33,6 @@ PrivilegesRequired=lowest
 ; appeared before the wizard and looked out of place, so the question is a
 ; page of the wizard instead (see [Code]). An update keeps the earlier choice.
 PrivilegesRequiredOverridesAllowed=commandline
-; Inno 6.7 turns on Windows' RedirectionGuard by default; with it, Setup
-; could not start itself again for "Anyone who uses this computer" (Access is
-; denied), and the app started at the end inherited it.
-RedirectionGuard=no
 UsePreviousPrivileges=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -208,6 +204,16 @@ begin
     if HasParam('/NOLAUNCH') then
       Params := Params + ' /NOLAUNCH';
     // TEMP diagnostics: which way of starting again works
+    Ok := Exec(ExpandConstant('{cmd}'), '/c exit 0', '', SW_HIDE, ewWaitUntilTerminated, Err);
+    Log(Format('TRY cmd: %d err %d', [Ord(Ok), Err]));
+    Ok := ShellExecAsOriginalUser('runas', ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err);
+    Log(Format('TRY origuser-runas: %d err %d', [Ord(Ok), Err]));
+    if not Ok then
+    begin
+      Ok := ExecAsOriginalUser(ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err);
+      Log(Format('TRY origuser-exec: %d err %d', [Ord(Ok), Err]));
+    end;
+    if not Ok then
     Ok := ShellExec('runas', ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err);
     Log(Format('TRY runas: %d err %d', [Ord(Ok), Err]));
     if not Ok then
