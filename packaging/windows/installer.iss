@@ -177,6 +177,7 @@ function NextButtonClick(CurPageID: Integer): Boolean;
 var
   Params: String;
   Err: Integer;
+  Ok: Boolean;
 begin
   Result := True;
   if (CurPageID = ScopePage.ID) and ScopePage.Values[0] and not IsAdminInstallMode then
@@ -184,7 +185,20 @@ begin
     Params := '/ALLUSERS /SCOPECHOSEN';
     if HasParam('/NOLAUNCH') then
       Params := Params + ' /NOLAUNCH';
-    if ShellExec('runas', ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err) then
+    // TEMP diagnostics: which way of starting again works
+    Ok := ShellExec('runas', ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err);
+    Log(Format('TRY runas: %d err %d', [Ord(Ok), Err]));
+    if not Ok then
+    begin
+      Ok := Exec(ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err);
+      Log(Format('TRY exec: %d err %d', [Ord(Ok), Err]));
+    end;
+    if not Ok then
+    begin
+      Ok := ShellExec('', ExpandConstant('{srcexe}'), Params, '', SW_SHOW, ewNoWait, Err);
+      Log(Format('TRY open: %d err %d', [Ord(Ok), Err]));
+    end;
+    if Ok then
     begin
       Relaunched := True;
       WizardForm.Close;

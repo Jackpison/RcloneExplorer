@@ -113,7 +113,7 @@ jobs:
           # "Anyone who uses this computer": Next must start the setup again
           # with administrator rights (here without a prompt: the runner is an
           # administrator) and close this one; nothing is installed.
-          $p = Start-Process -FilePath $setup -ArgumentList "/NOLAUNCH" -PassThru
+          $p = Start-Process -FilePath $setup -ArgumentList "/NOLAUNCH","/LOG=$PWD\shots\anyone.log" -PassThru
           $h = Find-Wizard
           [Win]::SetForegroundWindow($h) | Out-Null
           [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")          # Welcome → Install for
@@ -139,6 +139,7 @@ jobs:
           Get-Process | Where-Object { $_.MainWindowTitle -like "*Rclone Explorer*" -or $_.Name -like "*setup*" -or $_.Name -like "*.tmp" } |
             Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 2
+          Get-Content shots\anyone.log -ErrorAction SilentlyContinue | Select-String "TRY" | Write-Host
           if (-not $again) { throw "Anyone who uses this computer: the setup did not start again for everyone" }
           Write-Host "Anyone who uses this computer: started again as $($again.CommandLine)"
 
