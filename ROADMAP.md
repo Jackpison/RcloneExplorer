@@ -25,9 +25,15 @@ ready.
   greys out Mount; a mount that fails shows rclone's reason in a message (a
   tray notification for drives mounted again at start) and isn't remembered
   for next time; drives set to mount again aren't tried without WinFsp.
-- [ ] Results of the remaining Windows tests (remount, unmount, Protected
-  View, 150 % scaling, Scoop, Search on `C:\`, import, rclone config window,
-  Google Drive and Dropbox sign-in).
+- [x] Windows tests of 5.5.0. Checked on a real PC: update from 5.4.4,
+  start at login, tray notifications, Protected View, Search on `C:\`, the
+  rclone config window, OneDrive, Google Drive and Dropbox sign-in. Checked
+  on GitHub's Windows machine (`scoop-test.yml`, `windows-checks.yml`): Scoop
+  update from 5.4.4 keeps tasks and mirrors, mount with WinFsp, remount at
+  start, unmount on quit, no mount without WinFsp, the import offer.
+- [ ] Still to try on a real PC: remount after installing WinFsp, the unmount
+  button with a file open on the drive, the "Anyone" UAC prompt (Yes and No),
+  Settings → Import from another copy, 150 % scaling (optional).
 
 ## Shipped in 5.5.0
 
