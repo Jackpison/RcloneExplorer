@@ -131,9 +131,11 @@ jobs:
           # 3. a new portable copy offers to import the installed copy's tasks
           $installed = "$env:LOCALAPPDATA\rclone-browser\rclone-browser"
           New-Item -ItemType Directory -Force $installed | Out-Null
-          Copy-Item "$app\..\..\app" new -Recurse
+          Expand-Archive (Get-ChildItem dist\*-portable.zip).FullName -DestinationPath new
           $new = (Resolve-Path "new\Rclone Explorer").Path
-          Set-Content "$installed\tasks.bin" "saved-tasks-test"
+          Copy-Item "$app\rclone" "$new\rclone" -Recurse
+          # a real mirror (a fake tasks file would rightly be ignored)
+          Set-Content "$installed\mirrors.json" '[{"sourceRemote":"localtest","sourcePath":"docs","targets":[{"remote":"","path":"C:/mirrortest"}],"mode":"mirror"}]'
           Set-Content "$new\Rclone Explorer.ini" "[Settings]`nrclone=rclone/rclone.exe`ncheckRcloneUpdates=false`ncheckAppUpdates=false`n"
           $p = Start-Process "$new\Rclone Explorer.exe" -PassThru
           Start-Sleep -Seconds 12
@@ -143,7 +145,7 @@ jobs:
           $texts = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique
           Write-Host "3. texts on screen: $($texts -join ' | ')"
           Stop-Process -Id $p.Id -Force
-          if (-not ($texts -match 'Import|bring|saved task')) { throw "3: no import offer" }
+          if (-not ($texts -match 'Bring over your saved tasks')) { throw "3: no import offer" }
           Write-Host "3. the new portable copy offered to bring the saved tasks over"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
