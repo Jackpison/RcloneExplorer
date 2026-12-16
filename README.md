@@ -18,11 +18,12 @@
   <a href="https://jackpison.github.io/RcloneExplorer/"><img alt="Website" src="https://img.shields.io/badge/WEBSITE-TAKE_A_LOOK-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
   <a href="docs/Rclone-Explorer-Guide.pdf"><img alt="User guide (PDF)" src="https://img.shields.io/badge/USER_GUIDE-PDF-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
   <a href="CHANGELOG.md"><img alt="Changelog" src="https://img.shields.io/badge/CHANGELOG-WHAT'S_NEW-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
+  <a href="https://github.com/sponsors/Jackpison"><img alt="Sponsor" src="https://img.shields.io/badge/SPONSOR-SUPPORT_THE_PROJECT-F5B70A?style=for-the-badge&labelColor=1C1C1C&logo=githubsponsors&logoColor=EA4AAA"></a>
 </p>
 
 ![Browsing a remote in dark mode, with the address bar and the details pane](docs/browser.png)
 
-**Contents:** [Features](#features) · [Download and install](#download-and-install) · [First steps](#first-steps) · [Updating](#updating) · [Mirror](#mirror) · [Keyboard shortcuts](#keyboard-shortcuts) · [Where things are stored](#where-things-are-stored) · [Removing](#removing-rclone-explorer) · [Upgrading from Rclone Browser](#upgrading-from-rclone-browser) · [Privacy](#privacy) · [Security](#security) · [FAQ](#faq) · [Building from source](#building-from-source)
+**Contents:** [Features](#features) · [Download and install](#download-and-install) · [First steps](#first-steps) · [Updating](#updating) · [Mirror](#mirror) · [Keyboard shortcuts](#keyboard-shortcuts) · [Where things are stored](#where-things-are-stored) · [Removing](#removing-rclone-explorer) · [Upgrading from Rclone Browser](#upgrading-from-rclone-browser) · [Privacy](#privacy) · [Security](#security) · [FAQ](#faq) · [Building from source](#building-from-source) · [Support the project](#support-the-project)
 
 ## Features
 
@@ -290,6 +291,10 @@ ctest --test-dir build
 ## Feedback
 
 Bug reports and ideas are welcome: [open an issue](../../issues). If a transfer fails, include the output from *Show Output* on its card.
+
+## Support the project
+
+Rclone Explorer is free and open source, with no ads, accounts or paid features. If it saves you time, you can support its development through [GitHub Sponsors](https://github.com/sponsors/Jackpison), also linked from the ♥ **Sponsor** button at the top of this repository. Starring the repository, reporting bugs and telling others about it help too.
 
 ## Credits
 
