@@ -2,7 +2,7 @@
 
 <h1 align="center">Rclone Explorer</h1>
 
-<p align="center"><b>A modern rclone GUI for Windows and Linux.</b><br>Browse, transfer, mirror and mount all your cloud storage from one window, powered by <a href="https://rclone.org/">rclone</a>.<br><i>Formerly <b>Rclone Browser</b>: same project, new name.</i></p>
+<p align="center"><b>A modern rclone GUI for Windows and Linux.</b><br>Browse, transfer, mirror and mount all your cloud storage from one window, powered by <a href="https://rclone.org/">rclone</a>.<br><i>The successor of <b>Rclone Browser</b>: same project, new name.</i></p>
 
 <p align="center">
   <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Jackpison/RcloneExplorer?label=release&color=F5B70A&labelColor=1C1C1C"></a>
@@ -26,7 +26,7 @@
 
 ## Features
 
-Rclone Explorer gives rclone a complete graphical interface, so you can manage cloud files without the command line. It works with every storage type rclone supports (Google Drive, OneDrive, Dropbox, pCloud, S3, SFTP, WebDAV, encrypted remotes and more than 70 others) and uses your existing rclone remotes.
+Rclone Explorer gives rclone a complete graphical interface (a desktop rclone client, or rclone frontend), so you can manage cloud files without the command line. It works with every storage type rclone supports (Google Drive, OneDrive, Dropbox, pCloud, S3, SFTP, WebDAV, encrypted remotes and more than 70 others) and uses your existing rclone remotes.
 
 **Browse**
 - File Explorer–style **tabs** (Ctrl+T): several remotes, or the same one twice.
@@ -201,7 +201,7 @@ None of these delete your rclone remotes (`rclone.conf`). To remove a remote too
 
 ## Upgrading from Rclone Browser
 
-Rclone Explorer is the new name of Rclone Browser (4.x and older), so your settings and saved tasks carry over.
+Rclone Explorer is the new name of Rclone Browser (4.x and older), so your settings and saved tasks carry over. The original Rclone Browser projects are no longer updated; see [Rclone Browser is now Rclone Explorer](https://jackpison.github.io/RcloneExplorer/rclone-browser.html) for what changed.
 
 - **Windows, portable:** extract the new zip to a new folder, then copy your old `RcloneBrowser.ini` (4.x) or `RcloneExplorer.ini` (5.0), and `tasks.bin`, next to `Rclone Explorer.exe`. The settings are picked up on the first start; the old file stays untouched as a backup.
 - **Windows, not portable:** nothing to do, your settings are kept.
@@ -254,6 +254,9 @@ No. Every download includes rclone and keeps it up to date. Remotes you already 
 
 **Which cloud services work?**
 Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen, Proton Drive, MEGA, Amazon S3, Backblaze B2, SFTP, WebDAV, encrypted remotes and more than 70 others.
+
+**How is it different from rclone's built-in web GUI?**
+`rclone gui` runs in your web browser. Rclone Explorer is a desktop app with tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and self-updates, and it comes with rclone included.
 
 **Is there a Mac version?**
 No, only Windows 10/11 and 64-bit Linux.

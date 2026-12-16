@@ -19,6 +19,8 @@
 <meta property="og:url" content="https://jackpison.github.io/RcloneExplorer/">
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:image" content="https://jackpison.github.io/RcloneExplorer/img/browser.png">
+<meta property="og:image:width" content="1400">
+<meta property="og:image:height" content="820">
 <meta property="og:image:alt" content="Rclone Explorer browsing a cloud remote with tabs, in dark mode">
 <meta name="twitter:title" content="Rclone Explorer (formerly Rclone Browser) – rclone GUI">
 <meta name="twitter:description" content="Browse, transfer, sync and mirror files on Google Drive, OneDrive, Dropbox, pCloud, S3 and 70+ clouds. Free, open source, for Windows and Linux.">
@@ -26,116 +28,7 @@
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="img/logo.png">
 <link rel="apple-touch-icon" href="img/logo.png">
-<style>
-:root {
-  --bg: #0A0A0A; --surface: #121212; --card: #151515; --card-hover: #1B1B1B;
-  --stroke: #262626; --text: #F5F3EE; --text2: #B5AFA8; --gold: #FBBF24;
-  --gold-btn: #F5B70A; --on-gold: #1A1405; --tint: rgba(245,183,10,.12);
-  --shadow: 0 20px 60px rgba(0,0,0,.55);
-}
-[data-theme="light"] {
-  --bg: #FAF9F6; --surface: #F3F1EC; --card: #FFFFFF; --card-hover: #FBF8F1;
-  --stroke: #E4DFD5; --text: #1C1917; --text2: #57534E; --gold: #A15C07;
-  --gold-btn: #F5B70A; --on-gold: #1A1405; --tint: rgba(245,183,10,.16);
-  --shadow: 0 20px 60px rgba(60,40,0,.15);
-}
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body {
-  margin: 0; background: var(--bg); color: var(--text);
-  font: 17px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
-a { color: var(--gold); text-decoration: none; }
-a:hover { text-decoration: underline; }
-.wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
-.ic { width: 22px; height: 22px; display: block; }
-
-/* nav */
-header.nav { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 85%, transparent);
-  backdrop-filter: blur(12px); border-bottom: 1px solid var(--stroke); }
-.nav .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; color: var(--gold); }
-.brand img { width: 30px; height: 30px; }
-.brand:hover { text-decoration: none; }
-.nav-links { display: flex; gap: 22px; margin-left: auto; }
-.nav-links a { color: var(--text2); font-size: 15px; font-weight: 600; }
-.nav-links a:hover { color: var(--text); text-decoration: none; }
-.theme-btn { background: transparent; border: 1px solid var(--stroke); color: var(--text); border-radius: 10px;
-  width: 38px; height: 38px; display: grid; place-items: center; cursor: pointer; }
-.theme-btn:hover { background: var(--card-hover); }
-::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-
-/* hero */
-.hero { padding: 88px 0 48px; text-align: center; }
-.pill { display: inline-block; border: 1px solid var(--gold); color: var(--gold); border-radius: 999px;
-  padding: 6px 16px; font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
-h1 { font-size: clamp(40px, 7vw, 76px); line-height: 1.05; margin: 22px 0 18px; letter-spacing: -.02em; }
-h1 span { color: var(--gold); }
-.lead { max-width: 680px; margin: 0 auto; color: var(--text2); font-size: clamp(17px, 2.2vw, 21px); }
-.cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 36px 0 14px; }
-.btn { display: inline-flex; align-items: center; gap: 10px; border-radius: 12px; padding: 14px 24px;
-  font-weight: 700; font-size: 17px; border: 1px solid var(--stroke); color: var(--text); background: var(--card); }
-.btn:hover { text-decoration: none; background: var(--card-hover); }
-.btn.primary { background: var(--gold-btn); border-color: var(--gold-btn); color: var(--on-gold); }
-.btn.primary:hover { background: #FFC93C; }
-.meta { color: var(--text2); font-size: 14px; }
-.shot-hero { margin: 56px auto 0; max-width: 1100px; border-radius: 16px; border: 1px solid var(--stroke);
-  box-shadow: var(--shadow); overflow: hidden; background: var(--surface); }
-.shot-hero img { display: block; width: 100%; height: auto; }
-[data-theme="dark"] .only-light, [data-theme="light"] .only-dark { display: none; }
-
-/* sections */
-section { padding: 72px 0; }
-.section-title { text-align: center; margin-bottom: 44px; }
-.section-title h2 { font-size: clamp(30px, 4vw, 44px); margin: 12px 0 8px; letter-spacing: -.01em; }
-.section-title p { color: var(--text2); margin: 0 auto; max-width: 620px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
-.card { background: var(--card); border: 1px solid var(--stroke); border-radius: 16px; padding: 24px;
-  transition: background .15s, transform .15s; }
-.card:hover { background: var(--card-hover); transform: translateY(-2px); }
-.card-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
-  background: var(--tint); color: var(--gold); margin-bottom: 14px; }
-.card h3 { margin: 0 0 6px; font-size: 19px; }
-.card p { margin: 0; color: var(--text2); font-size: 15.5px; }
-
-.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 22px; }
-.gallery figure { margin: 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--stroke);
-  background: var(--surface); box-shadow: var(--shadow); }
-.gallery img { display: block; width: 100%; height: auto; }
-.gallery figcaption { padding: 12px 16px; color: var(--text2); font-size: 14.5px; }
-
-.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; counter-reset: s; }
-.step { background: var(--card); border: 1px solid var(--stroke); border-radius: 16px; padding: 24px; }
-.step::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 34px; height: 34px;
-  border-radius: 50%; background: var(--gold-btn); color: var(--on-gold); font-weight: 800; margin-bottom: 12px; }
-.step h3 { margin: 0 0 6px; font-size: 18px; }
-.step p { margin: 0; color: var(--text2); font-size: 15.5px; }
-code { font-family: "Cascadia Mono", Consolas, monospace; font-size: .92em; background: var(--tint);
-  padding: 1px 6px; border-radius: 6px; }
-
-.faq { max-width: 820px; margin: 0 auto; display: grid; gap: 12px; }
-.faq details { background: var(--card); border: 1px solid var(--stroke); border-radius: 14px; padding: 16px 20px; }
-.faq summary { cursor: pointer; font-weight: 600; }
-.faq details p { margin: 10px 0 0; color: var(--text2); font-size: 15.5px; }
-.docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
-.doc { display: block; background: var(--card); border: 1px solid var(--stroke); border-radius: 16px; padding: 22px;
-  color: var(--text); }
-.doc:hover { background: var(--card-hover); text-decoration: none; }
-.doc strong { display: block; color: var(--gold); margin-bottom: 4px; font-size: 18px; }
-.doc span { color: var(--text2); font-size: 15px; }
-
-footer { border-top: 1px solid var(--stroke); padding: 34px 0 48px; color: var(--text2); font-size: 14.5px; }
-footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space-between; }
-
-@media (max-width: 720px) {
-  .nav-links { display: none; }
-  .theme-btn { margin-left: auto; }
-  .gallery { grid-template-columns: 1fr; }
-  .hero { padding-top: 56px; }
-}
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
-</style>
+<link rel="stylesheet" href="style.css">
 <script>
   // theme: saved choice, else the system setting
   (function () {
@@ -163,7 +56,10 @@ footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space
   "sameAs": ["https://github.com/Jackpison/RcloneExplorer"],
   "isBasedOn": { "@type": "SoftwareApplication", "name": "Rclone Browser", "url": "https://github.com/mmozeiko/RcloneBrowser" },
   "softwareHelp": { "@type": "CreativeWork", "url": "https://jackpison.github.io/RcloneExplorer/Rclone-Explorer-Guide.pdf" },
-  "featureList": ["Browse 70+ cloud storage services with tabs", "Search a remote by file name", "Folder sizes", "Speed limit for transfers", "Desktop notifications", "Pause and resume transfers", "Mirror folders across clouds with a check before syncing", "Scheduled tasks", "Mount remotes as drives", "Stream media", "Light and dark themes", "Portable mode", "Updates itself with checksum-verified downloads"]
+  "softwareVersion": "__VERSION__",
+  "dateModified": "__DATE__",
+  "image": "https://jackpison.github.io/RcloneExplorer/img/browser.png",
+  "featureList": ["Add a remote by signing in with the browser", "Drag and drop from the file manager", "Details pane with photo previews and checksums", "Start at login in the system tray", "Browse 70+ cloud storage services with tabs", "Search a remote by file name", "Folder sizes", "Speed limit for transfers", "Desktop notifications", "Pause and resume transfers", "Mirror folders across clouds with a check before syncing", "Scheduled tasks", "Mount remotes as drives", "Stream media", "Light and dark themes", "Portable mode", "Updates itself with checksum-verified downloads"]
 }
 </script>
 <script type="application/ld+json">
@@ -180,7 +76,11 @@ footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space
     { "@type": "Question", "name": "Which cloud services does it support?",
       "acceptedAnswer": { "@type": "Answer", "text": "Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen, Amazon S3, Backblaze B2, SFTP, WebDAV, encrypted remotes and more than 70 others." } },
     { "@type": "Question", "name": "Does Rclone Explorer work on Linux?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is available as an AppImage for 64-bit Linux and works on Ubuntu, Fedora, Debian, Mint, Arch, openSUSE and others." } }
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is available as an AppImage for 64-bit Linux and works on Ubuntu, Fedora, Debian, Mint, Arch, openSUSE and others." } },
+    { "@type": "Question", "name": "Is Rclone Browser still maintained?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The original Rclone Browser projects are no longer updated. Rclone Explorer continues them with a new design, current rclone and regular releases, and picks up Rclone Browser's settings and saved tasks." } },
+    { "@type": "Question", "name": "How is Rclone Explorer different from rclone's built-in web GUI?",
+      "acceptedAnswer": { "@type": "Answer", "text": "rclone gui runs in a web browser. Rclone Explorer is a desktop app with tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and self-updates, and it includes rclone." } }
   ]
 }
 </script>
@@ -209,8 +109,8 @@ footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space
 <main>
   <section class="hero">
     <div class="wrap">
-      <span class="pill">rclone GUI for Windows &amp; Linux</span>
-      <h1>All your clouds.<br><span>One fast explorer.</span></h1>
+      <h1 class="pill">Rclone Explorer · rclone GUI for Windows &amp; Linux</h1>
+      <p class="big">All your clouds.<br><span>One fast explorer.</span></p>
       <p class="lead">Rclone Explorer is a modern rclone GUI: browse, upload, download, sync and mirror files on Google Drive, OneDrive, Dropbox, pCloud, S3 and 70+ other services, powered by <a href="https://rclone.org/">rclone</a>. Portable, free and open source.</p>
       <div class="cta">
         <a class="btn primary" id="dl-win" href="https://github.com/Jackpison/RcloneExplorer/releases/latest">
@@ -237,7 +137,7 @@ footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space
   <section id="features">
     <div class="wrap">
       <div class="section-title"><span class="pill">Features</span><h2>Everything you need</h2>
-        <p>All the power of rclone in a graphical interface as comfortable as File Explorer. Everything Rclone Browser did, and much more.</p></div>
+        <p>All the power of rclone in a graphical interface as comfortable as File Explorer: a desktop rclone client for people who'd rather not use the command line. Everything Rclone Browser did, and much more.</p></div>
       <div class="grid">
       <article class="card">
         <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
@@ -252,6 +152,20 @@ footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space
 </svg></div>
         <h3>All your clouds in one place</h3>
         <p>Google Drive, OneDrive, Dropbox, pCloud, S3, SFTP, encrypted remotes and every other rclone storage type, using your existing rclone setup.</p>
+      </article>
+      <article class="card">
+        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
+<path d="M10 2C12.8166 2 14.4145 3.92329 14.6469 6.24599L14.7179 6.24599C16.5306 6.24599 18 7.75792 18 9.62299C18 9.71829 17.9962 9.81267 17.9886 9.90598C17.6666 9.50435 17.2919 9.14686 16.8748 8.84404C16.5644 7.91106 15.7121 7.24599 14.718 7.24599L14.6469 7.24599C14.1332 7.24601 13.703 6.85673 13.6518 6.34554C13.4497 4.32493 12.1085 3 10 3C7.88606 3 6.55108 4.31588 6.34818 6.34547C6.29707 6.85669 5.86688 7.24601 5.3531 7.24599L5.28207 7.24599C4.02819 7.24599 3 8.30392 3 9.62299C3 10.9421 4.02819 12 5.28205 12H7.94761C7.86058 12.323 7.80097 12.6572 7.77144 13H5.28205C3.46942 13 2 11.4881 2 9.62299C2 7.82009 3.3731 6.34717 5.10199 6.25098L5.35314 6.24599C5.58687 3.90802 7.18335 2 10 2ZM13.5 18C15.9853 18 18 15.9853 18 13.5C18 11.0147 15.9853 9 13.5 9C11.0147 9 9 11.0147 9 13.5C9 15.9853 11.0147 18 13.5 18ZM13.5 11C13.7761 11 14 11.2239 14 11.5V13H15.5C15.7761 13 16 13.2239 16 13.5C16 13.7761 15.7761 14 15.5 14H14V15.5C14 15.7761 13.7761 16 13.5 16C13.2239 16 13 15.7761 13 15.5V14H11.5C11.2239 14 11 13.7761 11 13.5C11 13.2239 11.2239 13 11.5 13H13V11.5C13 11.2239 13.2239 11 13.5 11Z" fill="currentColor"/>
+</svg></div>
+        <h3>Add a remote in a few clicks</h3>
+        <p>Pick Google Drive, OneDrive, Dropbox or any of 70+ services, sign in with your browser, done. No <code>rclone config</code> questions in a terminal, though it's still there if you want it.</p>
+      </article>
+      <article class="card">
+        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
+<path d="M10.4921 8.91012C10.4497 8.67687 10.2456 8.49999 10.0001 8.49999C9.72397 8.49999 9.50011 8.72385 9.50011 8.99999V13.5021L9.50817 13.592C9.55051 13.8253 9.75465 14.0021 10.0001 14.0021C10.2763 14.0021 10.5001 13.7783 10.5001 13.5021V8.99999L10.4921 8.91012ZM10.7988 6.74999C10.7988 6.33578 10.463 5.99999 10.0488 5.99999C9.63461 5.99999 9.29883 6.33578 9.29883 6.74999C9.29883 7.16421 9.63461 7.49999 10.0488 7.49999C10.463 7.49999 10.7988 7.16421 10.7988 6.74999ZM18 10C18 5.58172 14.4183 2 10 2C5.58172 2 2 5.58172 2 10C2 14.4183 5.58172 18 10 18C14.4183 18 18 14.4183 18 10ZM3 10C3 6.13401 6.13401 3 10 3C13.866 3 17 6.13401 17 10C17 13.866 13.866 17 10 17C6.13401 17 3 13.866 3 10Z" fill="currentColor"/>
+</svg></div>
+        <h3>Details pane and photo previews</h3>
+        <p>See a preview, size, date and checksum of the selected file, how full the cloud is, and photo thumbnails in the Icons view. Drag files in from Explorer to upload them.</p>
       </article>
       <article class="card">
         <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
@@ -329,7 +243,7 @@ footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space
 
   <section id="mirror">
     <div class="wrap">
-      <div class="section-title"><span class="pill">New in 5.4</span><h2>Mirror your folders across clouds</h2>
+      <div class="section-title"><span class="pill">Mirror</span><h2>Mirror your folders across clouds</h2>
         <p>Upload to one cloud and keep identical copies on the others, each in the folder you choose. For example, Photos › Trips on Google Drive, copied to Backups on pCloud and to Photos on Koofr.</p></div>
       <div class="shot-hero" style="margin-top:0">
         <img class="only-dark" src="img/mirror.png" alt="The Mirror page in dark mode: a check found 53 changes; each copy shows its size, file count and a Matches or Differs badge" width="1240" height="780" loading="lazy">
@@ -379,6 +293,8 @@ footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space
       <div class="section-title"><span class="pill">FAQ</span><h2>Questions and answers</h2></div>
       <div class="faq">
         <details><summary>Is Rclone Explorer the same as Rclone Browser?</summary><p>Yes. Rclone Explorer is the continuation of <a href="https://github.com/mmozeiko/RcloneBrowser">Rclone Browser</a> (by mmozeiko, DinCahill and kapitainsky) under a new name, with a new design and many new features such as mirrors, schedules and tabs. Settings and saved tasks of Rclone Browser are picked up automatically.</p></details>
+        <details><summary>Is Rclone Browser still maintained?</summary><p>The original Rclone Browser projects are no longer updated. Rclone Explorer continues them: the same idea, with a new design, current rclone and regular releases. See <a href="rclone-browser.html">Rclone Browser is now Rclone Explorer</a>.</p></details>
+        <details><summary>How is it different from rclone's built-in web GUI?</summary><p><code>rclone gui</code> runs in your web browser. Rclone Explorer is a desktop app: it has tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and updates itself, and it comes with rclone included.</p></details>
         <details><summary>Is it free?</summary><p>Yes. It is free and open source under the MIT license, with no account, no telemetry and no ads.</p></details>
         <details><summary>Do I need to install rclone separately?</summary><p>No. The Windows and Linux downloads include <a href="https://rclone.org/">rclone</a> and keep it up to date. Your existing rclone remotes appear automatically.</p></details>
         <details><summary>Which cloud services does it support?</summary><p>Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen, Amazon S3, Backblaze B2, SFTP, WebDAV, encrypted remotes and more than 70 others.</p></details>
@@ -391,6 +307,7 @@ footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space
     <div class="wrap">
       <div class="section-title"><span class="pill">Docs</span><h2>Learn more</h2></div>
       <div class="docs">
+        <a class="doc" href="rclone-browser.html"><strong>Coming from Rclone Browser?</strong><span>What changed, and how your settings come along.</span></a>
         <a class="doc" href="Rclone-Explorer-Guide.pdf"><strong>User guide (PDF)</strong><span>Every feature explained, with screenshots.</span></a>
         <a class="doc" href="https://github.com/Jackpison/RcloneExplorer/blob/main/CHANGELOG.md"><strong>Changelog</strong><span>What changed in each version.</span></a>
         <a class="doc" href="https://github.com/Jackpison/RcloneExplorer/blob/main/docs/remote-icons.md"><strong>Remote icons</strong><span>Use your own logos for storage services.</span></a>
@@ -407,35 +324,8 @@ footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space
   </div>
 </footer>
 
+<script src="theme.js"></script>
 <script>
-  // theme switch
-  var sun = '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true">\n<path d="M10 2C10.2761 2 10.5 2.22386 10.5 2.5V3.5C10.5 3.77614 10.2761 4 10 4C9.72386 4 9.5 3.77614 9.5 3.5V2.5C9.5 2.22386 9.72386 2 10 2ZM10 14C12.2091 14 14 12.2091 14 10C14 7.79086 12.2091 6 10 6C7.79086 6 6 7.79086 6 10C6 12.2091 7.79086 14 10 14ZM10 13C8.34315 13 7 11.6569 7 10C7 8.34315 8.34315 7 10 7C11.6569 7 13 8.34315 13 10C13 11.6569 11.6569 13 10 13ZM17.5 10.5C17.7761 10.5 18 10.2761 18 10C18 9.72386 17.7761 9.5 17.5 9.5H16.5C16.2239 9.5 16 9.72386 16 10C16 10.2761 16.2239 10.5 16.5 10.5H17.5ZM10 16C10.2761 16 10.5 16.2239 10.5 16.5V17.5C10.5 17.7761 10.2761 18 10 18C9.72386 18 9.5 17.7761 9.5 17.5V16.5C9.5 16.2239 9.72386 16 10 16ZM3.5 10.5C3.77614 10.5 4 10.2761 4 10C4 9.72386 3.77614 9.5 3.5 9.5H2.46289C2.18675 9.5 1.96289 9.72386 1.96289 10C1.96289 10.2761 2.18675 10.5 2.46289 10.5H3.5ZM4.14645 4.14645C4.34171 3.95118 4.65829 3.95118 4.85355 4.14645L5.85355 5.14645C6.04882 5.34171 6.04882 5.65829 5.85355 5.85355C5.65829 6.04882 5.34171 6.04882 5.14645 5.85355L4.14645 4.85355C3.95118 4.65829 3.95118 4.34171 4.14645 4.14645ZM4.85355 15.8536C4.65829 16.0488 4.34171 16.0488 4.14645 15.8536C3.95118 15.6583 3.95118 15.3417 4.14645 15.1464L5.14645 14.1464C5.34171 13.9512 5.65829 13.9512 5.85355 14.1464C6.04882 14.3417 6.04882 14.6583 5.85355 14.8536L4.85355 15.8536ZM15.8536 4.14645C15.6583 3.95118 15.3417 3.95118 15.1464 4.14645L14.1464 5.14645C13.9512 5.34171 13.9512 5.65829 14.1464 5.85355C14.3417 6.04882 14.6583 6.04882 14.8536 5.85355L15.8536 4.85355C16.0488 4.65829 16.0488 4.34171 15.8536 4.14645ZM15.1464 15.8536C15.3417 16.0488 15.6583 16.0488 15.8536 15.8536C16.0488 15.6583 16.0488 15.3417 15.8536 15.1464L14.8536 14.1464C14.6583 13.9512 14.3417 13.9512 14.1464 14.1464C13.9512 14.3417 13.9512 14.6583 14.1464 14.8536L15.1464 15.8536Z" fill="currentColor"/>\n</svg>', moon = '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true">\n<path d="M15.4932 13.4967C13.5653 16.8358 9.2957 17.9798 5.95663 16.052C5.20013 15.6152 4.54451 15.0515 4.01047 14.3887C6.8412 13.3015 8.56844 11.9681 9.60339 9.99249C10.651 7.99273 10.9395 5.83183 10.3628 3.08319C11.2605 3.20148 12.1328 3.49537 12.9378 3.96018C16.2769 5.88799 17.421 10.1576 15.4932 13.4967ZM5.45663 16.918C9.27399 19.122 14.1552 17.8141 16.3592 13.9967C18.5631 10.1793 17.2552 5.2981 13.4378 3.09415C12.3371 2.45863 11.1233 2.10173 9.88082 2.03507C9.4801 2.01357 9.17217 2.38477 9.26732 2.77462C9.95545 5.59395 9.70125 7.65076 8.71759 9.52844C7.78322 11.312 6.17301 12.559 3.16661 13.635C2.79667 13.7674 2.65251 14.2143 2.87537 14.538C3.54192 15.5059 4.41706 16.3178 5.45663 16.918Z" fill="currentColor"/>\n</svg>';
-  function paintThemeIcon() {
-    var dark = document.documentElement.getAttribute("data-theme") === "dark";
-    document.getElementById("theme-icon").innerHTML = dark ? sun : moon;
-  }
-  document.getElementById("theme").addEventListener("click", function () {
-    var button = this;
-    var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    function apply() {
-      document.documentElement.setAttribute("data-theme", next);
-      try { localStorage.setItem("theme", next); } catch (e) {}
-      paintThemeIcon();
-    }
-    // as in the app: the new theme spreads in a circle from the button
-    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!document.startViewTransition || still) { apply(); return; }
-    var r = button.getBoundingClientRect();
-    var x = r.left + r.width / 2, y = r.top + r.height / 2;
-    var end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    document.startViewTransition(apply).ready.then(function () {
-      document.documentElement.animate(
-        { clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + end + "px at " + x + "px " + y + "px)"] },
-        { duration: 400, easing: "ease-in-out", pseudoElement: "::view-transition-new(root)" });
-    });
-  });
-  paintThemeIcon();
-
   // download buttons: link straight to the latest release's files
   fetch("https://api.github.com/repos/Jackpison/RcloneExplorer/releases/latest")
     .then(function (r) { return r.ok ? r.json() : null; })
