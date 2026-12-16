@@ -6,9 +6,21 @@ in a release, and mention it in `CHANGELOG.md`.
 
 ## Planned for 5.5.1
 
-Nothing yet. Add ideas here; they are collected until there is enough for a
-release. Done items are ticked; the changelog section and the `VERSION` bump
-are written only when the release is ready.
+Collected until there is enough for a release. Done items are ticked; the
+changelog section and the `VERSION` bump are written only when the release is
+ready.
+
+- [x] **Installer, "Anyone who uses this computer"**: failed with "Access is
+  denied" instead of asking for administrator permission (Setup may not open
+  its own file since Inno Setup 6.7, so it couldn't start itself again). It now
+  starts again through cmd with `/ALLUSERS`, Windows asks for permission, and a
+  No brings the wizard back. The CI installer test now clicks this option.
+- [x] **Installer looks**: the Install for page has two plain options and one
+  line under them, as other installers do; the folder page says
+  "Space required" and "Space available".
+- [ ] Results of the remaining Windows tests (remount, unmount, Protected
+  View, 150 % scaling, Scoop, Search on `C:\`, import, rclone config window,
+  Google Drive and Dropbox sign-in).
 
 ## Shipped in 5.5.0
 
