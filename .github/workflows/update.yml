@@ -11,8 +11,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to a branch cancels its older run, except on main: there every
+# commit gets its own run, so a cancelled run never turns the README's
+# "build & tests" badge red.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
