@@ -327,7 +327,10 @@ bool autoAnswer(const Option &q, bool signingInAgain, QString *answer) {
     *answer = QStringLiteral("true");
     return true;
   }
-  if (signingInAgain && q.name == QLatin1String("config_refresh_token")) {
+  // signing in again means a new sign-in: PikPak and SugarSync ask first
+  if (signingInAgain && (q.name == QLatin1String("config_refresh_token") ||
+                         q.name == QLatin1String("consent_to_authorize") ||
+                         q.name == QLatin1String("config_refresh"))) {
     *answer = QStringLiteral("true");
     return true;
   }
@@ -342,8 +345,10 @@ bool autoAnswer(const Option &q, bool signingInAgain, QString *answer) {
     }
     return false;
   };
-  if (q.name == QLatin1String("config_type") && !q.defaultStr.isEmpty() &&
-      isChoice(q.defaultStr)) { // OneDrive: "OneDrive Personal or Business"
+  // OneDrive: "OneDrive Personal or Business". (Jottacloud's question has
+  // the same name but is a real choice: always asked.)
+  if (q.name == QLatin1String("config_type") && q.defaultStr == QLatin1String("onedrive") &&
+      isChoice(q.defaultStr)) {
     *answer = q.defaultStr;
     return true;
   }
@@ -375,8 +380,22 @@ bool autoAnswer(const Option &q, bool signingInAgain, QString *answer) {
     *answer = QStringLiteral("true");
     return true;
   }
-  if (q.name == QLatin1String("config_change_team_drive") && !q.defaultStr.isEmpty()) {
-    *answer = q.defaultStr; // Google Drive: not a Shared Drive
+  // Yes/no questions whose default nearly everyone wants: Google Drive "set
+  // up as a Shared Drive?" (no; on signing in again: keep the one it has),
+  // Zoho "change the root folder?" (signing in again: no), Jottacloud "use a
+  // non-standard device?" (no: the storage the Jottacloud app shows).
+  if ((q.name == QLatin1String("config_change_team_drive") ||
+       q.name == QLatin1String("config_change_root") ||
+       q.name == QLatin1String("config_non_standard")) &&
+      (q.defaultStr == QLatin1String("true") || q.defaultStr == QLatin1String("false"))) {
+    *answer = q.defaultStr;
+    return true;
+  }
+  // Zoho: the workspace or team, when the account has only one
+  if ((q.name == QLatin1String("config_workspace") ||
+       q.name == QLatin1String("config_team_drive_id")) &&
+      q.examples.size() == 1) {
+    *answer = q.examples.first().value;
     return true;
   }
   return false;

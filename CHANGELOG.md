@@ -18,7 +18,7 @@
 -   **The installer looks new**: it follows Windows' light or dark mode, with the gold logo and a branded Welcome page. The license page and the *Ready to Install* page are gone
 -   **Tools** is a button next to *Search*, with icons
 -   **The Help menu** is in a clearer order (User guide, GitHub; Check for updates…, About; Quit), with solid icons, and Quit in red
--   **Signing in to OneDrive** no longer asks rclone's follow-up questions that nearly everyone answers the same way: the connection type, which drive (personal accounts also list hidden system drives), and "Drive OK?". A Google Drive is set up as your own drive, not a Shared Drive. SharePoint sites and Shared Drives are still in *Set up in rclone config*
+-   **Signing in to OneDrive** no longer asks rclone's follow-up questions that nearly everyone answers the same way: the connection type, which drive (personal accounts also list hidden system drives), and "Drive OK?". Likewise, a Google Drive is set up as your own drive (not a Shared Drive), Jottacloud uses the storage its own app shows, Zoho picks your workspace when there is only one, and signing in again to PikPak or SugarSync doesn't ask whether to. SharePoint sites, Shared Drives and other special cases are still in *Set up in rclone config*. Questions that are real choices, such as Google's warning that rclone's shared sign-in ID is being retired, are still asked
 -   **The sidebar footer** is just *Settings* and *Help*. Help holds *Check for updates…* (for Rclone Explorer and rclone together, with one "up to date" message), the user guide and GitHub, and a gold dot shows when an update is ready. The "check automatically" switches are in *Settings → General → Updates*; *About Qt* is in the About window
 -   The Details view is a flat list of the current folder (folders no longer expand inside it)
 -   The Mirror page has its own "repeat" icon
@@ -48,7 +48,7 @@
 -   Photo previews are decoded only from images up to 25 MB, with a size check first, so a crafted picture cannot exhaust memory
 
 ### Tests
--   `test_remote_setup`: services read from the real rclone, the remote-name rule matches rclone's own, the setup steps and the requests sent to rclone, and the OneDrive and Google Drive questions answered by themselves
+-   `test_remote_setup`: services read from the real rclone, the remote-name rule matches rclone's own, the setup steps and the requests sent to rclone, and which follow-up questions are answered by themselves (OneDrive, Google Drive, Jottacloud, Zoho, PikPak) and which are always asked
 -   `test_drop_upload`: names with pattern characters, duplicates and nested items, drive roots, very long lists, and a real copy with rclone
 -   `test_open_file`: refused file types, safe file names and the download folder
 -   `test_start_and_mounts`: the login entry's quoting, and remembered drives saved, read back, and refused when bad or damaged

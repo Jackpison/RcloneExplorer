@@ -287,6 +287,39 @@ private slots:
     team.defaultStr = "false";
     QVERIFY(autoAnswer(team, false, &a));
     QCOMPARE(a, QString("false"));
+
+    Option jotta; // the same name as OneDrive's, but a real choice
+    jotta.name = "config_type";
+    jotta.defaultStr = "standard";
+    jotta.examples = {{"standard", "Standard authentication", ""},
+                      {"traditional", "Traditional authentication", ""}};
+    QVERIFY(!autoAnswer(jotta, false, &a));
+
+    Option device; // Jottacloud: "Use a non-standard device/mountpoint?"
+    device.name = "config_non_standard";
+    device.defaultStr = "false";
+    QVERIFY(autoAnswer(device, false, &a));
+    QCOMPARE(a, QString("false"));
+
+    Option space; // Zoho: one workspace is picked, several are asked
+    space.name = "config_workspace";
+    space.examples = {{"ws1", "My Space", ""}};
+    QVERIFY(autoAnswer(space, false, &a));
+    QCOMPARE(a, QString("ws1"));
+    space.examples << Example{"ws2", "Team Space", ""};
+    QVERIFY(!autoAnswer(space, false, &a));
+
+    Option reauth; // PikPak: "Re-authorize for new token?" only when signing in again
+    reauth.name = "consent_to_authorize";
+    reauth.defaultStr = "false";
+    QVERIFY(!autoAnswer(reauth, false, &a));
+    QVERIFY(autoAnswer(reauth, true, &a));
+    QCOMPARE(a, QString("true"));
+
+    Option shared; // "rclone's shared client_id is being retired": always asked
+    shared.name = "config_shared_client_id";
+    shared.defaultStr = "false";
+    QVERIFY(!autoAnswer(shared, false, &a));
   }
 
   void links() {
