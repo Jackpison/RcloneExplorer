@@ -7,10 +7,68 @@
 #include "rclone_output.h"
 #include "export_dialog.h"
 #include "item_model.h"
+#include "drop_upload.h"
+#include "job_options.h"
 #include "list_of_job_options.h"
 #include "progress_dialog.h"
 #include "transfer_dialog.h"
 #include "utils.h"
+#include "batch_dialog.h"
+#include "details_pane.h"
+#include "open_file.h"
+#include "thumbnails.h"
+
+namespace {
+// Icons view: photos show a small picture of themselves (when previews are
+// on). A preview is asked for only when an item is actually drawn.
+class ThumbDelegate : public QStyledItemDelegate {
+public:
+  ThumbDelegate(ItemModel *model, std::function<QString(const QModelIndex &)> spec,
+                QObject *parent)
+      : QStyledItemDelegate(parent), mModel(model), mSpec(std::move(spec)) {
+    mScaled.setMaxCost(400);
+  }
+
+protected:
+  void initStyleOption(QStyleOptionViewItem *opt, const QModelIndex &index) const override {
+    QStyledItemDelegate::initStyleOption(opt, index);
+    if (!Thumbnails::enabled() || index.column() != 0) {
+      return;
+    }
+    const Item *it = mModel->item(index);
+    if (!it || it->isFolder || it->state == Item::Special || !Thumbnails::canPreview(it->name)) {
+      return;
+    }
+    const QString spec = mSpec(index);
+    const QImage img = Thumbnails::instance()->get(spec, it->size, it->modified);
+    if (img.isNull()) {
+      return; // the usual icon until the picture is ready
+    }
+    const qreal dpr = opt->widget ? opt->widget->devicePixelRatioF() : 1.0;
+    const QSize box = opt->decorationSize;
+    const QString key = spec + '\n' + QString::number(img.cacheKey()) + '\n' +
+                        QString::number(box.width()) + 'x' + QString::number(dpr);
+    QPixmap *pm = mScaled.object(key);
+    if (!pm) {
+      QImage fit = img.scaled((QSizeF(box) * dpr).toSize(), Qt::KeepAspectRatio,
+                              Qt::SmoothTransformation);
+      pm = new QPixmap(QPixmap::fromImage(fit));
+      pm->setDevicePixelRatio(dpr);
+      mScaled.insert(key, pm);
+    }
+    QIcon icon;
+    icon.addPixmap(*pm, QIcon::Normal);
+    icon.addPixmap(*pm, QIcon::Selected); // a photo is not tinted when selected
+    opt->icon = icon;
+    opt->features |= QStyleOptionViewItem::HasDecoration;
+  }
+
+private:
+  ItemModel *mModel;
+  std::function<QString(const QModelIndex &)> mSpec;
+  mutable QCache<QString, QPixmap> mScaled;
+};
+} // namespace
 
 RemoteWidget::RemoteWidget(const QString &remote,
                            bool isLocal, bool isGoogle, QWidget *parent)
@@ -59,89 +117,36 @@ QString root = isLocal ? "/" : QString();
   ItemModel *model = new ItemModel(remote, this);
   ui.tree->setModel(model);
   QTimer::singleShot(0, ui.tree, SLOT(setFocus()));
-  buildFluentUi(model, remote, isLocal);
+  mModel = model;
+  mRemote = remote;
+  mIsLocal = isLocal;
+#if defined(Q_OS_WIN32)
+  // mounting needs rclone 1.50 or later on Windows
+  mMountSupported = compareVersion(rcloneVersion.toStdString(), "1.50") != 2;
+#elif defined(Q_OS_OPENBSD) || defined(Q_OS_NETBSD)
+  mMountSupported = false; // rclone cannot mount on these systems
+#else
+  mMountSupported = true;
+#endif
+  buildFluentUi(remote, isLocal);
 
   QObject::connect(model, &QAbstractItemModel::layoutChanged, this, [=, this]() {
     ui.tree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
     for (int c = 1; c < model->columnCount(QModelIndex()); ++c) {
       ui.tree->resizeColumnToContents(c);
     }
+    // sizes (folder sizes among them) arrive after the listing: keep room for any
+    QHeaderView *hdr = ui.tree->header();
+    const QFontMetrics fm = ui.tree->fontMetrics();
+    const int wide = qMax(fm.horizontalAdvance(QStringLiteral("999.9 MB")),
+                          fm.horizontalAdvance(QStringLiteral("1023 bytes"))) + 32;
+    if (hdr->sectionSize(1) < wide) {
+      hdr->resizeSection(1, wide);
+    }
   });
 
-  QObject::connect(
-      ui.tree->selectionModel(), &QItemSelectionModel::selectionChanged, this,
-      [=, this]() {
-        // What is selected now, not just what this change added: removing a
-        // row (a delete, a reload) reports an empty change while other items
-        // are still selected, which left every button greyed out.
-        const QItemSelection selection = ui.tree->selectionModel()->selection();
-        // only this widget's own actions, not those inside child widgets
-        // (e.g. the filter box's clear button)
-        for (auto child :
-             findChildren<QAction *>(QString(), Qt::FindDirectChildrenOnly)) {
-          child->setDisabled(selection.isEmpty());
-        }
-
-        if (selection.isEmpty()) {
-          ui.path->clear();
-          return;
-        }
-
-        QModelIndex index = selection.indexes().front();
-
-        bool topLevel = model->isTopLevel(index);
-        bool isFolder = model->isFolder(index);
-
-        QDir path;
-        if (model->isLoading(index)) {
-          ui.refresh->setDisabled(true);
-          ui.move->setDisabled(true);
-          ui.rename->setDisabled(true);
-          ui.purge->setDisabled(true);
-          ui.mount->setDisabled(true);
-          ui.stream->setDisabled(true);
-          ui.upload->setDisabled(true);
-          ui.download->setDisabled(true);
-          ui.checkBoxShared->setDisabled(true);
-          path = model->path(model->parent(index));
-        } else {
-          ui.refresh->setDisabled(false);
-          bool driveShared = ui.checkBoxShared->checkState();
-          ui.mkdir->setDisabled(driveShared);
-          ui.rename->setDisabled(topLevel || driveShared);
-          ui.move->setDisabled(topLevel || driveShared);
-          ui.purge->setDisabled(topLevel || driveShared);
-          ui.upload->setDisabled(driveShared);
-
-#if defined(Q_OS_WIN32)
-          // check if required version
-          unsigned int result =
-              compareVersion(rcloneVersion.toStdString(), "1.50");
-          if (result == 2) {
-            ui.mount->setDisabled(true);
-          } else {
-            ui.mount->setDisabled(!isFolder);
-          };
-#else
-// mount is not supported by rclone on these systems
-#if defined(Q_OS_OPENBSD) || defined(Q_OS_NETBSD)
-          ui.mount->setDisabled(true);
-#else
-          ui.mount->setDisabled(!isFolder);
-#endif
-#endif
-
-          ui.stream->setDisabled(isFolder);
-          ui.checkBoxShared->setDisabled(!isGoogle);
-          path = model->path(index);
-        }
-
-        ui.getSize->setDisabled(!isFolder);
-        ui.getTree->setDisabled(!isFolder);
-        ui.export_->setDisabled(!isFolder);
-        ui.path->setText(isLocal ? QDir::toNativeSeparators(path.path())
-                                 : path.path());
-      });
+  QObject::connect(ui.tree->selectionModel(), &QItemSelectionModel::selectionChanged,
+                   this, [this]() { scheduleSelectionUpdate(); });
 
   QObject::connect(ui.refresh, &QAction::triggered, this, [=, this]() {
     auto settings = GetSettings();
@@ -149,11 +154,10 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    const QModelIndexList picked = ui.tree->selectionModel()->selectedRows();
-    if (picked.isEmpty()) {
-      return; // the item went away (deleted, or its folder was reloaded)
+    QModelIndex index = currentFolder();
+    if (!index.isValid()) {
+      return; // the list of drives: nothing to do here
     }
-    QModelIndex index = picked.front();
     model->refresh(index);
   });
 
@@ -163,11 +167,10 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    const QModelIndexList picked = ui.tree->selectionModel()->selectedRows();
-    if (picked.isEmpty()) {
-      return; // the item went away (deleted, or its folder was reloaded)
+    QModelIndex index = currentFolder();
+    if (!index.isValid()) {
+      return; // the list of drives: nothing to do here
     }
-    QModelIndex index = picked.front();
 
     if (!model->isFolder(index)) {
       index = index.parent();
@@ -204,9 +207,9 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    const QModelIndexList picked = ui.tree->selectionModel()->selectedRows();
-    if (picked.isEmpty()) {
-      return; // the item went away (deleted, or its folder was reloaded)
+    const QModelIndexList picked = selectedItems();
+    if (picked.size() != 1) {
+      return; // works on one item (the button is off otherwise)
     }
     QModelIndex index = picked.front();
 
@@ -241,33 +244,57 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    const QModelIndexList picked = ui.tree->selectionModel()->selectedRows();
+    const QModelIndexList picked = selectedItems();
     if (picked.isEmpty()) {
-      return; // the item went away (deleted, or its folder was reloaded)
+      return;
     }
-    QModelIndex index = picked.front();
+    const QModelIndex folder = picked.front().parent();
+    const QString from = model->path(folder).path();
+    const QString fromShown = from == "." ? remote + ":" : from + "/";
+    QString what = picked.size() == 1
+                       ? model->path(picked.front()).path()
+                       : tr("%n item(s) from %1", nullptr, int(picked.size())).arg(fromShown);
+    if (isLocal) {
+      what = QDir::toNativeSeparators(what);
+    }
 
-    QString path = model->path(index).path();
-    QString pathMsg = isLocal ? QDir::toNativeSeparators(path) : path;
-
-    QString name = model->path(index.parent()).path() + "/";
-    name = QInputDialog::getText(this, "Move",
-                                 QString("New location for %1").arg(pathMsg),
-                                 QLineEdit::Normal, name);
-    if (!name.isEmpty()) {
-      QProcess process;
-      UseRclonePassword(&process);
-      process.setProgram(GetRclone());
-      process.setArguments(
-          QStringList() << "move" << GetRcloneConf() << GetDriveSharedWithMe()
-                        << GetDefaultRcloneOptionsList() << remote + ":" + path
-                        << remote + ":" + name);
-      process.setProcessChannelMode(QProcess::MergedChannels);
-
-      ProgressDialog progress("Move", "Moving...", pathMsg, &process, this);
-      if (progress.exec() == QDialog::Accepted) {
-        model->refresh(index);
+    QString start = from == "." ? QString() : from + "/";
+    QString dest = QInputDialog::getText(this, tr("Move"),
+                                         tr("Move %1 to this folder:").arg(what),
+                                         QLineEdit::Normal, start);
+    dest = QDir::cleanPath(dest.trimmed());
+    if (dest.isEmpty() || dest == "." || dest == "/") {
+      dest = QString(); // the top of the remote
+    }
+    while (dest.endsWith('/') && dest.size() > 1) {
+      dest.chop(1);
+    }
+    const QString fromClean = from == "." ? QString() : from;
+    if (dest == fromClean) {
+      return; // already there (or the box was left as it was)
+    }
+    // never into one of the items being moved
+    for (const QModelIndex &i : picked) {
+      const QString p = model->path(i).path();
+      if (dest == p || dest.startsWith(p + "/")) {
+        Theme::warn(this, tr("Move"), tr("A folder cannot be moved into itself."),
+                    ForMessage(isLocal ? QDir::toNativeSeparators(dest) : dest));
+        return;
       }
+    }
+    const QString destSpec = remote + ":" + dest;
+    QList<BatchDialog::Step> steps;
+    for (const QModelIndex &i : picked) {
+      const QString name = model->data(i.siblingAtColumn(0), Qt::DisplayRole).toString();
+      const QString p = model->path(i).path();
+      steps.append({ForMessage(name),
+                    {"moveto", remote + ":" + p,
+                     destSpec + (dest.isEmpty() ? QString() : "/") + name}});
+    }
+    BatchDialog run(tr("Move"), tr("Moving"), steps, this);
+    run.exec();
+    if (run.succeeded() > 0) {
+      model->refresh(folder);
     }
   });
 
@@ -277,29 +304,41 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    const QModelIndexList picked = ui.tree->selectionModel()->selectedRows();
+    const QModelIndexList picked = selectedItems();
     if (picked.isEmpty()) {
-      return; // the item went away (deleted, or its folder was reloaded)
+      return;
     }
-    QModelIndex index = picked.front();
-
-    QString path = model->path(index).path();
-    QString pathMsg = isLocal ? QDir::toNativeSeparators(path) : path;
-
-    const bool folder = model->isFolder(index);
-    const QString name = model->data(index.siblingAtColumn(0), Qt::DisplayRole).toString();
-    // A short question; the name goes in the details below it, which wrap.
-    // The name is escaped: a remote file name is never read as HTML.
+    bool anyFolder = false;
+    QStringList names;
+    for (const QModelIndex &i : picked) {
+      anyFolder = anyFolder || model->isFolder(i);
+      names << ForMessage(model->data(i.siblingAtColumn(0), Qt::DisplayRole).toString());
+    }
+    const bool one = picked.size() == 1;
+    // A short question; the names go in the details below it, which wrap.
+    // The names are escaped: a remote file name is never read as HTML.
     QMessageBox confirm(QMessageBox::Warning, tr("Delete"),
-                        folder ? tr("Delete this folder?") : tr("Delete this file?"),
+                        one ? (anyFolder ? tr("Delete this folder?") : tr("Delete this file?"))
+                            : tr("Delete %n items?", nullptr, int(picked.size())),
                         QMessageBox::NoButton, this);
     confirm.setObjectName("ConfirmBox");
     const QString why =
-        folder ? tr("The folder and everything in it will be deleted from %1. "
-                    "This cannot be undone.").arg(remote)
-               : tr("The file will be deleted from %1. This cannot be undone.").arg(remote);
-    confirm.setInformativeText("<b>" + ForMessage(name).toHtmlEscaped() + "</b><br><br>" +
-                               why.toHtmlEscaped());
+        one ? (anyFolder ? tr("The folder and everything in it will be deleted from %1. "
+                              "This cannot be undone.").arg(remote)
+                         : tr("The file will be deleted from %1. This cannot be undone.").arg(remote))
+            : (anyFolder ? tr("They will be deleted from %1, folders with everything "
+                              "in them. This cannot be undone.").arg(remote)
+                         : tr("They will be deleted from %1. This cannot be undone.").arg(remote));
+    const int shown = 8;
+    QStringList list = names.mid(0, shown);
+    for (QString &n : list) {
+      n = n.toHtmlEscaped();
+    }
+    QString listText = "<b>" + list.join("<br>") + "</b>";
+    if (names.size() > shown) {
+      listText += "<br>" + tr("… and %n more", nullptr, int(names.size() - shown)).toHtmlEscaped();
+    }
+    confirm.setInformativeText(listText + "<br><br>" + why.toHtmlEscaped());
     QPushButton *del = confirm.addButton(tr("Delete"), QMessageBox::DestructiveRole);
     del->setProperty("destructive", true);
     del->style()->unpolish(del); // re-apply the style sheet with the new property
@@ -307,45 +346,50 @@ QString root = isLocal ? "/" : QString();
     QPushButton *cancel = confirm.addButton(QMessageBox::Cancel);
     confirm.setDefaultButton(cancel); // Enter must not delete by accident
     confirm.exec();
-    if (confirm.clickedButton() == del) {
-      QProcess process;
-      UseRclonePassword(&process);
-      process.setProgram(GetRclone());
-      // deletefile removes exactly one file with one API call. "delete" is a
-      // bulk filter command: it lists the parent folder (recursively with
-      // --fast-list) just to find the file, which can take minutes.
-      process.setArguments(QStringList()
-                           << (folder ? "purge" : "deletefile")
-                           << GetRcloneConf() << GetDriveSharedWithMe()
-                           << GetDefaultRcloneOptionsList()
-                           << remote + ":" + path);
-      process.setProcessChannelMode(QProcess::MergedChannels);
+    if (confirm.clickedButton() != del) {
+      return;
+    }
 
-      ProgressDialog progress("Delete", "Deleting...", pathMsg, &process, this);
-      if (progress.exec() == QDialog::Accepted) {
-        QModelIndex above = index.parent();
-        // Select the next item (else the file before, else the folder), and
-        // make it the current one too: otherwise the view picks a neighbour
-        // itself once the row is gone, and if that is a folder the icon view
-        // opened it. (A folder before it would also become the address.)
-        QModelIndex next = index.sibling(index.row() + 1, 0);
-        if (!next.isValid() && index.row() > 0) {
-          next = index.sibling(index.row() - 1, 0);
-          if (model->isFolder(next)) {
-            next = QModelIndex();
-          }
-        }
-        const QModelIndex target = next.isValid() ? next : above;
-        // the icon view keeps its own current item: move it too (its
-        // selection is copied into the tree)
-        if (target.parent() == mGrid->rootIndex()) {
-          mGrid->selectionModel()->setCurrentIndex(target, QItemSelectionModel::ClearAndSelect);
-        } else {
-          mGrid->selectionModel()->clear();
-        }
-        ui.tree->selectionModel()->setCurrentIndex(
-            target, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
-        model->removeRow(index.row(), above);
+    // deletefile removes exactly one file with one API call. "delete" is a
+    // bulk filter command: it lists the parent folder (recursively with
+    // --fast-list) just to find the file, which can take minutes.
+    QList<BatchDialog::Step> steps;
+    QList<QPersistentModelIndex> items;
+    for (int k = 0; k < picked.size(); ++k) {
+      const QModelIndex &i = picked[k];
+      steps.append({names[k], {model->isFolder(i) ? "purge" : "deletefile",
+                               remote + ":" + model->path(i).path()}});
+      items << QPersistentModelIndex(i);
+    }
+    const QPersistentModelIndex folder = picked.front().parent();
+    const int firstRow = picked.front().row();
+    BatchDialog run(tr("Delete"), tr("Deleting"), steps, this);
+    run.exec();
+    const int deleted = run.succeeded();
+    if (deleted == 0) {
+      return;
+    }
+    // take the deleted rows out (from the bottom, so rows above stay put)
+    QList<QPersistentModelIndex> gone = items.mid(0, deleted);
+    std::sort(gone.begin(), gone.end(), [](const QPersistentModelIndex &x,
+                                           const QPersistentModelIndex &y) {
+      return x.row() > y.row();
+    });
+    ui.tree->selectionModel()->clear();
+    if (mGrid) {
+      mGrid->selectionModel()->clear();
+    }
+    for (const QPersistentModelIndex &i : gone) {
+      if (i.isValid()) {
+        model->removeRow(i.row(), i.parent());
+      }
+    }
+    // the item now in the place of the first deleted one, else the one before
+    if (folder.isValid() && deleted == steps.size()) {
+      const int rows = model->rowCount(folder);
+      if (rows > 0) {
+        const QModelIndex next = model->index(qMin(firstRow, rows - 1), 0, folder);
+        selectOnly(next);
       }
     }
   });
@@ -356,21 +400,18 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    const QModelIndexList picked = ui.tree->selectionModel()->selectedRows();
-    if (picked.isEmpty()) {
-      return; // the item went away (deleted, or its folder was reloaded)
+    QModelIndex index = targetFolder();
+    if (!index.isValid()) {
+      return; // nothing to work on (the list of drives)
     }
-    QModelIndex index = picked.front();
 
     QString path = model->path(index).path();
     QString pathMsg = isLocal ? QDir::toNativeSeparators(path) : path;
 
     MountDialog dialog(remote + ":" + path, this);
     if (dialog.exec() == QDialog::Accepted) {
-      emit addMount(remote + ":" + path, dialog.target(),
-                    RcloneCommands::mountArgs(
-                        dialog.options(),
-                        settings->value("Settings/mount").toString()));
+      emit addMount(remote + ":" + path, dialog.target(), dialog.options(),
+                    dialog.remount());
     }
   });
 
@@ -380,9 +421,9 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    const QModelIndexList picked = ui.tree->selectionModel()->selectedRows();
-    if (picked.isEmpty()) {
-      return; // the item went away (deleted, or its folder was reloaded)
+    const QModelIndexList picked = selectedItems();
+    if (picked.size() != 1) {
+      return; // works on one item (the button is off otherwise)
     }
     QModelIndex index = picked.front();
     QString path = model->path(index).path();
@@ -416,18 +457,12 @@ QString root = isLocal ? "/" : QString();
     settings->setValue("Settings/driveShared", checked);
     ui.checkBoxShared->setChecked(checked);
 
-    const QModelIndexList picked = ui.tree->selectionModel()->selectedRows();
-    if (picked.isEmpty()) {
-      return; // the item went away (deleted, or its folder was reloaded)
+    // a different list of files: back to the top, listed again
+    QModelIndex top = model->index(0, 0, QModelIndex());
+    if (!top.isValid()) {
+      return;
     }
-    QModelIndex index = picked.front();
-    QModelIndex top = index;
-    while (!model->isTopLevel(top)) {
-      top = top.parent();
-    }
-    ui.tree->selectionModel()->clear();
-    ui.tree->selectionModel()->select(top, QItemSelectionModel::Select |
-                                               QItemSelectionModel::Rows);
+    navigateTo(top);
     model->refresh(top);
   });
 
@@ -437,11 +472,10 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    const QModelIndexList picked = ui.tree->selectionModel()->selectedRows();
-    if (picked.isEmpty()) {
-      return; // the item went away (deleted, or its folder was reloaded)
+    QModelIndex index = targetItem();
+    if (!index.isValid()) {
+      return; // nothing to work on (the list of drives)
     }
-    QModelIndex index = picked.front();
 
     QString path = model->path(index).path();
     QString pathMsg = isLocal ? QDir::toNativeSeparators(path) : path;
@@ -466,11 +500,10 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    const QModelIndexList picked = ui.tree->selectionModel()->selectedRows();
-    if (picked.isEmpty()) {
-      return; // the item went away (deleted, or its folder was reloaded)
+    QModelIndex index = currentFolder();
+    if (!index.isValid()) {
+      return; // the list of drives: nothing to do here
     }
-    QModelIndex index = picked.front();
 
     if (!model->isFolder(index)) {
       index = index.parent();
@@ -494,22 +527,67 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    const QModelIndexList picked = ui.tree->selectionModel()->selectedRows();
-    if (picked.isEmpty()) {
-      return; // the item went away (deleted, or its folder was reloaded)
+    const QModelIndexList picked = selectedItems();
+    if (picked.size() <= 1) {
+      // one item, or the folder you are in: the full download dialog
+      const QModelIndex index = picked.isEmpty() ? currentFolder() : picked.front();
+      if (!index.isValid()) {
+        return;
+      }
+      QDir path = model->path(index);
+      TransferDialog t(true, false, remote, path, model->isFolder(index), this);
+      if (t.exec() == QDialog::Accepted) {
+        QString src = t.getSource();
+        QString dst = t.getDest();
+        QStringList args = t.getOptions();
+        emit addTransfer(QString("%1 %2").arg(t.getMode()).arg(src), src, dst, args);
+      }
+      return;
     }
-    QModelIndex index = picked.front();
-    QDir path = model->path(index);
 
-    TransferDialog t(true, false, remote, path, model->isFolder(index), this);
-    if (t.exec() == QDialog::Accepted) {
-      QString src = t.getSource();
-      QString dst = t.getDest();
-
-      QStringList args = t.getOptions();
-      emit addTransfer(QString("%1 %2").arg(t.getMode()).arg(src), src, dst,
-                       args);
+    // several items: where to, then one rclone run for all of them
+    const QModelIndex folder = picked.front().parent();
+    QString start = settings->value("Settings/defaultDownloadDir").toString();
+    if (start.isEmpty() || !QDir(start).exists()) {
+      start = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
     }
+    const QString target = QFileDialog::getExistingDirectory(
+        this, tr("Download %n items to", nullptr, int(picked.size())), start);
+    if (target.isEmpty()) {
+      return;
+    }
+    QStringList names;
+    QStringList filters;
+    for (const QModelIndex &i : picked) {
+      const QString name = model->data(i.siblingAtColumn(0), Qt::DisplayRole).toString();
+      names << name;
+      // exactly this name in this folder: rclone's filter characters escaped
+      const QString pattern = "/" + DropUpload::escapeGlob(name);
+      filters << "--filter" << ("+ " + pattern + (model->isFolder(i) ? "/**" : ""));
+    }
+    filters << "--filter" << "- **";
+
+    JobOptions jo(true);
+    jo.operation = JobOptions::Copy;
+    jo.compare = true;
+    jo.compareOption = JobOptions::SizeAndModTime;
+    jo.transfers = "4";
+    jo.checkers = "8";
+    jo.connectTimeout = "60";
+    jo.idleTimeout = "300";
+    jo.retries = "3";
+    jo.lowLevelRetries = "10";
+    jo.extra = settings->value("Settings/defaultDownloadOptions").toString();
+    const QString from = model->path(folder).path();
+    jo.source = remote + ":" + (from == "." ? QString() : from);
+    jo.dest = target;
+    QStringList args = jo.getOptions();
+    for (int i = 0; i < filters.size(); ++i) {
+      args.insert(args.size() - 2, filters[i]); // before source and destination
+    }
+    emit addTransfer(tr("Download %n item(s) from %1", nullptr, int(picked.size()))
+                         .arg(jo.source),
+                     jo.source, target, args);
   });
 
   QObject::connect(ui.getTree, &QAction::triggered, this, [=, this]() {
@@ -517,11 +595,10 @@ QString root = isLocal ? "/" : QString();
     bool driveShared = ui.checkBoxShared->checkState();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
-    const QModelIndexList picked = ui.tree->selectionModel()->selectedRows();
-    if (picked.isEmpty()) {
-      return; // the item went away (deleted, or its folder was reloaded)
+    QModelIndex index = targetFolder();
+    if (!index.isValid()) {
+      return; // nothing to work on (the list of drives)
     }
-    QModelIndex index = picked.front();
 
     QString path = model->path(index).path();
     QString pathMsg = isLocal ? QDir::toNativeSeparators(path) : path;
@@ -547,11 +624,10 @@ QString root = isLocal ? "/" : QString();
     bool driveShared = ui.checkBoxShared->checkState();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
-    const QModelIndexList picked = ui.tree->selectionModel()->selectedRows();
-    if (picked.isEmpty()) {
-      return; // the item went away (deleted, or its folder was reloaded)
+    QModelIndex index = targetFolder();
+    if (!index.isValid()) {
+      return; // nothing to work on (the list of drives)
     }
-    QModelIndex index = picked.front();
 
     QString path = model->path(index).path();
     QString pathMsg = isLocal ? QDir::toNativeSeparators(path) : path;
@@ -576,11 +652,10 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    const QModelIndexList picked = ui.tree->selectionModel()->selectedRows();
-    if (picked.isEmpty()) {
-      return; // the item went away (deleted, or its folder was reloaded)
+    QModelIndex index = targetFolder();
+    if (!index.isValid()) {
+      return; // nothing to work on (the list of drives)
     }
-    QModelIndex index = picked.front();
     QDir path = model->path(index);
     ExportDialog e(remote, path, this);
     if (e.exec() == QDialog::Accepted) {
@@ -647,9 +722,11 @@ QString root = isLocal ? "/" : QString();
     }
   });
 
+  // Files from the file manager. Queued: the file manager is not kept waiting
+  // while our dialog is open.
   QObject::connect(
       model, &ItemModel::drop, this,
-      [=, this](const QDir &path, const QModelIndex &target) {
+      [=, this](const QStringList &localPaths, const QString &folder) {
         auto settings = GetSettings();
         bool driveShared = ui.checkBoxShared->checkState();
         (driveShared
@@ -657,51 +734,102 @@ QString root = isLocal ? "/" : QString();
              : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
         activateWindow(); // the window the files were dropped on comes to the front
-        QDir destPath = model->path(target);
-        QString dest = QFileInfo(path.path()).isDir()
-                           ? destPath.filePath(path.dirName())
-                           : destPath.path();
-
-        TransferDialog t(false, true, remote, dest, true, this);
-        t.setSource(path.path());
-
-        if (t.exec() == QDialog::Accepted) {
-          QString src = t.getSource();
-          QString dst = t.getDest();
-
-          QStringList args = t.getOptions();
-          emit addTransfer(QString("%1 from %2").arg(t.getMode()).arg(src), src,
-                           dst, args);
+        if (driveShared) {
+          QMessageBox::information(this, tr("Upload"),
+                                   tr("Files cannot be uploaded to \"Shared with me\"."));
+          return;
         }
-      });
+        const QStringList paths = DropUpload::normalize(localPaths);
+        if (paths.isEmpty()) {
+          return;
+        }
+        const QDir destPath(folder);
+        // the top of the remote is "." here: shown and passed as "remote:"
+        const QString folderPath = destPath.path() == "." ? QString() : destPath.path();
 
-  QObject::connect(
-      ui.tree, &QWidget::customContextMenuRequested, this,
-      [=, this](const QPoint &pos) {
-        auto settings = GetSettings();
-        bool driveShared = ui.checkBoxShared->checkState();
-        (driveShared
-             ? settings->setValue("Settings/driveShared", Qt::Checked)
-             : settings->setValue("Settings/driveShared", Qt::Unchecked));
+        if (paths.size() == 1) {
+          const QString path = paths.front();
+          const QString name = QFileInfo(path).fileName();
+          QString dest = folderPath;
+          if (QFileInfo(path).isDir() && !name.isEmpty()) {
+            dest = folderPath.isEmpty() ? name : folderPath + "/" + name;
+          }
+          TransferDialog t(false, true, remote, dest, true, this);
+          t.setSource(path);
 
-        QMenu menu;
-        menu.addAction(ui.refresh);
-        menu.addAction(ui.getSize);
-        menu.addAction(ui.getTree);
-        menu.addAction(ui.export_);
-        menu.addSeparator();
-        menu.addAction(ui.mkdir);
-        menu.addAction(ui.rename);
-        menu.addAction(ui.move);
-        menu.addAction(ui.purge);
-        menu.addSeparator();
-        menu.addAction(ui.mount);
-        menu.addAction(ui.stream);
-        menu.addAction(ui.upload);
-        menu.addAction(ui.download);
-        menu.addAction(ui.link);
-        menu.exec(ui.tree->viewport()->mapToGlobal(pos));
-      });
+          if (t.exec() == QDialog::Accepted) {
+            QString src = t.getSource();
+            QString dst = t.getDest();
+
+            QStringList args = t.getOptions();
+            emit addTransfer(QString("%1 from %2").arg(t.getMode()).arg(src), src,
+                             dst, args);
+          }
+          return;
+        }
+
+        // several items: one question, then as few rclone runs as possible
+        const QString target = remote + ":" + folderPath;
+        QStringList names;
+        for (const QString &p : paths) {
+          const QString n = QFileInfo(p).fileName();
+          names << (n.isEmpty() ? QDir::toNativeSeparators(p) : n);
+        }
+        const int shown = 8;
+        QString list = QStringList(names.mid(0, shown)).join('\n');
+        if (names.size() > shown) {
+          list += '\n' + tr("… and %n more", nullptr, int(names.size() - shown));
+        }
+        // all in the main text, which is plain text: file names are not markup
+        QMessageBox box(QMessageBox::Question, tr("Upload"),
+                        tr("Upload %n items to %1?", nullptr, int(paths.size())).arg(target) +
+                            "\n\n" + list,
+                        QMessageBox::Cancel, this);
+        box.setTextFormat(Qt::PlainText);
+        QPushButton *copy = box.addButton(tr("Copy"), QMessageBox::AcceptRole);
+        QPushButton *move = box.addButton(tr("Move"), QMessageBox::AcceptRole);
+        move->setToolTip(tr("Upload, then delete them on this computer"));
+        box.setDefaultButton(copy);
+        box.exec();
+        if (box.clickedButton() != copy && box.clickedButton() != move) {
+          return;
+        }
+        const bool isMove = box.clickedButton() == move;
+
+        // the upload dialog's defaults, and the default upload options
+        JobOptions jo(false);
+        jo.operation = isMove ? JobOptions::Move : JobOptions::Copy;
+        jo.compare = true;
+        jo.compareOption = JobOptions::SizeAndModTime;
+        jo.transfers = "4";
+        jo.checkers = "8";
+        jo.connectTimeout = "60";
+        jo.idleTimeout = "300";
+        jo.retries = "3";
+        jo.lowLevelRetries = "10";
+        jo.extra = settings->value("Settings/defaultUploadOptions").toString();
+
+        for (const DropUpload::Run &run : DropUpload::plan(paths)) {
+          jo.source = run.source;
+          jo.dest = run.destSuffix.isEmpty()
+                        ? target
+                        : remote + ":" +
+                              (folderPath.isEmpty() ? run.destSuffix
+                                                    : folderPath + "/" + run.destSuffix);
+          QStringList args = jo.getOptions();
+          for (int i = 0; i < run.filters.size(); ++i) {
+            args.insert(args.size() - 2, run.filters[i]); // before source and destination
+          }
+          const int files = int(run.filters.size() / 2) - 1;
+          const QString what =
+              run.filters.isEmpty()
+                  ? QDir::toNativeSeparators(run.source)
+                  : tr("%n file(s) in %1", nullptr, files).arg(QDir::toNativeSeparators(run.source));
+          emit addTransfer(QString("%1 from %2").arg(isMove ? tr("Move") : tr("Copy"), what),
+                           run.source, jo.dest, args);
+        }
+      },
+      Qt::QueuedConnection);
 
   if (isLocal) {
     QHash<QString, QPersistentModelIndex> drives;
@@ -742,13 +870,9 @@ QString root = isLocal ? "/" : QString();
     });
 #endif
 
-    ui.tree->selectionModel()->selectionChanged(QItemSelection(),
-                                                QItemSelection());
+    navigateTo(QModelIndex(), false); // the list of drives
   } else {
-    QModelIndex index = model->addRoot(remote, root);
-    ui.tree->selectionModel()->select(
-        index, QItemSelectionModel::SelectCurrent | QItemSelectionModel::Rows);
-    ui.tree->expand(index);
+    navigateTo(model->addRoot(remote, root), false);
   }
 
   QShortcut *close = new QShortcut(QKeySequence::Close, this);
@@ -768,77 +892,29 @@ void RemoteWidget::setRemoteType(const QString &type) {
   }
 }
 
-void RemoteWidget::buildFluentUi(ItemModel *model, const QString &remote,
-                                 bool isLocal) {
+void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
+  ItemModel *model = mModel;
   auto *v = qobject_cast<QVBoxLayout *>(ui.layout->layout());
-  v->setContentsMargins(24, 20, 24, 8);
+  v->setContentsMargins(24, 14, 24, 8);
   v->setSpacing(8);
   layout()->setContentsMargins(0, 0, 0, 0);
 
-  // ---- header: name, type, filter box, close
+  // ---- header: the remote's name (smaller than a page title: more room
+  // for files) and its type
   auto *header = new QWidget;
   auto *hh = new QHBoxLayout(header);
-  hh->setContentsMargins(4, 0, 0, 4);
+  hh->setContentsMargins(4, 0, 0, 0);
   hh->setSpacing(10);
-  auto *titles = new QVBoxLayout;
-  titles->setSpacing(0);
-  auto *title = new QLabel(remote);
-  title->setObjectName("PageTitle");
-  titles->addWidget(title);
+  mTitle = new QLabel(remote);
+  mTitle->setObjectName("PageTitle");
+  mTitle->setProperty("compact", true);
+  mTitle->setTextFormat(Qt::PlainText);
+  hh->addWidget(mTitle, 0, Qt::AlignBottom);
   mTypeLabel = new QLabel;
   mTypeLabel->setProperty("secondary", true);
-  titles->addWidget(mTypeLabel);
-  hh->addLayout(titles, 1);
-
-  mFilter = new QLineEdit;
-  mFilter->setPlaceholderText(tr("Filter this folder"));
-  mFilter->setClearButtonEnabled(true);
-  mFilter->addAction(Theme::icon("search"), QLineEdit::LeadingPosition);
-  mFilter->setFixedWidth(260);
-  mFilter->setToolTip(tr("Show only items in the current folder whose name "
-                         "contains this text (Ctrl+F). Search looks in "
-                         "subfolders too."));
-  hh->addWidget(mFilter, 0, Qt::AlignVCenter);
-
-  // Search: the current folder and everything inside it (the filter above
-  // only looks at what is already shown)
-  auto *search = new QToolButton;
-  search->setIcon(Theme::icon("search"));
-  search->setIconSize(QSize(18, 18));
-  search->setText(tr("Search"));
-  search->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-  search->setToolTip(tr("Find files and folders by name in this folder and "
-                        "all its subfolders (Ctrl+Shift+F)"));
-  hh->addWidget(search, 0, Qt::AlignVCenter);
-  auto *searchKey = new QShortcut(QKeySequence(tr("Ctrl+Shift+F")), this);
-  auto openSearch = [this, model, remote, isLocal]() {
-    QModelIndex folder = ui.tree->currentIndex().siblingAtColumn(0);
-    if (folder.isValid() && !model->isFolder(folder)) {
-      folder = folder.parent();
-    }
-    if (!folder.isValid()) {
-      folder = model->index(0, 0, QModelIndex()); // the remote's top
-    }
-    if (!folder.isValid()) {
-      return;
-    }
-    const QPersistentModelIndex base(folder);
-    auto *dialog = new SearchDialog(remote, model->path(folder).path(), isLocal, this);
-    QObject::connect(dialog, &SearchDialog::openRequested, this,
-                     [this, model, base](const QString &relativePath) {
-                       if (base.isValid()) {
-                         revealPath(model, base,
-                                    relativePath.split('/', Qt::SkipEmptyParts));
-                       }
-                     });
-    dialog->show();
-  };
-  QObject::connect(search, &QToolButton::clicked, this, openSearch);
-  QObject::connect(searchKey, &QShortcut::activated, this, openSearch);
-
-  auto *newTab = new QShortcut(QKeySequence::AddTab, this);
-  QObject::connect(newTab, &QShortcut::activated, this,
-                   &RemoteWidget::newTabRequested);
+  mTypeLabel->setTextFormat(Qt::PlainText);
+  hh->addWidget(mTypeLabel, 0, Qt::AlignBottom);
+  hh->addStretch(1);
   v->insertWidget(0, header);
 
   // a folder rclone could not list: said here, without a dialog per folder
@@ -865,7 +941,7 @@ void RemoteWidget::buildFluentUi(ItemModel *model, const QString &remote,
     }
   });
 
-  // ---- command bar
+  // ---- actions: icons, labels, shortcuts
   struct A { QAction *a; const char *icon; QString text; };
   const QList<A> actions = {
       {ui.mkdir, "new_folder", tr("New folder")},
@@ -886,6 +962,13 @@ void RemoteWidget::buildFluentUi(ItemModel *model, const QString &remote,
     x.a->setIcon(Theme::icon(x.icon));
     x.a->setText(x.text);
     x.a->setIconText(x.text);
+  }
+  ui.upload->setShortcut(QKeySequence(tr("Ctrl+U")));
+  ui.download->setShortcut(QKeySequence(tr("Ctrl+D")));
+  ui.refresh->setShortcut(QKeySequence::Refresh);
+  ui.upload->setIcon(Theme::icon("upload", Theme::color("onAccent")));
+  ui.purge->setIcon(Theme::icon("delete", Theme::color("critical")));
+  for (const A &x : actions) {
     if (!x.a->shortcut().isEmpty()) {
       x.a->setToolTip(QString("%1 (%2)").arg(x.text, x.a->shortcut().toString(
                                                     QKeySequence::NativeText)));
@@ -893,55 +976,339 @@ void RemoteWidget::buildFluentUi(ItemModel *model, const QString &remote,
       x.a->setToolTip(x.text);
     }
   }
-  ui.upload->setShortcut(QKeySequence(tr("Ctrl+U")));
-  ui.download->setShortcut(QKeySequence(tr("Ctrl+D")));
+  // the folder you are in, reloaded
+  ui.refresh->setToolTip(tr("Refresh this folder (F5)"));
+  ui.upload->setToolTip(tr("Upload files or a folder here (Ctrl+U)"));
 
+  mOpen = new QAction(Theme::icon("open"), tr("Open"), this);
+  mOpen->setToolTip(tr("Download it and open it in its usual app"));
+  QObject::connect(mOpen, &QAction::triggered, this, [this]() { openItem(targetItem()); });
+  mCopyPath = new QAction(Theme::icon("copy"), tr("Copy path"), this);
+  QObject::connect(mCopyPath, &QAction::triggered, this, [this]() {
+    QStringList paths;
+    const QModelIndexList sel = selectedItems();
+    for (const QModelIndex &i : sel) {
+      paths << spec(i);
+    }
+    if (paths.isEmpty() && currentFolder().isValid()) {
+      paths << spec(currentFolder());
+    }
+    if (!paths.isEmpty()) {
+      QGuiApplication::clipboard()->setText(paths.join('\n'));
+    }
+  });
+  mMakeCopy = new QAction(Theme::icon("add"), tr("Make a copy"), this);
+  mMakeCopy->setToolTip(tr("A copy next to it, named \"… (copy)\""));
+  QObject::connect(mMakeCopy, &QAction::triggered, this, [this]() {
+    const QModelIndexList sel = selectedItems();
+    if (sel.size() == 1) {
+      makeCopy(sel.front());
+    }
+  });
+  mNewTab = new QAction(Theme::icon("new_tab"), tr("Open in new tab"), this);
+  QObject::connect(mNewTab, &QAction::triggered, this, [this]() {
+    const QModelIndex f = targetFolder();
+    if (f.isValid()) {
+      const QString p = mModel->path(f).path();
+      emit openInNewTab(p == "." ? QString() : p);
+    }
+  });
+  mMirror = new QAction(Theme::icon("transfers"), tr("Mirror this folder…"), this);
+  mMirror->setToolTip(tr("Keep copies of this folder on other remotes, up to date"));
+  QObject::connect(mMirror, &QAction::triggered, this, [this]() {
+    const QModelIndex f = targetFolder();
+    if (f.isValid()) {
+      const QString p = mModel->path(f).path();
+      emit mirrorRequested(p == "." ? QString() : p);
+    }
+  });
+  mShowHidden = new QAction(tr("Hidden files"), this);
+  mShowHidden->setCheckable(true);
+  mShowHidden->setToolTip(tr("Files and folders whose name starts with a dot"));
+  mShowHidden->setChecked(GetSettings()->value("Settings/showHidden", true).toBool());
+  QObject::connect(mShowHidden, &QAction::toggled, this, [this](bool on) {
+    GetSettings()->setValue("Settings/showHidden", on);
+    if (currentFolder().isValid()) {
+      mModel->refresh(currentFolder());
+    }
+  });
+
+  mPreviews = new QAction(tr("Photo previews"), this);
+  mPreviews->setCheckable(true);
+  mPreviews->setToolTip(tr("Small pictures of photos instead of an icon (downloads them)"));
+  mPreviews->setChecked(Thumbnails::enabled());
+  QObject::connect(mPreviews, &QAction::toggled, this, [](bool on) { Thumbnails::setEnabled(on); });
+
+  // ---- navigation row: Back, Forward, Up, Refresh, address box, filter
+  auto *nav = new QWidget;
+  auto *nh = new QHBoxLayout(nav);
+  nh->setContentsMargins(0, 0, 0, 0);
+  nh->setSpacing(2);
+  auto navButton = [&](const char *icon, const QString &tip) {
+    auto *b = new QToolButton;
+    b->setIcon(Theme::icon(icon));
+    b->setIconSize(QSize(18, 18));
+    b->setToolTip(tip);
+    b->setAutoRaise(true);
+    nh->addWidget(b);
+    return b;
+  };
+  mBackButton = navButton("back", tr("Back (Alt+Left)"));
+  mForwardButton = navButton("forward", tr("Forward (Alt+Right)"));
+  mUp = navButton("up", tr("Up to the parent folder (Alt+Up)"));
+  ui.buttonRefresh->setToolButtonStyle(Qt::ToolButtonIconOnly);
+  ui.buttonRefresh->setIconSize(QSize(18, 18));
+  nh->addWidget(ui.buttonRefresh);
+  nh->addSpacing(4);
+  QObject::connect(mBackButton, &QToolButton::clicked, this, &RemoteWidget::goBack);
+  QObject::connect(mForwardButton, &QToolButton::clicked, this, &RemoteWidget::goForward);
+  QObject::connect(mUp, &QToolButton::clicked, this, &RemoteWidget::goUp);
+  for (auto [key, fn] : {std::pair{QKeySequence(Qt::ALT | Qt::Key_Left), &RemoteWidget::goBack},
+                         std::pair{QKeySequence(Qt::ALT | Qt::Key_Right), &RemoteWidget::goForward},
+                         std::pair{QKeySequence(Qt::ALT | Qt::Key_Up), &RemoteWidget::goUp}}) {
+    auto *sc = new QShortcut(key, this);
+    QObject::connect(sc, &QShortcut::activated, this, fn);
+  }
+  // Backspace goes up, as in File Explorer (not while typing somewhere)
+  for (QAbstractItemView *view : {static_cast<QAbstractItemView *>(ui.tree)}) {
+    auto *sc = new QShortcut(QKeySequence(Qt::Key_Backspace), view);
+    sc->setContext(Qt::WidgetShortcut);
+    QObject::connect(sc, &QShortcut::activated, this, &RemoteWidget::goUp);
+  }
+
+  mAddress = new QStackedWidget;
+  mAddress->setObjectName("AddressBox");
+  mAddress->setAttribute(Qt::WA_StyledBackground);
+  mAddress->setFixedHeight(38);
+  auto *crumbPage = new QWidget;
+  auto *ah = new QHBoxLayout(crumbPage);
+  ah->setContentsMargins(8, 0, 4, 0);
+  ah->setSpacing(2);
+  auto *addrIcon = new QLabel;
+  addrIcon->setPixmap(Theme::icon(isLocal ? "f_drive" : "cloud").pixmap(16, 16));
+  ah->addWidget(addrIcon);
+  mCrumbs = new QWidget;
+  mCrumbs->setCursor(Qt::IBeamCursor); // empty space: type a path
+  mCrumbs->setToolTip(tr("Click empty space to type a path (Ctrl+L)"));
+  auto *ch = new QHBoxLayout(mCrumbs);
+  ch->setContentsMargins(0, 0, 0, 0);
+  ch->setSpacing(0);
+  ah->addWidget(mCrumbs, 1);
+  mCrumbs->installEventFilter(this);
+  auto *copyPath = new QToolButton;
+  copyPath->setIcon(Theme::icon("copy"));
+  copyPath->setIconSize(QSize(16, 16));
+  copyPath->setAutoRaise(true);
+  copyPath->setToolTip(tr("Copy the path of this folder"));
+  QObject::connect(copyPath, &QToolButton::clicked, this, [this]() {
+    if (currentFolder().isValid()) {
+      QGuiApplication::clipboard()->setText(spec(currentFolder()));
+    }
+  });
+  ah->addWidget(copyPath);
+  mAddress->addWidget(crumbPage);
+  mPathEdit = new QLineEdit;
+  mPathEdit->setObjectName("AddressEdit");
+  mPathEdit->setToolTip(tr("Type or paste a path, then press Enter (Esc to cancel)"));
+  mPathEdit->installEventFilter(this);
+  QObject::connect(mPathEdit, &QLineEdit::returnPressed, this,
+                   [this]() { finishTypingPath(true); });
+  mAddress->addWidget(mPathEdit);
+  nh->addWidget(mAddress, 1);
+  auto *typePath = new QShortcut(QKeySequence(tr("Ctrl+L")), this);
+  QObject::connect(typePath, &QShortcut::activated, this, &RemoteWidget::startTypingPath);
+  // reached with Alt+D too, as in browsers and File Explorer
+  auto *typePath2 = new QShortcut(QKeySequence(tr("Alt+D")), this);
+  QObject::connect(typePath2, &QShortcut::activated, this, &RemoteWidget::startTypingPath);
+
+  nh->addSpacing(6);
+  mFilter = new QLineEdit;
+  mFilter->setPlaceholderText(tr("Filter this folder"));
+  mFilter->setClearButtonEnabled(true);
+  mFilter->addAction(Theme::icon("search"), QLineEdit::LeadingPosition);
+  mFilter->setFixedWidth(240);
+  mFilter->setToolTip(tr("Show only items in this folder whose name "
+                         "contains this text (Ctrl+F). Search looks in "
+                         "subfolders too."));
+  nh->addWidget(mFilter);
+  v->insertWidget(2, nav);
+
+  // ---- command row: what you can do here, or with the selection
   auto *bar = qobject_cast<QHBoxLayout *>(ui.buttons->layout());
-  // take everything out and lay it out again in command-bar order
   while (QLayoutItem *it = bar->takeAt(0)) {
     delete it;
   }
-  bar->setContentsMargins(0, 0, 0, 0);
+  bar->setContentsMargins(6, 3, 6, 3);
   bar->setSpacing(2);
-
-  auto separator = [&]() {
-    auto *f = new QFrame;
-    f->setFrameShape(QFrame::NoFrame);
-    f->setFixedSize(1, 20);
-    f->setAutoFillBackground(true);
-    f->setStyleSheet("background: palette(mid);");
-    bar->addSpacing(4);
-    bar->addWidget(f, 0, Qt::AlignVCenter);
-    bar->addSpacing(4);
-  };
-  auto primary = [&](QToolButton *b) {
+  auto primary = [&](QToolButton *b, QHBoxLayout *into) {
     b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     // never squeeze below the natural width (that elides the labels)
     b->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
     b->setIconSize(QSize(18, 18));
     mPrimaryButtons.append(b); // labels or icons only: see updateCommandBar()
-    bar->addWidget(b);
+    into->addWidget(b);
   };
-  primary(ui.buttonMkdir);
-  primary(ui.buttonUpload);
-  primary(ui.buttonDownload);
-  separator();
-  primary(ui.buttonRename);
-  primary(ui.buttonMove);
-  primary(ui.buttonPurge);
-  separator();
-  primary(ui.buttonMount);
-  bar->addStretch(1);
-  // "Shared with me" (Google Drive only) lives in the More menu
-  const bool sharedAvailable = !ui.checkBoxShared->isHidden();
-  ui.checkBoxShared->hide();
+  mHereGroup = new QWidget;
+  auto *hereRow = new QHBoxLayout(mHereGroup);
+  hereRow->setContentsMargins(0, 0, 0, 0);
+  hereRow->setSpacing(2);
+  primary(ui.buttonMkdir, hereRow);
+  ui.buttonUpload->setProperty("accent", true);
+  primary(ui.buttonUpload, hereRow);
+  primary(ui.buttonMount, hereRow);
+  bar->addWidget(mHereGroup);
 
-  ui.buttonRefresh->setToolButtonStyle(Qt::ToolButtonIconOnly);
-  ui.buttonRefresh->setIconSize(QSize(18, 18));
-  bar->addWidget(ui.buttonRefresh);
+  mSelectionGroup = new QWidget;
+  auto *selRow = new QHBoxLayout(mSelectionGroup);
+  selRow->setContentsMargins(0, 0, 0, 0);
+  selRow->setSpacing(2);
+  mCount = new QLabel;
+  mCount->setProperty("badge", "warn");
+  selRow->addWidget(mCount);
+  selRow->addSpacing(4);
+  primary(ui.buttonDownload, selRow);
+  primary(ui.buttonRename, selRow);
+  primary(ui.buttonMove, selRow);
+  ui.buttonPurge->setProperty("danger", true);
+  primary(ui.buttonPurge, selRow);
+  bar->addWidget(mSelectionGroup);
+
+  mMore = new QToolButton;
+  mMore->setIcon(Theme::icon("more"));
+  mMore->setIconSize(QSize(18, 18));
+  mMore->setToolTip(tr("More"));
+  mMore->setPopupMode(QToolButton::InstantPopup);
+  mMoreMenu = new QMenu(mMore);
+  QObject::connect(mMoreMenu, &QMenu::aboutToShow, this,
+                   [this]() { fillMoreMenu(mMoreMenu, false); });
+  mMore->setMenu(mMoreMenu);
+  bar->addWidget(mMore);
+  auto *clear = new QToolButton;
+  clear->setIcon(Theme::icon("close"));
+  clear->setIconSize(QSize(16, 16));
+  clear->setToolTip(tr("Clear the selection (Esc)"));
+  QObject::connect(clear, &QToolButton::clicked, this, &RemoteWidget::clearSelection);
+  selRow->addWidget(clear); // hidden with the selection group
+  selRow->removeWidget(clear);
+  bar->addWidget(clear);
+  clear->setObjectName("ClearSelection");
+  bar->addStretch(1);
+
+  // Tools: compare, copy to, two-way sync and more, on the folder you are in
+  // or a selected folder (the menu itself is made below)
+  mToolsButton = new QToolButton;
+  mToolsButton->setIcon(Theme::icon("tools"));
+  mToolsButton->setIconSize(QSize(18, 18));
+  mToolsButton->setText(tr("Tools"));
+  mToolsButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  mToolsButton->setPopupMode(QToolButton::InstantPopup);
+  mToolsButton->setToolTip(tr("Compare, copy to another remote, two-way sync and more"));
+  bar->addWidget(mToolsButton);
+
+  // Search: this folder and everything inside it (the filter only looks at
+  // what is already shown)
+  auto *search = new QToolButton;
+  search->setIcon(Theme::icon("search"));
+  search->setIconSize(QSize(18, 18));
+  search->setText(tr("Search"));
+  search->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  search->setToolTip(tr("Find files and folders by name in this folder and "
+                        "all its subfolders (Ctrl+Shift+F)"));
+  bar->addWidget(search);
+  auto *searchKey = new QShortcut(QKeySequence(tr("Ctrl+Shift+F")), this);
+  auto openSearch = [this, model, remote, isLocal]() {
+    QModelIndex folder = currentFolder();
+    if (!folder.isValid()) {
+      return; // the list of drives
+    }
+    const QPersistentModelIndex base(folder);
+    auto *dialog = new SearchDialog(remote, model->path(folder).path(), isLocal, this);
+    QObject::connect(dialog, &SearchDialog::openRequested, this,
+                     [this, base](const QString &relativePath) {
+                       if (base.isValid()) {
+                         revealPath(base, relativePath.split('/', Qt::SkipEmptyParts), false);
+                       }
+                     });
+    dialog->show();
+  };
+  QObject::connect(search, &QToolButton::clicked, this, openSearch);
+  QObject::connect(searchKey, &QShortcut::activated, this, openSearch);
+
+  auto *newTab = new QShortcut(QKeySequence::AddTab, this);
+  QObject::connect(newTab, &QShortcut::activated, this,
+                   &RemoteWidget::newTabRequested);
+
+  // Icons | Details, as one switch
+  auto *seg = new QWidget;
+  seg->setObjectName("ViewSwitch");
+  seg->setAttribute(Qt::WA_StyledBackground);
+  auto *sh = new QHBoxLayout(seg);
+  sh->setContentsMargins(2, 2, 2, 2);
+  sh->setSpacing(2);
+  auto viewButton = [&](const char *icon, const QString &tip) {
+    auto *b = new QToolButton;
+    b->setIcon(Theme::icon(icon));
+    b->setIconSize(QSize(18, 18));
+    b->setCheckable(true);
+    b->setAutoExclusive(true);
+    b->setToolTip(tip);
+    sh->addWidget(b);
+    return b;
+  };
+  mViewIcons = viewButton("view_grid", tr("Icons (Ctrl+Shift+1). Right-click for sizes; "
+                                          "Ctrl+wheel to zoom"));
+  mViewDetails = viewButton("view_list", tr("Details (Ctrl+Shift+2)"));
+  bar->addSpacing(4);
+  bar->addWidget(seg);
+  {
+    // icon sizes, as in File Explorer's View menu: right-click the switch
+    auto *sizes = new QMenu(mViewIcons);
+    mSizeGroup = new QActionGroup(sizes);
+    const QList<QPair<QString, int>> options = {
+        {tr("Extra large icons"), 96}, {tr("Large icons"), 64},
+        {tr("Medium icons"), 48}, {tr("Small icons"), 32}};
+    for (const auto &o : options) {
+      QAction *a = sizes->addAction(o.first);
+      a->setCheckable(true);
+      a->setData(o.second);
+      mSizeGroup->addAction(a);
+      QObject::connect(a, &QAction::triggered, this, [this, px = o.second]() {
+        applyIconSize(px);
+        setIconView(true);
+      });
+    }
+    mViewIcons->setContextMenuPolicy(Qt::CustomContextMenu);
+    QObject::connect(mViewIcons, &QWidget::customContextMenuRequested, this,
+                     [this, sizes](const QPoint &p) { sizes->exec(mViewIcons->mapToGlobal(p)); });
+  }
+  mViewIcons->setShortcut(QKeySequence(tr("Ctrl+Shift+1")));
+  mViewDetails->setShortcut(QKeySequence(tr("Ctrl+Shift+2")));
+  QObject::connect(mViewIcons, &QToolButton::clicked, this, [this]() { setIconView(true); });
+  QObject::connect(mViewDetails, &QToolButton::clicked, this, [this]() { setIconView(false); });
+
+  mPaneButton = new QToolButton;
+  mPaneButton->setIcon(Theme::icon("info"));
+  mPaneButton->setIconSize(QSize(18, 18));
+  mPaneButton->setCheckable(true);
+  mPaneButton->setToolTip(tr("Details pane (Alt+P)"));
+  mPaneButton->setShortcut(QKeySequence(tr("Alt+P")));
+  bar->addWidget(mPaneButton);
+
+  // "Shared with me" (Google Drive only) lives in the More menu
+  if (!ui.checkBoxShared->isHidden()) {
+    mSharedWithMe = new QAction(tr("Files shared with me"), this);
+    mSharedWithMe->setCheckable(true);
+    QObject::connect(mSharedWithMe, &QAction::toggled, ui.checkBoxShared,
+                     &QCheckBox::setChecked);
+  }
+  ui.checkBoxShared->hide();
+  for (QToolButton *b : {ui.buttonStream, ui.buttonSize, ui.buttonTree,
+                         ui.buttonExport, ui.buttonLink}) {
+    b->hide();
+  }
 
   // Folder sizes in the Details view's Size column (saved, for every remote)
-  mFolderSizes = new QAction(tr("Show folder sizes"), this);
+  mFolderSizes = new QAction(tr("Folder sizes"), this);
   mFolderSizes->setCheckable(true);
   mFolderSizes->setToolTip(
       tr("Works out each folder's size in the background. On a cloud remote "
@@ -951,62 +1318,38 @@ void RemoteWidget::buildFluentUi(ItemModel *model, const QString &remote,
     if (on) {
       QHeaderView *hdr = ui.tree->header();
       hdr->setSectionHidden(1, false); // the sizes go there
-      // room for "999.9 MB", which folders reach more often than files
-      const int wide = ui.tree->fontMetrics().horizontalAdvance(QStringLiteral("999.9 MB")) + 32;
-      if (hdr->sectionSize(1) < wide) {
-        hdr->resizeSection(1, wide);
-      }
     }
     model->setShowFolderSizes(on);
   });
-  auto *more = new QToolButton;
-  more->setIcon(Theme::icon("more"));
-  more->setIconSize(QSize(18, 18));
-  more->setToolTip(tr("More options"));
-  more->setPopupMode(QToolButton::InstantPopup);
-  auto *moreMenu = new QMenu(more);
-  moreMenu->addAction(ui.stream);
-  moreMenu->addSeparator();
-  moreMenu->addAction(ui.getSize);
-  moreMenu->addAction(mFolderSizes);
-  moreMenu->addAction(ui.getTree);
-  moreMenu->addAction(ui.export_);
-  moreMenu->addSeparator();
-  moreMenu->addAction(ui.link);
 
   // ---- Tools: compare, remove duplicates, copy to, two-way sync, clean up.
-  // The actions belong to the menu (not to this widget) so the selection
-  // handler that disables the toolbar actions leaves them alone.
-  auto *tools = moreMenu->addMenu(Theme::icon("tasks"), tr("Tools"));
-  auto selectedSpec = [this, model, remote]() {
-    const auto rows = ui.tree->selectionModel()->selectedRows();
-    const QString path =
-        rows.isEmpty() ? QString() : model->path(rows.front()).path();
-    return remote + ":" + path;
-  };
-  auto runTool = [this, selectedSpec](ToolDialog::Tool tool) {
-    const QString spec = selectedSpec();
-    ToolDialog dialog(tool, spec, this);
+  // They work on a selected folder, or the folder you are in.
+  mToolsMenu = new QMenu(tr("Tools"), this);
+  mToolsMenu->setIcon(Theme::icon("tools"));
+  mToolsButton->setMenu(mToolsMenu);
+  auto runTool = [this](ToolDialog::Tool tool) {
+    const QModelIndex f = targetFolder();
+    if (!f.isValid()) {
+      return;
+    }
+    ToolDialog dialog(tool, spec(f), this);
     if (dialog.exec() == QDialog::Accepted) {
       emit addTransfer(dialog.message(), dialog.source(), dialog.dest(),
                        dialog.args() + GetDefaultRcloneOptionsList());
     }
   };
-  auto *compare = tools->addAction(tr("Compare with…"));
-  QObject::connect(compare, &QAction::triggered, this,
-                   [=]() { runTool(ToolDialog::Compare); });
-  auto *copyTo = tools->addAction(tr("Copy to another remote…"));
-  QObject::connect(copyTo, &QAction::triggered, this,
-                   [=]() { runTool(ToolDialog::CopyTo); });
-  auto *bisync = tools->addAction(tr("Two-way sync…"));
-  QObject::connect(bisync, &QAction::triggered, this,
-                   [=]() { runTool(ToolDialog::Bisync); });
+  auto *compare = mToolsMenu->addAction(Theme::icon("tool_compare"), tr("Compare with…"));
+  QObject::connect(compare, &QAction::triggered, this, [=]() { runTool(ToolDialog::Compare); });
+  auto *copyTo = mToolsMenu->addAction(Theme::icon("tool_copyto"), tr("Copy to another remote…"));
+  QObject::connect(copyTo, &QAction::triggered, this, [=]() { runTool(ToolDialog::CopyTo); });
+  auto *bisync = mToolsMenu->addAction(Theme::icon("tool_sync"), tr("Two-way sync…"));
+  QObject::connect(bisync, &QAction::triggered, this, [=]() { runTool(ToolDialog::Bisync); });
+  mFolderTools = {compare, copyTo, bisync};
   if (!isLocal) {
-    tools->addSeparator();
-    auto *dedupe = tools->addAction(tr("Remove duplicates…"));
-    QObject::connect(dedupe, &QAction::triggered, this,
-                     [=]() { runTool(ToolDialog::Dedupe); });
-    auto *cleanup = tools->addAction(tr("Empty trash / clean up…"));
+    mToolsMenu->addSeparator();
+    auto *dedupe = mToolsMenu->addAction(Theme::icon("tool_dupes"), tr("Remove duplicates…"));
+    QObject::connect(dedupe, &QAction::triggered, this, [=]() { runTool(ToolDialog::Dedupe); });
+    auto *cleanup = mToolsMenu->addAction(Theme::icon("delete"), tr("Empty trash / clean up…"));
     QObject::connect(cleanup, &QAction::triggered, this, [=, this]() {
       if (Theme::confirm(this, tr("Clean up"),
                          tr("Clean up %1?").arg(remote),
@@ -1021,80 +1364,39 @@ void RemoteWidget::buildFluentUi(ItemModel *model, const QString &remote,
       }
     });
   }
-  // compare / copy / sync need something to work on
-  QObject::connect(moreMenu, &QMenu::aboutToShow, this,
-                   [=, this]() {
-                     const bool any =
-                         !ui.tree->selectionModel()->selectedRows().isEmpty();
-                     const bool folder =
-                         any && model->isFolder(
-                                    ui.tree->selectionModel()->selectedRows()
-                                        .front());
-                     for (QAction *a : {compare, copyTo, bisync}) {
-                       a->setEnabled(folder);
-                     }
-                   });
-  if (sharedAvailable) {
-    moreMenu->addSeparator();
-    auto *shared = moreMenu->addAction(tr("Show files shared with me"));
-    shared->setCheckable(true);
-    shared->setChecked(ui.checkBoxShared->isChecked());
-    QObject::connect(shared, &QAction::toggled, ui.checkBoxShared,
-                     &QCheckBox::setChecked);
-  }
-  more->setMenu(moreMenu);
-  bar->addWidget(more);
 
-  for (QToolButton *b : {ui.buttonStream, ui.buttonSize, ui.buttonTree,
-                         ui.buttonExport, ui.buttonLink}) {
-    b->hide();
-  }
+  ui.buttons->installEventFilter(this);
+  QTimer::singleShot(0, this, [this]() { updateCommandBar(); });
 
-  // ---- breadcrumb address bar (replaces the plain path text box)
-  auto *address = new QWidget;
-  address->setProperty("card", true);
-  address->setAttribute(Qt::WA_StyledBackground);
-  auto *ah = new QHBoxLayout(address);
-  ah->setContentsMargins(4, 2, 8, 2);
-  ah->setSpacing(2);
-
-  mUp = new QToolButton;
-  mUp->setIcon(Theme::icon("up"));
-  mUp->setToolTip(tr("Up to parent folder (Alt+Up)"));
-  mUp->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Up));
-  ah->addWidget(mUp);
-
-  mCrumbs = new QWidget;
-  auto *ch = new QHBoxLayout(mCrumbs);
-  ch->setContentsMargins(0, 0, 0, 0);
-  ch->setSpacing(0);
-  ah->addWidget(mCrumbs, 1);
-
-  auto *copyPath = new QToolButton;
-  copyPath->setIcon(Theme::icon("copy"));
-  copyPath->setToolTip(tr("Copy path"));
-  QObject::connect(copyPath, &QToolButton::clicked, this, [this]() {
-    QGuiApplication::clipboard()->setText(ui.path->text());
-  });
-  ah->addWidget(copyPath);
-
-  ui.path->hide(); // still updated by the existing code; used for "Copy path"
-  v->insertWidget(v->indexOf(ui.path), address);
-
-  // boxed sections: command bar and file list sit on their own cards
-  ui.buttons->setProperty("card", true);
-  ui.buttons->setAttribute(Qt::WA_StyledBackground);
-  bar->setContentsMargins(6, 4, 6, 4);
-
+  // ---- the list: Details and Icons views, footer, details pane
+  ui.path->hide(); // replaced by the address box
+  auto *split = new QHBoxLayout;
+  split->setSpacing(8);
   auto *listCard = new QWidget;
   listCard->setProperty("card", true);
   listCard->setAttribute(Qt::WA_StyledBackground);
   auto *lc = new QVBoxLayout(listCard);
-  lc->setContentsMargins(1, 1, 1, 4);
+  lc->setContentsMargins(1, 1, 1, 0);
+  lc->setSpacing(0);
   const int treePos = v->indexOf(ui.tree);
   v->removeWidget(ui.tree);
-  lc->addWidget(ui.tree);
-  v->insertWidget(treePos, listCard, 1);
+  lc->addWidget(ui.tree, 1);
+  split->addWidget(listCard, 1);
+  v->insertLayout(treePos, split, 1);
+
+  // Details: the folder's contents as a flat list, like File Explorer
+  ui.tree->setRootIsDecorated(false);
+  ui.tree->setItemsExpandable(false);
+  ui.tree->setExpandsOnDoubleClick(false);
+  ui.tree->setSelectionMode(QAbstractItemView::ExtendedSelection);
+  ui.tree->setContextMenuPolicy(Qt::CustomContextMenu);
+  QObject::connect(ui.tree, &QWidget::customContextMenuRequested, this,
+                   [this](const QPoint &pos) {
+                     showContextMenu(ui.tree->viewport()->mapToGlobal(pos),
+                                     ui.tree->indexAt(pos));
+                   });
+  QObject::connect(ui.tree, &QAbstractItemView::activated, this,
+                   [this](const QModelIndex &i) { openItem(i.siblingAtColumn(0)); });
 
   // ---- Icons view (large icons, open folders by double-click)
   mGrid = new QListView;
@@ -1112,22 +1414,68 @@ void RemoteWidget::buildFluentUi(ItemModel *model, const QString &remote,
   mGrid->setBatchSize(200);
   mGrid->setSelectionMode(QAbstractItemView::ExtendedSelection);
   mGrid->setFrameShape(QFrame::NoFrame);
-  mGrid->setContextMenuPolicy(Qt::ActionsContextMenu);
-  mGrid->addActions(ui.tree->actions());
+  mGrid->setContextMenuPolicy(Qt::CustomContextMenu);
+  QObject::connect(mGrid, &QWidget::customContextMenuRequested, this,
+                   [this](const QPoint &pos) {
+                     showContextMenu(mGrid->viewport()->mapToGlobal(pos), mGrid->indexAt(pos));
+                   });
   mGrid->setMouseTracking(true);
+  mGrid->setItemDelegate(new ThumbDelegate(
+      model, [this](const QModelIndex &i) { return spec(i); }, mGrid));
+  {
+    // repaint once for a burst of finished previews, and only when visible
+    auto *repaint = new QTimer(this);
+    repaint->setSingleShot(true);
+    repaint->setInterval(120);
+    QObject::connect(repaint, &QTimer::timeout, this, [this]() {
+      if (mGrid->isVisible()) {
+        mGrid->viewport()->update();
+      }
+    });
+    QObject::connect(Thumbnails::instance(), &Thumbnails::ready, repaint,
+                     [repaint]() { repaint->start(); });
+    QObject::connect(Thumbnails::instance(), &Thumbnails::enabledChanged, this, [this](bool on) {
+      if (mPreviews) {
+        const QSignalBlocker b(mPreviews);
+        mPreviews->setChecked(on); // other tabs follow
+      }
+      mGrid->viewport()->update();
+    });
+  }
   // drag files from File Explorer onto the grid to upload (as in Details)
   mGrid->setAcceptDrops(true);
   mGrid->setDragDropMode(QAbstractItemView::DropOnly);
   mGrid->setDropIndicatorShown(true);
-  lc->addWidget(mGrid);
+  // drops arrive at the viewport, which does not accept them by itself
+  mGrid->viewport()->setAcceptDrops(true);
+  ui.tree->viewport()->setAcceptDrops(true);
+  lc->addWidget(mGrid, 1);
 
   // mirror the grid selection into the tree: all actions read the tree's
   // selection, so they work the same in both views
   QObject::connect(mGrid->selectionModel(), &QItemSelectionModel::selectionChanged,
                    this, [this, model]() {
-                     QItemSelection sel;
+                     if (mSyncingFromGrid) {
+                       return;
+                     }
+                     // copied as runs of rows: one range per item made selecting
+                     // all of a big folder take a minute (Qt checks every range)
+                     const QModelIndex parent = mGrid->rootIndex();
+                     const int lastColumn = model->columnCount(parent) - 1;
+                     QList<int> rows;
                      for (const QModelIndex &i : mGrid->selectionModel()->selectedIndexes()) {
-                       sel.select(i, i.siblingAtColumn(model->columnCount(i.parent()) - 1));
+                       rows << i.row();
+                     }
+                     std::sort(rows.begin(), rows.end());
+                     QItemSelection sel;
+                     for (qsizetype k = 0; k < rows.size();) {
+                       qsizetype end = k;
+                       while (end + 1 < rows.size() && rows[end + 1] <= rows[end] + 1) {
+                         ++end;
+                       }
+                       sel.append(QItemSelectionRange(model->index(rows[k], 0, parent),
+                                                      model->index(rows[end], lastColumn, parent)));
+                       k = end + 1;
                      }
                      mSyncingFromGrid = true;
                      const QModelIndex cur = mGrid->currentIndex();
@@ -1139,63 +1487,45 @@ void RemoteWidget::buildFluentUi(ItemModel *model, const QString &remote,
                          sel, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
                      mSyncingFromGrid = false;
                    });
-  mGrid->viewport()->installEventFilter(this); // Ctrl+wheel zoom
+  mGrid->viewport()->installEventFilter(this); // Ctrl+wheel zoom, mouse back/forward
+  ui.tree->viewport()->installEventFilter(this); // mouse back/forward
   applyIconSize(GetSettings()->value("Settings/gridIconSize", 64).toInt());
   QObject::connect(mGrid, &QListView::activated, this,
-                   [this, model](const QModelIndex &index) {
-                     if (model->isFolder(index)) {
-                       // open the folder: show its contents and keep the
-                       // (hidden) tree, breadcrumb and filter in step
-                       ui.tree->expand(index);
-                       showFolderInGrid(index, model);
-                       mSyncingFromGrid = true;
-                       ui.tree->setCurrentIndex(index);
-                       mSyncingFromGrid = false;
-                     }
-                   });
-
-  auto viewButton = [&](const char *icon, const QString &tip) {
-    auto *b = new QToolButton;
-    b->setIcon(Theme::icon(icon));
-    b->setIconSize(QSize(18, 18));
-    b->setCheckable(true);
-    b->setAutoExclusive(true);
-    b->setToolTip(tip);
-    bar->insertWidget(bar->indexOf(ui.buttonRefresh), b);
-    return b;
-  };
-  mViewIcons = viewButton("view_grid", tr("Icons (Ctrl+Shift+1) - Ctrl+wheel to zoom"));
-  // icon sizes, as in File Explorer's View menu
-  {
-    auto *sizes = new QMenu(mViewIcons);
-    mSizeGroup = new QActionGroup(sizes);
-    const QList<QPair<QString, int>> options = {
-        {tr("Extra large icons"), 96}, {tr("Large icons"), 64},
-        {tr("Medium icons"), 48}, {tr("Small icons"), 32}};
-    for (const auto &o : options) {
-      QAction *a = sizes->addAction(o.first);
-      a->setCheckable(true);
-      a->setData(o.second);
-      mSizeGroup->addAction(a);
-      QObject::connect(a, &QAction::triggered, this, [this, model, px = o.second]() {
-        applyIconSize(px);
-        setIconView(true, model);
-      });
-    }
-    mViewIcons->setMenu(sizes);
-    mViewIcons->setPopupMode(QToolButton::MenuButtonPopup);
-    applyIconSize(mIconPx); // tick the current size
+                   [this](const QModelIndex &index) { openItem(index); });
+  auto *backspace = new QShortcut(QKeySequence(Qt::Key_Backspace), mGrid);
+  backspace->setContext(Qt::WidgetShortcut);
+  QObject::connect(backspace, &QShortcut::activated, this, &RemoteWidget::goUp);
+  for (QWidget *view : {static_cast<QWidget *>(ui.tree), static_cast<QWidget *>(mGrid)}) {
+    auto *esc = new QShortcut(QKeySequence(Qt::Key_Escape), view);
+    esc->setContext(Qt::WidgetShortcut);
+    QObject::connect(esc, &QShortcut::activated, this, &RemoteWidget::clearSelection);
+    // Del and F2 come with the Delete and Rename actions themselves (a
+    // second shortcut for the same key would make Qt ignore both)
   }
-  mViewDetails = viewButton("view_list", tr("Details (Ctrl+Shift+2)"));
-  mViewIcons->setShortcut(QKeySequence(tr("Ctrl+Shift+1")));
-  mViewDetails->setShortcut(QKeySequence(tr("Ctrl+Shift+2")));
-  QObject::connect(mViewIcons, &QToolButton::clicked, this,
-                   [this, model]() { setIconView(true, model); });
-  QObject::connect(mViewDetails, &QToolButton::clicked, this,
-                   [this, model]() { setIconView(false, model); });
 
-  ui.buttons->installEventFilter(this);
-  QTimer::singleShot(0, this, [this]() { updateCommandBar(); });
+  mFooter = new QLabel;
+  mFooter->setObjectName("ListFooter");
+  mFooter->setTextFormat(Qt::PlainText);
+  mFooter->setProperty("secondary", true);
+  lc->addWidget(mFooter);
+
+  mPane = new DetailsPane(remote, isLocal, model);
+  split->addWidget(mPane);
+  QObject::connect(mPane, &DetailsPane::openRequested, this,
+                   [this]() { openItem(targetItem()); });
+  QObject::connect(mPane, &DetailsPane::downloadRequested, ui.download, &QAction::trigger);
+  QObject::connect(mPane, &DetailsPane::linkRequested, ui.link, &QAction::trigger);
+  QObject::connect(mPane, &DetailsPane::newTabRequested, mNewTab, &QAction::trigger);
+  const bool paneOn = GetSettings()->value("Settings/detailsPane", true).toBool();
+  mPaneButton->setChecked(paneOn);
+  mPane->setVisible(paneOn);
+  QObject::connect(mPaneButton, &QToolButton::toggled, this, [this](bool on) {
+    GetSettings()->setValue("Settings/detailsPane", on);
+    mPane->setVisible(on);
+    if (on) {
+      scheduleSelectionUpdate();
+    }
+  });
 
   ui.tree->setUniformRowHeights(true); // much faster with large folders
 
@@ -1237,52 +1567,24 @@ void RemoteWidget::buildFluentUi(ItemModel *model, const QString &remote,
                      });
   }
   mFolderSizes->setChecked(GetSettings()->value("Settings/showFolderSizes", false).toBool());
-  ui.tree->setAnimated(true);
+  ui.tree->setAnimated(false);
   ui.tree->setIconSize(QSize(22, 22));
   ui.tree->setFrameShape(QFrame::NoFrame);
   ui.tree->header()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
   ui.tree->header()->setHighlightSections(false);
 
-  // ---- behaviour
-  QObject::connect(mUp, &QToolButton::clicked, this, [this]() {
-    QModelIndex cur = ui.tree->currentIndex();
-    if (!cur.isValid()) {
-      return;
-    }
-    QModelIndex above = cur.parent();
-    if (above.isValid()) {
-      ui.tree->setCurrentIndex(above);
-      ui.tree->scrollTo(above);
-    }
-  });
-
-  QObject::connect(ui.tree->selectionModel(),
-                   &QItemSelectionModel::currentChanged, this,
-                   [this, model, remote](const QModelIndex &current) {
-                     if (!mSyncingFromGrid && mGrid->isVisible() && current.isValid()) {
-                       QModelIndex folder = current.siblingAtColumn(0);
-                       if (!model->isFolder(folder)) {
-                         folder = folder.parent();
-                       }
-                       if (folder.isValid() && folder != mGrid->rootIndex()) {
-                         showFolderInGrid(folder, model);
-                       }
-                     }
-                     updateBreadcrumbs(model, remote);
-                     applyFilter(model);
-                   });
+  // ---- filter
   // Typing and model updates (a big folder arriving, sorting) can come in
   // bursts: apply the filter once things settle instead of for each of them.
   mFilterTimer = new QTimer(this);
   mFilterTimer->setSingleShot(true);
   mFilterTimer->setInterval(150);
-  QObject::connect(mFilterTimer, &QTimer::timeout, this,
-                   [this, model]() { applyFilter(model); });
+  QObject::connect(mFilterTimer, &QTimer::timeout, this, [this]() { applyFilter(); });
   QObject::connect(mFilter, &QLineEdit::textChanged, this,
-                   [this, model](const QString &text) {
+                   [this](const QString &text) {
                      if (text.trimmed().isEmpty()) {
                        mFilterTimer->stop();
-                       applyFilter(model); // showing everything again is instant
+                       applyFilter(); // showing everything again is instant
                      } else {
                        mFilterTimer->start();
                      }
@@ -1291,6 +1593,22 @@ void RemoteWidget::buildFluentUi(ItemModel *model, const QString &remote,
                    [this](const QModelIndex &parent) {
                      if (!mFilter->text().isEmpty() && parent == mFilterFolder) {
                        mFilterTimer->start();
+                     }
+                     if (parent == mFolder) {
+                       scheduleSelectionUpdate(); // the footer counts
+                     }
+                   });
+  QObject::connect(model, &QAbstractItemModel::rowsRemoved, this,
+                   [this](const QModelIndex &parent) {
+                     if (parent == mFolder) {
+                       scheduleSelectionUpdate();
+                     }
+                   });
+  QObject::connect(model, &QAbstractItemModel::dataChanged, this,
+                   [this](const QModelIndex &a) {
+                     // a folder size arriving, a rename: the pane may show it
+                     if (a.parent() == mFolder || a == mFolder) {
+                       scheduleSelectionUpdate();
                      }
                    });
   // (sorting another folder, e.g. one loading in the background, is none of
@@ -1314,23 +1632,646 @@ void RemoteWidget::buildFluentUi(ItemModel *model, const QString &remote,
   escape->setContext(Qt::WidgetShortcut);
   QObject::connect(escape, &QShortcut::activated, this, [this]() {
     mFilter->clear();
-    ui.tree->setFocus();
+    (mGrid->isVisible() ? static_cast<QWidget *>(mGrid) : ui.tree)->setFocus();
   });
 
-  updateBreadcrumbs(model, remote);
   // the breadcrumb arrows are pixmaps in the theme's colour: redraw on a switch
   QObject::connect(Theme::notifier(), &Theme::Notifier::changed, this,
-                   [this, model, remote]() { updateBreadcrumbs(model, remote); });
+                   [this, addrIcon, isLocal]() {
+                     addrIcon->setPixmap(Theme::icon(isLocal ? "f_drive" : "cloud").pixmap(16, 16));
+                     updateBreadcrumbs();
+                   });
+
+  mSelectionTimer = new QTimer(this);
+  mSelectionTimer->setSingleShot(true);
+  mSelectionTimer->setInterval(0);
+  QObject::connect(mSelectionTimer, &QTimer::timeout, this, &RemoteWidget::updateSelectionUi);
 
   // Icons view is the default; the choice is remembered
   const bool icons =
       GetSettings()->value("Settings/remoteView", "icons").toString() == "icons";
-  QTimer::singleShot(0, this, [this, model, icons]() { setIconView(icons, model); });
+  QTimer::singleShot(0, this, [this, icons]() { setIconView(icons); });
 }
+
+// ---------------------------------------------------------------------------
+// where you are
+// ---------------------------------------------------------------------------
+
+QString RemoteWidget::spec(const QModelIndex &index) const {
+  QString p = mModel->path(index).path();
+  if (mIsLocal) {
+    return QDir::toNativeSeparators(p);
+  }
+  if (p == ".") {
+    p.clear();
+  }
+  return mRemote + ":" + p;
+}
+
+void RemoteWidget::navigateTo(const QModelIndex &folderIn, bool remember) {
+  const QModelIndex folder = folderIn.siblingAtColumn(0);
+  if (folder.isValid() && !mModel->isFolder(folder)) {
+    return;
+  }
+  if (folder == QModelIndex(mFolder) && (folder.isValid() || mFolder.isValid() == folder.isValid())) {
+    if (mAddress->currentIndex() != 0) {
+      mAddress->setCurrentIndex(0);
+    }
+    return;
+  }
+  if (remember) {
+    if (mFolder.isValid() || mIsLocal) {
+      mBack.append(mFolder);
+      while (mBack.size() > 50) {
+        mBack.removeFirst();
+      }
+    }
+    mForward.clear();
+  }
+  // a new folder starts unfiltered, as in File Explorer
+  if (!mFilter->text().isEmpty()) {
+    QSignalBlocker block(mFilter);
+    mFilter->clear();
+  }
+  mFolder = folder;
+  clearSelection();
+  ui.tree->setRootIndex(folder);
+  ui.tree->selectionModel()->setCurrentIndex(QModelIndex(), QItemSelectionModel::NoUpdate);
+  showFolderInGrid(folder); // also applies the (now empty) filter
+  ui.tree->scrollToTop();
+  if (mLoadError && !mLoadError->isHidden()) {
+    mLoadError->hide(); // about the folder shown before (a new failure shows again)
+  }
+  mAddress->setCurrentIndex(0);
+  updateBreadcrumbs();
+  scheduleSelectionUpdate();
+}
+
+void RemoteWidget::goBack() {
+  while (!mBack.isEmpty()) {
+    const QPersistentModelIndex to = mBack.takeLast();
+    if (!to.isValid() && !mIsLocal) {
+      continue; // gone meanwhile (deleted, or listed again)
+    }
+    mForward.append(mFolder);
+    navigateTo(to, false);
+    return;
+  }
+}
+
+void RemoteWidget::goForward() {
+  while (!mForward.isEmpty()) {
+    const QPersistentModelIndex to = mForward.takeLast();
+    if (!to.isValid() && !mIsLocal) {
+      continue;
+    }
+    mBack.append(mFolder);
+    navigateTo(to, false);
+    return;
+  }
+}
+
+void RemoteWidget::goUp() {
+  if (!mFolder.isValid()) {
+    return;
+  }
+  const QPersistentModelIndex from = mFolder;
+  const QModelIndex above = mFolder.parent();
+  if (!above.isValid() && !mIsLocal) {
+    return; // already at the top of the remote
+  }
+  navigateTo(above);
+  if (from.isValid()) {
+    selectOnly(from); // the folder you came from, as in File Explorer
+  }
+}
+
+void RemoteWidget::startTypingPath() {
+  QString shown;
+  if (mFolder.isValid()) {
+    shown = spec(mFolder);
+  } else if (!mIsLocal) {
+    shown = mRemote + ":";
+  }
+  mPathEdit->setText(shown);
+  mAddress->setCurrentIndex(1);
+  mPathEdit->setFocus();
+  mPathEdit->selectAll();
+}
+
+void RemoteWidget::finishTypingPath(bool go) {
+  if (mAddress->currentIndex() != 1) {
+    return;
+  }
+  const QString text = mPathEdit->text().trimmed();
+  mAddress->setCurrentIndex(0);
+  (mGrid->isVisible() ? static_cast<QWidget *>(mGrid) : ui.tree)->setFocus();
+  if (!go || text.isEmpty()) {
+    return;
+  }
+  QString path = text;
+  if (!mIsLocal) {
+    // "Dropbox:Photos" or just "Photos"; another remote's path is refused
+    static const QRegularExpression other(QStringLiteral("^([^/\\\\:]+):"));
+    const auto m = other.match(path);
+    if (m.hasMatch()) {
+      if (m.captured(1) != mRemote) {
+        Theme::warn(this, tr("Go to"), tr("That path is on another remote."),
+                    tr("This tab shows %1. Open other remotes from the sidebar.").arg(mRemote));
+        return;
+      }
+      path = path.mid(m.capturedLength());
+    }
+  }
+  openPath(path);
+}
+
+void RemoteWidget::openPath(const QString &pathIn) {
+  QString path = QDir::fromNativeSeparators(pathIn.trimmed());
+  QStringList parts;
+  for (const QString &p : path.split('/', Qt::SkipEmptyParts)) {
+    if (p == ".") {
+      continue;
+    }
+    if (p == "..") {
+      if (!parts.isEmpty()) {
+        parts.removeLast();
+      }
+      continue;
+    }
+    parts << p;
+  }
+  if (mIsLocal) {
+    // Windows: the first part is a drive ("C:")
+    if (parts.isEmpty()) {
+      navigateTo(QModelIndex());
+      return;
+    }
+    const QString drive = parts.takeFirst().toUpper();
+    for (int r = 0; r < mModel->rowCount(QModelIndex()); ++r) {
+      const QModelIndex root = mModel->index(r, 0, QModelIndex());
+      if (mModel->path(root).path().toUpper().startsWith(drive)) {
+        revealPath(root, parts, true);
+        return;
+      }
+    }
+    Theme::warn(this, tr("Go to"), tr("There is no such drive."), ForMessage(pathIn));
+    return;
+  }
+  const QModelIndex root = mModel->index(0, 0, QModelIndex());
+  if (root.isValid()) {
+    revealPath(root, parts, true);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// what is selected
+// ---------------------------------------------------------------------------
+
+QModelIndexList RemoteWidget::selectedItems() const {
+  QModelIndexList out;
+  const QModelIndex folder = mFolder;
+  for (const QModelIndex &i : ui.tree->selectionModel()->selectedRows(0)) {
+    if (i.parent() == folder && !mModel->isSpecial(i)) {
+      out << i;
+    }
+  }
+  std::sort(out.begin(), out.end(),
+            [](const QModelIndex &a, const QModelIndex &b) { return a.row() < b.row(); });
+  return out;
+}
+
+QModelIndex RemoteWidget::targetItem() const {
+  const QModelIndexList sel = selectedItems();
+  if (sel.size() == 1) {
+    return sel.front();
+  }
+  return sel.isEmpty() ? currentFolder() : QModelIndex();
+}
+
+QModelIndex RemoteWidget::targetFolder() const {
+  const QModelIndexList sel = selectedItems();
+  if (sel.size() == 1 && mModel->isFolder(sel.front())) {
+    return sel.front();
+  }
+  return currentFolder();
+}
+
+void RemoteWidget::selectOnly(const QModelIndex &indexIn) {
+  const QModelIndex index = indexIn.siblingAtColumn(0);
+  if (!index.isValid()) {
+    return;
+  }
+  ui.tree->selectionModel()->setCurrentIndex(
+      index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+  ui.tree->scrollTo(index);
+  if (mGrid && mGrid->isVisible()) {
+    mSyncingFromGrid = true;
+    mGrid->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect);
+    mSyncingFromGrid = false;
+    mGrid->scrollTo(index);
+  }
+}
+
+void RemoteWidget::clearSelection() {
+  if (mGrid) {
+    mSyncingFromGrid = true;
+    mGrid->selectionModel()->clearSelection();
+    mSyncingFromGrid = false;
+  }
+  ui.tree->selectionModel()->clearSelection();
+}
+
+void RemoteWidget::scheduleSelectionUpdate() {
+  if (mSelectionTimer) {
+    mSelectionTimer->start();
+  }
+}
+
+void RemoteWidget::updateSelectionUi() {
+  const QModelIndexList sel = selectedItems();
+  const int n = int(sel.size());
+  const QModelIndex folder = currentFolder();
+  const bool shared = ui.checkBoxShared->isChecked();
+  bool anyTop = false;
+  bool anyFolder = false;
+  for (const QModelIndex &i : sel) {
+    anyTop = anyTop || mModel->isTopLevel(i);
+    anyFolder = anyFolder || mModel->isFolder(i);
+  }
+  const bool one = n == 1;
+  const bool oneFolder = one && mModel->isFolder(sel.front());
+  const bool oneFile = one && !oneFolder;
+  const QModelIndex tf = targetFolder();
+
+  ui.refresh->setEnabled(folder.isValid());
+  ui.mkdir->setEnabled(folder.isValid() && !shared);
+  ui.upload->setEnabled(folder.isValid() && !shared);
+  ui.download->setEnabled(n > 0 || folder.isValid());
+  ui.rename->setEnabled(one && !anyTop && !shared);
+  ui.move->setEnabled(n > 0 && !anyTop && !shared);
+  ui.purge->setEnabled(n > 0 && !anyTop && !shared);
+  ui.mount->setEnabled(mMountSupported && tf.isValid() && (n == 0 || oneFolder));
+  ui.stream->setEnabled(oneFile);
+  ui.getSize->setEnabled(tf.isValid() && (n == 0 || oneFolder));
+  ui.getTree->setEnabled(tf.isValid() && (n == 0 || oneFolder));
+  ui.export_->setEnabled(tf.isValid() && (n == 0 || oneFolder));
+  ui.link->setEnabled(targetItem().isValid());
+  mOpen->setEnabled(oneFile);
+  mMakeCopy->setEnabled(one && !anyTop && !shared);
+  mNewTab->setEnabled(tf.isValid());
+  mMirror->setEnabled(tf.isValid() && !mIsLocal);
+  for (QAction *a : std::as_const(mFolderTools)) {
+    a->setEnabled(tf.isValid());
+  }
+  mToolsButton->setEnabled(tf.isValid());
+
+  mHereGroup->setVisible(n == 0);
+  mSelectionGroup->setVisible(n > 0);
+  if (auto *clear = ui.buttons->findChild<QToolButton *>("ClearSelection")) {
+    clear->setVisible(n > 0);
+  }
+  ui.buttonRename->setVisible(one);
+  ui.buttonMount->setVisible(!IsFlatpak());
+  mCount->setText(tr("%n selected", nullptr, n));
+  updateCommandBar();
+  updateFooter();
+  if (mPane && mPane->isVisible()) {
+    mPane->show(folder, sel, ui.checkBoxShared->isChecked());
+  }
+}
+
+void RemoteWidget::updateFooter() {
+  if (!mFooter) {
+    return;
+  }
+  const QModelIndex folder = currentFolder();
+  if (!mIsLocal && !folder.isValid()) {
+    mFooter->clear();
+    return;
+  }
+  if (folder.isValid() && (mModel->needsLoad(folder) || mModel->isFolderLoading(folder))) {
+    mFooter->setText(tr("Loading…"));
+    return;
+  }
+  int files = 0, folders = 0, shown = 0, shownFolders = 0;
+  const int rows = mModel->rowCount(folder);
+  for (int r = 0; r < rows; ++r) {
+    const QModelIndex c = mModel->index(r, 0, folder);
+    if (mModel->isSpecial(c)) {
+      continue;
+    }
+    (mModel->isFolder(c) ? folders : files)++;
+    if (!ui.tree->isRowHidden(r, folder)) {
+      ++shown;
+      shownFolders += mModel->isFolder(c) ? 1 : 0;
+    }
+  }
+  const int total = files + folders;
+  QStringList parts;
+  if (shown != total) {
+    parts << tr("%1 of %n item(s) shown", nullptr, total).arg(shown);
+  } else {
+    parts << tr("%n item(s)", nullptr, total);
+  }
+  // while filtering, the folders among those shown
+  if (folders > 0 && files > 0 && shown == total) {
+    parts << tr("%n folder(s)", nullptr, folders);
+  } else if (shown != total && shownFolders > 0 && shownFolders < shown) {
+    parts << tr("%n folder(s)", nullptr, shownFolders);
+  }
+  const QModelIndexList sel = selectedItems();
+  if (!sel.isEmpty()) {
+    quint64 bytes = 0;
+    bool allFiles = true;
+    for (const QModelIndex &i : sel) {
+      if (mModel->isFolder(i)) {
+        allFiles = false;
+      } else if (const Item *it = mModel->item(i)) {
+        bytes += it->size;
+      }
+    }
+    QString s = tr("%n selected", nullptr, int(sel.size()));
+    if (allFiles) {
+      s += " (" + NiceSize(qint64(bytes)) + ")";
+    }
+    parts << s;
+  }
+  mFooter->setText(parts.join(QStringLiteral("  ·  ")));
+}
+
+// ---------------------------------------------------------------------------
+// menus
+// ---------------------------------------------------------------------------
+
+namespace {
+bool isMedia(const QString &name) {
+  static const QSet<QString> exts = {"mp4", "mkv", "mov", "avi", "wmv", "webm", "m4v", "mpg",
+                                     "mpeg", "flv", "3gp", "ts", "mp3", "flac", "wav", "aac",
+                                     "ogg", "m4a", "wma", "opus", "aiff"};
+  return exts.contains(QFileInfo(name).suffix().toLower());
+}
+} // namespace
+
+namespace {
+// A small grey heading in a menu ("This folder", a file's name). Qt's own
+// sections show no text in this style. The text is plain: names are never
+// read as markup.
+void addMenuHeading(QMenu *menu, const QString &text) {
+  const QList<QAction *> actions = menu->actions();
+  if (!actions.isEmpty() && !actions.last()->isSeparator()) {
+    menu->addSeparator();
+  }
+  auto *label = new QLabel;
+  label->setTextFormat(Qt::PlainText);
+  label->setObjectName("MenuHeading");
+  label->setText(label->fontMetrics().elidedText(text, Qt::ElideMiddle, 260));
+  auto *action = new QWidgetAction(menu);
+  action->setDefaultWidget(label);
+  action->setEnabled(false);
+  menu->addAction(action);
+}
+} // namespace
+
+void RemoteWidget::fillMoreMenu(QMenu *menu, bool forContextMenu) {
+  menu->clear();
+  updateSelectionUi(); // what is enabled must match this very moment
+  const QModelIndexList sel = selectedItems();
+  const int n = int(sel.size());
+  const bool oneFolder = n == 1 && mModel->isFolder(sel.front());
+  const bool oneFile = n == 1 && !oneFolder;
+  auto name = [this](const QModelIndex &i) {
+    QString t = mModel->data(i, Qt::DisplayRole).toString();
+    if (t == "/" || t.isEmpty() || t == ".") {
+      t = mRemote;
+    }
+    return ForMessage(t);
+  };
+
+  if (forContextMenu) {
+    if (n == 0) {
+      menu->addAction(ui.mkdir);
+      // the button's own icon is drawn for the gold button, not for a menu
+      auto *upload = menu->addAction(Theme::icon("upload"), ui.upload->text(), ui.upload,
+                                     &QAction::trigger);
+      upload->setShortcut(ui.upload->shortcut());
+      upload->setEnabled(ui.upload->isEnabled());
+      menu->addAction(ui.refresh);
+    } else {
+      if (oneFile) {
+        menu->addAction(mOpen);
+      } else if (oneFolder) {
+        auto *open = menu->addAction(Theme::icon("open"), tr("Open"));
+        const QPersistentModelIndex f = sel.front();
+        QObject::connect(open, &QAction::triggered, this, [this, f]() { navigateTo(f); });
+      }
+      menu->addAction(ui.download);
+      if (n == 1) {
+        menu->addAction(ui.rename);
+      }
+      menu->addAction(ui.move);
+      menu->addAction(ui.purge);
+    }
+    menu->addSeparator();
+  }
+
+  if (n == 0) {
+    QModelIndex f = currentFolder();
+    addMenuHeading(menu, f.isValid() ? tr("This folder") : tr("This PC"));
+    if (!forContextMenu) {
+      menu->addAction(ui.download);
+    }
+    menu->addAction(ui.getSize);
+    menu->addAction(ui.getTree);
+    menu->addAction(ui.export_);
+    menu->addAction(ui.link);
+    menu->addAction(mCopyPath);
+    if (!mIsLocal) {
+      menu->addAction(mMirror);
+    }
+    addMenuHeading(menu, tr("Show"));
+    menu->addAction(mFolderSizes);
+    menu->addAction(mShowHidden);
+    if (mPreviews) {
+      menu->addAction(mPreviews);
+    }
+    if (mSharedWithMe) {
+      mSharedWithMe->setChecked(ui.checkBoxShared->isChecked());
+      menu->addAction(mSharedWithMe);
+    }
+  } else if (oneFile) {
+    addMenuHeading(menu, name(sel.front()));
+    if (!forContextMenu) {
+      menu->addAction(mOpen);
+    }
+    if (isMedia(mModel->data(sel.front(), Qt::DisplayRole).toString())) {
+      menu->addAction(ui.stream);
+    }
+    menu->addSeparator();
+    menu->addAction(ui.link);
+    menu->addAction(mCopyPath);
+    menu->addAction(mMakeCopy);
+  } else if (oneFolder) {
+    addMenuHeading(menu, name(sel.front()));
+    menu->addAction(mNewTab);
+    if (!IsFlatpak()) {
+      menu->addAction(ui.mount);
+    }
+    if (!mIsLocal) {
+      menu->addAction(mMirror);
+    }
+    menu->addSeparator();
+    menu->addAction(ui.getSize);
+    menu->addAction(ui.getTree);
+    menu->addAction(ui.export_);
+    menu->addSeparator();
+    menu->addAction(ui.link);
+    menu->addAction(mCopyPath);
+    menu->addAction(mMakeCopy);
+  } else {
+    addMenuHeading(menu, tr("%n items", nullptr, n));
+    menu->addAction(mCopyPath);
+  }
+  if (forContextMenu && currentFolder().isValid()) {
+    menu->addSeparator();
+    menu->addMenu(mToolsMenu);
+  }
+}
+
+void RemoteWidget::showContextMenu(const QPoint &globalPos, const QModelIndex &atIn) {
+  const QModelIndex at = atIn.siblingAtColumn(0);
+  if (!at.isValid() || mModel->isSpecial(at)) {
+    clearSelection(); // empty space: about the folder you are in
+  } else if (!ui.tree->selectionModel()->isRowSelected(at.row(), at.parent())) {
+    selectOnly(at);
+  }
+  QMenu menu;
+  fillMoreMenu(&menu, true);
+  menu.exec(globalPos);
+}
+
+// ---------------------------------------------------------------------------
+// opening files, making copies
+// ---------------------------------------------------------------------------
+
+void RemoteWidget::openItem(const QModelIndex &indexIn) {
+  const QModelIndex index = indexIn.siblingAtColumn(0);
+  if (!index.isValid() || mModel->isSpecial(index)) {
+    return;
+  }
+  if (mModel->isFolder(index)) {
+    navigateTo(index);
+    return;
+  }
+  const Item *it = mModel->item(index);
+  const QString name = mModel->data(index, Qt::DisplayRole).toString();
+  // Programs and scripts are not started straight from the cloud: a file
+  // someone shared could do anything with this computer.
+  if (OpenLocally::isRisky(name)) {
+    Theme::warn(this, tr("Open"),
+                tr("Programs and scripts are not opened from here."),
+                tr("For safety, download %1 first and check it before running it.")
+                    .arg(ForMessage(name)));
+    return;
+  }
+  if (it && it->size > OpenLocally::kAskAbove &&
+      !Theme::confirm(this, tr("Open"), tr("Download %1 to open it?").arg(ForMessage(name)),
+                      tr("It is %1. It goes to a temporary folder.")
+                          .arg(NiceSize(qint64(it->size))),
+                      tr("Download and open"), tr("Cancel"))) {
+    return;
+  }
+  const QString local = OpenLocally::temporaryPathFor(name);
+  if (local.isEmpty()) {
+    Theme::warn(this, tr("Open"), tr("No temporary folder could be made."), QString());
+    return;
+  }
+  QProcess process;
+  UseRclonePassword(&process);
+  process.setProgram(GetRclone());
+  process.setArguments(QStringList() << "copyto" << GetRcloneConf() << GetDriveSharedWithMe()
+                                     << GetDefaultRcloneOptionsList() << spec(index)
+                                     << local);
+  process.setProcessChannelMode(QProcess::MergedChannels);
+  ProgressDialog progress(tr("Open"), tr("Downloading…"), ForMessage(name), &process, this);
+  if (progress.exec() == QDialog::Accepted && QFileInfo::exists(local)) {
+    OpenLocally::markAsDownloaded(local);
+    QDesktopServices::openUrl(QUrl::fromLocalFile(local));
+  }
+}
+
+void RemoteWidget::makeCopy(const QModelIndex &indexIn) {
+  const QModelIndex index = indexIn.siblingAtColumn(0);
+  if (!index.isValid()) {
+    return;
+  }
+  const QModelIndex folder = index.parent();
+  QSet<QString> taken;
+  for (int r = 0; r < mModel->rowCount(folder); ++r) {
+    taken.insert(mModel->data(mModel->index(r, 0, folder), Qt::DisplayRole).toString().toLower());
+  }
+  const QString name = mModel->data(index, Qt::DisplayRole).toString();
+  const QString copyName = OpenLocally::copyName(name, mModel->isFolder(index), taken);
+  const QString from = mModel->path(index).path();
+  const QString parent = mModel->path(folder).path();
+  const QString to = (parent == "." ? QString() : parent + "/") + copyName;
+  QProcess process;
+  UseRclonePassword(&process);
+  process.setProgram(GetRclone());
+  process.setArguments(QStringList() << (mModel->isFolder(index) ? "copy" : "copyto")
+                                     << GetRcloneConf() << GetDriveSharedWithMe()
+                                     << GetDefaultRcloneOptionsList() << mRemote + ":" + from
+                                     << mRemote + ":" + to);
+  process.setProcessChannelMode(QProcess::MergedChannels);
+  ProgressDialog progress(tr("Make a copy"), tr("Copying…"), ForMessage(copyName), &process, this);
+  if (progress.exec() == QDialog::Accepted) {
+    mModel->refresh(folder);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// events, views
+// ---------------------------------------------------------------------------
 
 bool RemoteWidget::eventFilter(QObject *o, QEvent *e) {
   if (o == ui.buttons && (e->type() == QEvent::Resize || e->type() == QEvent::Show)) {
     updateCommandBar();
+  }
+  if (o == mCrumbs && e->type() == QEvent::MouseButtonPress) {
+    auto *me = static_cast<QMouseEvent *>(e);
+    if (me->button() == Qt::LeftButton) {
+      startTypingPath(); // empty space next to the folder names
+      return true;
+    }
+  }
+  if (o == mPathEdit) {
+    if (e->type() == QEvent::KeyPress &&
+        static_cast<QKeyEvent *>(e)->key() == Qt::Key_Escape) {
+      finishTypingPath(false);
+      return true;
+    }
+    if (e->type() == QEvent::FocusOut) {
+      // clicked elsewhere: back to the folder names, nothing opened
+      QTimer::singleShot(0, this, [this]() {
+        if (!mPathEdit->hasFocus()) {
+          finishTypingPath(false);
+        }
+      });
+    }
+  }
+  if ((mGrid && o == mGrid->viewport()) || o == ui.tree->viewport()) {
+    if (e->type() == QEvent::MouseButtonPress) {
+      auto *me = static_cast<QMouseEvent *>(e);
+      // the mouse's own back and forward buttons
+      if (me->button() == Qt::BackButton) {
+        goBack();
+        return true;
+      }
+      if (me->button() == Qt::ForwardButton) {
+        goForward();
+        return true;
+      }
+    }
   }
   if (mGrid && o == mGrid->viewport() && e->type() == QEvent::Wheel) {
     auto *we = static_cast<QWheelEvent *>(e);
@@ -1350,27 +2291,37 @@ bool RemoteWidget::eventFilter(QObject *o, QEvent *e) {
 
 void RemoteWidget::updateCommandBar() {
   // Step down gracefully as the window gets narrower so buttons never
-  // overlap: all labels -> labels on the main three -> icons only.
-  // Labels that are hidden stay available as tooltips.
+  // overlap: all labels -> the first few -> icons only. Labels that are
+  // hidden stay available as tooltips.
+  QList<QToolButton *> shown;
+  for (QToolButton *b : std::as_const(mPrimaryButtons)) {
+    if (!b->isHidden() && b->parentWidget() && !b->parentWidget()->isHidden()) {
+      shown << b;
+    }
+  }
   auto labelWidth = [](QToolButton *b) {
     return b->fontMetrics().horizontalAdvance(b->text()) + b->iconSize().width() + 32;
   };
   auto iconWidth = [](QToolButton *b) { return b->iconSize().width() + 22; };
-  const int fixed = 4 * 44 + 2 * 12 + 16; // view toggles, refresh, more, separators
+  // badge, ⋯, ×, Tools, Search, view switch, pane button and gaps
+  const int fixed = (mCount && mCount->isVisible() ? mCount->sizeHint().width() + 8 : 0) +
+                    3 * 40 + 130 + 90 + labelWidth(mToolsButton);
   const int avail = ui.buttons->width();
   int full = fixed, partial = fixed;
-  for (int i = 0; i < mPrimaryButtons.size(); ++i) {
-    full += labelWidth(mPrimaryButtons[i]);
-    partial += i < 3 ? labelWidth(mPrimaryButtons[i]) : iconWidth(mPrimaryButtons[i]);
+  for (int i = 0; i < shown.size(); ++i) {
+    full += labelWidth(shown[i]);
+    partial += i < 2 ? labelWidth(shown[i]) : iconWidth(shown[i]);
   }
-  const int labelled = avail >= full ? int(mPrimaryButtons.size()) : avail >= partial ? 3 : 0;
-  for (int i = 0; i < mPrimaryButtons.size(); ++i) {
-    QToolButton *b = mPrimaryButtons[i];
+  const int labelled = avail >= full ? int(shown.size()) : avail >= partial ? 2 : 0;
+  for (int i = 0; i < shown.size(); ++i) {
+    QToolButton *b = shown[i];
     const bool text = i < labelled;
     b->setToolButtonStyle(text ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
     b->setMinimumWidth(text ? labelWidth(b) : 0);
   }
-  mCompactBar = labelled == 0;
+  // Tools keeps its label unless even the first buttons had to lose theirs
+  mToolsButton->setToolButtonStyle(labelled > 0 || shown.isEmpty() ? Qt::ToolButtonTextBesideIcon
+                                                                   : Qt::ToolButtonIconOnly);
 }
 
 void RemoteWidget::applyIconSize(int px) {
@@ -1389,97 +2340,115 @@ void RemoteWidget::applyIconSize(int px) {
   GetSettings()->setValue("Settings/gridIconSize", px);
 }
 
-void RemoteWidget::showFolderInGrid(const QModelIndex &folder, ItemModel *model) {
+void RemoteWidget::showFolderInGrid(const QModelIndex &folder) {
   mGrid->setRootIndex(folder);
-  if (mLoadError) mLoadError->hide(); // about the folder shown before (a new failure shows again)
-  for (int r = 0; r < model->rowCount(folder); ++r) {
-    mGrid->setRowHidden(r, false);
+  for (int r = 0, rows = mModel->needsLoad(folder) ? 0 : mModel->rowCount(folder); r < rows; ++r) {
+    if (mGrid->isRowHidden(r)) {
+      mGrid->setRowHidden(r, false);
+    }
   }
   mGrid->scrollToTop();
   mFilterFolder = QPersistentModelIndex();
-  applyFilter(model);
+  applyFilter();
 }
 
-void RemoteWidget::setIconView(bool icons, ItemModel *model) {
+void RemoteWidget::setIconView(bool icons) {
   mViewIcons->setChecked(icons);
   mViewDetails->setChecked(!icons);
+  const QModelIndexList sel = selectedItems();
   ui.tree->setVisible(!icons);
   mGrid->setVisible(icons);
   GetSettings()->setValue("Settings/remoteView", icons ? "icons" : "details");
   if (icons) {
-    QModelIndex folder = ui.tree->currentIndex().siblingAtColumn(0);
-    if (folder.isValid() && !model->isFolder(folder)) {
-      folder = folder.parent();
+    if (mGrid->rootIndex() != QModelIndex(mFolder)) {
+      showFolderInGrid(mFolder);
     }
-    if (!folder.isValid()) {
-      folder = model->index(0, 0, QModelIndex()); // the remote's root
-      ui.tree->setCurrentIndex(folder);
-      ui.tree->expand(folder);
+    // the selection carries over
+    mSyncingFromGrid = true;
+    mGrid->selectionModel()->clearSelection();
+    for (const QModelIndex &i : sel) {
+      mGrid->selectionModel()->select(i, QItemSelectionModel::Select);
     }
-    showFolderInGrid(folder, model);
+    if (!sel.isEmpty()) {
+      mGrid->selectionModel()->setCurrentIndex(sel.front(), QItemSelectionModel::NoUpdate);
+      mGrid->scrollTo(sel.front());
+    }
+    mSyncingFromGrid = false;
     mGrid->setFocus();
   } else {
+    if (!sel.isEmpty()) {
+      ui.tree->scrollTo(sel.front());
+    }
     ui.tree->setFocus();
   }
 }
 
-void RemoteWidget::updateBreadcrumbs(ItemModel *model, const QString &remote) {
+void RemoteWidget::updateBreadcrumbs() {
   QLayout *l = mCrumbs->layout();
   while (QLayoutItem *it = l->takeAt(0)) {
     delete it->widget();
     delete it;
   }
 
-  // folder chain of the current item (a file shows its containing folder)
-  QModelIndex cur = ui.tree->currentIndex().siblingAtColumn(0);
-  if (cur.isValid() && !model->isFolder(cur)) {
-    cur = cur.parent();
-  }
   QList<QPersistentModelIndex> chain;
-  for (QModelIndex i = cur; i.isValid(); i = i.parent()) {
+  for (QModelIndex i = mFolder; i.isValid(); i = i.parent()) {
     chain.prepend(i);
   }
-  mUp->setEnabled(ui.tree->currentIndex().parent().isValid());
+  mUp->setEnabled(mFolder.isValid() && (mFolder.parent().isValid() || mIsLocal));
+  bool canBack = false, canForward = false;
+  for (const auto &b : std::as_const(mBack)) {
+    canBack = canBack || b.isValid() || mIsLocal;
+  }
+  for (const auto &f : std::as_const(mForward)) {
+    canForward = canForward || f.isValid() || mIsLocal;
+  }
+  mBackButton->setEnabled(canBack);
+  mForwardButton->setEnabled(canForward);
 
   auto *h = qobject_cast<QHBoxLayout *>(l);
-  if (chain.isEmpty()) {
-    auto *b = new QToolButton;
-    b->setText(remote);
-    h->addWidget(b);
-  }
-  for (int i = 0; i < chain.size(); ++i) {
-    const QPersistentModelIndex idx = chain[i];
-    QString text = model->data(idx, Qt::DisplayRole).toString();
-    if (i == 0 && (text == "/" || text.isEmpty())) {
-      text = remote;
-    }
-    if (i > 0) {
-      auto *sep = new QLabel;
-      sep->setPixmap(Theme::icon("chevron").pixmap(12, 12));
-      h->addWidget(sep);
-    }
+  auto crumb = [&](const QString &text, bool last, const QPersistentModelIndex &idx) {
     auto *b = new QToolButton;
     b->setText(text);
     b->setCursor(Qt::PointingHandCursor);
-    if (i == chain.size() - 1) {
+    b->setAutoRaise(true);
+    if (last) {
       QFont f = b->font();
       f.setWeight(QFont::DemiBold);
       b->setFont(f);
     }
-    QObject::connect(b, &QToolButton::clicked, this, [this, idx]() {
-      if (idx.isValid()) {
-        ui.tree->setCurrentIndex(idx);
-        ui.tree->expand(idx);
-        ui.tree->scrollTo(idx);
-        ui.tree->setFocus();
-      }
-    });
+    QObject::connect(b, &QToolButton::clicked, this, [this, idx]() { navigateTo(idx); });
     h->addWidget(b);
+  };
+  if (mIsLocal) {
+    crumb(tr("This PC"), chain.isEmpty(), QPersistentModelIndex());
+  }
+  // a long path: the first part, "…", and the last few folders
+  const int keep = 4;
+  for (int i = 0; i < chain.size(); ++i) {
+    if (chain.size() > keep + 1 && i > 0 && i < chain.size() - keep) {
+      if (i == 1) {
+        auto *more = new QLabel(QStringLiteral("…"));
+        more->setProperty("secondary", true);
+        h->addWidget(more);
+      }
+      continue;
+    }
+    const QPersistentModelIndex idx = chain[i];
+    QString text = mModel->data(idx, Qt::DisplayRole).toString();
+    if (i == 0 && !mIsLocal && (text == "/" || text.isEmpty())) {
+      text = mRemote;
+    }
+    if (i > 0 || mIsLocal) {
+      auto *sep = new QLabel;
+      sep->setPixmap(Theme::icon("chevron").pixmap(12, 12));
+      h->addWidget(sep);
+    }
+    crumb(text, i == chain.size() - 1, idx);
   }
   h->addStretch(1);
 }
 
-void RemoteWidget::applyFilter(ItemModel *model) {
+void RemoteWidget::applyFilter() {
   // Changing which rows are hidden makes the views (and, through the model,
   // sorting) emit signals that lead back here: never run inside ourselves.
   if (mApplyingFilter) {
@@ -1491,11 +2460,7 @@ void RemoteWidget::applyFilter(ItemModel *model) {
     ~Done() { flag = false; }
   } done{mApplyingFilter};
 
-  // the folder being filtered: the current folder, or a file's parent
-  QModelIndex folder = ui.tree->currentIndex().siblingAtColumn(0);
-  if (folder.isValid() && !model->isFolder(folder)) {
-    folder = folder.parent();
-  }
+  const QModelIndex folder = mFolder;
 
   auto setHidden = [&](const QModelIndex &parent, int row, bool hide) {
     // only touch rows that change: every call makes the view re-layout
@@ -1509,97 +2474,98 @@ void RemoteWidget::applyFilter(ItemModel *model) {
 
   // un-hide everything in the previously filtered folder
   if (mFilterFolder.isValid() && mFilterFolder != folder &&
-      !model->needsLoad(mFilterFolder)) {
+      !mModel->needsLoad(mFilterFolder)) {
     const QModelIndex previous = mFilterFolder;
-    for (int r = 0; r < model->rowCount(previous); ++r) {
+    for (int r = 0; r < mModel->rowCount(previous); ++r) {
       setHidden(previous, r, false);
     }
   }
   mFilterFolder = folder;
-  if (!folder.isValid()) {
-    return;
-  }
   // rowCount() would start listing a folder that was never opened. Filtering
   // must only ever look at what is already there; when the folder arrives the
   // model's rowsInserted brings us back.
-  if (model->needsLoad(folder)) {
+  if (folder.isValid() && mModel->needsLoad(folder)) {
     return;
   }
 
   const QString text = mFilter->text().trimmed();
-  const QModelIndex current = ui.tree->currentIndex().siblingAtColumn(0);
   ui.tree->setUpdatesEnabled(false);
-  for (int r = 0; r < model->rowCount(folder); ++r) {
-    const QModelIndex child = model->index(r, 0, folder);
-    const QString name = model->data(child, Qt::DisplayRole).toString();
-    const bool hide = !text.isEmpty() && child != current &&
-                      !name.contains(text, Qt::CaseInsensitive) &&
-                      !model->isLoading(child);
+  for (int r = 0; r < mModel->rowCount(folder); ++r) {
+    const QModelIndex child = mModel->index(r, 0, folder);
+    const QString name = mModel->data(child, Qt::DisplayRole).toString();
+    const bool hide = !text.isEmpty() && !name.contains(text, Qt::CaseInsensitive) &&
+                      !mModel->isSpecial(child);
     setHidden(folder, r, hide);
   }
-  if (!text.isEmpty() && !ui.tree->isExpanded(folder)) {
-    ui.tree->expand(folder);
-  }
   ui.tree->setUpdatesEnabled(true);
+  if (!text.isEmpty()) {
+    // a hidden item stays out of the selection
+    for (const QModelIndex &i : selectedItems()) {
+      if (ui.tree->isRowHidden(i.row(), i.parent())) {
+        ui.tree->selectionModel()->select(
+            i, QItemSelectionModel::Deselect | QItemSelectionModel::Rows);
+      }
+    }
+  }
+  updateFooter();
 }
 
-// Opens the folders on the way to a search result, one at a time (each may
-// need listing first, which happens in the background), then selects it.
-void RemoteWidget::revealPath(ItemModel *model, const QPersistentModelIndex &at,
-                              QStringList rest) {
+// Opens the folders on the way to a path, one at a time (each may need
+// listing first, which happens in the background), then shows it: a folder
+// is opened when `open` is set, anything else is selected in its folder.
+void RemoteWidget::revealPath(const QPersistentModelIndex &at, QStringList rest, bool open) {
   if (!at.isValid()) {
     return; // the folder went away meanwhile
   }
   if (rest.isEmpty()) {
     emit showRequested(); // this tab, if another one is in front
     const QModelIndex target = at;
-    if (mGrid->isVisible() && target.parent().isValid()) {
-      // the folder that holds it, with it selected (a folder too)
-      const QModelIndex folder = target.parent();
-      ui.tree->setCurrentIndex(folder);
-      showFolderInGrid(folder, model);
-      mGrid->selectionModel()->setCurrentIndex(target, QItemSelectionModel::ClearAndSelect);
-      mGrid->scrollTo(target);
+    if (open && mModel->isFolder(target)) {
+      navigateTo(target);
+    } else if (target.parent().isValid() || mIsLocal) {
+      navigateTo(target.parent());
+      selectOnly(target);
     } else {
-      ui.tree->setCurrentIndex(target);
-      ui.tree->scrollTo(target);
+      navigateTo(target);
     }
     window()->activateWindow();
     return;
   }
-  if (model->needsLoad(at) || model->isFolderLoading(at)) {
+  if (mModel->needsLoad(at) || mModel->isFolderLoading(at)) {
     // listed in the background: carry on once the listing has arrived
-    ui.tree->expand(at);
-    model->rowCount(at); // starts the listing if it has not started yet
+    mModel->rowCount(at); // starts the listing if it has not started yet
     auto connections = std::make_shared<QList<QMetaObject::Connection>>();
-    auto check = [this, model, at, rest, connections]() {
+    auto check = [this, at, rest, open, connections]() {
       if (connections->isEmpty()) {
         return; // done already
       }
-      if (at.isValid() && model->isFolderLoading(at)) {
+      if (at.isValid() && mModel->isFolderLoading(at)) {
         return; // another folder was listed; this one is still on its way
       }
       for (const auto &c : std::as_const(*connections)) {
         QObject::disconnect(c);
       }
       connections->clear();
-      revealPath(model, at, rest); // listed, or failed: then its folder shows
+      revealPath(at, rest, open); // listed, or failed: then its folder shows
     };
     // the signals come just before the listing is put in place
     auto later = [this, check]() { QTimer::singleShot(0, this, check); };
-    *connections << QObject::connect(model, &ItemModel::loadSucceeded, this, later);
-    *connections << QObject::connect(model, &ItemModel::loadFailed, this, later);
+    *connections << QObject::connect(mModel, &ItemModel::loadSucceeded, this, later);
+    *connections << QObject::connect(mModel, &ItemModel::loadFailed, this, later);
     return;
   }
-  ui.tree->expand(at);
   const QString name = rest.takeFirst();
-  for (int r = 0; r < model->rowCount(at); ++r) {
-    const QModelIndex child = model->index(r, 0, at);
-    if (model->data(child, Qt::DisplayRole).toString() == name) {
-      revealPath(model, child, rest);
+  for (int r = 0; r < mModel->rowCount(at); ++r) {
+    const QModelIndex child = mModel->index(r, 0, at);
+    if (mModel->data(child, Qt::DisplayRole).toString() == name) {
+      revealPath(child, rest, open);
       return;
     }
   }
-  // not there any more (moved or deleted since the search): show its folder
-  revealPath(model, at, {});
+  // not there (moved or deleted, or mistyped): show the folder it would be in
+  revealPath(at, {}, true);
+  if (open) {
+    Theme::warn(this, tr("Go to"), tr("This folder has no item called that."),
+                ForMessage(name));
+  }
 }

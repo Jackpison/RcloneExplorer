@@ -72,6 +72,10 @@ public:
   bool needsLoad(const QModelIndex &index) const;
   // True while the folder at `index` is being listed.
   bool isFolderLoading(const QModelIndex &index) const;
+  // The "Loading..." line shown while a folder is listed: not a real item.
+  bool isSpecial(const QModelIndex &index) const;
+  // The item behind an index (size, date, name), for the details pane.
+  const Item *item(const QModelIndex &index) const { return get(index); }
 
   QModelIndex addRoot(const QString &name, const QString &path);
 
@@ -102,7 +106,9 @@ public:
                     int column, const QModelIndex &parent) override;
 
 signals:
-  void drop(const QDir &path, const QModelIndex &parent);
+  // files or folders from the file manager, dropped on `folder` (the folder's
+  // path on the remote, taken at the time of the drop)
+  void drop(const QStringList &localPaths, const QString &folder);
   // rclone could not list a folder; what was shown of it is kept
   void loadFailed(const QString &folder, const QString &error);
   void loadSucceeded(const QString &folder); // "remote:path", as above

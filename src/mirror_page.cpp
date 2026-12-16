@@ -218,7 +218,36 @@ const Mirror::Plan *MirrorPage::find(const QUuid &id) const {
   return nullptr;
 }
 
-void MirrorPage::save() { MirrorStore::savePlans(mPlans); }
+void MirrorPage::save() {
+  if (!MirrorStore::savePlans(mPlans)) {
+    Theme::warn(this, tr("Mirrors not saved"), tr("Your mirrors could not be saved."),
+                tr("Check that this folder can be written to and the disk is not "
+                   "full:\n%1")
+                    .arg(QDir::toNativeSeparators(MirrorStore::plansPath())));
+  }
+}
+
+int MirrorPage::importPlans(const QList<Mirror::Plan> &plans,
+                            const QHash<QUuid, Schedule> &schedules) {
+  int added = 0;
+  for (const Mirror::Plan &p : plans) {
+    if (p.id.isNull() || find(p.id)) {
+      continue;
+    }
+    mPlans.append(p);
+    ++added;
+    const Schedule s = schedules.value(p.id);
+    if (s.enabled()) {
+      GetSettings()->setValue(scheduleKey(p.id), s.serialize());
+      mSchedules.insert(p.id, s);
+    }
+  }
+  if (added > 0) {
+    save();
+    rebuild();
+  }
+  return added;
+}
 
 // ------------------------------------------------------------- sizes --
 
@@ -298,9 +327,17 @@ QString MirrorPage::sizeText(const Size &s) const {
 
 // ------------------------------------------------------------ editing --
 
-void MirrorPage::editPlan(const QUuid &id) {
+void MirrorPage::newMirrorOf(const QString &remote, const QString &path) {
+  editPlan(QUuid(), remote, path);
+}
+
+void MirrorPage::editPlan(const QUuid &id, const QString &presetRemote,
+                          const QString &presetPath) {
   const Mirror::Plan *existing = id.isNull() ? nullptr : find(id);
   MirrorDialog dialog(mRemotes, mOrder, mPlans, existing, this);
+  if (!existing && !presetRemote.isEmpty()) {
+    dialog.presetSource(presetRemote, presetPath);
+  }
   if (dialog.exec() != QDialog::Accepted) {
     return;
   }
@@ -661,7 +698,7 @@ QWidget *MirrorPage::emptyState() {
   auto *v = new QVBoxLayout(w);
   v->addStretch(1);
   auto *icon = new QLabel;
-  icon->setPixmap(Theme::icon("update", Theme::accent()).pixmap(56, 56));
+  icon->setPixmap(Theme::icon("mirror", Theme::accent()).pixmap(56, 56));
   icon->setAlignment(Qt::AlignCenter);
   v->addWidget(icon);
   const bool enough = !mRemotes.isEmpty(); // one remote and this PC are enough

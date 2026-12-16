@@ -12,7 +12,13 @@ namespace MirrorStore {
 QString dataDir();
 
 QList<Mirror::Plan> loadPlans();
-void savePlans(const QList<Mirror::Plan> &plans);
+// Another copy's mirrors, in its data folder (see data_store.h).
+QList<Mirror::Plan> loadPlansFrom(const QString &dir);
+// False if nothing could be saved.
+bool savePlans(const QList<Mirror::Plan> &plans);
+QString plansPath();
+// Copies another copy's Mirror history when this copy has none yet.
+bool importHistory(const QString &dir);
 
 struct HistPair {
   QString source; // "remote:path"

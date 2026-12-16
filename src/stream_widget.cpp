@@ -12,6 +12,10 @@ StreamWidget::StreamWidget(QProcess *rclone, QProcess *player,
   ui.remote->setText(remote);
   ui.stream->setText(stream);
   ui.info->setTextFormat(Qt::PlainText); // names may hold < or &
+  // a long folder is shortened in the middle (full text as a tooltip),
+  // so the close button stays on the card
+  ui.info->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  ui.info->setAutoToolTip(true);
   ui.info->setText(remote);
 
   ui.details->setVisible(false);

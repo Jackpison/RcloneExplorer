@@ -2,6 +2,20 @@
 #include "list_of_job_options.h"
 #include "utils.h"
 
+namespace {
+// "remote:folder/name", with the top of the remote ("." here) as "remote:"
+QString remotePath(const QString &remote, const QDir &path, const QString &name = QString()) {
+  QString folder = path.path();
+  if (folder == ".") {
+    folder.clear();
+  }
+  if (!name.isEmpty()) {
+    folder = folder.isEmpty() ? name : folder + "/" + name;
+  }
+  return remote + ":" + folder;
+}
+} // namespace
+
 TransferDialog::TransferDialog(bool isDownload, bool isDrop,
                                const QString &remote, const QDir &path,
                                bool isFolder, QWidget *parent, JobOptions *task,
@@ -114,7 +128,7 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
     QString file = QFileDialog::getOpenFileName(this, "Choose file to upload");
     if (!file.isEmpty()) {
       ui.textSource->setText(QDir::toNativeSeparators(file));
-      ui.textDest->setText(remote + ":" + path.path());
+      ui.textDest->setText(remotePath(remote, path));
     }
   });
 
@@ -129,8 +143,7 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
       // store new folder in lastUsedSourceFolder
       settings->setValue("Settings/lastUsedSourceFolder", folder);
       ui.textSource->setText(QDir::toNativeSeparators(folder));
-      ui.textDest->setText(remote + ":" +
-                           path.filePath(QFileInfo(folder).fileName()));
+      ui.textDest->setText(remotePath(remote, path, QFileInfo(folder).fileName()));
     }
   });
 
@@ -142,10 +155,9 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
     settings->setValue("Settings/lastUsedSourceFolder", default_folder);
     ui.textSource->setText(QDir::toNativeSeparators(default_folder));
     if (!default_folder.isEmpty()) {
-      ui.textDest->setText(remote + ":" +
-                           path.filePath(QFileInfo(default_folder).fileName()));
+      ui.textDest->setText(remotePath(remote, path, QFileInfo(default_folder).fileName()));
     } else {
-      ui.textDest->setText(remote + ":" + path.path());
+      ui.textDest->setText(remotePath(remote, path));
     };
   });
 
@@ -231,7 +243,7 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
       // download
       ui.textExtra->setText(
           settings->value("Settings/defaultDownloadOptions").toString());
-      ui.textSource->setText(remote + ":" + path.path());
+      ui.textSource->setText(remotePath(remote, path));
       QString folder;
       QString default_folder =
           (settings->value("Settings/defaultDownloadDir").toString());
@@ -274,18 +286,12 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
       if (!isDrop) {
         ui.textSource->setText(QDir::toNativeSeparators(folder));
         if (!folder.isEmpty()) {
-          ui.textDest->setText(remote + ":" +
-                               path.filePath(QFileInfo(folder).fileName()));
+          ui.textDest->setText(remotePath(remote, path, QFileInfo(folder).fileName()));
         } else {
-          ui.textDest->setText(remote + ":" + path.path());
+          ui.textDest->setText(remotePath(remote, path));
         }
       } else {
-        // when dropping to root folder
-        if (path.path() == ".") {
-          ui.textDest->setText(remote + ":");
-        } else {
-          ui.textDest->setText(remote + ":" + path.path());
-        }
+        ui.textDest->setText(remotePath(remote, path));
       };
     };
   }

@@ -245,7 +245,7 @@ QMap<QString, QString> buildTokens() {
   set("accentTint", d ? QColor(245, 183, 10, 38) : QColor(245, 183, 10, 40));
   set("successTint", d ? QColor(74, 222, 128, 30) : QColor(21, 128, 61, 22));
   set("criticalTint", d ? QColor(248, 113, 113, 32) : QColor(185, 28, 28, 20));
-  set("checkStroke", d ? QColor("#57534E") : QColor("#A8A29E"));
+  set("checkStroke", d ? QColor("#78716C") : QColor("#A8A29E"));
 
   t["fontFamilies"] = quoted(kFamilies);
   t["monoFamilies"] = quoted(kMonoFamilies);
@@ -294,13 +294,43 @@ QLabel#PageSubtitle, QLabel[secondary="true"] { color: @text2; }
 QDialogButtonBox { dialogbuttonbox-buttons-have-icons: 0; }
 QMessageBox QLabel#qt_msgbox_label, QMessageBox QLabel#qt_msgbox_informativelabel { min-width: 380px; }
 QMessageBox#ConfirmBox QLabel#qt_msgboxex_icon_label { padding: 2px 14px 0 4px; }
-QMessageBox#ConfirmBox QLabel#qt_msgbox_label { padding-top: 2px; }
+QMessageBox#ConfirmBox QLabel#qt_msgbox_label { padding-top: 2px; font-weight: 700; }
 QMessageBox#ConfirmBox QLabel#qt_msgbox_informativelabel { color: @text2; padding: 2px 0 10px 0; }
 QLabel#AboutTitle { font-size: 18pt; font-weight: 700; }
 QPushButton[destructive="true"] { color: @critical; border-color: @critical; }
 QPushButton[destructive="true"]:hover { background: @criticalTint; }
 QLabel#noJobsAvailable { color: @text2; }
 QLabel#SectionHeader { font-weight: 600; padding-top: 4px; }
+
+/* ---------- remote page: address bar, command row, details pane ---------- */
+QLabel#PageTitle[compact="true"] { font-size: 20pt; }
+QStackedWidget#AddressBox { background: @ctrl; border: 1px solid @ctrlStroke; border-radius: 8px; }
+QStackedWidget#AddressBox > QWidget { background: transparent; }
+QStackedWidget#AddressBox QToolButton { padding: 3px 6px; border-radius: 6px; }
+QLineEdit#AddressEdit, QLineEdit#AddressEdit:focus { border: none; border-radius: 8px; background: @inputFocus; padding: 4px 10px; }
+QWidget#ViewSwitch { background: @tile; border-radius: 9px; }
+QWidget#ViewSwitch QToolButton { padding: 4px 8px; border-radius: 7px; }
+QWidget#ViewSwitch QToolButton:checked { background: @card; border: 1px solid @cardStroke; }
+QToolButton[accent="true"] { background: @accentBtn; color: @onAccent; border-color: @accentBtn; font-weight: 600; }
+QToolButton[accent="true"]:hover { background: @accentBtnHover; border-color: @accentBtnHover; }
+QToolButton[accent="true"]:pressed { background: @accentBtnPressed; border-color: @accentBtnPressed; color: @onAccent; }
+QToolButton[accent="true"]:disabled { background: @ctrlDisabled; color: @text3; border-color: @ctrlStroke; }
+QToolButton[danger="true"] { color: @critical; }
+QToolButton[danger="true"]:hover { background: @criticalTint; }
+QToolButton[danger="true"]:disabled { color: @text3; }
+QLabel#MenuHeading { color: @text2; font-size: 10pt; font-weight: 600; padding: 6px 12px 2px 12px; background: transparent; }
+QLabel#ListFooter { color: @text2; font-size: 10.5pt; padding: 6px 14px; border-top: 1px solid @divider; background: transparent; }
+QFrame#DetailsPane { background: @card; border: 1px solid @cardStroke; border-radius: 12px; }
+QFrame#DetailsPane QScrollArea, QFrame#DetailsPane QWidget#DetailsBody { background: transparent; }
+QLabel#DetailsPreview { background: @tile; border-radius: 10px; }
+QLabel#DetailsName { font-size: 13.5pt; font-weight: 700; }
+QLabel#DetailsHeading { font-weight: 600; }
+QFrame#DetailsDivider { background: @divider; border: none; }
+QFrame#DetailsPane QPushButton { padding: 5px 8px; }
+QPlainTextEdit#Checksum { font-family: monospace; font-size: 10pt; background: @tile; border: none; border-radius: 6px; padding: 2px; }
+QProgressBar#StorageBar { min-height: 6px; max-height: 6px; border-radius: 3px; }
+QProgressBar#StorageBar::chunk { border-radius: 3px; }
+QProgressBar#StorageBar[full="true"]::chunk { background: @critical; }
 
 QWidget[card="true"], JobWidget, MountWidget, StreamWidget {
   background: @card;
@@ -492,8 +522,13 @@ QMenu::item:selected { background: @subtleHover; color: @text; }
 QMenu::item:disabled { color: @text3; }
 QMenu::separator { height: 1px; background: @divider; margin: 4px 2px; }
 QMenu::icon { padding-left: 10px; }
+QWidget#DangerMenuRow { border-radius: 4px; margin: 1px 0; }
+QWidget#DangerMenuRow:hover, QWidget#DangerMenuRow:focus { background: @criticalTint; }
+QWidget#DangerMenuRow QLabel { color: @critical; background: transparent; }
+QWidget#DangerMenuRow QLabel#Shortcut { color: @text3; }
 QMenu::indicator { width: 14px; height: 14px; left: 6px; }
 QMenu::indicator:checked { image: url(@imgCheck); background: @accentBtn; border-radius: 3px; }
+QMenu::indicator:non-exclusive:unchecked { border: 1px solid @checkStroke; border-radius: 3px; width: 12px; height: 12px; }
 QToolTip { background: @flyout; color: @text; border: 1px solid @flyoutStroke; padding: 5px 8px; }
 
 /* ---------- containers ---------- */
@@ -659,11 +694,14 @@ private:
   bool mPending = false;
 };
 
+void installMessageBoxFix();
+
 void installGuards() {
   static bool done = false;
   if (!done) {
     done = true;
     qApp->installEventFilter(new FontGuard(qApp));
+    installMessageBoxFix();
   }
 }
 
@@ -1134,6 +1172,52 @@ QColor color(const char *token) {
   return c;
 }
 
+namespace {
+// The box measures its text when shown; the bold weight comes from the
+// style, so the labels get it first (or the line is measured too short).
+void polishText(QMessageBox &box) {
+  for (QLabel *l : box.findChildren<QLabel *>()) {
+    l->ensurePolished();
+    if (l->objectName() == "qt_msgbox_informativelabel") {
+      l->setTextFormat(Qt::PlainText); // whatever the Qt version does
+    }
+    if (l->objectName() == "qt_msgbox_label" ||
+        l->objectName() == "qt_msgbox_informativelabel") {
+      // a line that fits gets at least its own width; a longer one wraps,
+      // and its height is reserved here: the box measured it too short
+      int widest = 0;
+      for (const QString &line : l->text().split('\n')) {
+        widest = qMax(widest, l->fontMetrics().horizontalAdvance(line) + 12);
+      }
+      if (widest <= 480) {
+        l->setMinimumWidth(widest);
+      } else {
+        l->setWordWrap(true);
+        l->setMinimumWidth(480);
+        l->setMinimumHeight(l->heightForWidth(480));
+      }
+    }
+  }
+}
+// Every other message box (QMessageBox::information and friends) gets the
+// same treatment just before it measures itself, or a heading longer than the
+// box's minimum width was cut off.
+class MessageBoxFix : public QObject {
+public:
+  using QObject::QObject;
+  bool eventFilter(QObject *o, QEvent *e) override {
+    if (e->type() == QEvent::Show) {
+      if (auto *box = qobject_cast<QMessageBox *>(o)) {
+        polishText(*box);
+      }
+    }
+    return false;
+  }
+};
+
+void installMessageBoxFix() { qApp->installEventFilter(new MessageBoxFix(qApp)); }
+} // namespace
+
 bool confirm(QWidget *parent, const QString &title, const QString &question,
              const QString &detail, const QString &acceptText,
              const QString &rejectText) {
@@ -1141,16 +1225,20 @@ bool confirm(QWidget *parent, const QString &title, const QString &question,
   box.setObjectName("ConfirmBox");
   box.setWindowTitle(title);
   box.setIcon(QMessageBox::Question);
-  box.setTextFormat(Qt::RichText);
-  box.setText(QString("<b>%1</b>").arg(question.toHtmlEscaped()));
+  // plain text, made bold by the style: bold markup was measured in the
+  // normal weight, so the line could be cut off
+  box.setTextFormat(Qt::PlainText);
+  box.setText(question);
   if (!detail.isEmpty()) {
-    // plain text from the callers, often with folder names: never read as HTML
-    box.setInformativeText(detail.toHtmlEscaped().replace('\n', "<br>"));
+    // plain text (setTextFormat covers this part too), often with folder
+    // names: never read as HTML; its line breaks show as they are
+    box.setInformativeText(detail);
   }
   QPushButton *accept = box.addButton(acceptText, QMessageBox::AcceptRole);
   QPushButton *reject = box.addButton(rejectText, QMessageBox::RejectRole);
   box.setDefaultButton(accept);
   box.setEscapeButton(reject);
+  polishText(box);
   box.exec();
   return box.clickedButton() == accept;
 }
@@ -1160,9 +1248,12 @@ void warn(QWidget *parent, const QString &title, const QString &text, const QStr
   box.setObjectName("ConfirmBox");
   box.setWindowTitle(title);
   box.setIcon(QMessageBox::Warning);
-  box.setTextFormat(Qt::RichText);
-  box.setText(QString("<b>%1</b>").arg(text.toHtmlEscaped()));
-  box.setInformativeText(detail.toHtmlEscaped().replace('\n', "<br>"));
+  // plain text, made bold by the style: bold markup was measured in the
+  // normal weight, so the line could be cut off
+  box.setTextFormat(Qt::PlainText);
+  box.setText(text);
+  box.setInformativeText(detail); // plain text, like the heading
+  polishText(box);
   box.exec();
 }
 

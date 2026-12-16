@@ -19,6 +19,8 @@ public:
   ~MirrorDialog();
 
   Mirror::Plan plan() const { return mPlan; }
+  // a new mirror of this folder ("" = the whole remote), as picked elsewhere
+  void presetSource(const QString &remote, const QString &path);
 
 private:
   QMap<QString, QString> mRemotes;

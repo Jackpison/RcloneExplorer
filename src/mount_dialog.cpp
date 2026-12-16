@@ -77,6 +77,12 @@ MountDialog::MountDialog(const QString &remote, QWidget *parent)
   mExtra->setPlaceholderText(tr("Other rclone options (optional)"));
   form->addRow(tr("More options"), mExtra);
 
+  mRemount = new QCheckBox(tr("Mount again when Rclone Explorer starts"));
+  mRemount->setToolTip(
+      tr("Also after a restart. Unmounting it here stops this."));
+  mRemount->setChecked(settings->value("Mount/remount", true).toBool());
+  form->addRow(QString(), mRemount);
+
   auto *buttons =
       new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
   buttons->button(QDialogButtonBox::Ok)->setText(tr("Mount"));
@@ -94,6 +100,8 @@ MountDialog::MountDialog(const QString &remote, QWidget *parent)
   layout->addLayout(form);
   layout->addWidget(buttons);
 }
+
+bool MountDialog::remount() const { return mRemount->isChecked(); }
 
 RcloneCommands::MountOptions MountDialog::options() const {
   RcloneCommands::MountOptions o;
@@ -138,5 +146,6 @@ void MountDialog::accept() {
     settings->setValue("Mount/volumeName", mVolume->text());
   }
   settings->setValue("Mount/extra", mExtra->text());
+  settings->setValue("Mount/remount", mRemount->isChecked());
   QDialog::accept();
 }

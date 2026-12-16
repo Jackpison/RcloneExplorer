@@ -23,6 +23,11 @@ public:
   // name -> type of every configured remote; `order` as in the sidebar
   void setRemotes(const QMap<QString, QString> &remotes, const QStringList &order);
 
+  // Adds the mirrors not already here (by id), with their schedules, and
+  // saves. Returns how many were added.
+  int importPlans(const QList<Mirror::Plan> &plans, const QHash<QUuid, Schedule> &schedules);
+  bool hasPlan(const QUuid &id) const { return find(id) != nullptr; }
+
 signals:
   // a check or sync has ended (not when it was stopped): for a notification
   void runFinished(const QString &title, const QString &text, bool problem);
@@ -106,7 +111,12 @@ private:
   QWidget *destRow(const Mirror::Plan &p, int t, const Size &source);
   QWidget *emptyState();
   const Mirror::Plan *find(const QUuid &id) const;
-  void editPlan(const QUuid &id); // null id: new mirror
+  void editPlan(const QUuid &id, const QString &presetRemote = QString(),
+                const QString &presetPath = QString()); // null id: new mirror
+public:
+  // "Mirror this folder…" from a remote's page: a new mirror, source picked
+  void newMirrorOf(const QString &remote, const QString &path);
+private:
   void removePlan(const QUuid &id);
   void save();
 };

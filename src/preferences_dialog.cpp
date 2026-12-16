@@ -1,10 +1,59 @@
 #include "preferences_dialog.h"
+#include "autostart.h"
+#include "data_store.h"
+#include "elided_label.h"
 #include "rclone_commands.h"
 #include "theme.h"
 #include "utils.h"
 
 PreferencesDialog::PreferencesDialog(QWidget *parent) : QDialog(parent) {
   ui.setupUi(this);
+
+  {
+    // Where this copy keeps saved tasks and mirrors (see data_store.h)
+    auto *box = new QGroupBox(tr("Saved tasks and mirrors"));
+    auto *v = new QVBoxLayout(box);
+    v->setContentsMargins(12, 12, 12, 12);
+    auto *where = new QLabel(IsPortableMode()
+                                 ? tr("This portable copy keeps them in its own folder:")
+                                 : tr("Kept in:"));
+    where->setWordWrap(true);
+    v->addWidget(where);
+    auto *row = new QHBoxLayout();
+    const QString dir = QDir::toNativeSeparators(DataStore::folder());
+    auto *path = new ElidedLabel(dir);
+    path->setAutoToolTip(true);
+    path->setTextFormat(Qt::PlainText);
+    path->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    row->addWidget(path, 1);
+    auto *open = new QPushButton(tr("Open"));
+    QObject::connect(open, &QPushButton::clicked, this, [] {
+      QDesktopServices::openUrl(QUrl::fromLocalFile(DataStore::folder()));
+    });
+    open->setAutoDefault(false);
+    row->addWidget(open);
+    auto *import = new QPushButton(tr("Import from another copy\u2026"));
+    import->setToolTip(tr("Bring over the saved tasks and mirrors of another copy of "
+                          "Rclone Explorer, such as an older portable folder"));
+    QObject::connect(import, &QPushButton::clicked, this,
+                     &PreferencesDialog::importRequested);
+    import->setAutoDefault(false);
+    row->addWidget(import);
+    v->addLayout(row);
+    auto *note = new QLabel(
+        tr("A new portable folder starts empty. Import brings them over from another "
+           "copy, such as an older portable folder, with their schedules. That copy "
+           "keeps its own."));
+    note->setWordWrap(true);
+    note->setProperty("secondary", true);
+    v->addSpacing(6);
+    v->addWidget(note);
+    auto *page = new QWidget();
+    auto *pv = new QVBoxLayout(page);
+    pv->addWidget(box);
+    pv->addStretch(1);
+    ui.tabWidget->insertTab(1, page, tr("Tasks && mirrors"));
+  }
 
   QObject::connect(ui.rcloneBrowse, &QPushButton::clicked, this, [=, this]() {
     QString rclone = QFileDialog::getOpenFileName(
@@ -160,6 +209,8 @@ PreferencesDialog::PreferencesDialog(QWidget *parent) : QDialog(parent) {
     ui.closeToTray->setChecked(false);
     ui.closeToTray->setDisabled(true);
   }
+  ui.startAtLogin->setChecked(Autostart::isOn());
+  ui.startAtLogin->setVisible(Autostart::available());
   // not tied to the tray: on Linux the desktop shows them without one
   ui.notifyFinishedTransfers->setChecked(
       settings->value("Settings/notifyFinishedTransfers", true).toBool());
@@ -177,17 +228,6 @@ PreferencesDialog::PreferencesDialog(QWidget *parent) : QDialog(parent) {
   }
   ui.theme->setCurrentIndex(ui.theme->findData(int(Theme::load())));
 
-// dark mode option for all systems but latest macOS
-// on macOS Mojave or newer dark mode is managed by OS
-#if defined(Q_OS_MACOS)
-  QString sysInfo = QSysInfo::productVersion();
-  if (sysInfo == "10.9" || sysInfo == "10.10" || sysInfo == "10.11" ||
-      sysInfo == "10.12" || sysInfo == "10.13") {
-  } else {
-    ui.theme->hide();
-    ui.themeLabel->hide();
-  }
-#endif
 
   if ((settings->value("Settings/iconSize").toString()) == "small") {
     ui.cb_small->setChecked(true);
@@ -217,7 +257,50 @@ PreferencesDialog::PreferencesDialog(QWidget *parent) : QDialog(parent) {
   ui.no_proxy->setText(settings->value("Settings/no_proxy").toString());
 }
 
+void PreferencesDialog::showEvent(QShowEvent *e) {
+  QDialog::showEvent(e);
+  if (!mFitted) { // sizes are final only now, with the app's fonts applied
+    mFitted = true;
+    fitScreen();
+  }
+}
+
 PreferencesDialog::~PreferencesDialog() {}
+
+// On a small screen (a 1366 x 768 laptop) the tabs scroll instead of the
+// dialog growing past the screen with OK and Cancel out of reach.
+void PreferencesDialog::fitScreen() {
+  const QScreen *shown = screen();
+  if (!shown) {
+    return;
+  }
+  const QRect avail = shown->availableGeometry();
+  const int maxWidth = avail.width() - 40;
+  const int maxHeight = avail.height() - 60; // the title bar
+  if (height() > maxHeight) {
+    for (int i = 0; i < ui.tabWidget->count(); ++i) {
+      QWidget *page = ui.tabWidget->widget(i);
+      const QString title = ui.tabWidget->tabText(i);
+      const bool current = ui.tabWidget->currentIndex() == i;
+      ui.tabWidget->removeTab(i);
+      auto *scroll = new QScrollArea();
+      scroll->setWidgetResizable(true);
+      scroll->setFrameShape(QFrame::NoFrame);
+      scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+      scroll->setWidget(page);
+      ui.tabWidget->insertTab(i, scroll, title);
+      if (current) {
+        ui.tabWidget->setCurrentIndex(i);
+      }
+    }
+  }
+  if (height() > maxHeight || width() > maxWidth) {
+    layout()->activate(); // the new, smaller minimum size
+    setMinimumSize(0, 0);
+    resize(qMin(width(), maxWidth), qMin(height(), maxHeight));
+    move(avail.left() + (avail.width() - width()) / 2, avail.top() + 10);
+  }
+}
 
 QString PreferencesDialog::getBandwidthLimit() const {
   return mBandwidth->text().trimmed();
@@ -265,6 +348,10 @@ bool PreferencesDialog::getCheckRcloneUpdates() const {
 
 bool PreferencesDialog::getAlwaysShowInTray() const {
   return ui.alwaysShowInTray->isChecked();
+}
+
+bool PreferencesDialog::getStartAtLogin() const {
+  return ui.startAtLogin->isChecked();
 }
 
 bool PreferencesDialog::getCloseToTray() const {

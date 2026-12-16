@@ -23,10 +23,17 @@ public:
   QString getBandwidthLimit() const; // rclone --bwlimit, "" for none
 
   bool getCheckAppUpdates() const;
+
+signals:
+  // "Import from another copy…" in the "Saved tasks and mirrors" group
+  void importRequested();
+
+public:
   bool getCheckRcloneUpdates() const;
 
   bool getAlwaysShowInTray() const;
   bool getCloseToTray() const;
+  bool getStartAtLogin() const;
   bool getNotifyFinishedTransfers() const;
   bool getPlaySounds() const;
   bool getKeepAwake() const;
@@ -43,7 +50,12 @@ public:
   QString getHttpsProxy() const;
   QString getNoProxy() const;
 
+protected:
+  void showEvent(QShowEvent *e) override;
+
 private:
+  bool mFitted = false;
+  void fitScreen();
   Ui::PreferencesDialog ui;
   QLineEdit *mBandwidth = nullptr;
 };

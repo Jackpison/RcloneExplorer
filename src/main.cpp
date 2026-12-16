@@ -1,6 +1,10 @@
 #include "app_update.h"
 #include <cstdio>
 #include "main_window.h"
+#include "autostart.h"
+#include "plurals.h"
+#include "open_file.h"
+#include "thumbnails.h"
 #include "theme.h"
 #include "utils.h"
 
@@ -28,6 +32,10 @@ int main(int argc, char *argv[]) {
 #endif
 
   QApplication app(argc, argv);
+  // English plurals: tr("%n file(s)", nullptr, n) reads "1 file" / "2 files"
+  // (without a translator Qt would show "file(s)")
+  static EnglishPlurals plurals;
+  app.installTranslator(&plurals);
 
   //  app.setApplicationDisplayName("Rclone Explorer");
   app.setApplicationName("rclone-browser");
@@ -104,116 +112,47 @@ int main(int argc, char *argv[]) {
   };
 
   // enforce one instance of Rclone Explorer per user
+  // The folder the app must be able to write to: a portable copy's own
+  // folder, otherwise the temp folder.
   QString tmpDir;
-  QString applicationNameBase;
-  QFileInfo applicationPath;
-  QFileInfo applicationUserPath;
-
-  // QString xdg_config_home = qgetenv("XDG_CONFIG_HOME");
-
-  // QString APPIMAGE = qgetenv("APPIMAGE");
-
-  QFileInfo appBundlePath;
-
+  QString portableFolder; // shown to the user
+  QString portableSwitch; // what turns portable mode on
   if (IsPortableMode()) {
-
-    //  applicationPath = qApp->applicationFilePath();
-#ifdef Q_OS_MACOS
-    // on macOS excecutable file is located in
-    // ./rclone-browser.app/Contents/MasOS/
-    // to get actual bundle folder we have
-    // to traverse three levels up
-    applicationPath = qApp->applicationFilePath();
-    tmpDir = applicationPath.absolutePath() + "/../../..";
-
-    // get bundle name
-    QFileInfo MacOSPath = applicationPath.dir().path();
-    QFileInfo ContentsPath = MacOSPath.dir().path();
-    appBundlePath = ContentsPath.dir().path();
-
-#else
-    // not macOS
 #ifdef Q_OS_WIN
-    applicationPath = QFileInfo(qApp->applicationFilePath());
-    tmpDir = applicationPath.absolutePath();
+    const QFileInfo exe(qApp->applicationFilePath());
+    tmpDir = exe.absolutePath();
+    portableFolder = tmpDir;
+    portableSwitch = QObject::tr("Or remove the file %1.ini from that folder").arg(exe.baseName());
 #else
-    QString xdg_config_home = qgetenv("XDG_CONFIG_HOME");
-    tmpDir = xdg_config_home + "/rclone-browser";
-    // create ./rclone-browser folder
-    if (!QDir(tmpDir).exists()) {
-      QDir().mkdir(tmpDir);
-    }
-#endif
+    const QString config = qEnvironmentVariable("XDG_CONFIG_HOME"); // "<AppImage>.config"
+    tmpDir = config + "/rclone-browser";
+    QDir().mkpath(tmpDir);
+    portableFolder = config;
+    portableSwitch = QObject::tr("Or remove that folder");
 #endif
   } else {
-    // not portable mode
-    // get tmp folder from Qt  - OS dependend
     tmpDir = QDir::tempPath();
   }
 
-  // check if tmpDir writable
-  // as isWritable does weird things on Windows
-  // we do this old fashioned way by creating temp file
+  // isWritable() is unreliable on Windows: try to create a file instead
   QTemporaryFile tempfile(tmpDir + "/rclone-browserXXXXXX.test");
-
   if (tempfile.open()) {
     tempfile.close();
     tempfile.remove();
   } else {
-    // folder has no write access
+    QMessageBox msgBox;
+    msgBox.setIcon(QMessageBox::Warning);
+    msgBox.setTextFormat(Qt::PlainText);
     if (IsPortableMode()) {
-      QMessageBox msgBox;
-      msgBox.setIcon(QMessageBox::Warning);
-      msgBox.setText("You need write "
-                     "access to this folder:\n\n"
-#ifdef Q_OS_MACOS
-                     + appBundlePath.absolutePath() +
-#else
-#ifdef Q_OS_WIN
-                     + tmpDir +
-#else
-                     + tmpDir.left(tmpDir.length() - 15) +
-#endif
-#endif
-                     "\n\n"
-#ifdef Q_OS_MACOS
-                     "Or remove file:\n\n" +
-                     appBundlePath.baseName() +
-                     ".ini \n\nfrom the above folder "
-#else
-#ifdef Q_OS_WIN
-                     "Or remove file:\n\n" +
-                     applicationPath.baseName() +
-                     ".ini \n\nfrom the above folder "
-#else
-                     "Or remove folder:\n\n" +
-                     tmpDir.left(tmpDir.length() - 15) +
-                     "\n\n"
-#endif
-#endif
-                     "to disable portable mode.");
-      msgBox.exec();
+      msgBox.setText(QObject::tr("You need write access to this folder:\n\n%1\n\n%2 "
+                                 "to turn portable mode off.")
+                         .arg(QDir::toNativeSeparators(portableFolder), portableSwitch));
     } else {
-      QMessageBox msgBox;
-      msgBox.setIcon(QMessageBox::Warning);
-      msgBox.setText("You need write "
-                     "access to this folder: \n\n"
-#ifdef Q_OS_MACOS
-                     + tmpDir
-#else
-
-#ifdef Q_OS_WIN
-                     + tmpDir
-#else
-
-                     + tmpDir.left(tmpDir.length() - 15)
-#endif
-#endif
-      );
-      msgBox.exec();
+      msgBox.setText(QObject::tr("You need write access to this folder:\n\n%1")
+                         .arg(QDir::toNativeSeparators(tmpDir)));
     }
-    return static_cast<int>(
-        0x80004004); // exit immediately if folder not writable
+    msgBox.exec();
+    return static_cast<int>(0x80004004); // exit immediately if folder not writable
   }
 
 
@@ -242,10 +181,47 @@ int main(int argc, char *argv[]) {
   QLockFile lockFile(QDir(lockDir).filePath("RcloneExplorer_" +
                                             QString::fromLatin1(installId) + ".lock"));
 
+  // A second start (from the menu, or at login while it already runs) brings
+  // the running window to the front instead. The connection is private to
+  // this user: a socket in the user's own runtime folder on Linux, a pipe
+  // only this user may open on Windows.
+#ifdef Q_OS_WIN
+  const QString userId = QString::fromLatin1(
+      QCryptographicHash::hash(QDir::homePath().toUtf8(), QCryptographicHash::Sha256)
+          .toHex()
+          .left(12));
+  const QString serverName =
+      "RcloneExplorer_" + QString::fromLatin1(installId) + "_" + userId;
+#else
+  QString serverName =
+      QDir(lockDir).filePath("RcloneExplorer_" + QString::fromLatin1(installId) + ".sock");
+  if (serverName.toUtf8().size() > 100) {
+    // a socket path is limited to about 100 bytes; Qt then puts a plain name
+    // in the temporary folder, still only usable by this user
+    serverName = "RcloneExplorer_" + QString::fromLatin1(installId) + "_" +
+                 QString::fromLatin1(QCryptographicHash::hash(lockDir.toUtf8(),
+                                                              QCryptographicHash::Sha256)
+                                         .toHex()
+                                         .left(12));
+  }
+#endif
+  const bool trayStart = QCoreApplication::arguments().contains("--tray");
+
   // Started by an update: the old version is still closing, so wait for it.
   const bool afterUpdate = QCoreApplication::arguments().contains("--after-update");
   if (!lockFile.tryLock(afterUpdate ? 20000 : 100)) {
-    // if already running display warning and quit
+    QLocalSocket other;
+    other.connectToServer(serverName);
+    if (other.waitForConnected(2000)) {
+      // started at login while it already runs: nothing to show
+      if (!trayStart) {
+        other.write("show\n");
+        other.waitForBytesWritten(2000);
+      }
+      other.disconnectFromServer();
+      return 0;
+    }
+    // an older version that cannot be asked: say so, as before
     QMessageBox msgBox;
     msgBox.setIcon(QMessageBox::Warning);
     msgBox.setText("Rclone Explorer is already running."
@@ -263,7 +239,43 @@ int main(int argc, char *argv[]) {
   Theme::apply();
 
   MainWindow w;
-  w.show();
+  if (trayStart) {
+    w.startInTray();
+  } else {
+    w.show();
+  }
+
+  QLocalServer::removeServer(serverName); // left by a crash (the lock is ours)
+  QLocalServer server;
+  server.setSocketOptions(QLocalServer::UserAccessOption);
+  if (server.listen(serverName)) {
+    QObject::connect(&server, &QLocalServer::newConnection, &w, [&server, &w]() {
+      while (QLocalSocket *s = server.nextPendingConnection()) {
+        QObject::connect(s, &QLocalSocket::disconnected, s, &QObject::deleteLater);
+        QObject::connect(s, &QLocalSocket::readyRead, &w, [s, &w]() {
+          // one short word is all that is ever sent; anything else is ignored
+          const QByteArray msg = s->read(16);
+          if (msg == "show\n") {
+            w.bringToFront();
+          }
+          s->disconnectFromServer();
+        });
+        // a connection that sends nothing is dropped
+        QTimer::singleShot(5000, s, [s]() { s->abort(); });
+      }
+    });
+  } else {
+    qWarning("Second starts cannot reach this one: %s",
+             qPrintable(server.errorString()));
+  }
+
+  // "Start when I log in": keep the entry pointing at this copy of the app
+  QTimer::singleShot(3000, qApp, []() { Autostart::refresh(); });
+  // housekeeping in the background: files opened on earlier days, old previews
+  QTimer::singleShot(5000, qApp, []() {
+    OpenLocally::cleanUpOldFiles();
+    Thumbnails::trimDiskCache();
+  });
 
   return app.exec();
 }

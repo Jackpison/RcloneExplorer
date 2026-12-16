@@ -8,6 +8,7 @@
 class RcloneUpdater;
 class AppUpdater;
 #include "app_update.h"
+#include "rclone_commands.h"
 #include "ui_main_window.h"
 
 class JobWidget;
@@ -23,17 +24,38 @@ public:
 private slots:
   void rcloneGetVersion();
   void rcloneConfig();
+  void addRemote();
+  void signInAgain(const QString &name, const QString &type);
+  void removeRemote(const QString &name);
+  // Sign in again / Edit in rclone config / Remove, for a remote's menu
+  void addRemoteActions(QMenu *menu, const QString &name, const QString &type);
   void rcloneListRemotes();
   void listTasks();
 
   JobWidget *addTransfer(const QString &message, const QString &source,
                          const QString &dest, const QStringList &args);
   void addMount(const QString &remote, const QString &folder,
-                const QStringList &mountOptions);
+                const RcloneCommands::MountOptions &options, bool remember);
   void addStream(const QString &remote, const QString &stream);
+
+public:
+  // Brings the window to the front (the tray's Show, a second launch).
+  void bringToFront();
+  // Started with --tray (at login): stays in the tray, or minimized where
+  // there is no tray.
+  void startInTray();
 
 private:
   Ui::MainWindow ui;
+
+  // Starts rclone mount; `driveShared` as it was when the mount was made.
+  void startMount(const QString &remote, const QString &folder,
+                  const RcloneCommands::MountOptions &options, bool driveShared);
+  // Mounts remembered with "Mount again when Rclone Explorer starts", once,
+  // after rclone was found; waits a little for the network first.
+  void remountRemembered();
+  bool mRemountDone = false;
+  bool mQuitting = false; // mounts ended by quitting stay remembered
 
   QSystemTrayIcon mSystemTray;
   class Notifier *mNotifier = nullptr; // desktop notifications
@@ -54,7 +76,6 @@ private:
   // rclone download / update
   RcloneUpdater *mUpdater = nullptr;
   QLabel *mRcloneStatus = nullptr;
-  QAction *mAutoCheckAction = nullptr;
   QString mRcloneVersion;      // installed, without leading "v"
   QString mLatestRclone;       // e.g. "v1.75.1", empty if unknown
   void setupRcloneUpdater();
@@ -66,15 +87,23 @@ private:
 
   // updates of Rclone Explorer itself
   AppUpdater *mAppUpdater = nullptr;
+  QListWidgetItem *mHelpItem = nullptr; // sidebar "Help": dotted when an update is ready
+  bool rcloneUpdateReady() const;
+  void updateHelpDot();
   QLabel *mAppVersion = nullptr; // status bar, left: the version, or an update link
   AppUpdate::Release mLatestApp; // empty version: unknown
   void setupAppUpdater();
   void updateAppVersionLabel();
   void maybeAutoCheckApp();
   void checkAppUpdate(bool interactive);
+  // Help -> Check for updates: Rclone Explorer, then rclone, with one
+  // "up to date" message when neither has anything new
+  void checkAllUpdates();
+  void nextUpdateCheck();
+  int mCheckAllStage = 0; // 0 none, 1 Rclone Explorer, 2 rclone
+  bool mCheckAllShown = false; // a dialog was shown along the way
   void offerAppUpdate(bool interactive);
   void installAppUpdate();
-  QAction *mAppAutoCheckAction = nullptr;
   int mJobCount = 0;
 
   bool canClose();
@@ -97,6 +126,10 @@ private:
   void setSchedule(const QUuid &task, const Schedule &s);
   void scheduleTick();
   void editSelectedSchedule();
+  // Saved tasks and mirrors of another copy (see data_store.h)
+  void importFromFolder(QWidget *parent);
+  void importData(const QString &dir, QWidget *parent, bool offered);
+  void offerImport();
   QIcon mUploadIcon;
   QIcon mDownloadIcon;
 

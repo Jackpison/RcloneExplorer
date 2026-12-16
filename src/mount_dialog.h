@@ -14,6 +14,7 @@ public:
 
   QString target() const { return mTarget; }
   RcloneCommands::MountOptions options() const;
+  bool remount() const;
 
 private:
   QLineEdit *mPath = nullptr;
@@ -21,6 +22,7 @@ private:
   QCheckBox *mReadOnly = nullptr;
   QLineEdit *mVolume = nullptr;
   QLineEdit *mExtra = nullptr;
+  QCheckBox *mRemount = nullptr;
   QString mTarget;
 
   void accept() override;

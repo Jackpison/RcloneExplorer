@@ -11,6 +11,9 @@ std::unique_ptr<QSettings> GetSettings();
 // (FUSE) are not available in the sandbox.
 bool IsFlatpak();
 
+// "6.7 MB", "1 byte"
+QString NiceSize(qint64 bytes);
+
 // A path or file name for a message box: a stretch too long for one line is
 // shortened in the middle instead of being cut off at the edge (message
 // boxes only wrap at spaces). Short names are returned unchanged.

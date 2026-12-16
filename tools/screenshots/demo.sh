@@ -108,12 +108,11 @@ capture() {
   shot "$D/out/browser.png"
   xdotool mousemove 261 36 click 1; sleep 2; park
   shot "$D/out/browser-light.png"
-  xdotool key ctrl+shift+2; sleep 1.5; xdotool mousemove 430 369 click --repeat 2 --delay 80 1; sleep 2
-  xdotool mousemove 430 402 click 1; park
+  xdotool key ctrl+shift+2; sleep 1.5
+  xdotool mousemove 430 358 click 1; park # select Photos
   sleep 3 # folder sizes are worked out in the background
   shot "$D/out/details-light.png"
   # Search, from the top of the remote: the Search window on its own
-  xdotool mousemove 434 217 click 1; sleep 1.5 # breadcrumb: Google Drive
   xdotool key ctrl+shift+f; sleep 1.5
   local search; search=$(xdotool search --name "^Search Google Drive" | head -1)
   xdotool windowfocus --sync "$search"; sleep 0.3

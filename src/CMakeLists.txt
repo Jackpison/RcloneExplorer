@@ -19,15 +19,27 @@ set(SOURCES
   stream_widget.cpp stream_widget.h stream_widget.ui
   preferences_dialog.cpp preferences_dialog.h preferences_dialog.ui
   item_model.cpp item_model.h
+  drop_upload.cpp drop_upload.h
+  batch_dialog.cpp batch_dialog.h
+  details_pane.cpp details_pane.h
+  open_file.cpp open_file.h
+  thumbnails.cpp thumbnails.h
+  plurals.cpp plurals.h
+  autostart.cpp autostart_exec.cpp autostart.h
+  remembered_mounts.cpp remembered_mounts.h
   rclone_output.cpp rclone_output.h
   legacy_ini.cpp legacy_ini.h
   rclone_updater.cpp rclone_updater.h
+  rclone_rc.cpp rclone_rc.h
+  remote_setup.cpp remote_setup.h
+  add_remote_dialog.cpp add_remote_dialog.h
   theme.cpp theme.h
   theme_reveal.cpp theme_reveal.h
   app_update.cpp app_update.h
   app_updater.cpp app_updater.h
   utils.cpp utils.h
   safe_file.cpp safe_file.h
+  data_store.cpp data_store.h
   command_args.h elided_label.h
   sound_player.cpp sound_player.h
   power_inhibitor.cpp power_inhibitor.h
@@ -48,6 +60,9 @@ set(SOURCES
 if(WIN32)
   set(TARGET_NAME RcloneExplorer)
   list(APPEND SOURCES resources.rc)
+  # The version in the exe's Properties > Details, from the VERSION file
+  set_source_files_properties(resources.rc PROPERTIES COMPILE_DEFINITIONS
+    "RB_VERSION_COMMA=${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0;RB_VERSION_STR=\"${RCLONE_BROWSER_VERSION}\"")
 else()
   set(TARGET_NAME rclone-explorer)
 endif()
@@ -155,6 +170,30 @@ if(RB_BUILD_TESTS)
     target_link_libraries(test_app_update PRIVATE Qt::Core Qt::Test)
     set_target_properties(test_app_update PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME app_update COMMAND test_app_update)
+
+    add_executable(test_drop_upload ../tests/test_drop_upload.cpp drop_upload.cpp drop_upload.h)
+    target_include_directories(test_drop_upload PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_drop_upload PRIVATE Qt::Core Qt::Test)
+    set_target_properties(test_drop_upload PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME drop_upload COMMAND test_drop_upload)
+
+    add_executable(test_open_file ../tests/test_open_file.cpp open_file.cpp open_file.h plurals.cpp plurals.h)
+    target_include_directories(test_open_file PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_open_file PRIVATE Qt::Core Qt::Test)
+    set_target_properties(test_open_file PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME open_file COMMAND test_open_file)
+
+    add_executable(test_start_and_mounts ../tests/test_start_and_mounts.cpp autostart_exec.cpp autostart.h remembered_mounts.cpp remembered_mounts.h rclone_commands.cpp rclone_commands.h)
+    target_include_directories(test_start_and_mounts PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_start_and_mounts PRIVATE Qt::Core Qt::Test)
+    set_target_properties(test_start_and_mounts PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME start_and_mounts COMMAND test_start_and_mounts)
+
+    add_executable(test_remote_setup ../tests/test_remote_setup.cpp remote_setup.cpp remote_setup.h)
+    target_include_directories(test_remote_setup PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_remote_setup PRIVATE Qt::Core Qt::Test)
+    set_target_properties(test_remote_setup PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME remote_setup COMMAND test_remote_setup)
 
     add_executable(test_safe_file ../tests/test_safe_file.cpp safe_file.cpp safe_file.h)
     target_include_directories(test_safe_file PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

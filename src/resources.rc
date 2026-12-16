@@ -2,12 +2,12 @@
 
 1 ICON "icon.ico"
 
-// Keep in sync with the VERSION file in the repository root.
+// Set by src/CMakeLists.txt from the VERSION file; CI checks the result.
 #ifndef RB_VERSION_COMMA
-#define RB_VERSION_COMMA 5,3,7,0
+#define RB_VERSION_COMMA 0,0,0,0
 #endif
 #ifndef RB_VERSION_STR
-#define RB_VERSION_STR "5.3.7"
+#define RB_VERSION_STR "0.0.0"
 #endif
 
 VS_VERSION_INFO VERSIONINFO

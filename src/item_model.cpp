@@ -19,6 +19,9 @@ static void advanceSpinner(QString &text) {
 }
 
 QString getNiceSize(quint64 size) {
+  if (size == 1) {
+    return QObject::tr("1 byte");
+  }
   // "6.7 MB" style, as in Windows 11 File Explorer details view
   return QLocale().formattedDataSize(qint64(size), 1,
                                      QLocale::DataSizeTraditionalFormat);
@@ -551,11 +554,17 @@ bool ItemModel::removeRows(int row, int count, const QModelIndex &parent) {
 Qt::ItemFlags ItemModel::flags(const QModelIndex &index) const {
   Qt::ItemFlags defaultFlags = QAbstractItemModel::flags(index);
 
-  if (!index.isValid()) {
-    return defaultFlags;
+  // also the empty area below the last row of the Details view: a drop there
+  // goes to the top folder (dropMimeData)
+  if (index.isValid() && get(index)->state == Item::Special) {
+    // the "Loading..." line can be neither selected nor worked on
+    return Qt::ItemIsDropEnabled | (defaultFlags & ~Qt::ItemIsSelectable);
   }
-
   return Qt::ItemIsDropEnabled | defaultFlags;
+}
+
+bool ItemModel::isSpecial(const QModelIndex &index) const {
+  return index.isValid() && get(index)->state == Item::Special;
 }
 
 bool ItemModel::canDropMimeData(const QMimeData *data, Qt::DropAction action,
@@ -572,13 +581,14 @@ bool ItemModel::canDropMimeData(const QMimeData *data, Qt::DropAction action,
   if (!data->hasUrls()) {
     return false;
   }
-
-  auto urls = data->urls();
-  if (urls.count() == 1) {
-    return urls.front().isLocalFile();
+  // only files on this computer: not web links, phones or items inside a zip
+  const auto urls = data->urls();
+  for (const QUrl &url : urls) {
+    if (!url.isLocalFile() || url.toLocalFile().isEmpty()) {
+      return false;
+    }
   }
-
-  return false;
+  return !urls.isEmpty();
 }
 
 bool ItemModel::dropMimeData(const QMimeData *data, Qt::DropAction action,
@@ -587,11 +597,23 @@ bool ItemModel::dropMimeData(const QMimeData *data, Qt::DropAction action,
     return false;
   }
 
-  QDir path = QDir(data->urls().front().toLocalFile());
-  Item *item = get(parent);
+  QStringList paths;
+  for (const QUrl &url : data->urls()) {
+    paths << url.toLocalFile();
+  }
+  // below the last row of the Details view: the top folder
+  QModelIndex target = parent.isValid() ? parent : index(0, 0, QModelIndex());
+  if (!target.isValid()) {
+    return false;
+  }
+  if (!get(target)->isFolder) {
+    target = target.parent(); // on a file, or on "loading": its folder
+  }
+  emit drop(paths, get(target)->path.path());
 
-  emit drop(path, item->isFolder ? parent : parent.parent());
-
+  // Nothing is accepted here: the upload starts later (the file manager must
+  // not wait for our dialog), and a "move" answer would let it delete the
+  // originals before they are uploaded.
   return false;
 }
 
@@ -804,7 +826,7 @@ void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
   timer->start(100);
   // a process that cannot even start never reports "finished"
   QObject::connect(ls, &QProcess::errorOccurred, this,
-                   [=, this](QProcess::ProcessError e) {
+                   [=](QProcess::ProcessError e) {
                      if (e == QProcess::FailedToStart) {
                        release();
                      }

@@ -1,4 +1,8 @@
 #include "main_window.h"
+#include "autostart.h"
+#include "remembered_mounts.h"
+#include "add_remote_dialog.h"
+#include "remote_setup.h"
 #include "natural_sort.h"
 #include <algorithm>
 #include "theme.h"
@@ -20,6 +24,9 @@
 #include "stream_widget.h"
 #include "transfer_dialog.h"
 #include "utils.h"
+#include "data_store.h"
+#include "mirror_page.h"
+#include "mirror_tools.h"
 
 MainWindow::MainWindow() {
   ui.setupUi(this);
@@ -81,19 +88,10 @@ MainWindow::MainWindow() {
       // if defaultDownloadOptions does not exist create new empty key
       settings->setValue("Settings/defaultDownloadOptions", "");
     };
-#ifdef Q_OS_MACOS
-    // for macOS by default exclude .DS_Store files from uploads
-    if (!(settings->contains("Settings/defaultUploadOptions"))) {
-      // if defaultDownloadOptions does not exist create new empty key
-      settings->setValue("Settings/defaultUploadOptions",
-                         "--exclude .DS_Store");
-    };
-#else
     if (!(settings->contains("Settings/defaultUploadOptions"))) {
       // if defaultDownloadOptions does not exist create new empty key
       settings->setValue("Settings/defaultUploadOptions", "");
     };
-#endif
     if (!(settings->contains("Settings/defaultRcloneOptions"))) {
       // if defaultRcloneOptions does not exist create new empty key
       settings->setValue("Settings/defaultRcloneOptions", "--fast-list");
@@ -102,6 +100,8 @@ MainWindow::MainWindow() {
 
   QObject::connect(ui.preferences, &QAction::triggered, this, [=, this]() {
     PreferencesDialog dialog(this);
+    QObject::connect(&dialog, &PreferencesDialog::importRequested, this,
+                     [this, &dialog] { importFromFolder(&dialog); });
     if (dialog.exec() == QDialog::Accepted) {
       auto settings = GetSettings();
       settings->setValue("Settings/rclone", dialog.getRclone().trimmed());
@@ -124,17 +124,20 @@ MainWindow::MainWindow() {
                          dialog.getCheckAppUpdates());
       settings->setValue("Settings/checkRcloneUpdates",
                          dialog.getCheckRcloneUpdates());
-      // the same two settings are also in the Help menu
-      if (mAutoCheckAction) {
-        mAutoCheckAction->setChecked(dialog.getCheckRcloneUpdates());
-      }
-      if (mAppAutoCheckAction) {
-        mAppAutoCheckAction->setChecked(dialog.getCheckAppUpdates());
-      }
 
       settings->setValue("Settings/alwaysShowInTray",
                          dialog.getAlwaysShowInTray());
       settings->setValue("Settings/closeToTray", dialog.getCloseToTray());
+      if (dialog.getStartAtLogin() != Autostart::isOn()) {
+        // the setting changes only once it worked
+        Autostart::set(dialog.getStartAtLogin(), this,
+                       [this](bool ok, const QString &error) {
+                         if (!ok) {
+                           Theme::warn(this, tr("Start when I log in"),
+                                       tr("This could not be changed."), error);
+                         }
+                       });
+      }
       settings->setValue("Settings/notifyFinishedTransfers",
                          dialog.getNotifyFinishedTransfers());
       settings->setValue("Settings/bandwidthLimit", dialog.getBandwidthLimit());
@@ -228,6 +231,8 @@ MainWindow::MainWindow() {
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok);
     buttons->button(QDialogButtonBox::Ok)->setProperty("accent", true);
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    auto *aboutQt = buttons->addButton(tr("About Qt"), QDialogButtonBox::HelpRole);
+    QObject::connect(aboutQt, &QPushButton::clicked, &dlg, [&dlg]() { QMessageBox::aboutQt(&dlg); });
     col->addWidget(buttons);
 
     dlg.setMinimumWidth(500);
@@ -242,8 +247,25 @@ MainWindow::MainWindow() {
   QObject::connect(ui.remotes, &QListWidget::itemActivated, ui.open,
                    &QPushButton::clicked);
 
-  QObject::connect(ui.config, &QPushButton::clicked, this,
-                   &MainWindow::rcloneConfig);
+  QObject::connect(ui.config, &QPushButton::clicked, this, &MainWindow::addRemote);
+  ui.remotes->setContextMenuPolicy(Qt::CustomContextMenu);
+  QObject::connect(ui.remotes, &QWidget::customContextMenuRequested, this,
+                   [this](const QPoint &pos) {
+                     QListWidgetItem *item = ui.remotes->itemAt(pos);
+                     if (!item) {
+                       return;
+                     }
+                     const QString name = item->text();
+                     const QString type = item->data(Qt::UserRole).toString();
+                     QMenu menu;
+                     menu.addAction(Theme::icon("open"), tr("Open"), this,
+                                    [=, this]() { openRemote(name, type); });
+                     menu.addAction(Theme::icon("new_tab"), tr("Open in new tab"), this,
+                                    [=, this]() { openRemote(name, type, true); });
+                     menu.addSeparator();
+                     addRemoteActions(&menu, name, type);
+                     menu.exec(ui.remotes->viewport()->mapToGlobal(pos));
+                   });
   QObject::connect(ui.refresh, &QPushButton::clicked, this,
                    &MainWindow::rcloneListRemotes);
 
@@ -315,6 +337,17 @@ MainWindow::MainWindow() {
     }
   });
 
+  QObject::connect(ListOfJobOptions::getInstance(), &ListOfJobOptions::saveFailed, this,
+                   [this](const QString &path) {
+                     Theme::warn(this, tr("Tasks not saved"),
+                                 tr("Your saved tasks could not be saved."),
+                                 tr("Check that this folder can be written to and the "
+                                    "disk is not full:\n%1")
+                                     .arg(QDir::toNativeSeparators(path)));
+                   });
+  // a copy that starts empty offers another copy's tasks and mirrors
+  QTimer::singleShot(2000, this, &MainWindow::offerImport);
+
   QObject::connect(ListOfJobOptions::getInstance(),
                    &ListOfJobOptions::tasksListUpdated, this,
                    &MainWindow::listTasks);
@@ -346,15 +379,8 @@ MainWindow::MainWindow() {
 
   QMenu *trayMenu = new QMenu(this);
   QObject::connect(
-      trayMenu->addAction("&Show"), &QAction::triggered, this, [=, this]() {
-        MainWindow::setWindowState((windowState() & ~Qt::WindowMinimized) |
-                                   Qt::WindowActive);
-        MainWindow::show();  // bring window to top on macOS
-        MainWindow::raise(); // bring window from minimized state on macOS
-        MainWindow::activateWindow(); // bring window to front/unminimize on
-                                      // windows
-        mSystemTray.setVisible(mAlwaysShowInTray);
-      });
+      trayMenu->addAction("&Show"), &QAction::triggered, this,
+      &MainWindow::bringToFront);
   QObject::connect(trayMenu->addAction("&Quit"), &QAction::triggered, this,
                    &QWidget::close);
   mSystemTray.setContextMenu(trayMenu);
@@ -441,6 +467,8 @@ void MainWindow::rcloneGetVersion() {
           auto settings = GetSettings();
           settings->setValue("Settings/rcloneVersion", rclone_version_no);
           mRcloneVersion = rclone_version_no;
+          // rclone works: bring back the remembered drives (once)
+          QTimer::singleShot(0, this, &MainWindow::remountRemembered);
 
 #if defined(Q_OS_WIN32)
           // check if required version
@@ -472,48 +500,17 @@ void MainWindow::rcloneGetVersion() {
             counter++;
           };
 
-          QFileInfo appBundlePath;
-#ifdef Q_OS_MACOS
+          // a portable AppImage's rclone is shown relative to it
+          QString rclonePath = GetRclone();
+#ifndef Q_OS_WIN
           if (IsPortableMode()) {
-
-            QFileInfo applicationPath = qApp->applicationFilePath();
-            QFileInfo MacOSPath = applicationPath.dir().path();
-            QFileInfo ContentsPath = MacOSPath.dir().path();
-            appBundlePath = ContentsPath.dir().path();
-
-            mStatusMessage->setText(
-                rclone_info1 + " in " +
-                QDir::toNativeSeparators(GetRclone().replace(
-                    appBundlePath.fileName() + "/Contents/MacOS/../../../",
-                    "")) +
-                ", " + rclone_info2 + ", " + rclone_info3);
-
-          } else {
-
-            mStatusMessage->setText(rclone_info1 + " in " +
-                                    QDir::toNativeSeparators(GetRclone()) +
-                                    ", " + rclone_info2 + ", " + rclone_info3);
+            const QString config = qEnvironmentVariable("XDG_CONFIG_HOME");
+            rclonePath.replace(config.mid(config.lastIndexOf('/')) + "/..", "");
           }
-#else
-#ifdef Q_OS_WIN
+#endif
           mStatusMessage->setText(rclone_info1 + " in " +
-                                  QDir::toNativeSeparators(GetRclone()) + ", " +
+                                  QDir::toNativeSeparators(rclonePath) + ", " +
                                   rclone_info2 + ", " + rclone_info3);
-#else
-          if (IsPortableMode()) {
-            QString xdg_config_home = qgetenv("XDG_CONFIG_HOME");
-            QString appImageConfigFolder = xdg_config_home.right(xdg_config_home.length()-xdg_config_home.lastIndexOf("/"));
-
-            mStatusMessage->setText(rclone_info1 + " in " +
-                                  QDir::toNativeSeparators(GetRclone().replace(appImageConfigFolder + "/..",  "")) + ", " +
-                                  rclone_info2 + ", " + rclone_info3);
-          } else {
-            mStatusMessage->setText(rclone_info1 + " in " +
-                                  QDir::toNativeSeparators(GetRclone()) + ", " +
-                                  rclone_info2 + ", " + rclone_info3);
-         }
-#endif
-#endif
 
           rcloneListRemotes();
         } else {
@@ -563,93 +560,127 @@ void MainWindow::rcloneGetVersion() {
 }
 
 void MainWindow::rcloneConfig() {
-
-  // for macOS and Linux we have to take care of possible spaces in rclone and
-  // rclone.conf paths by using "" around them
-  QString terminalRcloneCmd;
-  if (!GetRcloneConf().isEmpty()) {
-    terminalRcloneCmd = "\"" + GetRclone() + "\"" + " config" + " --config " +
-                        "\"" + GetRcloneConf().at(1) + "\"";
-  } else {
-    terminalRcloneCmd = "\"" + GetRclone() + "\"" + " config";
-  }
-
-#if defined(Q_OS_WIN32) && (QT_VERSION < QT_VERSION_CHECK(5, 7, 0))
-  QProcess::startDetached(GetRclone(), QStringList()
-                                           << "config" << GetRcloneConf());
-  return;
-#else
-
-  QProcess *p = new QProcess(this);
-
-  QObject::connect(p,
-                   static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(
-                       &QProcess::finished),
-                   this, [=, this](int code, QProcess::ExitStatus) {
-                     if (code == 0) {
-                       emit rcloneListRemotes();
-                     }
-                     p->deleteLater();
-                   });
-#endif
+  // rclone's own questions in a terminal window; the remotes are listed again
+  // when it ends
+  QStringList args = QStringList() << "config" << GetRcloneConf();
+  auto *p = new QProcess(this);
+  QObject::connect(p, &QProcess::finished, this, [=, this](int code, QProcess::ExitStatus) {
+    if (code == 0) {
+      emit rcloneListRemotes();
+    }
+    p->deleteLater();
+  });
 
 #if defined(Q_OS_WIN32)
-#if QT_VERSION >= QT_VERSION_CHECK(5, 7, 0)
-  p->setCreateProcessArgumentsModifier(
-      [](QProcess::CreateProcessArguments *args) {
-        args->flags |= CREATE_NEW_CONSOLE;
-        args->startupInfo->dwFlags &= ~STARTF_USESTDHANDLES;
-      });
+  p->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *a) {
+    a->flags |= CREATE_NEW_CONSOLE;
+    a->startupInfo->dwFlags &= ~STARTF_USESTDHANDLES;
+  });
   p->setProgram(GetRclone());
-  p->setArguments(QStringList() << "config" << GetRcloneConf());
-#endif
-
-#elif defined(Q_OS_MACOS)
-  auto tmp = new QFile("/tmp/rclone_config.command");
-  tmp->open(QIODevice::WriteOnly);
-  QTextStream(tmp) << "#!/bin/sh\n" << terminalRcloneCmd << "\n";
-  tmp->close();
-  tmp->setPermissions(QFileDevice::ReadUser | QFileDevice::WriteUser |
-                      QFileDevice::ExeUser | QFileDevice::ReadGroup |
-                      QFileDevice::ExeGroup | QFileDevice::ReadOther |
-                      QFileDevice::ExeOther);
-  p->setProgram("open");
-  p->setArguments(QStringList() << tmp->fileName());
+  p->setArguments(args);
 #else
-  QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-  QString terminal = env.value("TERMINAL");
+  // The command is passed as separate arguments, never as one shell string,
+  // so no path can be read as shell code.
+  QString terminal = qEnvironmentVariable("TERMINAL");
+  QString runFlag = "-e"; // xterm, konsole, x-terminal-emulator: -e program args...
   if (terminal.isEmpty()) {
-    terminal = QStandardPaths::findExecutable("gnome-terminal");
-    if (terminal.isEmpty()) {
-      terminal = QStandardPaths::findExecutable("xfce4-terminal");
-      if (terminal.isEmpty()) {
-        terminal = QStandardPaths::findExecutable("xterm");
-        if (terminal.isEmpty()) {
-          terminal = QStandardPaths::findExecutable("x-terminal-emulator");
-          if (terminal.isEmpty()) {
-            terminal = QStandardPaths::findExecutable("konsole");
-            if (terminal.isEmpty()) {
-              QMessageBox::critical(this, "Error",
-                                    "Not sure how to launch terminal!\n"
-                                    "Please set path to terminal executable in "
-                                    "$TERMINAL environment variable.",
-                                    QMessageBox::Ok);
-              return;
-            }
-          }
-        }
+    for (const char *t : {"gnome-terminal", "xfce4-terminal", "konsole", "xterm",
+                             "x-terminal-emulator"}) {
+      terminal = QStandardPaths::findExecutable(t);
+      if (!terminal.isEmpty()) {
+        break;
       }
     }
   }
-
-  p->setArguments(QStringList() << "-e" << terminalRcloneCmd);
+  if (terminal.isEmpty()) {
+    p->deleteLater();
+    Theme::warn(this, tr("No terminal found"), tr("rclone config needs a terminal window."),
+                tr("Install a terminal such as xterm, or set the TERMINAL environment "
+                   "variable to the one you use."));
+    return;
+  }
+  const QString name = QFileInfo(terminal).fileName();
+  if (name == "gnome-terminal") {
+    runFlag = "--"; // its -e takes one shell string
+  } else if (name == "xfce4-terminal") {
+    runFlag = "-x"; // its -e takes one shell string
+  }
   p->setProgram(terminal);
+  p->setArguments(QStringList() << runFlag << GetRclone() << args);
 #endif
 
-#if !defined(Q_OS_WIN32) || (QT_VERSION >= QT_VERSION_CHECK(5, 7, 0))
   UseRclonePassword(p);
   p->start(QIODevice::NotOpen);
-#endif
+}
+
+void MainWindow::addRemote() {
+  QStringList names;
+  for (int i = 0; i < ui.remotes->count(); ++i) {
+    names << ui.remotes->item(i)->text();
+  }
+  auto *d = new AddRemoteDialog(names, this);
+  d->setAttribute(Qt::WA_DeleteOnClose);
+  QObject::connect(d, &QDialog::finished, this, [this, d](int result) {
+    if (result == AddRemoteDialog::UseRcloneConfig) {
+      rcloneConfig();
+      return;
+    }
+    if (result == QDialog::Accepted) {
+      rcloneListRemotes();
+      if (d->openRequested()) {
+        openRemote(d->remoteName(), d->remoteType());
+      }
+    }
+  });
+  d->open();
+}
+
+void MainWindow::signInAgain(const QString &name, const QString &type) {
+  auto *d = new AddRemoteDialog(name, type, this);
+  d->setAttribute(Qt::WA_DeleteOnClose);
+  QObject::connect(d, &QDialog::finished, this, [this, d](int result) {
+    if (result == QDialog::Accepted && d->openRequested()) {
+      openRemote(d->remoteName(), d->remoteType());
+    }
+  });
+  d->open();
+}
+
+void MainWindow::removeRemote(const QString &name) {
+  if (!Theme::confirm(this, tr("Remove remote"),
+                      tr("Remove the remote \u201C%1\u201D?").arg(name),
+                      tr("This only removes it from rclone.conf. The files stored there are "
+                         "not touched, and you can add it again later. Tasks, mirrors and "
+                         "drives that use it stop working."),
+                      tr("Remove"), tr("Cancel"))) {
+    return;
+  }
+  closeRemote(name);
+  auto *p = new QProcess(this);
+  QObject::connect(p, &QProcess::finished, this, [this, p, name](int code, QProcess::ExitStatus st) {
+    if (st != QProcess::NormalExit || code != 0) {
+      Theme::warn(this, tr("Remove remote"), tr("rclone couldn't remove \u201C%1\u201D.").arg(name),
+                  QString::fromUtf8(p->readAllStandardError()).trimmed());
+    }
+    p->deleteLater();
+    rcloneListRemotes();
+  });
+  UseRclonePassword(p);
+  p->start(GetRclone(),
+           QStringList() << "config" << "delete" << name << GetRcloneConf()
+                         << "--ask-password=false",
+           QIODevice::ReadOnly);
+}
+
+void MainWindow::addRemoteActions(QMenu *menu, const QString &name, const QString &type) {
+  if (RemoteSetup::usesBrowserSignIn(type)) {
+    menu->addAction(Theme::icon("refresh"), tr("Sign in again…"), this,
+                    [=, this]() { signInAgain(name, type); });
+  }
+  menu->addAction(Theme::icon("edit"), tr("Edit in rclone config"), this,
+                  &MainWindow::rcloneConfig);
+  menu->addAction(Theme::icon("delete"), tr("Remove…"), this,
+                  [=, this]() { removeRemote(name); });
 }
 
 void MainWindow::rcloneListRemotes() {
@@ -743,12 +774,20 @@ bool MainWindow::canClose() {
   showPage(1);
   showNormal();
 
+  bool remembered = false;
+  {
+    auto settings = GetSettings();
+    remembered = !RememberedMounts::load(*settings).isEmpty();
+  }
   const bool stop = Theme::confirm(
       this, tr("Rclone Explorer"),
       mJobCount == 1 ? tr("Stop the running job and quit?")
                      : tr("Stop %1 running jobs and quit?").arg(mJobCount),
       tr("Transfers, mounts and streams that are still running will be "
-         "stopped."),
+         "stopped.") +
+          (remembered ? "\n\n" + tr("Drives set to mount again come back "
+                                     "when Rclone Explorer starts.")
+                      : QString()),
       tr("Stop and quit"), tr("Keep running"));
 
   if (!wasVisible) {
@@ -756,6 +795,7 @@ bool MainWindow::canClose() {
   }
 
   if (stop) {
+    mQuitting = true; // mounts stopped now are mounted again next time
     // Collected first: stopping a job removes its card from the list, which
     // would make a loop over the list skip the card after it.
     QList<QPointer<QWidget>> cards;
@@ -1074,8 +1114,111 @@ JobWidget *MainWindow::addTransfer(const QString &message,
   return widget;
 }
 
+void MainWindow::bringToFront() {
+  setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
+  show();
+  raise();
+  activateWindow();
+  mSystemTray.setVisible(mAlwaysShowInTray);
+}
+
+void MainWindow::startInTray() {
+  if (QSystemTrayIcon::isSystemTrayAvailable()) {
+    mSystemTray.show(); // the window stays hidden; the icon brings it back
+  } else {
+    showMinimized();
+  }
+}
+
+void MainWindow::remountRemembered() {
+  if (mRemountDone) {
+    return;
+  }
+  mRemountDone = true;
+  QList<RememberedMounts::Entry> entries;
+  {
+    auto settings = GetSettings();
+    entries = RememberedMounts::load(*settings);
+  }
+  if (entries.isEmpty()) {
+    return;
+  }
+
+  auto mountAll = [this, entries]() {
+#if defined(Q_OS_WIN)
+    if (compareVersion(mRcloneVersion.toStdString(), "1.50") == 2) {
+      return; // too old to mount (the app said so when it started)
+    }
+#endif
+    for (const RememberedMounts::Entry &e : entries) {
+#if defined(Q_OS_WIN)
+      if (QDir(e.folder + "/").exists()) {
+        continue; // the drive letter is taken (already mounted, or a disk)
+      }
+#endif
+      RcloneCommands::MountOptions o;
+      o.cacheMode = e.cacheMode;
+      o.readOnly = e.readOnly;
+      o.volumeName = e.volumeName;
+      o.extra = e.extra;
+      startMount(e.remote, e.folder, o, e.driveShared);
+    }
+  };
+
+  // At login the network often comes up a few seconds after the app, and a
+  // cloud mount started without it fails. Wait for it, up to a minute, where
+  // Qt can tell; otherwise mount at once.
+  QNetworkInformation::loadBackendByFeatures(
+      QNetworkInformation::Feature::Reachability);
+  QNetworkInformation *net = QNetworkInformation::instance();
+  if (!net || net->reachability() == QNetworkInformation::Reachability::Online ||
+      net->reachability() == QNetworkInformation::Reachability::Unknown) {
+    mountAll();
+    return;
+  }
+  auto done = std::make_shared<bool>(false);
+  auto go = [done, mountAll]() {
+    if (!*done) {
+      *done = true;
+      mountAll();
+    }
+  };
+  QObject::connect(net, &QNetworkInformation::reachabilityChanged, this,
+                   [go](QNetworkInformation::Reachability r) {
+                     if (r == QNetworkInformation::Reachability::Online) {
+                       go();
+                     }
+                   });
+  QTimer::singleShot(60000, this, go);
+}
+
 void MainWindow::addMount(const QString &remote, const QString &folder,
-                          const QStringList &mountOptions) {
+                          const RcloneCommands::MountOptions &options,
+                          bool remember) {
+  const bool driveShared = GetSettings()->value("Settings/driveShared").toBool();
+  {
+    auto settings = GetSettings();
+    if (remember) {
+      RememberedMounts::Entry e;
+      e.remote = remote;
+      e.folder = folder;
+      e.cacheMode = options.cacheMode;
+      e.readOnly = options.readOnly;
+      e.volumeName = options.volumeName;
+      e.extra = options.extra;
+      e.driveShared = driveShared;
+      RememberedMounts::remember(*settings, e);
+    } else {
+      // mounting it without the tick replaces an earlier remembered mount
+      RememberedMounts::forget(*settings, remote, folder);
+    }
+  }
+  startMount(remote, folder, options, driveShared);
+}
+
+void MainWindow::startMount(const QString &remote, const QString &folder,
+                            const RcloneCommands::MountOptions &options,
+                            bool driveShared) {
   QProcess *mount = new QProcess(this);
   mount->setProcessChannelMode(QProcess::MergedChannels);
 
@@ -1094,6 +1237,12 @@ void MainWindow::addMount(const QString &remote, const QString &folder,
   });
 
   QObject::connect(widget, &MountWidget::closed, this, [=, this]() {
+    // unmounted or its card closed by the user: not mounted again next time
+    // (quitting unmounts too, but those stay remembered)
+    if (!mQuitting) {
+      auto settings = GetSettings();
+      RememberedMounts::forget(*settings, remote, folder);
+    }
     ui.jobs->removeWidget(widget);
     ui.jobs->removeWidget(line);
     widget->deleteLater();
@@ -1112,7 +1261,6 @@ void MainWindow::addMount(const QString &remote, const QString &folder,
   setJobsTabText(QString("Jobs (%1)").arg(++mJobCount));
 
   auto settings = GetSettings();
-  bool driveShared = settings->value("Settings/driveShared").toBool();
 
   QStringList args;
   args << "mount";
@@ -1147,7 +1295,8 @@ void MainWindow::addMount(const QString &remote, const QString &folder,
   };
 
   args.append(GetRcloneConf());
-  args.append(mountOptions);
+  args.append(RcloneCommands::mountArgs(
+      options, settings->value("Settings/mount").toString()));
   args << remote << folder;
 
   mount->start(GetRclone(), args, QIODevice::ReadOnly);
@@ -1248,23 +1397,6 @@ void MainWindow::setupRcloneUpdater() {
     return; // Flathub keeps the bundled rclone up to date
   }
 
-  // Help menu entries.
-  ui.menuHelp->insertSeparator(ui.menuHelp->actions().value(0));
-  auto *checkNow = new QAction(tr("Check for rclone &updates…"), this);
-  ui.menuHelp->insertAction(ui.menuHelp->actions().value(0), checkNow);
-  QObject::connect(checkNow, &QAction::triggered, this,
-                   [this]() { checkRcloneUpdate(true); });
-
-  mAutoCheckAction =
-      new QAction(tr("Check for rclone updates &automatically"), this);
-  mAutoCheckAction->setCheckable(true);
-  mAutoCheckAction->setChecked(
-      GetSettings()->value("Settings/checkRcloneUpdates", true).toBool());
-  ui.menuHelp->insertAction(ui.menuHelp->actions().value(1), mAutoCheckAction);
-  QObject::connect(mAutoCheckAction, &QAction::toggled, this, [](bool on) {
-    GetSettings()->setValue("Settings/checkRcloneUpdates", on);
-  });
-
   updateRcloneStatus();
 }
 
@@ -1281,21 +1413,39 @@ void MainWindow::setupAppUpdater() {
       offerAppUpdate(true);
     }
   });
+}
 
-  auto *checkNow = new QAction(tr("Check for Rclone &Explorer updates…"), this);
-  ui.menuHelp->insertAction(ui.menuHelp->actions().value(0), checkNow);
-  QObject::connect(checkNow, &QAction::triggered, this, [this]() { checkAppUpdate(true); });
+void MainWindow::checkAllUpdates() {
+  if (mCheckAllStage != 0) {
+    return;
+  }
+  mCheckAllShown = false;
+  mCheckAllStage = 1;
+  if (mAppUpdater) {
+    checkAppUpdate(true);
+  } else {
+    nextUpdateCheck();
+  }
+}
 
-  auto *autoCheck = new QAction(tr("Check for Rclone Explorer updates automatically"), this);
-  mAppAutoCheckAction = autoCheck;
-  autoCheck->setCheckable(true);
-  autoCheck->setChecked(GetSettings()->value("Settings/checkAppUpdates", true).toBool());
-  ui.menuHelp->insertAction(ui.menuHelp->actions().value(1), autoCheck);
-  QObject::connect(autoCheck, &QAction::toggled, this,
-                   [](bool on) { GetSettings()->setValue("Settings/checkAppUpdates", on); });
+void MainWindow::nextUpdateCheck() {
+  if (mCheckAllStage == 1) {
+    mCheckAllStage = 2;
+    checkRcloneUpdate(true);
+    return;
+  }
+  mCheckAllStage = 0;
+  if (!mCheckAllShown) {
+    QMessageBox::information(
+        this, tr("Everything is up to date"),
+        mAppUpdater ? tr("You have the latest Rclone Explorer (%1) and rclone (v%2).")
+                          .arg(QStringLiteral(RCLONE_BROWSER_VERSION), mRcloneVersion)
+                    : tr("You have the latest rclone (v%1).").arg(mRcloneVersion));
+  }
 }
 
 void MainWindow::updateAppVersionLabel() {
+  updateHelpDot();
   if (!mAppVersion) {
     return;
   }
@@ -1327,6 +1477,9 @@ void MainWindow::maybeAutoCheckApp() {
 
 void MainWindow::checkAppUpdate(bool interactive) {
   if (!mAppUpdater || mAppUpdater->isBusy()) {
+    if (interactive && mCheckAllStage == 1) {
+      nextUpdateCheck();
+    }
     return;
   }
   if (interactive) {
@@ -1345,6 +1498,9 @@ void MainWindow::checkAppUpdate(bool interactive) {
                                              QDateTime::currentDateTimeUtc());
                      updateAppVersionLabel();
                      offerAppUpdate(interactive);
+                     if (interactive && mCheckAllStage == 1) {
+                       nextUpdateCheck();
+                     }
                    });
   QObject::connect(mAppUpdater, &AppUpdater::failed, ctx,
                    [this, ctx, interactive](const QString &error) {
@@ -1352,7 +1508,11 @@ void MainWindow::checkAppUpdate(bool interactive) {
                      ctx->deleteLater();
                      mStatusMessage->clear();
                      if (interactive) {
+                       mCheckAllShown = true;
                        QMessageBox::warning(this, tr("Update check failed"), error);
+                       if (mCheckAllStage == 1) {
+                         nextUpdateCheck();
+                       }
                      }
                    });
   mAppUpdater->check();
@@ -1362,11 +1522,14 @@ void MainWindow::offerAppUpdate(bool interactive) {
   const QString current = QStringLiteral(RCLONE_BROWSER_VERSION);
   if (mLatestApp.version.isEmpty() ||
       AppUpdate::compareVersions(mLatestApp.version, current) <= 0) {
-    if (interactive) {
+    if (interactive && mCheckAllStage == 0) {
       QMessageBox::information(this, tr("Rclone Explorer is up to date"),
                                tr("You have the latest version (%1).").arg(current));
     }
     return;
+  }
+  if (interactive) {
+    mCheckAllShown = true;
   }
   auto settings = GetSettings();
   if (!interactive &&
@@ -1484,7 +1647,24 @@ void MainWindow::installAppUpdate() {
   mAppUpdater->install(mLatestApp);
 }
 
+bool MainWindow::rcloneUpdateReady() const {
+  return !IsFlatpak() && !mRcloneVersion.isEmpty() && !mLatestRclone.isEmpty() &&
+         RcloneUpdater::compareVersions(mLatestRclone, mRcloneVersion) > 0;
+}
+
+void MainWindow::updateHelpDot() {
+  if (!mHelpItem) {
+    return;
+  }
+  const bool app = !mLatestApp.version.isEmpty() &&
+                   AppUpdate::compareVersions(mLatestApp.version, RCLONE_BROWSER_VERSION) > 0;
+  const bool on = app || rcloneUpdateReady();
+  mHelpItem->setData(Qt::UserRole + 6, on); // DotRole
+  mHelpItem->setToolTip(on ? tr("An update is ready") : QString());
+}
+
 void MainWindow::updateRcloneStatus() {
+  updateHelpDot();
   if (!mRcloneStatus) {
     return;
   }
@@ -1528,6 +1708,9 @@ void MainWindow::maybeAutoCheckRclone() {
 
 void MainWindow::checkRcloneUpdate(bool interactive) {
   if (mUpdater->isBusy()) {
+    if (interactive && mCheckAllStage == 2) {
+      nextUpdateCheck();
+    }
     return;
   }
   if (interactive) {
@@ -1553,10 +1736,13 @@ void MainWindow::checkRcloneUpdate(bool interactive) {
         const bool newer =
             RcloneUpdater::compareVersions(latest, mRcloneVersion) > 0;
         if (!newer) {
-          if (interactive) {
+          if (interactive && mCheckAllStage == 0) {
             QMessageBox::information(
                 this, tr("rclone is up to date"),
                 tr("You have the latest rclone (v%1).").arg(mRcloneVersion));
+          }
+          if (interactive && mCheckAllStage == 2) {
+            nextUpdateCheck();
           }
           return;
         }
@@ -1597,7 +1783,13 @@ void MainWindow::checkRcloneUpdate(bool interactive) {
         auto *skip = box.addButton(tr("Skip this version"), QMessageBox::RejectRole);
         box.addButton(tr("Later"), QMessageBox::RejectRole);
         box.setDefaultButton(update);
+        if (interactive) {
+          mCheckAllShown = true;
+        }
         box.exec();
+        if (interactive && mCheckAllStage == 2) {
+          nextUpdateCheck(); // before installing: that may take a while
+        }
         if (box.clickedButton() == update) {
           installRclone(latest);
         } else if (box.clickedButton() == skip) {
@@ -1611,8 +1803,12 @@ void MainWindow::checkRcloneUpdate(bool interactive) {
                      ctx->deleteLater();
                      mStatusMessage->clear();
                      if (interactive) {
+                       mCheckAllShown = true;
                        QMessageBox::warning(this, tr("Update check failed"),
                                             error);
+                       if (mCheckAllStage == 2) {
+                         nextUpdateCheck();
+                       }
                      }
                    });
   mUpdater->checkLatest();
@@ -1721,4 +1917,147 @@ void MainWindow::installRclone(const QString &version) {
                    });
 
   mUpdater->install(version);
+}
+
+// ------------------------------------------- another copy's tasks and mirrors
+
+void MainWindow::importFromFolder(QWidget *parent) {
+  QDir start(QCoreApplication::applicationDirPath());
+  start.cdUp();
+  const QString picked = QFileDialog::getExistingDirectory(
+      parent, tr("Choose the folder of the other copy"), start.absolutePath());
+  if (!picked.isEmpty()) {
+    importData(DataStore::resolve(picked), parent, false);
+  }
+}
+
+void MainWindow::importData(const QString &dir, QWidget *parent, bool offered) {
+  const QString shown = QDir::toNativeSeparators(dir);
+  if (DataStore::sameFolder(dir, DataStore::folder())) {
+    if (!offered) {
+      QMessageBox::information(parent, tr("Import"),
+                               tr("This is the folder this copy already uses."));
+    }
+    return;
+  }
+  // read and check everything first; nothing is changed before the question
+  QList<JobOptions *> tasks;
+  ListOfJobOptions::readFile(ListOfJobOptions::fileIn(dir), &tasks); // damaged: what is readable
+  const QList<Mirror::Plan> plans = MirrorStore::loadPlansFrom(dir);
+  QSet<QUuid> known;
+  for (const JobOptions *t : ListOfJobOptions::getInstance()->getTasks()) {
+    known.insert(t->uniqueId);
+  }
+  QList<QUuid> newTasks, newPlans;
+  for (const JobOptions *t : std::as_const(tasks)) {
+    if (!t->uniqueId.isNull() && !known.contains(t->uniqueId) && !newTasks.contains(t->uniqueId)) {
+      newTasks << t->uniqueId;
+    }
+  }
+  for (const Mirror::Plan &p : plans) {
+    if (!p.id.isNull() && !(mMirror && mMirror->hasPlan(p.id)) && !newPlans.contains(p.id)) {
+      newPlans << p.id;
+    }
+  }
+  if (newTasks.isEmpty() && newPlans.isEmpty()) {
+    qDeleteAll(tasks);
+    if (!offered) {
+      if (tasks.isEmpty() && plans.isEmpty()) {
+        Theme::warn(parent, tr("Nothing to import"),
+                    tr("No saved tasks or mirrors were found in this folder:"), shown);
+      } else {
+        QMessageBox::information(parent, tr("Import"),
+                                 tr("Everything in that folder is already here."));
+      }
+    }
+    return;
+  }
+
+  // their schedules, from that copy's settings
+  QHash<QUuid, Schedule> taskSchedules, mirrorSchedules;
+  if (auto other = DataStore::settingsOf(dir)) {
+    for (const QUuid &id : std::as_const(newTasks)) {
+      const Schedule s = Schedule::parse(
+          other->value("Schedules/" + id.toString(QUuid::WithoutBraces)).toString());
+      if (s.enabled()) {
+        taskSchedules.insert(id, s);
+      }
+    }
+    for (const QUuid &id : std::as_const(newPlans)) {
+      const Schedule s = Schedule::parse(
+          other->value("MirrorSchedules/" + id.toString(QUuid::WithoutBraces)).toString());
+      if (s.enabled()) {
+        mirrorSchedules.insert(id, s);
+      }
+    }
+  }
+
+  QStringList what;
+  if (!newTasks.isEmpty()) {
+    what << MirrorUtil::plural(newTasks.size(), tr("%1 saved task"), tr("%1 saved tasks"));
+  }
+  if (!newPlans.isEmpty()) {
+    what << MirrorUtil::plural(newPlans.size(), tr("%1 mirror"), tr("%1 mirrors"));
+  }
+  const QString found = what.join(tr(" and "));
+  const int scheduled = int(taskSchedules.size() + mirrorSchedules.size());
+  QString detail =
+      offered ? tr("This copy has none yet. Another copy of Rclone Explorer has %1 in:\n%2")
+                    .arg(found, shown)
+              : tr("Found %1 in:\n%2").arg(found, shown);
+  detail += "\n\n" + tr("They are copied here; the other copy keeps its own.");
+  if (scheduled > 0) {
+    detail += " " + MirrorUtil::plural(scheduled, tr("%1 schedule comes along and runs from this copy."),
+                                       tr("%1 schedules come along and run from this copy."));
+  }
+  if (!Theme::confirm(parent, tr("Import"),
+                      offered ? tr("Bring over your saved tasks and mirrors?")
+                              : tr("Import %1?").arg(found),
+                      detail, offered ? tr("Bring them over") : tr("Import"),
+                      offered ? tr("Not now") : tr("Cancel"))) {
+    qDeleteAll(tasks);
+    return;
+  }
+
+  const int addedTasks = ListOfJobOptions::getInstance()->importTasks(tasks); // owns them now
+  for (auto it = taskSchedules.cbegin(); it != taskSchedules.cend(); ++it) {
+    setSchedule(it.key(), it.value());
+  }
+  const int addedPlans = mMirror ? mMirror->importPlans(plans, mirrorSchedules) : 0;
+  MirrorStore::importHistory(dir);
+  listTasks();
+
+  QStringList done;
+  if (addedTasks > 0) {
+    done << MirrorUtil::plural(addedTasks, tr("%1 saved task"), tr("%1 saved tasks"));
+  }
+  if (addedPlans > 0) {
+    done << MirrorUtil::plural(addedPlans, tr("%1 mirror"), tr("%1 mirrors"));
+  }
+  QMessageBox::information(parent, tr("Import"),
+                           tr("Brought over %1.").arg(done.join(tr(" and "))));
+}
+
+void MainWindow::offerImport() {
+  if (GetSettings()->value("Settings/importOffered", false).toBool() ||
+      DataStore::hasData(DataStore::folder())) {
+    return;
+  }
+  if (!isVisible()) { // started in the tray: ask once the window is shown
+    QTimer::singleShot(5000, this, &MainWindow::offerImport);
+    return;
+  }
+  // looking at the other folders can be slow (a network drive): not on this thread
+  auto result = std::make_shared<QStringList>();
+  QThread *thread = QThread::create([result] { *result = DataStore::otherCopies(); });
+  QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+  QObject::connect(thread, &QThread::finished, this, [this, result] {
+    if (result->isEmpty() || DataStore::hasData(DataStore::folder()) ||
+        QApplication::activeModalWidget()) {
+      return; // asked again next start
+    }
+    GetSettings()->setValue("Settings/importOffered", true); // asked once
+    importData(result->first(), this, true);
+  });
+  thread->start();
 }

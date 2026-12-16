@@ -1,5 +1,58 @@
 # Changelog
 
+## [5.5.0] - 2026-12-16
+
+### Added
+-   **Add a remote inside the app**: *New remote* opens a window instead of `rclone config` in a terminal. Pick the service (the common ones as tiles, a search, or all 70+ that rclone knows), give it a name, then sign in with your browser or fill in a short form for servers such as SFTP, S3 or WebDAV. rclone does every step itself, and a remote is checked by listing it before it counts as done; a cancelled or failed setup is removed again. *Set up in rclone config* is still offered on every page. Right-click a remote to *Sign in again*, *Edit in rclone config* or *Remove…*
+-   **A new remote page**: Back, Forward and Up (Alt + arrow keys or the mouse's side buttons), an address bar you can type a path into (Ctrl+L or Alt+D), buttons that follow your selection (Download, Rename, Move, Delete and *n selected*), and a ⋯ menu matching the right-click menu, with new items: Open, Copy path, Make a copy, Open in new tab and Mirror this folder…
+-   **Details pane** (ⓘ, Alt+P): a preview of the selected photo, size, date and location, a checksum on request, the folder's size, and how full the remote is. Several items show their total and *Download all*
+-   **Photo thumbnails** in the Icons view
+-   **Open** a file in its usual app (Enter or double-click): it is downloaded to a private folder first. Programs, scripts, shortcuts and installers are refused, and files over 200 MB ask first. On Windows the copy is marked as downloaded from the internet
+-   **Drag and drop from your file manager**: drop files and folders from Explorer or the desktop onto the list or onto a folder, in either view, to copy or move them there
+-   **Start when I log in**, quietly in the system tray (*Settings → Interface*), so scheduled tasks, mirrors and drives are back after a restart. Starting the app again brings its window to the front instead of an "already running" box
+-   **Mount again when Rclone Explorer starts**, a tick in the mount window (on by default). Unmounting forgets the drive; quitting keeps it
+-   **Settings → Tasks & mirrors** shows where this copy keeps its saved tasks and mirrors, with *Open*, and **Import from another copy…** brings them over with their schedules. A new portable folder that starts empty offers to bring them over from the installed copy or a portable folder next to it
+-   **Installer**: a page asks who it is for (*Only for me* or *Anyone who uses this computer*), the folder page shows the free space, and uninstalling asks whether to also delete your settings, saved tasks and mirrors (your rclone remotes are always kept). winget offers both: `winget install` for you, `--scope machine` for everyone
+
+### Changed
+-   **The installer looks new**: it follows Windows' light or dark mode, with the gold logo and a branded Welcome page. The license page and the *Ready to Install* page are gone
+-   **Tools** is a button next to *Search*, with icons
+-   **The Help menu** is in a clearer order (User guide, GitHub; Check for updates…, About; Quit), with solid icons, and Quit in red
+-   **Signing in to OneDrive** no longer asks rclone's follow-up questions that nearly everyone answers the same way: the connection type, which drive (personal accounts also list hidden system drives), and "Drive OK?". Likewise, a Google Drive is set up as your own drive (not a Shared Drive), Jottacloud uses the storage its own app shows, Zoho picks your workspace when there is only one, and signing in again to PikPak or SugarSync doesn't ask whether to. SharePoint sites, Shared Drives and other special cases are still in *Set up in rclone config*. Questions that are real choices, such as Google's warning that rclone's shared sign-in ID is being retired, are still asked
+-   **The sidebar footer** is just *Settings* and *Help*. Help holds *Check for updates…* (for Rclone Explorer and rclone together, with one "up to date" message), the user guide and GitHub, and a gold dot shows when an update is ready. The "check automatically" switches are in *Settings → General → Updates*; *About Qt* is in the About window
+-   The Details view is a flat list of the current folder (folders no longer expand inside it)
+-   The Mirror page has its own "repeat" icon
+-   Settings fits small screens (1366 × 768): the tabs scroll instead of OK and Cancel going off screen
+-   **The user guide (PDF) is rewritten** (it was from 5.3.1), now built by `docs/guide/build_guide.py`. **The README is rewritten** too, with download buttons, a downloads table and one table for where everything is stored
+-   Unused macOS and FreeBSD code removed
+
+### Fixed
+-   **Select all in a very large folder froze the window** for about 40 seconds (20,000 items in the Icons view) and showed "1 selected"
+-   **The details pane flickered** while a folder loaded: it was rebuilt for every update of the list, which also stopped a running *Work it out*. The storage bar no longer blinks away when you open another folder
+-   **The Windows exe showed version 5.3.7** in *Properties → Details*; it now always matches, and the build checks it
+-   **Ctrl+Q did nothing**
+-   Drops in the Icons view and below the last row did nothing, and a single dropped item got a wrong `./` destination
+-   A failed save of saved tasks or mirrors (a read-only folder, a full disk) was silent; it now shows a warning
+-   Question and warning boxes could show a literal `<br>`; long headings and long message text were cut off
+-   A long mount or stream folder pushed the card's close button out of sight
+-   The Size column cut folder sizes short
+-   The "Set up in rclone config" card turned solid white or black on hover and hid its title
+-   A menu icon and unticked boxes were hard to see in dark mode
+-   Schedule times showed seconds on some systems; counts read "1 item(s)"
+
+### Security
+-   `rclone config` on Linux gets rclone's path and options as separate arguments, never as one shell command line
+-   Files you open went to the shared `/tmp` on Linux; they now go to a folder of your own, as does the photo preview cache
+-   *Add a remote* sends what you type to a private rclone helper on 127.0.0.1, never on a command line; the helper answers only requests with a random password made for that window
+-   Remembered drives are checked when read back, so an edited settings file cannot slip an option to rclone. Starting the app again talks to the running one over a connection only your user account can open
+-   Photo previews are decoded only from images up to 25 MB, with a size check first, so a crafted picture cannot exhaust memory
+
+### Tests
+-   `test_remote_setup`: services read from the real rclone, the remote-name rule matches rclone's own, the setup steps and the requests sent to rclone, and which follow-up questions are answered by themselves (OneDrive, Google Drive, Jottacloud, Zoho, PikPak) and which are always asked
+-   `test_drop_upload`: names with pattern characters, duplicates and nested items, drive roots, very long lists, and a real copy with rclone
+-   `test_open_file`: refused file types, safe file names and the download folder
+-   `test_start_and_mounts`: the login entry's quoting, and remembered drives saved, read back, and refused when bad or damaged
+
 ## [5.4.4] - 2026-11-23
 
 ### Added

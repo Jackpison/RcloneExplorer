@@ -17,7 +17,8 @@ enum NavRole {
   TargetRole,                  // page index or remote name
   TypeRole,                    // remote type
   BadgeRole,                   // number shown on the right (0 = none)
-  FilledIconRole               // icon used while selected (Windows 11 style)
+  FilledIconRole,              // icon used while selected (Windows 11 style)
+  DotRole                      // true: a small gold dot on the right (update ready)
 };
 
 // Sidebar entry: rounded highlight, gold text and icon when selected,
@@ -73,6 +74,14 @@ public:
       p->setFont(f);
       p->setPen(selected ? Theme::color("accentText") : Theme::color("text"));
       textRect.setRight(pill.left() - 8);
+    }
+    if (index.data(DotRole).toBool()) {
+      const QPointF c(r.right() - 18, r.center().y());
+      p->setPen(Qt::NoPen);
+      p->setBrush(Theme::color("accentText"));
+      p->drawEllipse(c, 4.5, 4.5);
+      textRect.setRight(c.x() - 12);
+      p->setPen(selected ? Theme::color("accentText") : Theme::color("text"));
     }
     const QString text = QFontMetrics(f).elidedText(
         index.data(Qt::DisplayRole).toString(), Qt::ElideRight, int(textRect.width()));
@@ -162,6 +171,55 @@ void setPageMargins(QLayout *l) {
   l->setSpacing(10);
 }
 
+// A menu row in the warning colour, for Quit. QMenu can't colour one item, so
+// this small widget behaves like one: hover and keyboard highlight, click or
+// Enter to run it, the arrow keys move on through the menu.
+class DangerMenuRow : public QWidget {
+public:
+  DangerMenuRow(QAction *action, const QString &iconName, QMenu *menu)
+      : QWidget(menu), mAction(action), mMenu(menu) {
+    setObjectName("DangerMenuRow");
+    setAttribute(Qt::WA_Hover);
+    setAttribute(Qt::WA_StyledBackground);
+    setFocusPolicy(Qt::StrongFocus);
+    auto *row = new QHBoxLayout(this);
+    row->setContentsMargins(4, 7, 12, 7);
+    row->setSpacing(10);
+    auto *icon = new QLabel(this);
+    icon->setPixmap(Theme::icon(iconName, Theme::color("critical"))
+                        .pixmap(QSize(16, 16), devicePixelRatioF()));
+    auto *text = new QLabel(QString(action->text()).remove('&'), this);
+    auto *keys = new QLabel(action->shortcut().toString(QKeySequence::NativeText), this);
+    keys->setObjectName("Shortcut");
+    row->addWidget(icon);
+    row->addWidget(text, 1);
+    row->addWidget(keys);
+  }
+
+protected:
+  void mouseReleaseEvent(QMouseEvent *e) override {
+    if (rect().contains(e->position().toPoint())) {
+      run();
+    }
+  }
+  void keyPressEvent(QKeyEvent *e) override {
+    if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter ||
+        e->key() == Qt::Key_Space) {
+      run();
+    } else {
+      QWidget::keyPressEvent(e); // the menu moves on
+    }
+  }
+
+private:
+  void run() {
+    mMenu->close();
+    QTimer::singleShot(0, mAction, &QAction::trigger); // after the menu is gone
+  }
+  QAction *mAction;
+  QMenu *mMenu;
+};
+
 } // namespace
 
 void MainWindow::buildShell() {
@@ -236,7 +294,7 @@ void MainWindow::buildShell() {
   };
   addPage("home", tr("Home"), HomePage);
   mNavTransfers = addPage("transfers", tr("Transfers"), TransfersPage);
-  addPage("update", tr("Mirror"), MirrorTab);
+  addPage("mirror", tr("Mirror"), MirrorTab);
   addPage("tasks", tr("Saved tasks"), TasksPage);
   mNav->setFixedHeight(4 * 42 + 4);
   mNav->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -319,20 +377,55 @@ void MainWindow::buildShell() {
     it->setData(FilledIconRole, Theme::icon(icon + "_filled"));
   };
   addAction("settings", tr("Settings"), "settings");
-  addAction("github", tr("GitHub"), "github");
-  addAction("help", tr("Help & Update"), "help");
-  footer->setFixedHeight(3 * 42 + 4);
+  addAction("help", tr("Help"), "help");
+  mHelpItem = footer->item(1);
+  footer->setFixedHeight(2 * 42 + 4);
   navLayout->addWidget(footer);
 
   auto *helpMenu = new QMenu(this);
-  QObject::connect(helpMenu, &QMenu::aboutToShow, this, [=, this]() {
+  auto fillHelpMenu = [=, this]() {
     helpMenu->clear();
-    for (QAction *a : ui.menuHelp->actions()) {
-      helpMenu->addAction(a);
+    // an update that is ready comes first
+    const QString current = RCLONE_BROWSER_VERSION;
+    if (!mLatestApp.version.isEmpty() &&
+        AppUpdate::compareVersions(mLatestApp.version, current) > 0) {
+      auto *a = helpMenu->addAction(Theme::icon("update", Theme::color("accentText")),
+                                    tr("Update Rclone Explorer to %1…").arg(mLatestApp.version));
+      QObject::connect(a, &QAction::triggered, this, [this]() { offerAppUpdate(true); });
     }
+    if (rcloneUpdateReady()) {
+      auto *a = helpMenu->addAction(Theme::icon("update", Theme::color("accentText")),
+                                    tr("Update rclone to %1…").arg(mLatestRclone));
+      QObject::connect(a, &QAction::triggered, this, [this]() { installRclone(mLatestRclone); });
+    }
+    if (!helpMenu->isEmpty()) {
+      helpMenu->addSeparator();
+    }
+    auto *guide = helpMenu->addAction(Theme::icon("guide_filled"), tr("User guide"));
+    QObject::connect(guide, &QAction::triggered, this, []() {
+      // the copy next to the program (zip and installer), else the website's
+      const QString local = QDir(QCoreApplication::applicationDirPath())
+                                .filePath("docs/Rclone-Explorer-Guide.pdf");
+      QDesktopServices::openUrl(
+          QFileInfo::exists(local)
+              ? QUrl::fromLocalFile(local)
+              : QUrl("https://jackpison.github.io/RcloneExplorer/Rclone-Explorer-Guide.pdf"));
+    });
+    auto *github = helpMenu->addAction(Theme::icon("github"), tr("GitHub"));
+    QObject::connect(github, &QAction::triggered, this, []() {
+      QDesktopServices::openUrl(QUrl("https://github.com/Jackpison/RcloneExplorer"));
+    });
     helpMenu->addSeparator();
-    helpMenu->addAction(ui.quit);
-  });
+    if (!IsFlatpak()) { // Flathub updates both
+      auto *check = helpMenu->addAction(Theme::icon("check_updates_filled"), tr("Check for updates…"));
+      QObject::connect(check, &QAction::triggered, this, [this]() { checkAllUpdates(); });
+    }
+    helpMenu->addAction(ui.about);
+    helpMenu->addSeparator();
+    auto *quit = new QWidgetAction(helpMenu); // drawn in red
+    quit->setDefaultWidget(new DangerMenuRow(ui.quit, "quit_filled", helpMenu));
+    helpMenu->addAction(quit);
+  };
   QObject::connect(footer, &QListWidget::itemClicked, this,
                    [=, this](QListWidgetItem *item) {
                      const QString id = item->data(TargetRole).toString();
@@ -341,17 +434,21 @@ void MainWindow::buildShell() {
                      footer->setCurrentItem(nullptr);
                      if (id == "settings") {
                        ui.preferences->trigger();
-                     } else if (id == "github") {
-                       QDesktopServices::openUrl(
-                           QUrl("https://github.com/Jackpison/RcloneExplorer"));
                      } else {
-                       helpMenu->exec(footer->viewport()->mapToGlobal(r.topRight()));
+                       // opens upwards from the row: it sits at the bottom
+                       fillHelpMenu();
+                       const QPoint bottom = footer->viewport()->mapToGlobal(r.bottomRight());
+                       helpMenu->exec(bottom - QPoint(0, helpMenu->sizeHint().height()));
                      }
                    });
   updateThemeButton();
 
-  ui.about->setIcon(Theme::icon("info"));
+  ui.about->setIcon(Theme::icon("info_filled"));
+  ui.about->setText(tr("About Rclone Explorer"));
   ui.quit->setIcon(Theme::icon("quit"));
+  // The menu bar is hidden, which also switches off its shortcuts: Ctrl+Q
+  // works through the window instead.
+  QWidget::addAction(ui.quit);
   ui.preferences->setIcon(Theme::icon("settings"));
 
   // ------------------------------------------------------ content area --
@@ -438,7 +535,7 @@ void MainWindow::buildShell() {
 
     ui.config->setText(tr("New remote"));
     ui.config->setProperty("accent", true);
-    ui.config->setToolTip(tr("Add or edit remotes with rclone config"));
+    ui.config->setToolTip(tr("Add a cloud drive, server or folder"));
     ui.refresh->setText(QString());
     ui.refresh->setIcon(Theme::icon("refresh"));
     ui.refresh->setToolTip(tr("Reload remotes"));
@@ -467,7 +564,7 @@ void MainWindow::buildShell() {
 
     mHomeEmpty = new QLabel(
         tr("<b>No remotes yet</b><br><br>Click <b>New remote</b> to connect a "
-           "cloud drive, server or folder with rclone's setup assistant."));
+           "cloud drive, server or folder."));
     mHomeEmpty->setAlignment(Qt::AlignCenter);
     mHomeEmpty->setProperty("secondary", true);
     mHomeEmpty->hide();
@@ -624,6 +721,8 @@ void MainWindow::buildShell() {
                                                      [=, this]() { closeRemote(name); });
                      close->setEnabled(remoteTab(name) >= 0);
                      menu.addSeparator();
+                     addRemoteActions(&menu, name, item->data(TypeRole).toString());
+                     menu.addSeparator();
                      menu.addAction(Theme::icon("refresh"), tr("Reload remotes"), this,
                                     &MainWindow::rcloneListRemotes);
                      menu.exec(mNavRemotes->viewport()->mapToGlobal(pos));
@@ -658,6 +757,18 @@ void MainWindow::openRemote(const QString &name, const QString &type,
                      [this, remote]() { closeRemoteWidget(remote); });
     QObject::connect(remote, &RemoteWidget::newTabRequested, this,
                      [this, name, type]() { openRemote(name, type, true); });
+    QObject::connect(remote, &RemoteWidget::openInNewTab, this,
+                     [this, name, type](const QString &path) {
+                       openRemote(name, type, true);
+                       if (auto *w = qobject_cast<RemoteWidget *>(ui.tabs->currentWidget())) {
+                         w->openPath(path);
+                       }
+                     });
+    QObject::connect(remote, &RemoteWidget::mirrorRequested, this,
+                     [this, name](const QString &path) {
+                       showPage(MirrorTab);
+                       mMirror->newMirrorOf(name, path);
+                     });
     QObject::connect(remote, &RemoteWidget::showRequested, this, [this, remote]() {
       ui.tabs->setCurrentWidget(remote);
       showPage(BrowserPage);

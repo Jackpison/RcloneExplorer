@@ -78,7 +78,7 @@ QStringList ExportDialog::getOptions() const {
 
   QString excluded = ui.textExclude->toPlainText().trimmed();
   if (!excluded.isEmpty()) {
-    for (auto line : excluded.split('\n')) {
+    for (const QString &line : excluded.split('\n')) {
       list << "--exclude" << line;
     }
   }

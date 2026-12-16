@@ -12,6 +12,10 @@ MountWidget::MountWidget(QProcess *process, const QString &remote,
   ui.remote->setText(remote);
   ui.folder->setText(folder);
   ui.info->setTextFormat(Qt::PlainText); // names may hold < or &
+  // a long folder is shortened in the middle (full text as a tooltip),
+  // so the close button stays on the card
+  ui.info->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  ui.info->setAutoToolTip(true);
   ui.info->setText(QString("%1 on %2").arg(remote).arg(folder));
 
   ui.details->setVisible(false);
@@ -38,10 +42,13 @@ MountWidget::MountWidget(QProcess *process, const QString &remote,
       if (Theme::confirm(this, tr("Unmount"),
 #if defined(Q_OS_WIN)
                          tr("Unmount drive %1?").arg(folder),
-#else
-                         tr("Unmount %1?").arg(folder),
-#endif
                          tr("Programs using it will lose access to its files."),
+#else
+                         // the folder can be long: it goes below the question
+                         tr("Unmount this folder?"),
+                         ForMessage(folder) + "\n\n" +
+                             tr("Programs using it will lose access to its files."),
+#endif
                          tr("Unmount"), tr("Keep mounted"))) {
         cancel();
       }
@@ -87,9 +94,6 @@ void MountWidget::cancel(bool wait) {
     return;
   }
 
-#if defined(Q_OS_MACOS) || defined(Q_OS_FREEBSD)
-  QProcess::startDetached("umount", QStringList() << ui.folder->text());
-#else
 #if defined(Q_OS_WIN32)
   QProcess *p = new QProcess();
   QStringList args;
@@ -122,7 +126,6 @@ void MountWidget::cancel(bool wait) {
           : QStringLiteral("fusermount3");
   QProcess::startDetached(fusermount, QStringList()
                                           << "-u" << ui.folder->text());
-#endif
 #endif
 
   // The card closes when the mount has ended. If the unmount is held up (a
