@@ -2,7 +2,9 @@ name: Update
 
 on:
   push:
-    branches: [main]
+    # dev is the test branch: app changes are built and tried there, and
+    # reach main only with a release.
+    branches: [main, dev]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
