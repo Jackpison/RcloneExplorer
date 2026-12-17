@@ -84,12 +84,37 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          New-Item -ItemType Directory -Force diag | Out-Null
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+            $bmp.Save("diag\$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+          }
+          # runs winget with a time limit; when it hangs, saves what is on
+          # screen and which programs are running, then fails
+          function RunWinget($label, [string[]]$wargs) {
+            $p = Start-Process winget -ArgumentList $wargs -PassThru -NoNewWindow `
+                   -RedirectStandardOutput "diag\$label.out.txt" -RedirectStandardError "diag\$label.err.txt"
+            if (-not $p.WaitForExit(240000)) {
+              Shot "$label-stuck"
+              Get-CimInstance Win32_Process | Where-Object { $_.Name -notmatch '^(svchost|conhost|RuntimeBroker)\.exe$' } |
+                Select-Object ProcessId, ParentProcessId, Name, CommandLine | Format-Table -AutoSize -Wrap | Out-String -Width 400 |
+                Out-File "diag\$label-processes.txt"
+              Get-Content "diag\$label.out.txt" -ErrorAction SilentlyContinue
+              throw "winget $label did not finish in 4 minutes"
+            }
+            Get-Content "diag\$label.out.txt" -ErrorAction SilentlyContinue
+            if ($p.ExitCode) { throw "winget $label failed ($($p.ExitCode))" }
+          }
           $key = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{36FF6A8B-39E2-49C1-8A42-DE716F7CB67D}_is1'
-          $common = @('--manifest', $env:MANIFEST, '--silent', '--accept-package-agreements', '--disable-interactivity')
           foreach ($t in @(@{ scope = 'user'; hive = 'HKCU:' }, @{ scope = 'machine'; hive = 'HKLM:' })) {
             Write-Host "== install, scope $($t.scope)"
-            winget install @common --scope $t.scope
-            if ($LASTEXITCODE) { throw "winget install --scope $($t.scope) failed ($LASTEXITCODE)" }
+            RunWinget "install-$($t.scope)" @('install', '--manifest', $env:MANIFEST, '--silent', '--accept-package-agreements',
+                                          '--disable-interactivity', '--scope', $t.scope, '--verbose-logs')
             $entry = Get-ItemProperty "$($t.hive)\$key"
             if ($entry.DisplayVersion -ne $env:VERSION) { throw "installed version is '$($entry.DisplayVersion)'" }
             $exe = Join-Path $entry.InstallLocation 'Rclone Explorer.exe'
@@ -101,10 +126,24 @@ jobs:
             Write-Host "installed $($entry.DisplayVersion) in $($entry.InstallLocation)"
 
             Write-Host "== uninstall, scope $($t.scope)"
-            winget uninstall --manifest $env:MANIFEST --silent --disable-interactivity --scope $t.scope
-            if ($LASTEXITCODE) { throw "winget uninstall --scope $($t.scope) failed ($LASTEXITCODE)" }
+            RunWinget "uninstall-$($t.scope)" @('uninstall', '--manifest', $env:MANIFEST, '--silent', '--disable-interactivity',
+                                            '--scope', $t.scope, '--verbose-logs')
             Start-Sleep 3
             if (Test-Path "$($t.hive)\$key") { throw "still in Apps & features after uninstall" }
             if (Test-Path $exe) { throw "$exe left behind" }
           }
           Write-Host "winget install and uninstall work for both scopes"
+
+      - name: Keep winget's logs
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force diag | Out-Null
+          Copy-Item "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir\*" diag -Recurse -ErrorAction SilentlyContinue
+          Copy-Item "$env:TEMP\WinGet\*" diag -Recurse -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: winget-test-diagnostics
+          path: diag
