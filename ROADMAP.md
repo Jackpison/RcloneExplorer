@@ -76,6 +76,12 @@ which also hides the restyling pause; shadowed-name warnings tidied.
 
 ## Windows
 
+- [ ] **winget** (`winget install Jackpison.RcloneExplorer`): the release
+  workflow writes the files (manifest version 1.28.0), and the manual
+  *winget test* workflow checks them with the latest winget and installs and
+  uninstalls through winget for both scopes on a real Windows machine (passed
+  for 5.5.1). Waiting for the first pull request to `microsoft/winget-pkgs`,
+  opened by hand. Later versions can be submitted with `wingetcreate update`.
 - [ ] **Code signing with SignPath, once the app has grown.** SignPath Foundation offers free signing for open-source projects but turned down the first request (November 2026); apply again when the project has more users. Until then releases are unsigned and users check downloads against `SHA256SUMS.txt`.
 
 ## Linux desktop
