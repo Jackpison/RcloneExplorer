@@ -145,7 +145,7 @@ jobs:
             Write-Host "installed $($entry.DisplayVersion) in $($entry.InstallLocation)"
 
             Write-Host "== uninstall, scope $($t.scope)"
-            RunWinget "uninstall-$($t.scope)" @('uninstall', '--manifest', $env:MANIFEST, '--silent', '--disable-interactivity',
+            RunWinget "uninstall-$($t.scope)" @('uninstall', '--manifest', $env:MANIFEST, '--silent', '--disable-interactivity', '--accept-source-agreements',
                                             '--scope', $t.scope, '--verbose-logs')
             Start-Sleep 3
             if (Test-Path "$($t.hive)\$key") { throw "still in Apps & features after uninstall" }
