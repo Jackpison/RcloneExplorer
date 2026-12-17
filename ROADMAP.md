@@ -13,6 +13,17 @@ ready.
 - [ ] Still to try on a real PC: Settings → Import from another copy,
   150 % scaling (optional).
 
+Ideas from Reddit, to discuss before building:
+
+- [ ] **Encrypt while uploading**: a Normal / Encrypted choice when uploading
+  to a cloud that has an rclone crypt remote on it, and a *Set up
+  encryption…* helper that creates the crypt remote in a few clicks. Asked
+  for twice. Cryptomator vaults are not planned: rclone doesn't support them,
+  and writing the encryption ourselves is too risky.
+- [ ] **Make "sync a folder from this PC" easy to find**: people don't see
+  that Mirror already does it (for example a button on the Home page).
+- [ ] **Retake the screenshots** in `docs/`: they still show 5.4.4.
+
 ## Shipped in 5.5.1
 
 The installer's *Anyone who uses this computer* option works again (it asks
