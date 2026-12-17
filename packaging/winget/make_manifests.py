@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Writes the three winget manifests for one release into <out-dir>.
 
-    python3 packaging/winget/make_manifests.py <version> <sha256-of-windows-setup> <out-dir>
+    python3 packaging/winget/make_manifests.py <version> <sha256-of-windows-setup> <out-dir> [<release-date>]
+
+<release-date> is YYYY-MM-DD and defaults to today (the day the release
+workflow runs); pass it when writing the files again for an older release.
 
 winget installs the Windows setup (Inno Setup, per user, no administrator
 rights): it shows up in Apps & features, so `winget upgrade` and the app's own
@@ -18,13 +21,21 @@ import os
 import re
 import sys
 
+if len(sys.argv) not in (4, 5):
+    sys.exit("usage: make_manifests.py <x.y.z> <sha256> <out-dir> [<YYYY-MM-DD>]")
 ver, sha, out = sys.argv[1], sys.argv[2].upper(), sys.argv[3]
-if not re.fullmatch(r"\d+\.\d+\.\d+", ver) or not re.fullmatch(r"[0-9A-F]{64}", sha):
-    sys.exit("usage: make_manifests.py <x.y.z> <sha256> <out-dir>")
+date = sys.argv[4] if len(sys.argv) == 5 else datetime.date.today().isoformat()
+if (not re.fullmatch(r"\d+\.\d+\.\d+", ver) or not re.fullmatch(r"[0-9A-F]{64}", sha)
+        or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date)):
+    sys.exit("usage: make_manifests.py <x.y.z> <sha256> <out-dir> [<YYYY-MM-DD>]")
+try:
+    datetime.date.fromisoformat(date)  # rejects 2026-13-40
+except ValueError:
+    sys.exit(f"not a real date: {date}")
 
 PKG = "Jackpison.RcloneExplorer"
 REPO = "https://github.com/Jackpison/RcloneExplorer"
-SCHEMA = "1.9.0"
+SCHEMA = "1.28.0"  # the version winget-pkgs recommends
 HEAD = "# yaml-language-server: $schema=https://aka.ms/winget-manifest.{kind}.{v}.schema.json\n"
 
 files = {
@@ -44,28 +55,32 @@ InstallModes:
 - silent
 - silentWithProgress
 UpgradeBehavior: install
+Platform:
+- Windows.Desktop
+MinimumOSVersion: 10.0.17763.0
 ProductCode: '{{36FF6A8B-39E2-49C1-8A42-DE716F7CB67D}}_is1'
 AppsAndFeaturesEntries:
 - DisplayName: Rclone Explorer
   Publisher: Jackpison
   ProductCode: '{{36FF6A8B-39E2-49C1-8A42-DE716F7CB67D}}_is1'
-ReleaseDate: {datetime.date.today().isoformat()}
+ReleaseDate: {date}
 Installers:
-# the same setup for both: "winget install" is for you only,
+# the same setup for both, without starting the app afterwards: "winget
+# install" is for you only,
 # "winget install --scope machine" for everyone (an administrator prompt)
 - Architecture: x64
   Scope: user
   InstallerUrl: {REPO}/releases/download/v{ver}/RcloneExplorer-{ver}-windows-x64-setup.exe
   InstallerSha256: {sha}
   InstallerSwitches:
-    Custom: /CURRENTUSER
+    Custom: /CURRENTUSER /NOLAUNCH
 - Architecture: x64
   Scope: machine
   ElevationRequirement: elevatesSelf
   InstallerUrl: {REPO}/releases/download/v{ver}/RcloneExplorer-{ver}-windows-x64-setup.exe
   InstallerSha256: {sha}
   InstallerSwitches:
-    Custom: /ALLUSERS
+    Custom: /ALLUSERS /NOLAUNCH
 ManifestType: installer
 ManifestVersion: {SCHEMA}
 """,

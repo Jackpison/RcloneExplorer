@@ -1,0 +1,99 @@
+name: winget test
+
+# Started by hand (Actions → winget test → Run workflow) with a released
+# version. On a real Windows machine it writes that release's winget files
+# with packaging/winget/make_manifests.py, checks them with "winget validate",
+# then installs and uninstalls Rclone Explorer through winget, once for the
+# current user and once for everyone, the way winget-pkgs' own checks do.
+# The files are an artifact of this run, ready for a pull request to
+# microsoft/winget-pkgs.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Released version to test, e.g. 5.5.1"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  winget:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Write the manifests
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "not a version: $env:VERSION" }
+          $rel = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/v$env:VERSION" | ConvertFrom-Json
+          $date = ([datetime]$rel.published_at).ToUniversalTime().ToString('yyyy-MM-dd')
+          $sums = Invoke-RestMethod "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$env:VERSION/SHA256SUMS.txt"
+          $line = ($sums -split "`n") | Where-Object { $_ -match '-windows-x64-setup\.exe\s*$' }
+          $sha = ($line -split '\s+')[0]
+          if ($sha -notmatch '^[0-9a-fA-F]{64}$') { throw "no setup checksum in SHA256SUMS.txt" }
+          python packaging/winget/make_manifests.py $env:VERSION $sha winget $date
+          if ($LASTEXITCODE) { throw "make_manifests.py failed" }
+          "MANIFEST=$PWD\winget\manifests\j\Jackpison\RcloneExplorer\$env:VERSION" | Out-File -Append $env:GITHUB_ENV
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winget-manifests-${{ inputs.version }}
+          path: winget
+
+      - name: Make sure winget is there
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            Install-PackageProvider -Name NuGet -Force -Scope CurrentUser | Out-Null
+            Install-Module Microsoft.WinGet.Client -Force -Scope CurrentUser -Repository PSGallery
+            Repair-WinGetPackageManager -AllUsers -Latest
+          }
+          winget --version
+          winget settings --enable LocalManifestFiles
+
+      - name: Validate
+        shell: pwsh
+        run: |
+          winget validate --manifest $env:MANIFEST --disable-interactivity
+          if ($LASTEXITCODE) { throw "winget validate failed ($LASTEXITCODE)" }
+
+      - name: Install and uninstall, for me and for everyone
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $key = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{36FF6A8B-39E2-49C1-8A42-DE716F7CB67D}_is1'
+          $common = @('--manifest', $env:MANIFEST, '--silent', '--accept-package-agreements', '--disable-interactivity')
+          foreach ($t in @(@{ scope = 'user'; hive = 'HKCU:' }, @{ scope = 'machine'; hive = 'HKLM:' })) {
+            Write-Host "== install, scope $($t.scope)"
+            winget install @common --scope $t.scope
+            if ($LASTEXITCODE) { throw "winget install --scope $($t.scope) failed ($LASTEXITCODE)" }
+            $entry = Get-ItemProperty "$($t.hive)\$key"
+            if ($entry.DisplayVersion -ne $env:VERSION) { throw "installed version is '$($entry.DisplayVersion)'" }
+            $exe = Join-Path $entry.InstallLocation 'Rclone Explorer.exe'
+            if (-not (Test-Path $exe)) { throw "missing $exe" }
+            if ($t.scope -eq 'machine' -and $entry.InstallLocation -notlike "$env:ProgramFiles*") { throw "not in Program Files: $($entry.InstallLocation)" }
+            if ($t.scope -eq 'user' -and $entry.InstallLocation -like "$env:ProgramFiles*") { throw "user install in Program Files" }
+            Start-Sleep 3
+            if (Get-Process 'Rclone Explorer' -ErrorAction SilentlyContinue) { throw "the app was started by a winget install" }
+            Write-Host "installed $($entry.DisplayVersion) in $($entry.InstallLocation)"
+
+            Write-Host "== uninstall, scope $($t.scope)"
+            winget uninstall --manifest $env:MANIFEST --silent --disable-interactivity --scope $t.scope
+            if ($LASTEXITCODE) { throw "winget uninstall --scope $($t.scope) failed ($LASTEXITCODE)" }
+            Start-Sleep 3
+            if (Test-Path "$($t.hive)\$key") { throw "still in Apps & features after uninstall" }
+            if (Test-Path $exe) { throw "$exe left behind" }
+          }
+          Write-Host "winget install and uninstall work for both scopes"
