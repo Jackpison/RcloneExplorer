@@ -78,6 +78,18 @@ jobs:
             Write-Warning "only the schema-header warning of an older winget"
           }
 
+      # Rclone Explorer's setup is not code-signed yet, so on this throwaway
+      # machine SmartScreen stops it ("Windows protected your PC") and the
+      # install waits for a click. Users see the same box once, as for a
+      # download in a browser. Turned off here so the test runs unattended.
+      - name: SmartScreen off (test machine only)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -Force 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' | Out-Null
+          Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' EnableSmartScreen 0 -Type DWord
+          Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' SmartScreenEnabled 'Off'
+
       - name: Install and uninstall, for me and for everyone
         shell: pwsh
         env:
