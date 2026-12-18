@@ -117,7 +117,12 @@ QLabel *iconTile(const QString &icon, int side) {
   tile->setFixedSize(side, side);
   tile->setAlignment(Qt::AlignCenter);
   const int s = side * 11 / 20;
-  tile->setPixmap(Theme::icon(icon, Theme::color("accentText")).pixmap(s, s));
+  auto paint = [tile, icon, s]() {
+    tile->setPixmap(Theme::icon(icon, Theme::color("accentText")).pixmap(s, s));
+  };
+  paint();
+  // drawn again in the new colour after a light/dark switch
+  QObject::connect(Theme::notifier(), &Theme::Notifier::changed, tile, paint);
   return tile;
 }
 
@@ -276,7 +281,12 @@ Activity::Activity(QWidget *parent) : QFrame(parent) {
     ph->setContentsMargins(0, 0, 0, 0);
     ph->setSpacing(10);
     auto *ic = new QLabel;
-    ic->setPixmap(Theme::icon(icons[i], Theme::color("accentText")).pixmap(18, 18));
+    const QString name = icons[i];
+    auto paint = [ic, name]() {
+      ic->setPixmap(Theme::icon(name, Theme::color("accentText")).pixmap(18, 18));
+    };
+    paint();
+    QObject::connect(Theme::notifier(), &Theme::Notifier::changed, ic, paint);
     ph->addWidget(ic, 0, Qt::AlignVCenter);
     auto *tv = new QVBoxLayout;
     tv->setSpacing(1);

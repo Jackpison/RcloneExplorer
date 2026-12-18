@@ -278,7 +278,10 @@ QWidget *PreferencesDialog::row(QWidget *card, const QString &icon, const QStrin
   auto *ic = new QLabel;
   ic->setFixedSize(20, 20);
   if (!icon.isEmpty()) {
-    ic->setPixmap(Theme::icon(icon).pixmap(20, 20));
+    // drawn again after a light/dark switch from the Appearance page
+    auto paint = [ic, icon]() { ic->setPixmap(Theme::icon(icon).pixmap(20, 20)); };
+    paint();
+    QObject::connect(Theme::notifier(), &Theme::Notifier::changed, ic, paint);
   }
   h->addWidget(ic, 0, Qt::AlignVCenter);
   auto *texts = new QVBoxLayout;
