@@ -414,6 +414,25 @@ void MirrorPage::editSchedule(const QUuid &id) {
   rebuild();
 }
 
+QDateTime MirrorPage::nextScheduled(QString *title) const {
+  const QDateTime now = QDateTime::currentDateTime();
+  QDateTime best;
+  for (const auto &p : std::as_const(mPlans)) {
+    const auto s = mSchedules.constFind(p.id);
+    if (s == mSchedules.constEnd()) {
+      continue;
+    }
+    const QDateTime at = mNextRun.value(p.id, s->next(now));
+    if (at.isValid() && (!best.isValid() || at < best)) {
+      best = at;
+      if (title) {
+        *title = tr("Mirror of %1").arg(p.title());
+      }
+    }
+  }
+  return best;
+}
+
 void MirrorPage::tick() {
   const QDateTime now = QDateTime::currentDateTime();
   for (const auto &p : std::as_const(mPlans)) {

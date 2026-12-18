@@ -157,6 +157,8 @@ MainWindow::MainWindow() {
       settings->setValue("Settings/showFileIcons", dialog.getShowFileIcons());
       settings->setValue("Settings/rowColors", dialog.getRowColors());
       settings->setValue("Settings/showHidden", dialog.getShowHidden());
+      settings->setValue("Settings/homeGetStarted", dialog.getHomeGetStarted());
+      updateHome();
       if (dialog.getPhotoPreviews() != Thumbnails::enabled()) {
         Thumbnails::setEnabled(dialog.getPhotoPreviews());
       }
@@ -1060,6 +1062,7 @@ JobWidget *MainWindow::addTransfer(const QString &message,
       RcloneCommands::withTransferDefaults(args, GetTransferDefaults()),
       GetSettings()->value("Settings/bandwidthLimit").toString());
   auto widget = new JobWidget(transfer, message, runArgs, source, dest);
+  widget->setProperty("homeTitle", message); // for the activity bar on Home
 
   auto line = new QFrame();
   line->setFrameShape(QFrame::HLine);
@@ -1247,12 +1250,14 @@ void MainWindow::startMount(const QString &remote, const QString &folder,
   mount->setProcessChannelMode(QProcess::MergedChannels);
 
   auto widget = new MountWidget(mount, remote, folder);
+  widget->setProperty("homeTitle", QDir::toNativeSeparators(folder));
 
   auto line = new QFrame();
   line->setFrameShape(QFrame::HLine);
   line->setFrameShadow(QFrame::Sunken);
 
   QObject::connect(widget, &MountWidget::finished, this, [=, this]() {
+    widget->setProperty("ended", true);
     if (--mJobCount == 0) {
       setJobsTabText("Jobs");
     } else {

@@ -14,6 +14,11 @@ class AppUpdater;
 class JobWidget;
 class MirrorPage;
 
+namespace Home {
+class Storage;
+class Activity;
+} // namespace Home
+
 class MainWindow : public QMainWindow {
   Q_OBJECT
 
@@ -151,8 +156,19 @@ private:
   void updateThemeButton();
   QComboBox *mTasksSort = nullptr;
   QLabel *mNoTasks = nullptr; // shown instead of the list while there are no tasks
+  QLabel *mHomeTitle = nullptr;
   QLabel *mHomeSubtitle = nullptr;
-  QLabel *mHomeEmpty = nullptr;
+  QWidget *mHomeWelcome = nullptr;     // shown while there are no remotes
+  QWidget *mHomeRemotesTitle = nullptr;
+  QWidget *mHomeGetStarted = nullptr;
+  Home::Storage *mHomeStorage = nullptr;
+  Home::Activity *mHomeActivity = nullptr;
+  // greeting, subtitle, storage bars and the activity bar; cheap, and only
+  // asks rclone anything while Home is showing
+  void updateHome();
+  void updateHomeActivity();
+  void fitHomeRemotes();
+  void mountFromHome();
   bool mSyncingNav = false;
   void buildShell();
   int remoteTab(const QString &name) const;

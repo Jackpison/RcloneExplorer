@@ -455,6 +455,13 @@ void PreferencesDialog::buildAppearance() {
   mPhotos = toggleRow(card, "f_image", tr("Photo thumbnails"),
                       tr("Downloads small previews of photos in the Icons view."),
                       Thumbnails::enabled(), tr("preview pictures images"));
+
+  card = section(page, tr("Home"));
+  mHomeGetStarted = toggleRow(card, "home", tr("Get started cards"),
+                              tr("Shortcuts to add a cloud, mirror a folder, use a drive "
+                                 "and schedule a task, under your remotes."),
+                              settings->value("Settings/homeGetStarted", true).toBool(),
+                              tr("home page start shortcuts"));
   mIconSize = settings->value("Settings/iconSize", "medium").toString();
 }
 
@@ -1053,6 +1060,7 @@ bool PreferencesDialog::getShowFileIcons() const { return mFileIcons->isChecked(
 bool PreferencesDialog::getRowColors() const { return mRowColors->isChecked(); }
 bool PreferencesDialog::getShowHidden() const { return mHidden->isChecked(); }
 bool PreferencesDialog::getPhotoPreviews() const { return mPhotos->isChecked(); }
+bool PreferencesDialog::getHomeGetStarted() const { return mHomeGetStarted->isChecked(); }
 Theme::Mode PreferencesDialog::getTheme() const { return Theme::Mode(mTheme->checkedId()); }
 QString PreferencesDialog::getIconSize() const { return mIconSize; }
 

@@ -34,6 +34,23 @@ ready.
   processes. Already in place: thumbnails capped at 96 MB in memory and
   150 MB on disk, opened files cleaned up after a day, logs capped, mirror
   history capped at 100 runs.
+- [x] **New Home page**: a greeting, your remotes with how much space is free,
+  *Get started* cards (Add a cloud, Mirror a folder, Use as a drive, Schedule
+  a task; *Hide* removes them, *Settings → Appearance* brings them back) and a
+  slim activity bar at the bottom while something runs (transfers, drives,
+  last mirror, next scheduled run). With no remotes yet, a welcome page with
+  three steps, an *Already use rclone?* note and what the app can do. Free
+  space is asked of each cloud in the background (at most 3 at a time,
+  cached 10 minutes). The cards fit two per row on a narrow window.
+- [x] **Golden light mode**: gold text and icons are warmer (#8A6400, still
+  easy to read), the backgrounds are cleaner off-white, highlights a little
+  stronger; large shapes (the details-pane cloud, progress and storage bars,
+  folder-type remote tiles) use the bright button gold.
+- [x] **Smoothness check**: measured with a stall detector while opening a
+  5 000-file folder, switching views, select-all, filtering, scrolling,
+  changing pages and opening Settings: no pause over 0.1 s except the
+  light/dark switch (about 0.16 s, Qt restyling every window once, already
+  hidden by the switch animation).
 
 Ideas from Reddit, to discuss before building:
 
@@ -43,7 +60,8 @@ Ideas from Reddit, to discuss before building:
   for twice. Cryptomator vaults are not planned: rclone doesn't support them,
   and writing the encryption ourselves is too risky.
 - [ ] **Make "sync a folder from this PC" easy to find**: people don't see
-  that Mirror already does it (for example a button on the Home page).
+  that Mirror already does it. Partly done: the Home page now has a *Mirror a
+  folder* card.
 - [ ] **Retake the screenshots** in `docs/`: they still show 5.4.4.
 
 ## Shipped in 5.5.1

@@ -116,6 +116,8 @@ private:
 public:
   // "Mirror this folder…" from a remote's page: a new mirror, source picked
   void newMirrorOf(const QString &remote, const QString &path);
+  // the next scheduled check or sync of any mirror; invalid when none
+  QDateTime nextScheduled(QString *title) const;
 private:
   void removePlan(const QUuid &id);
   void save();

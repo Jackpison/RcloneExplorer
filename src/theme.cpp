@@ -46,7 +46,7 @@ void computeAccent() {
   // Brand accent: bright gold. Text/indicators use a darker amber on light
   // backgrounds so they stay readable (WCAG AA contrast).
   gAccentBtn = QColor("#F5B70A");
-  gAccentText = gDark ? QColor("#FBBF24") : QColor("#A15C07");
+  gAccentText = gDark ? QColor("#FBBF24") : QColor("#8A6400");
 }
 
 // ------------------------------------------------------------- icons ----
@@ -204,15 +204,15 @@ QMap<QString, QString> buildTokens() {
   };
   const bool d = gDark;
   const QColor card = d ? QColor("#151515") : QColor("#FFFFFF");
-  set("bg", d ? QColor("#0E0E0E") : QColor("#F3F1EC"));        // sidebar, window
-  set("layer", d ? QColor("#0A0A0A") : QColor("#FAF9F6"));     // content area
+  set("bg", d ? QColor("#0E0E0E") : QColor("#F5F4F0"));        // sidebar, window
+  set("layer", d ? QColor("#0A0A0A") : QColor("#FCFBF8"));     // content area
   set("card", card);
-  set("cardHover", d ? QColor("#1C1C1C") : QColor("#FBF8F1"));
-  set("stroke", d ? QColor("#1F1F1F") : QColor("#E4DFD5"));
-  set("cardStroke", d ? QColor("#262626") : QColor("#E4DFD5"));
-  set("tile", d ? QColor("#1D1D1D") : QColor("#F5F2EB"));
+  set("cardHover", d ? QColor("#1C1C1C") : QColor("#FFFAEB"));
+  set("stroke", d ? QColor("#1F1F1F") : QColor("#E7E4DD"));
+  set("cardStroke", d ? QColor("#262626") : QColor("#E7E4DD"));
+  set("tile", d ? QColor("#1D1D1D") : QColor("#F6F4EF"));
   set("headerBg", d ? QColor("#191919") : QColor("#F7F4EE"));
-  set("divider", d ? QColor("#232323") : QColor("#E7E2D8"));
+  set("divider", d ? QColor("#232323") : QColor("#E9E6DF"));
   set("text", d ? QColor("#FFFFFF") : QColor("#141210"));
   set("text2", d ? QColor("#B5AFA8") : QColor("#57534E"));
   set("text3", d ? QColor("#78716C") : QColor("#A8A29E"));
@@ -235,14 +235,14 @@ QMap<QString, QString> buildTokens() {
   set("accentBtnPressed", QColor("#E0A400"));
   set("accentText", gAccentText);
   set("onAccent", QColor("#1A1405"));
-  set("sel", d ? QColor(245, 183, 10, 34) : QColor(245, 183, 10, 46));
+  set("sel", d ? QColor(245, 183, 10, 34) : QColor(245, 183, 10, 62));
   set("selHover", d ? QColor(245, 183, 10, 46) : QColor(245, 183, 10, 60));
   set("tabStrip", d ? QColor("#171717") : QColor("#E9E5DC"));
   set("tabHover", d ? QColor("#1F1F1F") : QColor("#F1EEE7"));
   set("navSel", d ? QColor("#2A2312") : QColor("#FBEFC9"));
   set("success", d ? QColor("#4ADE80") : QColor("#15803D"));
   set("critical", d ? QColor("#F87171") : QColor("#B91C1C"));
-  set("accentTint", d ? QColor(245, 183, 10, 38) : QColor(245, 183, 10, 40));
+  set("accentTint", d ? QColor(245, 183, 10, 38) : QColor(245, 183, 10, 58));
   set("successTint", d ? QColor(74, 222, 128, 30) : QColor(21, 128, 61, 22));
   set("criticalTint", d ? QColor(248, 113, 113, 32) : QColor(185, 28, 28, 20));
   set("checkStroke", d ? QColor("#78716C") : QColor("#A8A29E"));
@@ -298,6 +298,21 @@ QMessageBox#ConfirmBox QLabel#qt_msgbox_label { padding-top: 2px; font-weight: 7
 QMessageBox#ConfirmBox QLabel#qt_msgbox_informativelabel { color: @text2; padding: 2px 0 10px 0; }
 QLabel#AboutTitle { font-size: 18pt; font-weight: 700; }
 QPushButton[destructive="true"] { color: @critical; border-color: @critical; }
+
+/* ---------- Home page ---------- */
+QLabel#HomeSection { font-size: 12.5pt; font-weight: 700; }
+QFrame#HomeCard { background: @card; border: 1px solid @cardStroke; border-radius: 10px; }
+QPushButton#HomeAction { background: @card; border: 1px solid @cardStroke; border-radius: 10px; padding: 0; text-align: left; }
+QPushButton#HomeAction:hover { background: @cardHover; }
+QPushButton#HomeAction:focus { border-color: @accentText; }
+QLabel#HomeCardTitle { font-weight: 700; background: transparent; }
+QLabel#HomeCardText { color: @text2; background: transparent; }
+QLabel#HomeIconTile { background: @accentTint; border-radius: 9px; }
+QLabel#HomeStep { background: @accentBtn; color: @onAccent; border-radius: 14px; font-weight: 700; }
+QLabel#HomeStepLater { background: @tile; color: @text2; border-radius: 14px; font-weight: 700; }
+QFrame#HomeSeparator { background: @divider; border: none; }
+QPushButton#HomeLink { background: transparent; border: none; color: @accentText; font-weight: 600; padding: 2px 4px; }
+QPushButton#HomeLink:hover { text-decoration: underline; }
 
 /* ---------- Settings window ---------- */
 QWidget#SettingsFooter { background: @bg; border-top: 1px solid @divider; }
@@ -573,7 +588,7 @@ QProgressBar {
   background: @track; border: none; border-radius: 2px;
   min-height: 4px; max-height: 4px; color: transparent;
 }
-QProgressBar::chunk { background: @accentText; border-radius: 2px; }
+QProgressBar::chunk { background: @accentBtn; border-radius: 2px; }
 QScrollBar:vertical { background: transparent; width: 12px; margin: 2px 2px 2px 0; }
 QScrollBar:horizontal { background: transparent; height: 12px; margin: 0 2px 2px 2px; }
 QScrollBar::handle:vertical { background: @scroll; border-radius: 2px; min-height: 32px; margin: 0 4px; }
@@ -1150,14 +1165,14 @@ static QIcon buildRemoteIcon(const QString &type) {
       {"local", {"t_drive", "#5E6B78"}},
       {"memory", {"t_drive", "#5E6B78"}},
       {"crypt", {"t_lock", "#5B5FC7"}},
-      {"alias", {"t_folder", "#C98B1E"}},
-      {"union", {"t_folder", "#C98B1E"}},
-      {"combine", {"t_folder", "#C98B1E"}},
-      {"chunker", {"t_folder", "#C98B1E"}},
-      {"compress", {"t_folder", "#C98B1E"}},
-      {"hasher", {"t_folder", "#C98B1E"}},
-      {"cache", {"t_folder", "#C98B1E"}},
-      {"archive", {"t_folder", "#C98B1E"}}
+      {"alias", {"t_folder", "#D9A008"}},
+      {"union", {"t_folder", "#D9A008"}},
+      {"combine", {"t_folder", "#D9A008"}},
+      {"chunker", {"t_folder", "#D9A008"}},
+      {"compress", {"t_folder", "#D9A008"}},
+      {"hasher", {"t_folder", "#D9A008"}},
+      {"cache", {"t_folder", "#D9A008"}},
+      {"archive", {"t_folder", "#D9A008"}}
   };
   T t{"t_cloud", "#5E6B78"};
   if (known.contains(type)) {

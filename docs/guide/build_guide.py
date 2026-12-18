@@ -274,6 +274,10 @@ p("Your rclone remotes appear on the Home page and in the sidebar. If you have n
   "**New remote** on the Home page, or **+** next to *Remotes* in the sidebar, pick your service "
   "and sign in (see *Adding, editing and removing remotes*). The new remote then appears in the "
   "app.")
+p("Home also shows how much space is free on each remote, a few **Get started** shortcuts (add a "
+  "cloud, mirror a folder, use a cloud as a drive, schedule a task; **Hide** removes them and "
+  "*Settings → Appearance* brings them back) and, while something runs, a slim bar at the bottom "
+  "with the running transfers, the last mirror and the next scheduled run.")
 note("Tip", "If rclone is missing, the app offers to download the latest official version for you. "
      "The download is checked against rclone's published checksum before it is used.")
 h2("Coming from Rclone Browser")

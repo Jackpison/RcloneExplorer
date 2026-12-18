@@ -43,6 +43,7 @@ public:
   bool getShowFileIcons() const;
   bool getRowColors() const;
   bool getShowHidden() const;
+  bool getHomeGetStarted() const;
   bool getPhotoPreviews() const;
   Theme::Mode getTheme() const;
   QString getIconSize() const;
@@ -120,7 +121,8 @@ private:
   // Appearance
   QButtonGroup *mTheme = nullptr;
   QAbstractButton *mFileIcons = nullptr, *mFolderIcons = nullptr,
-                  *mRowColors = nullptr, *mHidden = nullptr, *mPhotos = nullptr;
+                  *mRowColors = nullptr, *mHidden = nullptr, *mPhotos = nullptr,
+                  *mHomeGetStarted = nullptr;
   QString mIconSize;
   // Transfers
   QSpinBox *mTransfers = nullptr, *mRetries = nullptr;
