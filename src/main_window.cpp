@@ -1519,16 +1519,13 @@ void MainWindow::addStream(const QString &remote, const QString &stream) {
 void MainWindow::setupRcloneUpdater() {
   mUpdater = new RcloneUpdater(this);
 
-  // Permanent status-bar indicator (right side): "rclone v1.75.1" or an update link.
+  // Status bar, left (before messages): "rclone v1.75.1" or an update link.
+  // The app's own version sits under its name at the top of the sidebar.
   mRcloneStatus = new QLabel(this);
   mRcloneStatus->setTextFormat(Qt::RichText);
   mRcloneStatus->setContentsMargins(6, 0, 6, 0);
-  // App version on the left (before messages), rclone version on the right.
-  mAppVersion = new QLabel(QString("Rclone Explorer %1").arg(RCLONE_BROWSER_VERSION), this);
-  mAppVersion->setTextFormat(Qt::RichText);
-  mAppVersion->setContentsMargins(6, 0, 6, 0);
-  ui.statusBar->insertWidget(0, mAppVersion);
-  ui.statusBar->addPermanentWidget(mRcloneStatus);
+  ui.statusBar->insertWidget(0, mRcloneStatus);
+  updateAppVersionLabel();
   QObject::connect(mRcloneStatus, &QLabel::linkActivated, this,
                    [this](const QString &link) {
                      if (link == "update" && !mLatestRclone.isEmpty()) {
@@ -1598,10 +1595,10 @@ void MainWindow::updateAppVersionLabel() {
   const QString current = QStringLiteral(RCLONE_BROWSER_VERSION);
   if (!mLatestApp.version.isEmpty() &&
       AppUpdate::compareVersions(mLatestApp.version, current) > 0) {
-    mAppVersion->setText(tr("Rclone Explorer %1 — <a href=\"app-update\">update to %2</a>")
+    mAppVersion->setText(tr("Version %1 · <a href=\"app-update\">update to %2</a>")
                              .arg(current, mLatestApp.version.toHtmlEscaped()));
   } else {
-    mAppVersion->setText(tr("Rclone Explorer %1").arg(current));
+    mAppVersion->setText(tr("Version %1").arg(current));
   }
 }
 

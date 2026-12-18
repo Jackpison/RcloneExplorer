@@ -213,9 +213,18 @@ void MainWindow::buildShell() {
   auto *logo = new QLabel;
   logo->setPixmap(qApp->windowIcon().pixmap(32, 32));
   bl->addWidget(logo);
+  // name with the version (or an update link) right under it
+  auto *names = new QVBoxLayout;
+  names->setContentsMargins(0, 0, 0, 0);
+  names->setSpacing(0);
   auto *appName = new QLabel(tr("Rclone Explorer"));
   appName->setObjectName("AppTitle");
-  bl->addWidget(appName, 1);
+  names->addWidget(appName);
+  mAppVersion = new QLabel;
+  mAppVersion->setObjectName("AppVersion");
+  mAppVersion->setTextFormat(Qt::RichText);
+  names->addWidget(mAppVersion);
+  bl->addLayout(names, 1);
   mThemeButton = new QToolButton;
   mThemeButton->setObjectName("ThemeSwitch");
   mThemeButton->setIconSize(QSize(20, 20));
@@ -868,9 +877,9 @@ void MainWindow::openRemote(const QString &name, const QString &type,
     // outer margin box and ends up above the text line.
     auto *close = new QToolButton;
     close->setObjectName("TabClose");
-    close->setIcon(Theme::hoverIcon("close", Qt::white)); // white on red hover
-    close->setIconSize(QSize(14, 14));
-    close->setFixedSize(24, 24);
+    close->setIcon(Theme::icon("close")); // follows light / dark
+    close->setIconSize(QSize(12, 12));
+    close->setFixedSize(22, 22);
     close->setCursor(Qt::PointingHandCursor);
     close->setToolTip(tr("Close tab (Ctrl+W)"));
     close->setFocusPolicy(Qt::NoFocus);

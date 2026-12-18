@@ -287,6 +287,7 @@ QScrollArea > QWidget > QWidget { background: @layer; border: none; }
 
 QLabel#PageTitle { font-size: 28pt; font-weight: 700; padding: 0; }
 QLabel#AppTitle { color: @accentText; font-size: 14.5pt; font-weight: 700; }
+QLabel#AppVersion { color: @text2; font-size: 8.5pt; }
 QLabel#NavSection { color: @text2; font-size: 10.5pt; font-weight: 700; padding: 0 0 0 14px; }
 QLabel#NavCount { color: @text2; background: @tile; border-radius: 10px; padding: 1px 8px; font-size: 10pt; font-weight: 600; }
 QFrame#NavDivider { background: @divider; max-height: 1px; min-height: 1px; border: none; }
@@ -412,20 +413,18 @@ QTabWidget#tabs { background: @tabStrip; }
 QTabWidget#tabs > QTabBar { background: @tabStrip; }
 QTabWidget#tabs > QTabBar::tab {
   background: transparent; color: @text2; border: none;
-  border-right: 1px solid @divider;
-  border-top-left-radius: 8px; border-top-right-radius: 8px;
-  padding: 9px 10px 9px 12px; margin: 8px 0 0 0; max-width: 260px;
+  border-top-left-radius: 10px; border-top-right-radius: 10px;
+  padding: 8px 6px 8px 12px; margin: 6px 2px 0 0; min-width: 96px; max-width: 240px;
   font-weight: 600;
 }
 QTabWidget#tabs > QTabBar::tab:first { margin-left: 8px; }
-QTabWidget#tabs > QTabBar::tab:next-selected { border-right-color: transparent; }
 QTabWidget#tabs > QTabBar::tab:hover:!selected { background: @tabHover; color: @text; }
-QTabWidget#tabs > QTabBar::tab:selected { background: @layer; color: @accentText; border-right-color: transparent; }
+QTabWidget#tabs > QTabBar::tab:selected { background: @layer; color: @text; }
 QToolButton#NewTab { border: none; border-radius: 8px; padding: 0; background: transparent; }
 QToolButton#NewTab:hover { background: @tabHover; }
-QToolButton#TabClose { border: none; border-radius: 12px; padding: 4px 0 0 0; margin-left: 4px; background: transparent; }
-QToolButton#TabClose:hover { background: #C42B1C; }
-QToolButton#TabClose:pressed { background: #A1261A; }
+QToolButton#TabClose { border: none; border-radius: 6px; padding: 0; margin-left: 6px; background: transparent; }
+QToolButton#TabClose:hover { background: @subtleHover; }
+QToolButton#TabClose:pressed { background: @tabHover; }
 QWidget#jobsArea QFrame[frameShape="4"] { border: none; background: transparent; max-height: 2px; }
 
 /* ---------- navigation pane ---------- */
