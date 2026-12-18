@@ -41,6 +41,7 @@ Rclone Explorer gives rclone a complete graphical interface (a desktop rclone cl
 **Transfer**
 - Upload, download, create folders, rename, move and delete. **Drag files and folders** from your file manager onto the list or onto a folder.
 - **Pause and resume** transfers, with live progress, speed and time left, and an optional **speed limit** (`10M`, or a timetable such as `08:00,2M 19:00,off`).
+- **Encrypted uploads**: choose *Store as: Encrypted* when uploading, and the files (names too, if you like) are scrambled before they leave your computer, using rclone's own crypt. Right-click a remote → *Set up encryption…* to turn it on in a few clicks.
 - **Saved tasks**: store a transfer once, run it again with one click or as a dry run, or **schedule** it (every N minutes or hours, daily, or on chosen weekdays).
 - **Tools** on every remote: compare folders, copy to another remote, two-way sync (bisync), remove duplicates, empty the trash.
 

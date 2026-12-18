@@ -1253,11 +1253,11 @@ void installMessageBoxFix() { qApp->installEventFilter(new MessageBoxFix(qApp));
 
 bool confirm(QWidget *parent, const QString &title, const QString &question,
              const QString &detail, const QString &acceptText,
-             const QString &rejectText) {
+             const QString &rejectText, QMessageBox::Icon icon) {
   QMessageBox box(parent);
   box.setObjectName("ConfirmBox");
   box.setWindowTitle(title);
-  box.setIcon(QMessageBox::Question);
+  box.setIcon(icon);
   // plain text, made bold by the style: bold markup was measured in the
   // normal weight, so the line could be cut off
   box.setTextFormat(Qt::PlainText);

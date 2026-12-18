@@ -2,6 +2,7 @@
 
 #include "job_options.h"
 #include "pch.h"
+#include "encryption.h"
 #include "ui_transfer_dialog.h"
 
 class TransferDialog : public QDialog {
@@ -33,6 +34,13 @@ private:
   JobOptions *mJobOptions;
 
   void putJobOptions();
+
+  // "Store as: Normal / Encrypted" for uploads to a remote
+  QComboBox *mStoreAs = nullptr;
+  QLabel *mStoreNote = nullptr;
+  void addStoreAs();
+  void updateStoreAs();
+  QString finalDest() const;
 
   void done(int r) override;
 

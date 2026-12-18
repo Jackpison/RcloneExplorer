@@ -480,6 +480,18 @@ p("**Settings → Transfers → Limit the speed** sets one limit for every trans
   "and turn on *Only during these hours* to limit it only during the day, for example. Other "
   "rclone limits, such as `10M:2M`, can be typed under **Settings → Advanced**. A saved task "
   "with its own `--bwlimit` keeps it.")
+h2("Encrypted uploads")
+p("Files can be scrambled on your computer before they go to the cloud, so the service only "
+  "ever stores encrypted data. Right-click a remote and choose **Set up encryption…**: pick a "
+  "folder on that remote, a name for the new encrypted remote and a password, and choose "
+  "whether file and folder names are hidden too. This uses rclone's own crypt, so the files "
+  "can also be opened with rclone on any computer.")
+p("After that, the upload window has **Store as: Normal / Encrypted**. *Encrypted* sends the "
+  "files through the new remote; the note next to it says where they go. The choice is "
+  "remembered for each remote. To see the files as normal, open the encrypted remote, or "
+  "right-click the original remote and choose **Open encrypted files**.")
+p("Keep the password safe: without it nobody can open the files again. It is also stored in "
+  "rclone.conf, so protect that file too (see *A password-protected configuration*).")
 h2("Finishing up")
 p("When a transfer finishes or fails, the app can show a desktop notification and play a sound, "
   "and it keeps the computer awake while transfers run. All three can be turned off in Settings "

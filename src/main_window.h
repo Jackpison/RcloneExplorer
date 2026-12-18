@@ -34,6 +34,8 @@ private slots:
   void removeRemote(const QString &name);
   // Sign in again / Edit in rclone config / Remove, for a remote's menu
   void addRemoteActions(QMenu *menu, const QString &name, const QString &type);
+  void setUpEncryption(const QString &remote);
+  void readEncryptionLinks(bool any);
   void rcloneListRemotes();
   void listTasks();
 

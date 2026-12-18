@@ -19,6 +19,8 @@ set(SOURCES
   stream_widget.cpp stream_widget.h stream_widget.ui
   preferences_dialog.cpp preferences_dialog.h nav_delegate.h
   home_page.cpp home_page.h
+  encryption.cpp encryption.h
+  encryption_dialog.cpp encryption_dialog.h
   item_model.cpp item_model.h
   drop_upload.cpp drop_upload.h
   batch_dialog.cpp batch_dialog.h
@@ -201,5 +203,11 @@ if(RB_BUILD_TESTS)
     target_link_libraries(test_safe_file PRIVATE Qt::Core Qt::Test)
     set_target_properties(test_safe_file PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME safe_file COMMAND test_safe_file)
+
+    add_executable(test_encryption ../tests/test_encryption.cpp encryption.cpp encryption.h)
+    target_include_directories(test_encryption PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_encryption PRIVATE Qt::Core Qt::Test)
+    set_target_properties(test_encryption PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME encryption COMMAND test_encryption)
   endif()
 endif()

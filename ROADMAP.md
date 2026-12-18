@@ -54,11 +54,15 @@ ready.
 
 Ideas from Reddit, to discuss before building:
 
-- [ ] **Encrypt while uploading**: a Normal / Encrypted choice when uploading
-  to a cloud that has an rclone crypt remote on it, and a *Set up
-  encryption…* helper that creates the crypt remote in a few clicks. Asked
-  for twice. Cryptomator vaults are not planned: rclone doesn't support them,
-  and writing the encryption ourselves is too risky.
+- [x] **Encrypt while uploading**: the upload window has *Store as: Normal /
+  Encrypted*, and right-clicking a remote offers *Set up encryption…*, which
+  makes an rclone crypt remote in a few clicks (folder, password, hide names).
+  The choice is remembered per remote; a folder already used by another
+  encrypted remote is refused. Checked under Linux with real rclone: the files
+  on the cloud are scrambled, names too, and open normally through the new
+  remote; no password in any log; no memory errors. Cryptomator vaults are not
+  planned: rclone doesn't support them, and writing the encryption ourselves
+  is too risky.
 - [ ] **Make "sync a folder from this PC" easy to find**: people don't see
   that Mirror already does it. Partly done: the Home page now has a *Mirror a
   folder* card.

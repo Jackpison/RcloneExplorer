@@ -26,11 +26,16 @@
 #include "transfer_dialog.h"
 #include "utils.h"
 #include "data_store.h"
+#include "encryption.h"
+#include "encryption_dialog.h"
 #include "mirror_page.h"
 #include "mirror_tools.h"
 
 MainWindow::MainWindow() {
   ui.setupUi(this);
+  // an encrypted remote made from the upload window: show it in the list
+  QObject::connect(Encryption::notifier(), &Encryption::Notifier::created, this,
+                   [this]() { rcloneListRemotes(); });
 
   if (IsPortableMode()) {
     // (portable mode is indicated in About and Settings, not the title)
@@ -690,10 +695,75 @@ void MainWindow::addRemoteActions(QMenu *menu, const QString &name, const QStrin
     menu->addAction(Theme::icon("refresh"), tr("Sign in again…"), this,
                     [=, this]() { signInAgain(name, type); });
   }
+  if (type != QLatin1String("crypt")) {
+    QList<Encryption::Link> on;
+    for (const Encryption::Link &l : Encryption::links()) {
+      if (l.remote == name) {
+        on << l;
+      }
+    }
+    for (const Encryption::Link &l : std::as_const(on)) {
+      const QString crypt = l.name;
+      menu->addAction(Theme::icon("t_lock"), tr("Open encrypted files (%1)").arg(crypt), this,
+                      [=, this]() { openRemote(crypt, QStringLiteral("crypt")); });
+    }
+    menu->addAction(Theme::icon("t_lock"),
+                    on.isEmpty() ? tr("Set up encryption…") : tr("Set up another encrypted folder…"),
+                    this, [=, this]() { setUpEncryption(name); });
+  }
   menu->addAction(Theme::icon("edit"), tr("Edit in rclone config"), this,
                   &MainWindow::rcloneConfig);
   menu->addAction(Theme::icon("delete"), tr("Remove…"), this,
                   [=, this]() { removeRemote(name); });
+}
+
+void MainWindow::setUpEncryption(const QString &remote) {
+  QStringList names;
+  for (int i = 0; i < ui.remotes->count(); ++i) {
+    names << ui.remotes->item(i)->text();
+  }
+  auto *d = new EncryptionDialog(remote, names, this);
+  d->setAttribute(Qt::WA_DeleteOnClose);
+  QObject::connect(d, &QDialog::accepted, this, [this, d]() {
+    const QString crypt = d->cryptName();
+    if (Theme::confirm(this, tr("Encryption is on"),
+                       tr("Files you upload through \u201C%1\u201D are now encrypted.").arg(crypt),
+                       tr("When you upload, choose \u201CEncrypted\u201D, or open \u201C%1\u201D "
+                          "and work there. Its files look normal in Rclone Explorer and are "
+                          "scrambled on the cloud.")
+                           .arg(crypt),
+                       tr("Open it"), tr("Close"), QMessageBox::Information)) {
+      openRemote(crypt, QStringLiteral("crypt"));
+    }
+  });
+  d->open();
+}
+
+// The crypt remotes and the folders they encrypt, for "Encrypted" uploads.
+// rclone's config dump holds every remote's settings; only each crypt
+// remote's target is kept, and nothing of it is logged.
+void MainWindow::readEncryptionLinks(bool any) {
+  QStringList names;
+  for (int i = 0; i < ui.remotes->count(); ++i) {
+    names << ui.remotes->item(i)->text();
+  }
+  Encryption::setRemoteNames(names);
+  if (!any) {
+    Encryption::setLinks({});
+    return;
+  }
+  auto *p = new QProcess(this);
+  QObject::connect(p, &QProcess::finished, this, [p](int code, QProcess::ExitStatus st) {
+    if (st == QProcess::NormalExit && code == 0) {
+      Encryption::setLinks(Encryption::parseDump(p->readAllStandardOutput()));
+    }
+    p->deleteLater();
+  });
+  p->setStandardErrorFile(QProcess::nullDevice());
+  UseRclonePassword(p);
+  p->start(GetRclone(),
+           QStringList() << "config" << "dump" << GetRcloneConf() << "--ask-password=false",
+           QIODevice::ReadOnly);
 }
 
 void MainWindow::rcloneListRemotes() {
@@ -710,6 +780,7 @@ void MainWindow::rcloneListRemotes() {
         if (code == 0) {
           QString bytes = p->readAllStandardOutput().trimmed();
           QStringList items = bytes.split('\n');
+          bool anyCrypt = false;
 
           for (const QString &line : items) {
             if (line.isEmpty()) {
@@ -729,10 +800,12 @@ void MainWindow::rcloneListRemotes() {
 
             QListWidgetItem *item = new QListWidgetItem(icon, name);
             item->setData(Qt::UserRole, type);
+            anyCrypt = anyCrypt || type == QLatin1String("crypt");
             item->setToolTip(tooltip);
             ui.remotes->addItem(item);
           }
           rebuildNavRemotes();
+          readEncryptionLinks(anyCrypt);
         } else {
           if (p->error() != QProcess::FailedToStart) {
             if (getConfigPassword(p)) {

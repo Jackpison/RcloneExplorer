@@ -85,6 +85,7 @@ void warn(QWidget *parent, const QString &title, const QString &text, const QStr
 // named buttons. Returns true when the accept button was pressed.
 bool confirm(QWidget *parent, const QString &title, const QString &question,
              const QString &detail, const QString &acceptText,
-             const QString &rejectText);
+             const QString &rejectText,
+             QMessageBox::Icon icon = QMessageBox::Question);
 
 } // namespace Theme
