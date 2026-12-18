@@ -1095,6 +1095,9 @@ JobWidget *MainWindow::addTransfer(const QString &message,
                             !success);
         }
 
+        widget->setProperty("finishedCard", true);
+        trimFinishedCards();
+
         if (--mJobCount == 0) {
           setJobsTabText("Jobs");
         } else {
@@ -2104,4 +2107,19 @@ void MainWindow::offerImport() {
     importData(result->first(), this, true);
   });
   thread->start();
+}
+
+void MainWindow::trimFinishedCards() {
+  constexpr int kKeep = 30;
+  int seen = 0;
+  // cards are added at the top: the oldest are at the bottom
+  for (int i = 0; i < ui.jobs->count(); ++i) {
+    auto *card = qobject_cast<JobWidget *>(ui.jobs->itemAt(i)->widget());
+    if (card && card->property("finishedCard").toBool() && ++seen > kKeep &&
+        !card->property("trimming").toBool()) {
+      card->setProperty("trimming", true);
+      // after the current signal: the card may still be finishing
+      QMetaObject::invokeMethod(card, &JobWidget::closed, Qt::QueuedConnection);
+    }
+  }
 }

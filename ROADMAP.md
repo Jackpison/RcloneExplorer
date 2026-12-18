@@ -25,6 +25,15 @@ ready.
   longer overridden by the old default `--vfs-cache-mode writes` (it moved
   into the mount window's own default); existing settings carry over.
   Still to try on a real PC: the new Settings window on Windows.
+- [x] **Memory and disk check**: Transfers keeps the newest 30 finished cards
+  (an app left running with schedules for weeks kept every card and its log);
+  the output box of short jobs such as *Show directories tree* keeps its
+  newest 20 000 lines. Checked: no leaks in the app's own code (only 1.5 KB
+  inside Qt's desktop plugin), memory flat at about 60 MB after opening a
+  5 000-file folder 12 times, about 0.05 % CPU when idle, no leftover rclone
+  processes. Already in place: thumbnails capped at 96 MB in memory and
+  150 MB on disk, opened files cleaned up after a day, logs capped, mirror
+  history capped at 100 runs.
 
 Ideas from Reddit, to discuss before building:
 

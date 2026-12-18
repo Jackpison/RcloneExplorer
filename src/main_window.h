@@ -163,4 +163,7 @@ private:
   void syncNavToCurrentPage();
   void rebuildNavRemotes();
   void setJobsTabText(const QString &text);
+  // keeps only the newest finished transfer cards, so an app left running
+  // with schedules for weeks doesn't keep every card and its log in memory
+  void trimFinishedCards();
 };
