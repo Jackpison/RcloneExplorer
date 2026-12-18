@@ -36,11 +36,13 @@ Rclone Explorer gives rclone a complete graphical interface (a desktop rclone cl
 - A **details pane** (ⓘ): photo preview, size, date, location, a checksum on request, folder size, and how full the remote is.
 - **Search** a remote by name, subfolders included (Ctrl+Shift+F), and jump to any result.
 - **Open** a file in its usual app; it is downloaded to a private folder first, and programs and scripts are never opened.
+- **Preview** photos and text files with the space bar, without saving them anywhere: photos up to 25 MB, and the first 256 KB of a text file.
 - Buttons that follow your selection (Download, Rename, Move, Delete), a **⋯** menu for the rest, and the same items on right-click.
 
 **Transfer**
 - Upload, download, create folders, rename, move and delete. **Drag files and folders** from your file manager onto the list or onto a folder.
 - **Pause and resume** transfers, with live progress, speed and time left, and an optional **speed limit** (`10M`, or a timetable such as `08:00,2M 19:00,off`).
+- **Transfer history**: **Transfers → History** lists finished transfers, also from earlier days, with **Clear history**. A failed transfer has a **Retry** button that runs it again.
 - **Encrypted uploads**: choose *Store as: Encrypted* when uploading, and the files (names too, if you like) are scrambled before they leave your computer, using rclone's own crypt. Right-click a remote → *Set up encryption…* to turn it on in a few clicks.
 - **Saved tasks**: store a transfer once, run it again with one click or as a dry run, or **schedule** it (every N minutes or hours, daily, or on chosen weekdays).
 - **Tools** on every remote: compare folders, copy to another remote, two-way sync (bisync), remove duplicates, empty the trash.
@@ -128,7 +130,7 @@ The **[user guide (PDF)](docs/Rclone-Explorer-Guide.pdf)** explains every featur
 
 Rclone Explorer checks for a new version of itself and of rclone about once a day. A gold dot on **Help** in the sidebar means an update is ready; **Help → Check for updates…** checks both at once. **Update now** downloads the update, checks it against the published checksum, installs it and restarts. Your settings, saved tasks, mirrors, rclone and remotes are kept. Turn the automatic checks off in **Settings → Updates**.
 
-**Portable copies keep their data in their own folder.** To update one by hand, don't delete the old folder: extract the new zip elsewhere and copy `Rclone Explorer.ini`, `tasks.bin`, `mirrors.json`, `mirror_history.json` and the `rclone` folder into it. A new portable folder that starts empty offers to bring saved tasks and mirrors over from the installed copy or a portable folder next to it, and **Settings → Tasks & mirrors** shows where this copy keeps them and imports them from any other copy, with their schedules.
+**Portable copies keep their data in their own folder.** To update one by hand, don't delete the old folder: extract the new zip elsewhere and copy `Rclone Explorer.ini`, `tasks.bin`, `mirrors.json`, `mirror_history.json`, `transfer_history.json` and the `rclone` folder into it. A new portable folder that starts empty offers to bring saved tasks and mirrors over from the installed copy or a portable folder next to it, and **Settings → Tasks & mirrors** shows where this copy keeps them and imports them from any other copy, with their schedules.
 
 Coming from 5.4.2 portable? It can't update itself to 5.4.4 or later because the download was renamed: download the portable zip once by hand, as above.
 
@@ -156,6 +158,8 @@ Files the source removed or replaced are kept in `_SyncTrash/<date>/` on each co
 
 ## Keyboard shortcuts
 
+**Help → Keyboard shortcuts** shows this list in the app too.
+
 | Shortcut | Action |
 |---|---|
 | Ctrl+T / Ctrl+W | New tab / close tab (or middle-click the tab) |
@@ -168,6 +172,8 @@ Files the source removed or replaced are kept in `_SyncTrash/<date>/` on each co
 | Ctrl + mouse wheel | Bigger / smaller icons |
 | Alt+P | Show or hide the details pane |
 | Enter, double-click | Open a folder or file |
+| Space | Preview a photo or text file (Space again closes it) |
+| Esc | Clear the selection |
 | F5 · F7 · F2 · Del | Refresh · New folder · Rename · Delete |
 | Ctrl+U / Ctrl+D | Upload / Download |
 | Ctrl+Q | Quit (asks first if transfers, mounts or streams are running) |

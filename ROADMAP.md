@@ -76,6 +76,16 @@ Ideas from Reddit, to discuss before building:
   the Mirror page has a *From this PC…* button, and a folder dragged from the
   file manager onto the Mirror page starts a new mirror of it. On a narrow
   window the Mirror page's less used buttons show only their icon.
+- [x] **Transfer history**: *Transfers → History* lists finished transfers
+  across restarts (at most 500, in `transfer_history.json` beside the saved
+  tasks), with *Clear history*. Mirrors keep their own history.
+- [x] **Retry a failed transfer**: a *Retry* button on a failed card runs the
+  same command again in a new card. A failure now says "Failed after …"
+  instead of "Stopped after …".
+- [x] **Quick preview**: the space bar (or *Preview* in the right-click menu)
+  shows a photo (up to 25 MB) or the first 256 KB of a text file, read by
+  rclone in the background and stopped when the window closes.
+- [x] **Keyboard shortcuts list**: *Help → Keyboard shortcuts*.
 - [x] **Polish**: one rounding scale across the app (cards 12 px, controls
   8 px, menu items 6 px), larger remote cards on Home so names fit, Transfers
   and Saved tasks show an icon and a short line when empty, and the tray rows

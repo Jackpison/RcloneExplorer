@@ -1,4 +1,5 @@
 #include "remote_widget.h"
+#include "quick_look.h"
 #include "search_dialog.h"
 #include "mount_dialog.h"
 #include "rclone_commands.h"
@@ -1493,6 +1494,15 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
     auto *esc = new QShortcut(QKeySequence(Qt::Key_Escape), view);
     esc->setContext(Qt::WidgetShortcut);
     QObject::connect(esc, &QShortcut::activated, this, &RemoteWidget::clearSelection);
+    // the space bar: a quick look at the selected file
+    auto *space = new QShortcut(QKeySequence(Qt::Key_Space), view);
+    space->setContext(Qt::WidgetShortcut);
+    QObject::connect(space, &QShortcut::activated, this, [this]() {
+      const QModelIndexList sel = selectedItems();
+      if (sel.size() == 1) {
+        previewItem(sel.front());
+      }
+    });
     // Del and F2 come with the Delete and Rename actions themselves (a
     // second shortcut for the same key would make Qt ignore both)
   }
@@ -2054,6 +2064,12 @@ void RemoteWidget::fillMoreMenu(QMenu *menu, bool forContextMenu) {
     } else {
       if (oneFile) {
         menu->addAction(mOpen);
+        const QPersistentModelIndex f = sel.front();
+        if (QuickLook::kind(mModel->item(f)->name) != QuickLook::None) {
+          auto *preview = menu->addAction(Theme::icon("eye"), tr("Preview"));
+          preview->setShortcut(QKeySequence(Qt::Key_Space));
+          QObject::connect(preview, &QAction::triggered, this, [this, f]() { previewItem(f); });
+        }
       } else if (oneFolder) {
         auto *open = menu->addAction(Theme::icon("open"), tr("Open"));
         const QPersistentModelIndex f = sel.front();
@@ -2147,6 +2163,21 @@ void RemoteWidget::showContextMenu(const QPoint &globalPos, const QModelIndex &a
 // ---------------------------------------------------------------------------
 // opening files, making copies
 // ---------------------------------------------------------------------------
+
+void RemoteWidget::previewItem(const QModelIndex &indexIn) {
+  const QPersistentModelIndex index = indexIn.siblingAtColumn(0);
+  if (!index.isValid() || mModel->isSpecial(index) || mModel->isFolder(index)) {
+    return;
+  }
+  const Item *it = mModel->item(index);
+  auto *look = new QuickLook(spec(index), it->name, it->size, this);
+  QObject::connect(look, &QuickLook::openRequested, this, [this, index]() {
+    if (index.isValid()) {
+      openItem(index);
+    }
+  });
+  look->show();
+}
 
 void RemoteWidget::openItem(const QModelIndex &indexIn) {
   const QModelIndex index = indexIn.siblingAtColumn(0);

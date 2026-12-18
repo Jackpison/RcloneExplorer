@@ -137,6 +137,7 @@ private:
   void updateFooter();
   void fillMoreMenu(QMenu *menu, bool forContextMenu);
   void showContextMenu(const QPoint &globalPos, const QModelIndex &at);
+  void previewItem(const QModelIndex &index);
   void openItem(const QModelIndex &index);
   void makeCopy(const QModelIndex &index);
   QString spec(const QModelIndex &index) const; // "remote:path"

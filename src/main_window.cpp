@@ -1,4 +1,5 @@
 #include "main_window.h"
+#include "transfer_history.h"
 #include "autostart.h"
 #include "remembered_mounts.h"
 #include "add_remote_dialog.h"
@@ -1172,6 +1173,20 @@ JobWidget *MainWindow::addTransfer(const QString &message,
         }
 
         widget->setProperty("finishedCard", true);
+        // a mirror keeps its own history (Mirror → History)
+        if (!widget->property("partOfMirror").toBool()) {
+          TransferHistory::Entry e;
+          e.finished = QDateTime::currentDateTime();
+          e.title = info;
+          e.source = source;
+          e.dest = dest;
+          e.result = success ? QStringLiteral("done")
+                     : widget->wasCancelled() ? QStringLiteral("stopped")
+                                              : QStringLiteral("failed");
+          e.summary = widget->summaryText();
+          TransferHistory::add(e);
+          widget->setRetryable(!success && !widget->wasCancelled());
+        }
         trimFinishedCards();
 
         if (--mJobCount == 0) {
@@ -1180,6 +1195,12 @@ JobWidget *MainWindow::addTransfer(const QString &message,
           setJobsTabText(QString("Jobs (%1)").arg(mJobCount));
         }
       });
+
+  // the same command again, in a new card; the failed one goes away
+  QObject::connect(widget, &JobWidget::retryRequested, this, [=, this]() {
+    addTransfer(message, source, dest, args);
+    emit widget->closed();
+  });
 
   QObject::connect(widget, &JobWidget::closed, this, [=, this]() {
     if (widget == mLastFinished) {

@@ -2,6 +2,8 @@
 // left, content pages on the right. The original pages (remotes, jobs, tasks)
 // and their logic are kept; this file only rearranges and restyles them.
 
+#include "shortcuts_dialog.h"
+#include "transfer_history_dialog.h"
 #include "main_window.h"
 #include "home_page.h"
 #include "job_widget.h"
@@ -360,6 +362,8 @@ void MainWindow::buildShell() {
     }
     auto *guide = helpMenu->addAction(Theme::icon("guide_filled"), tr("User guide"));
     QObject::connect(guide, &QAction::triggered, this, []() { openUserGuide(); });
+    auto *keysAction = helpMenu->addAction(Theme::icon("keyboard_filled"), tr("Keyboard shortcuts"));
+    QObject::connect(keysAction, &QAction::triggered, this, [this]() { ShowShortcutsDialog(this); });
     auto *github = helpMenu->addAction(Theme::icon("github"), tr("GitHub"));
     QObject::connect(github, &QAction::triggered, this, []() {
       QDesktopServices::openUrl(QUrl("https://github.com/Jackpison/RcloneExplorer"));
@@ -657,10 +661,15 @@ void MainWindow::buildShell() {
     QWidget *page = mPages->widget(TransfersPage);
     auto *v = qobject_cast<QVBoxLayout *>(page->layout());
     setPageMargins(v);
+    auto *history = new QPushButton(Theme::icon("history"), tr("History"));
+    history->setToolTip(tr("Finished transfers, also from earlier days"));
+    QObject::connect(history, &QPushButton::clicked, this, [this]() {
+      TransferHistoryDialog(this).exec();
+    });
     v->insertWidget(0, makePageHeader(tr("Transfers"),
                                       tr("Running and finished copies, syncs, "
                                          "mounts and streams."),
-                                      nullptr, {}));
+                                      nullptr, {history}));
     ui.jobsArea->setFrameShape(QFrame::NoFrame);
     ui.jobsArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     ui.jobs->setSpacing(8);

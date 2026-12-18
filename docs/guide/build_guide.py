@@ -377,6 +377,11 @@ h2("Photo previews")
 p("Photos up to 25 MB are downloaded in the background to make their previews, only for the "
   "folder you are looking at, and kept in a private cache so the folder opens quickly next time. "
   "Turn them off with **⋯ → Photo previews**.")
+h2("Quick look")
+p("Select a photo or a text file and press the **space bar** (or right-click → **Preview**) to "
+  "look at it in a window without saving it anywhere. Photos up to 25 MB are shown whole; text "
+  "files show their first 256 KB. Press the space bar again, or **Close**, to go back. **Open** "
+  "downloads it and opens it in its usual app. **Help → Keyboard shortcuts** lists every shortcut.")
 h2("Folder sizes")
 p("Turn on **⋯ → Show folder sizes** (or right-click the column headers in the Details view) and "
   "each folder's size is worked out in the background and shown in the Size column, with **…** "
@@ -473,7 +478,11 @@ bullets("The coloured pill shows the state: *Running* (gold), *Paused*, *Done* (
         "The copy button copies the matching rclone command line, handy for scripts.",
         "The **×** removes a finished transfer. On a running one it asks *Cancel this transfer?* "
         "first; *Keep running* or Esc leaves it alone.",
-        "**Show Output** shows rclone's full log. Include it when you report a problem.")
+        "**Show Output** shows rclone's full log. Include it when you report a problem.",
+        "A failed transfer has a **Retry** button: it runs the same transfer again in a new card.",
+        "**History** (top right) lists finished transfers, also from earlier days, newest first. "
+        "Point at one to see where it went from and to. **Clear history** empties the list; your "
+        "files are not touched.")
 h2("Speed limit")
 p("**Settings → Transfers → Limit the speed** sets one limit for every transfer, mirrors and "
   "scheduled tasks included, so the rest of your network stays usable. Set the *Maximum speed*, "

@@ -139,7 +139,8 @@ Rule ruleFor(const QString &relativePath) {
   const QString p = relativePath.toLower();
   static const QStringList userFiles{"rclone explorer.ini", "rclonebrowser.ini",
                                      "rcloneexplorer.ini", "tasks.bin", "mirrors.json",
-                                     "mirror_history.json", QString::fromLatin1(kLeftovers)};
+                                     "mirror_history.json", "transfer_history.json",
+                                     QString::fromLatin1(kLeftovers)};
   if (userFiles.contains(p) || p.startsWith("rclone/")) {
     return Rule::Skip; // the user's settings, and the rclone the app keeps up to date
   }

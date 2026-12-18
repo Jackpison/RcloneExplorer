@@ -15,6 +15,11 @@ public:
   ~JobWidget();
 
   void showDetails();
+  bool wasCancelled() const { return mClosing; }
+  QString summaryText() const;
+  // a "Retry" button on a failed card; it asks the window to run the same
+  // command again in a new card
+  void setRetryable(bool on);
 
 public slots:
   void cancel();
@@ -22,6 +27,7 @@ public slots:
 signals:
   void finished(const QString &info, bool success);
   void closed();
+  void retryRequested();
 
 private:
   Ui::JobWidget ui;
@@ -36,6 +42,7 @@ private:
 
   QToolButton *mPause = nullptr;
   QLabel *mSummary = nullptr;
+  QToolButton *mRetry = nullptr;
   bool mPaused = false;
   void buildFluentLayout();
   void setPaused(bool paused);

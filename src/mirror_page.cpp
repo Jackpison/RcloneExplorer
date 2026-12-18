@@ -85,7 +85,7 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
   mCheckAll = new QPushButton(Theme::icon("dryrun"), tr("Check all"));
   mCheckAll->setToolTip(tr("List what a sync would change, without changing anything"));
   mSyncAll = new QPushButton(Theme::icon("update"), tr("Sync all"));
-  mHistory = new QPushButton(Theme::icon("tasks"), tr("History"));
+  mHistory = new QPushButton(Theme::icon("history"), tr("History"));
   mTrash = new QPushButton(Theme::icon("delete"), tr("Clean up trash…"));
   auto *refresh = new QPushButton(Theme::icon("refresh"), QString());
   refresh->setToolTip(tr("Count sizes and files again"));

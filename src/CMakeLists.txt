@@ -51,6 +51,9 @@ set(SOURCES
   rclone_commands.cpp rclone_commands.h
   mirror.cpp mirror.h
   mirror_tools.cpp mirror_tools.h
+  quick_look.cpp quick_look.h
+  shortcuts_dialog.cpp shortcuts_dialog.h
+  transfer_history.cpp transfer_history.h transfer_history_dialog.cpp transfer_history_dialog.h
   mirror_dialog.cpp mirror_dialog.h
   mirror_page.cpp mirror_page.h
   schedule.cpp schedule.h
@@ -209,5 +212,11 @@ if(RB_BUILD_TESTS)
     target_link_libraries(test_encryption PRIVATE Qt::Core Qt::Test)
     set_target_properties(test_encryption PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME encryption COMMAND test_encryption)
+
+    add_executable(test_transfer_history ../tests/test_transfer_history.cpp transfer_history.cpp transfer_history.h)
+    target_include_directories(test_transfer_history PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_transfer_history PRIVATE Qt::Core Qt::Test)
+    set_target_properties(test_transfer_history PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME transfer_history COMMAND test_transfer_history)
   endif()
 endif()
