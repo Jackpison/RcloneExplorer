@@ -275,7 +275,7 @@ p("Your rclone remotes appear on the Home page and in the sidebar. If you have n
   "and sign in (see *Adding, editing and removing remotes*). The new remote then appears in the "
   "app.")
 p("Home also shows how much space is free on each remote, a few **Get started** shortcuts (add a "
-  "cloud, mirror a folder, use a cloud as a drive, schedule a task; **Hide** removes them and "
+  "cloud, sync a folder from this PC, use a cloud as a drive, schedule a task; **Hide** removes them and "
   "*Settings → Appearance* brings them back) and, while something runs, a slim bar at the bottom "
   "with the running transfers, the last mirror and the next scheduled run.")
 note("Tip", "If rclone is missing, the app offers to download the latest official version for you. "
@@ -521,7 +521,9 @@ p("A mirror keeps a folder, or any sub-folder, identical on your other remotes, 
 shot("mirror.png", "The Mirror page: a check found 53 changes. Each copy shows its size, file "
      "count and a Matches or Differs badge.")
 h2("Making a mirror")
-steps("Open **Mirror** in the sidebar and click **New mirror**.",
+steps("Open **Mirror** in the sidebar and click **New mirror**. For a folder on your computer, "
+      "click **From this PC…** instead, or drag the folder from your file manager onto the "
+      "Mirror page; the *Sync a folder* card on Home does the same.",
       "Pick the folder to mirror, on a remote or, with **This PC**, on your computer. Its size "
       "and file count show as you select it.",
       "Switch on the remotes that get a copy and choose the folder on each, typed or picked with "

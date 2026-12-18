@@ -34,9 +34,14 @@ signals:
 
 protected:
   void showEvent(QShowEvent *e) override;
+  // a folder dragged here from the file manager: a new mirror of it
+  void dragEnterEvent(QDragEnterEvent *e) override;
+  void dragLeaveEvent(QDragLeaveEvent *e) override;
+  void dropEvent(QDropEvent *e) override;
 
 private:
   bool mStale = false; // a rebuild was skipped while the page was hidden
+  QString mDragFolder; // the folder being dragged over the page
   AddTransfer mAddTransfer;
   std::function<void()> mShowTransfers;
   QMap<QString, QString> mRemotes;
@@ -112,10 +117,13 @@ private:
   QWidget *emptyState();
   const Mirror::Plan *find(const QUuid &id) const;
   void editPlan(const QUuid &id, const QString &presetRemote = QString(),
-                const QString &presetPath = QString()); // null id: new mirror
+                const QString &presetPath = QString(),
+                bool presetLocal = false); // null id: new mirror
 public:
   // "Mirror this folder…" from a remote's page: a new mirror, source picked
   void newMirrorOf(const QString &remote, const QString &path);
+  // a new mirror of a folder on this PC ("" = picked in the window)
+  void newLocalMirror(const QString &path = QString());
   // the next scheduled check or sync of any mirror; invalid when none
   QDateTime nextScheduled(QString *title) const;
 private:

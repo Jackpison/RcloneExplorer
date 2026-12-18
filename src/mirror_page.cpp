@@ -1,5 +1,6 @@
 #include "mirror_page.h"
 #include "elided_label.h"
+#include "home_page.h"
 #include "job_widget.h"
 #include "mirror_dialog.h"
 #include "mirror_tools.h"
@@ -59,6 +60,7 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
       mShowTransfers(std::move(showTransfers)) {
   mPlans = MirrorStore::loadPlans();
   loadSchedules();
+  setAcceptDrops(true);
 
   auto *v = new QVBoxLayout(this);
   v->setContentsMargins(32, 28, 32, 16);
@@ -66,7 +68,8 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
 
   auto *title = new QLabel(tr("Mirror"));
   title->setObjectName("PageTitle");
-  auto *subtitle = new QLabel(tr("Keep a folder, or any sub-folder, identical on your other remotes."));
+  auto *subtitle = new QLabel(tr("Keep a folder on this PC or a remote identical on your other "
+                                 "remotes. Drag a folder here to start."));
   subtitle->setObjectName("PageSubtitle");
   subtitle->setWordWrap(true);
   v->addWidget(title);
@@ -76,6 +79,9 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
   bar->setSpacing(8);
   mNew = new QPushButton(Theme::icon("add", QColor("#1A1405")), tr("New mirror"));
   mNew->setProperty("accent", true);
+  auto *fromPc = new QPushButton(Theme::icon("folder"), tr("From this PC…"));
+  fromPc->setToolTip(tr("Mirror a folder on this PC to your remotes"));
+  QObject::connect(fromPc, &QPushButton::clicked, this, [this]() { newLocalMirror(); });
   mCheckAll = new QPushButton(Theme::icon("dryrun"), tr("Check all"));
   mCheckAll->setToolTip(tr("List what a sync would change, without changing anything"));
   mSyncAll = new QPushButton(Theme::icon("update"), tr("Sync all"));
@@ -90,6 +96,7 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
     rebuild();
   });
   bar->addWidget(mNew);
+  bar->addWidget(fromPc);
   bar->addWidget(mCheckAll);
   bar->addWidget(mSyncAll);
   bar->addStretch(1);
@@ -98,6 +105,36 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
   bar->addWidget(mTrash);
   v->addSpacing(6);
   v->addLayout(bar);
+  // on a narrow window the less used buttons show only their icon (the
+  // name stays as a tooltip), the rarest first, so nothing is cut off
+  const QList<QPushButton *> squeeze = {mTrash, mHistory, mSyncAll, mCheckAll, fromPc};
+  QHash<QPushButton *, QString> full;
+  for (QPushButton *b : squeeze) {
+    full.insert(b, b->text());
+    if (b->toolTip().isEmpty()) {
+      b->setToolTip(b->text());
+    }
+  }
+  Home::onResize(this, [this, squeeze, full, bar, refresh]() {
+    const QMargins m = layout()->contentsMargins();
+    const int room = width() - m.left() - m.right();
+    auto needed = [&]() {
+      int w = mNew->sizeHint().width() + refresh->sizeHint().width();
+      for (QPushButton *b : squeeze) {
+        w += b->sizeHint().width();
+      }
+      return w + bar->spacing() * int(squeeze.size() + 2) + 24; // + the stretch's minimum
+    };
+    for (QPushButton *b : squeeze) {
+      b->setText(full.value(b));
+    }
+    for (QPushButton *b : squeeze) {
+      if (needed() <= room) {
+        break;
+      }
+      b->setText(QString());
+    }
+  });
 
   // banner: progress and results of the current / last run
   mBanner = new QWidget;
@@ -331,11 +368,59 @@ void MirrorPage::newMirrorOf(const QString &remote, const QString &path) {
   editPlan(QUuid(), remote, path);
 }
 
+void MirrorPage::newLocalMirror(const QString &path) {
+  editPlan(QUuid(), QString(), path, true);
+}
+
+namespace {
+// the one local folder being dragged, or "" (files, several items, remote paths)
+QString draggedFolder(const QMimeData *data) {
+  if (!data || !data->hasUrls() || data->urls().size() != 1) {
+    return QString();
+  }
+  const QUrl url = data->urls().first();
+  if (!url.isLocalFile()) {
+    return QString();
+  }
+  const QFileInfo info(url.toLocalFile());
+  return info.isDir() ? info.absoluteFilePath() : QString();
+}
+} // namespace
+
+void MirrorPage::dragEnterEvent(QDragEnterEvent *e) {
+  // remembered now: some file managers no longer give the link at the drop
+  mDragFolder = draggedFolder(e->mimeData());
+  if (!mDragFolder.isEmpty()) {
+    e->acceptProposedAction();
+  }
+}
+
+void MirrorPage::dragLeaveEvent(QDragLeaveEvent *e) {
+  mDragFolder.clear();
+  QWidget::dragLeaveEvent(e);
+}
+
+void MirrorPage::dropEvent(QDropEvent *e) {
+  QString folder = draggedFolder(e->mimeData());
+  if (folder.isEmpty()) {
+    folder = mDragFolder;
+  }
+  mDragFolder.clear();
+  if (folder.isEmpty()) {
+    return;
+  }
+  e->acceptProposedAction();
+  // after the drop has finished, so the file manager is not kept waiting
+  QTimer::singleShot(0, this, [this, folder]() { newLocalMirror(folder); });
+}
+
 void MirrorPage::editPlan(const QUuid &id, const QString &presetRemote,
-                          const QString &presetPath) {
+                          const QString &presetPath, bool presetLocal) {
   const Mirror::Plan *existing = id.isNull() ? nullptr : find(id);
   MirrorDialog dialog(mRemotes, mOrder, mPlans, existing, this);
-  if (!existing && !presetRemote.isEmpty()) {
+  if (!existing && presetLocal) {
+    dialog.presetLocal(presetPath);
+  } else if (!existing && !presetRemote.isEmpty()) {
     dialog.presetSource(presetRemote, presetPath);
   }
   if (dialog.exec() != QDialog::Accepted) {
@@ -723,7 +808,8 @@ QWidget *MirrorPage::emptyState() {
   const bool enough = !mRemotes.isEmpty(); // one remote and this PC are enough
   auto *text = new QLabel(
       enough ? tr("<b>No mirrors yet</b><br><br>Pick a folder, or any sub-folder, of a remote or "
-                  "of this PC, and choose where its copies should live.")
+                  "of this PC, and choose where its copies should live. You can also drag a "
+                  "folder from your file manager onto this page.")
              : tr("<b>Add a remote first</b><br><br>A mirror keeps copies of a folder on your "
                   "remotes and this PC. Click <b>New remote</b> on the Home page."));
   text->setAlignment(Qt::AlignCenter);

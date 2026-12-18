@@ -35,7 +35,7 @@ ready.
   150 MB on disk, opened files cleaned up after a day, logs capped, mirror
   history capped at 100 runs.
 - [x] **New Home page**: a greeting, your remotes with how much space is free,
-  *Get started* cards (Add a cloud, Mirror a folder, Use as a drive, Schedule
+  *Get started* cards (Add a cloud, Sync a folder, Use as a drive, Schedule
   a task; *Hide* removes them, *Settings → Appearance* brings them back) and a
   slim activity bar at the bottom while something runs (transfers, drives,
   last mirror, next scheduled run). With no remotes yet, a welcome page with
@@ -71,9 +71,11 @@ Ideas from Reddit, to discuss before building:
   remote; no password in any log; no memory errors. Cryptomator vaults are not
   planned: rclone doesn't support them, and writing the encryption ourselves
   is too risky.
-- [ ] **Make "sync a folder from this PC" easy to find**: people don't see
-  that Mirror already does it. Partly done: the Home page now has a *Mirror a
-  folder* card.
+- [x] **Make "sync a folder from this PC" easy to find**: the Home card is
+  now *Sync a folder* and opens a new mirror with *This PC* already chosen;
+  the Mirror page has a *From this PC…* button, and a folder dragged from the
+  file manager onto the Mirror page starts a new mirror of it. On a narrow
+  window the Mirror page's less used buttons show only their icon.
 - [ ] **Retake the screenshots** in `docs/`: they still show 5.4.4.
 
 ## Shipped in 5.5.1

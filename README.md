@@ -46,7 +46,7 @@ Rclone Explorer gives rclone a complete graphical interface (a desktop rclone cl
 - **Tools** on every remote: compare folders, copy to another remote, two-way sync (bisync), remove duplicates, empty the trash.
 
 **Mirror**
-- Keep a folder identical on your other clouds or on this PC. **Check** what would change first, then **sync** with one click or on a **schedule**. Removed files are kept in a trash folder on each copy. [More below](#mirror).
+- Keep a folder from this PC or a cloud identical on your other clouds or on this PC: click **From this PC…**, or just drag a folder onto the Mirror page. **Check** what would change first, then **sync** with one click or on a **schedule**. Removed files are kept in a trash folder on each copy. [More below](#mirror).
 
 **Remotes**
 - **Add a remote** without the command line: pick the service, give it a name and sign in with your browser, or fill in a short form for servers such as SFTP, S3 or WebDAV. rclone's own `rclone config` is still one click away.

@@ -565,10 +565,10 @@ void MainWindow::buildShell() {
       add("cloud_add", tr("Add a cloud"),
           tr("Google Drive, OneDrive, Dropbox and 70+ more."),
           [this]() { this->addRemote(); });
-      add("mirror", tr("Mirror a folder"),
-          tr("Keep a folder the same on several clouds."), [this]() {
+      add("mirror", tr("Sync a folder"),
+          tr("Keep a folder on this PC the same on your clouds."), [this]() {
             showPage(MirrorTab);
-            mMirror->newMirrorOf(QString(), QString());
+            mMirror->newLocalMirror();
           });
       if (!IsFlatpak()) { // FUSE mounts do not work inside the Flatpak sandbox
         add("mount", tr("Use as a drive"),
