@@ -33,6 +33,112 @@ private slots:
     QCOMPARE(RcloneCommands::withBandwidth(ownEq, "4M"), ownEq);
   }
 
+  void simpleBandwidth() {
+    SimpleBandwidth b;
+    QVERIFY(parseSimpleBandwidth("", &b) && !b.on);
+    QVERIFY(parseSimpleBandwidth("off", &b) && !b.on);
+    QVERIFY(parseSimpleBandwidth("10M", &b) && b.on && !b.hours && b.mbps == 10);
+    QVERIFY(parseSimpleBandwidth("512k", &b) && b.on && b.mbps == 0.5);
+    QVERIFY(parseSimpleBandwidth("2G", &b) && b.mbps == 2048);
+    QVERIFY(parseSimpleBandwidth("1MiB", &b) && b.mbps == 1);
+    QVERIFY(parseSimpleBandwidth("09:00,10M 18:00,off", &b) && b.on && b.hours &&
+            b.mbps == 10 && b.from == "09:00" && b.to == "18:00");
+    // shown in Advanced only: the simple controls cannot hold these
+    for (const char *custom : {"10M:2M", "Mon-08:00,1M Sat-00:00,off", "08:00,2M 12:00,1M 19:00,off",
+                               "08:00,2M 19:00,1M", "08:00,off 19:00,off", "08:00,2M 08:00,off"}) {
+      QVERIFY2(!parseSimpleBandwidth(custom, &b), custom);
+    }
+    SimpleBandwidth c;
+    QCOMPARE(composeBandwidth(c), QString());
+    c.on = true;
+    c.mbps = 10;
+    QCOMPARE(composeBandwidth(c), QString("10M"));
+    c.mbps = 0.5;
+    QCOMPARE(composeBandwidth(c), QString("512K"));
+    c.mbps = 2.5;
+    QCOMPARE(composeBandwidth(c), QString("2560K"));
+    c.mbps = 10;
+    c.hours = true;
+    QCOMPARE(composeBandwidth(c), QString("09:00,10M 18:00,off"));
+    c.to = c.from; // no window: all day
+    QCOMPARE(composeBandwidth(c), QString("10M"));
+    // every composed limit is one rclone understands and reads back the same
+    for (double v : {0.1, 0.5, 1.0, 7.0, 99.5, 1000.0}) {
+      SimpleBandwidth d;
+      d.on = true;
+      d.mbps = v;
+      d.hours = true;
+      d.from = "22:30";
+      d.to = "06:15";
+      const QString text = composeBandwidth(d);
+      QVERIFY2(validBandwidth(text), qPrintable(text));
+      SimpleBandwidth back;
+      QVERIFY(parseSimpleBandwidth(text, &back));
+      QVERIFY(qAbs(back.mbps - v) < 0.001 && back.from == "22:30" && back.to == "06:15");
+    }
+  }
+
+  void transferDefaults() {
+    const QStringList copy{"copy", "a:", "b:"};
+    TransferDefaults d; // rclone's own defaults: nothing added
+    QCOMPARE(withTransferDefaults(copy, d), copy);
+    d.transfers = 8;
+    d.retries = 5;
+    d.checksum = true;
+    d.existing = "newer";
+    QCOMPARE(withTransferDefaults(copy, d),
+             QStringList({"copy", "a:", "b:", "--transfers", "8", "--retries", "5", "--checksum", "--update"}));
+    d.existing = "skip";
+    QVERIFY(withTransferDefaults(copy, d).contains("--ignore-existing"));
+    // other commands keep their own rules
+    for (const QStringList &other : {QStringList{"bisync", "a:", "b:"}, QStringList{"check", "a:", "b:"},
+                                     QStringList{"cleanup", "a:"}, QStringList{}}) {
+      QCOMPARE(withTransferDefaults(other, d), other);
+    }
+    // a task's own options win
+    const QStringList own{"sync", "a:", "b:", "--transfers=2", "--retries", "1", "--size-only", "--ignore-existing"};
+    QCOMPARE(withTransferDefaults(own, d), own);
+    d.existing = "replace";
+    d.transfers = 0; // never "--transfers 0"
+    d.retries = -1;
+    d.checksum = false;
+    QCOMPARE(withTransferDefaults(copy, d), copy);
+  }
+
+  void mountSettingsSplit() {
+    MountDefaults m = parseMountDefaults("--vfs-cache-mode writes");
+    QCOMPARE(m.cacheMode, QString("writes"));
+    QCOMPARE(m.extra, QString());
+    m = parseMountDefaults("--dir-cache-time 1h --vfs-cache-max-size=20G --cache-dir \"C:\\Rclone cache\" --vfs-cache-mode=full");
+    QCOMPARE(m.cacheMode, QString("full"));
+    QCOMPARE(m.maxCacheGb, 20);
+    QCOMPARE(m.cacheDir, QString("C:\\Rclone cache"));
+    QCOMPARE(m.extra, QString("--dir-cache-time 1h"));
+    QCOMPARE(splitArguments(composeMountDefaults(m)),
+             QStringList({"--vfs-cache-max-size", "20G", "--cache-dir", "C:\\Rclone cache", "--dir-cache-time", "1h"}));
+    // values the page cannot show stay as typed
+    m = parseMountDefaults("--vfs-cache-max-size 500M --vfs-cache-mode bogus --cache-dir");
+    QCOMPARE(m.maxCacheGb, 0);
+    QCOMPARE(m.cacheMode, QString());
+    QCOMPARE(m.cacheDir, QString());
+    QCOMPARE(splitArguments(m.extra),
+             QStringList({"--vfs-cache-max-size", "500M", "--vfs-cache-mode", "bogus", "--cache-dir"}));
+    QCOMPARE(parseMountDefaults("").extra, QString());
+    QCOMPARE(composeMountDefaults(MountDefaults()), QString());
+  }
+
+  void argumentRoundTrip() {
+    const QList<QStringList> cases = {
+        {"--fast-list"},
+        {"--cache-dir", "C:\\My Files\\cache", "--x"},
+        {"--header", "a \"quoted\" word"},
+        {"/home/me/my dir", "tab\there"},
+    };
+    for (const QStringList &args : cases) {
+      QCOMPARE(splitArguments(joinArguments(args)), args);
+    }
+  }
+
   void shellQuoting() {
     QCOMPARE(shellQuote("--fast-list"), QString("--fast-list"));
     QCOMPARE(shellCommand({"rclone", "copy", "gdrive:Photos"}), QString("rclone copy gdrive:Photos"));

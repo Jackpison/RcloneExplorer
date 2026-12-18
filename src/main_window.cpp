@@ -22,6 +22,7 @@
 #include "schedule_dialog.h"
 #include "sound_player.h"
 #include "stream_widget.h"
+#include "thumbnails.h"
 #include "transfer_dialog.h"
 #include "utils.h"
 #include "data_store.h"
@@ -141,6 +142,13 @@ MainWindow::MainWindow() {
       settings->setValue("Settings/notifyFinishedTransfers",
                          dialog.getNotifyFinishedTransfers());
       settings->setValue("Settings/bandwidthLimit", dialog.getBandwidthLimit());
+      const RcloneCommands::TransferDefaults transfer = dialog.getTransferDefaults();
+      settings->setValue("Settings/transfers", transfer.transfers);
+      settings->setValue("Settings/retries", transfer.retries);
+      settings->setValue("Settings/checksum", transfer.checksum);
+      settings->setValue("Settings/existingFiles", transfer.existing);
+      settings->setValue("Mount/cacheMode", dialog.getMountCacheMode());
+      settings->setValue("Mount/readOnly", dialog.getMountReadOnly());
       settings->setValue("Settings/playSounds", dialog.getPlaySounds());
       settings->setValue("Settings/keepAwake", dialog.getKeepAwake());
 
@@ -149,6 +157,9 @@ MainWindow::MainWindow() {
       settings->setValue("Settings/showFileIcons", dialog.getShowFileIcons());
       settings->setValue("Settings/rowColors", dialog.getRowColors());
       settings->setValue("Settings/showHidden", dialog.getShowHidden());
+      if (dialog.getPhotoPreviews() != Thumbnails::enabled()) {
+        Thumbnails::setEnabled(dialog.getPhotoPreviews());
+      }
       Theme::save(dialog.getTheme());
       Theme::apply();
       updateThemeButton();
@@ -1043,8 +1054,11 @@ JobWidget *MainWindow::addTransfer(const QString &message,
 
   // the speed limit from Preferences (a task's own --bwlimit wins); the
   // card shows the command that runs
+  // Settings › Transfers for commands that do not set these themselves
+  // (the transfer window and quick downloads start from the same values)
   const QStringList runArgs = RcloneCommands::withBandwidth(
-      args, GetSettings()->value("Settings/bandwidthLimit").toString());
+      RcloneCommands::withTransferDefaults(args, GetTransferDefaults()),
+      GetSettings()->value("Settings/bandwidthLimit").toString());
   auto widget = new JobWidget(transfer, message, runArgs, source, dest);
 
   auto line = new QFrame();

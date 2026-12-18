@@ -298,6 +298,24 @@ QMessageBox#ConfirmBox QLabel#qt_msgbox_label { padding-top: 2px; font-weight: 7
 QMessageBox#ConfirmBox QLabel#qt_msgbox_informativelabel { color: @text2; padding: 2px 0 10px 0; }
 QLabel#AboutTitle { font-size: 18pt; font-weight: 700; }
 QPushButton[destructive="true"] { color: @critical; border-color: @critical; }
+
+/* ---------- Settings window ---------- */
+QWidget#SettingsFooter { background: @bg; border-top: 1px solid @divider; }
+QFrame#SettingsCard { background: @card; border: 1px solid @cardStroke; border-radius: 8px; }
+QFrame#SettingsDivider { background: @divider; max-height: 1px; min-height: 1px; border: none; margin: 0 16px; }
+QWidget#SettingsRow { background: transparent; border-radius: 8px; }
+QWidget#SettingsRow[found="true"] { background: @accentTint; }
+QLabel#SettingsSection { font-weight: 700; padding: 4px 0 2px 2px; }
+QLabel#SettingsNote { background: @accentTint; color: @text; border-radius: 8px; padding: 12px 14px; }
+QPushButton#SearchResult { text-align: left; background: transparent; border: none; border-radius: 0; padding: 12px 16px; }
+QPushButton#SearchResult:hover { background: @subtleHover; }
+QPushButton#SearchResult:focus { background: @subtleHover; }
+QPushButton[segment="first"], QPushButton[segment="middle"], QPushButton[segment="last"] { border-radius: 0; padding: 7px 14px; }
+QPushButton[segment="first"] { border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
+QPushButton[segment="last"] { border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
+QPushButton[segment="first"]:checked, QPushButton[segment="middle"]:checked, QPushButton[segment="last"]:checked {
+  background: @accentBtn; color: @onAccent; border-color: @accentBtn;
+}
 QPushButton[destructive="true"]:hover { background: @criticalTint; }
 QLabel#noJobsAvailable { color: @text2; }
 QLabel#SectionHeader { font-weight: 600; padding-top: 4px; }

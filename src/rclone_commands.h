@@ -57,4 +57,43 @@ bool validBandwidth(const QString &limit);
 // arguments already have their own (a saved task's limit wins).
 QStringList withBandwidth(const QStringList &args, const QString &limit);
 
+// The Settings window's simple speed limit: a maximum in MB/s, all day or
+// only between two times. It reads and writes the --bwlimit text above.
+struct SimpleBandwidth {
+  bool on = false;
+  double mbps = 10;         // MiB/s, as rclone counts "M"
+  bool hours = false;       // only between `from` and `to`
+  QString from = "09:00";   // HH:MM
+  QString to = "18:00";
+};
+// False when the text is a limit the simple controls cannot show (an
+// upload:download pair, weekdays, more than two times...). Empty and "off"
+// read as no limit.
+bool parseSimpleBandwidth(const QString &limit, SimpleBandwidth *out);
+QString composeBandwidth(const SimpleBandwidth &b);
+
+// Defaults the Settings window adds to every transfer. Each is added only
+// when it differs from rclone's own default and the command does not set
+// that option itself, so a saved task's own options win. Only copy, move,
+// sync, copyto and moveto get them.
+struct TransferDefaults {
+  int transfers = 4;          // rclone --transfers
+  int retries = 3;            // rclone --retries: attempts in all
+  bool checksum = false;      // rclone --checksum
+  QString existing = "replace"; // replace, skip (--ignore-existing), newer (--update)
+};
+QStringList withTransferDefaults(const QStringList &args, const TransferDefaults &d);
+
+// The mount options field from Settings, split into what the Drives page
+// shows (cache size in whole GB, cache folder) and the rest, which stays as
+// typed. --vfs-cache-mode is also taken out: the mount window chooses it.
+struct MountDefaults {
+  QString cacheMode;   // from --vfs-cache-mode, empty when not set
+  int maxCacheGb = 0;  // --vfs-cache-max-size, 0 = not set
+  QString cacheDir;    // --cache-dir, empty = rclone's usual place
+  QString extra;       // everything else, quoted as needed
+};
+MountDefaults parseMountDefaults(const QString &options);
+QString composeMountDefaults(const MountDefaults &m); // without cacheMode
+
 } // namespace RcloneCommands

@@ -376,6 +376,17 @@ QStringList GetDriveSharedWithMe() {
   return driveSharedOption;
 }
 
+RcloneCommands::TransferDefaults GetTransferDefaults() {
+  auto settings = GetSettings();
+  RcloneCommands::TransferDefaults d;
+  d.transfers = qBound(1, settings->value("Settings/transfers", 4).toInt(), 64);
+  d.retries = qBound(1, settings->value("Settings/retries", 3).toInt(), 20);
+  d.checksum = settings->value("Settings/checksum", false).toBool();
+  const QString existing = settings->value("Settings/existingFiles", "replace").toString();
+  d.existing = QStringList({"replace", "newer", "skip"}).contains(existing) ? existing : "replace";
+  return d;
+}
+
 QStringList GetDefaultRcloneOptionsList() {
   auto settings = GetSettings();
   QString defaultRcloneOptions =

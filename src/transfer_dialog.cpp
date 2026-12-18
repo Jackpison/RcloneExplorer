@@ -83,6 +83,13 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
         ui.spinLowLevelRetries->setValue(10);
         ui.checkDeleteExcluded->setChecked(false);
         ui.textExclude->clear();
+        // Settings › Transfers
+        const RcloneCommands::TransferDefaults d = GetTransferDefaults();
+        ui.spinTransfers->setValue(d.transfers);
+        ui.spinRetries->setValue(d.retries);
+        ui.checkSkipNewer->setChecked(d.existing == "newer");
+        ui.checkSkipExisting->setChecked(d.existing == "skip");
+        ui.cbCompare->setCurrentIndex(d.checksum ? 1 : 0);
         auto settings = GetSettings();
         if (isDownload) {
           // download

@@ -471,10 +471,11 @@ bullets("The coloured pill shows the state: *Running* (gold), *Paused*, *Done* (
         "first; *Keep running* or Esc leaves it alone.",
         "**Show Output** shows rclone's full log. Include it when you report a problem.")
 h2("Speed limit")
-p("**Settings → General → Speed limit** sets one limit for every transfer, mirrors and scheduled tasks "
-  "included, so the rest of your network stays usable. Examples: `10M` (10 MB/s), `500k`, or a "
-  "timetable such as `08:00,2M 19:00,off` (2 MB/s from 8 in the morning, no limit from 7 in "
-  "the evening). Leave it empty for no limit. A saved task with its own `--bwlimit` keeps it.")
+p("**Settings → Transfers → Limit the speed** sets one limit for every transfer, mirrors and "
+  "scheduled tasks included, so the rest of your network stays usable. Set the *Maximum speed*, "
+  "and turn on *Only during these hours* to limit it only during the day, for example. Other "
+  "rclone limits, such as `10M:2M`, can be typed under **Settings → Advanced**. A saved task "
+  "with its own `--bwlimit` keeps it.")
 h2("Finishing up")
 p("When a transfer finishes or fails, the app can show a desktop notification and play a sound, "
   "and it keeps the computer awake while transfers run. All three can be turned off in Settings "
@@ -552,21 +553,22 @@ bullets("**Windows:** install WinFsp from winfsp.dev first. Choose a free drive 
 p("The mount is listed under Transfers. To unmount, click its **×** and confirm; programs still "
   "using the drive lose access to its files, and it is no longer mounted again at start. "
   "Quitting the app also unmounts its drives, but those set to mount again come back next time. "
-  "Default mount options are set in Settings.")
+  "Default cache and drive options are set in **Settings → Drives**.")
 h2("Stream media")
-p("Set **Stream command** in Settings, for example `\"C:\\Program Files\\VideoLAN\\VLC\\vlc.exe\" -` "
+p("Set **Settings → General → Play videos and music with**, for example `\"C:\\Program Files\\VideoLAN\\VLC\\vlc.exe\" -` "
   "on Windows or `mpv -` on Linux, then use **⋯ → Stream** on a video or audio file. The stream "
   "is listed under Transfers; its **×** asks before stopping it.")
 
 chapter("Notifications, sounds and sleep")
-p("Three options in **Settings → Interface**, all on by default:")
+p("Three options in Settings, all on by default (the first two under **Notifications**, the "
+  "last under **General**):")
 table(["Option", "What it does"], [
-    ["Show desktop notifications…", "A message when a transfer finishes or fails, when a mirror "
+    ["Tell me when transfers finish", "A message when a transfer finishes or fails, when a mirror "
      "check or sync finishes (once per run), and when a scheduled task starts. On Linux it uses "
      "the desktop's notification service, so it also shows without the tray icon. On Windows "
      "the tray icon appears for as long as the message."],
-    ["Play a sound…", "A short sound when a transfer finishes or fails."],
-    ["Keep the computer awake…", "Stops the computer from going to sleep while transfers run. "
+    ["Play a sound", "A short sound when a transfer finishes or fails."],
+    ["Keep the computer awake", "Stops the computer from going to sleep while transfers run. "
      "The screen can still turn off."],
 ])
 h2("Start and system tray")
@@ -579,41 +581,36 @@ p("*Start when I log in, in the system tray* starts the app by itself when you l
   "while it already runs brings its window to the front.")
 
 chapter("Settings")
-p("Open **Settings** at the bottom of the sidebar. The sun / moon button next to the app name "
-  "switches between light and dark at once.")
-h2("General")
-table(["Setting", "Meaning"], [
-    ["rclone location", "The rclone program. In the portable version: `rclone\\rclone.exe`."],
-    ["rclone.conf location", "rclone's configuration. Empty means rclone's own default "
-     "(`%APPDATA%\\rclone\\rclone.conf` on Windows, `~/.config/rclone/rclone.conf` on Linux), "
-     "or `rclone\\rclone.conf` in the app folder if there is one."],
-    ["Stream command", "The player command line used by *Stream*."],
-    ["Mount options", "Extra rclone options for every mount."],
-    ["Default download / upload folder", "Filled in for you in the transfer dialog."],
-    ["Default download / upload options", "Extra rclone options for those transfers."],
-    ["Default rclone options", "Added to every rclone call, for example `--fast-list`."],
-    ["Speed limit", "One limit for every transfer (see *Transfers*). Empty means no limit."],
-    ["Check for Rclone Explorer / rclone updates", "The daily update checks (see *Updates*)."],
+p("Open **Settings** at the bottom of the sidebar. Pages are listed on the left; type in "
+  "**Find a setting** (or press Ctrl+F) to jump straight to any option. Changes apply when you "
+  "press **OK**; **Cancel** leaves everything as it was. The sun / moon button next to the app "
+  "name switches between light and dark at once.")
+table(["Page", "What it holds"], [
+    ["General", "Start when I log in, the system tray, keeping the computer awake, the download "
+     "and upload folders, and the player used by *Stream*."],
+    ["Appearance", "Theme (Light, Dark or like the system), file and folder icons, striped rows, "
+     "hidden files and photo thumbnails."],
+    ["Transfers", "Files at once, a speed limit (optionally only during certain hours), what to "
+     "do when a file already exists, comparing by checksum, and attempts. They are the starting "
+     "point for uploads, downloads and the transfer window; a saved task's own options win, and "
+     "mirrors always keep an exact copy."],
+    ["Drives", "Default cache, read-only, and cache size and folder for mounted drives. Not in "
+     "the Flatpak."],
+    ["Notifications", "*Tell me when transfers finish* and *Play a sound*."],
+    ["Updates", "The daily checks for Rclone Explorer and rclone (see *Updates*)."],
+    ["Network", "A proxy for rclone. Restart the app after changing it."],
+    ["Tasks & mirrors", "Where this copy keeps them, and importing them from another copy."],
+    ["Advanced", "The rclone program and rclone.conf, and extra rclone options for every "
+     "command, uploads, downloads and drives, for example `--fast-list`. Any rclone speed limit "
+     "can be typed here too."],
 ])
-h2("Interface")
-table(["Setting", "Meaning"], [
-    ["Theme", "Follow the system, Light or Dark."],
-    ["Start and system tray", "*Always show in system tray*, *Close to system tray*, *Start "
-     "when I log in*."],
-    ["Notifications, sounds and sleep", "See the chapter of that name."],
-    ["User interface", "File and folder icons, alternating row colours, and hidden files and "
-     "folders. Reopen open tabs to see the change."],
-])
-h2("Proxy")
-p("*Use system settings*, or a manual `http_proxy`, `https_proxy` and `no_proxy` for rclone. "
-  "Restart the app after changing it.")
 
 chapter("Updates")
 h2("Rclone Explorer")
 bullets("Once a day the app asks GitHub whether there is a new version, and offers it: **Update "
         "now**, **Skip this version** or **Later**. Check by hand with **Help → Check for "
         "updates…**, which looks for a new Rclone Explorer and a new rclone at once and says "
-        "so if both are up to date; switch the daily checks off in **Settings → General**.",
+        "so if both are up to date; switch the daily checks off in **Settings → Updates**.",
         "**Update now** downloads the new version, checks it against the release's published "
         "SHA-256 checksum, installs it and restarts. Your settings, saved tasks, mirrors, rclone "
         "and remotes are kept. The portable version swaps its files in place, and puts everything "
@@ -677,7 +674,7 @@ p("The folders are still called *rclone-browser* on purpose, so settings from Rc
 h2("Removing Rclone Explorer")
 p("Your rclone remotes (`rclone.conf`) are never deleted by any of these; remove them first with "
   "right-click → **Remove…** on the Home page if you want. If *Start when I log in* is on, turn "
-  "it off first in *Settings → Interface* (the Windows uninstaller removes it by itself).")
+  "it off first in *Settings → General* (the Windows uninstaller removes it by itself).")
 table(["Version", "How to remove it"], [
     ["Windows, installed", "*Settings → Apps → Installed apps → Rclone Explorer → Uninstall*. It asks "
      "whether to also delete your settings, saved tasks and mirrors."],

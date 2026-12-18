@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "command_args.h"
+#include "rclone_commands.h"
 
 std::unique_ptr<QSettings> GetSettings();
 
@@ -50,6 +51,9 @@ void SetRclonePassword(const QString &rclonePassword);
 
 QStringList GetDriveSharedWithMe();
 QStringList GetDefaultRcloneOptionsList();
+// Settings › Transfers: files at once, retries, checksum and what to do with
+// files that already exist, for new transfers.
+RcloneCommands::TransferDefaults GetTransferDefaults();
 QStringList GetShowHidden();
 
 unsigned int compareVersion(std::string, std::string);

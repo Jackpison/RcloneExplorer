@@ -569,13 +569,10 @@ QString root = isLocal ? "/" : QString();
 
     JobOptions jo(true);
     jo.operation = JobOptions::Copy;
-    jo.compare = true;
-    jo.compareOption = JobOptions::SizeAndModTime;
-    jo.transfers = "4";
+    jo.useTransferDefaults();
     jo.checkers = "8";
     jo.connectTimeout = "60";
     jo.idleTimeout = "300";
-    jo.retries = "3";
     jo.lowLevelRetries = "10";
     jo.extra = settings->value("Settings/defaultDownloadOptions").toString();
     const QString from = model->path(folder).path();
@@ -799,13 +796,10 @@ QString root = isLocal ? "/" : QString();
         // the upload dialog's defaults, and the default upload options
         JobOptions jo(false);
         jo.operation = isMove ? JobOptions::Move : JobOptions::Copy;
-        jo.compare = true;
-        jo.compareOption = JobOptions::SizeAndModTime;
-        jo.transfers = "4";
+        jo.useTransferDefaults();
         jo.checkers = "8";
         jo.connectTimeout = "60";
         jo.idleTimeout = "300";
-        jo.retries = "3";
         jo.lowLevelRetries = "10";
         jo.extra = settings->value("Settings/defaultUploadOptions").toString();
 

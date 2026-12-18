@@ -12,6 +12,19 @@ ready.
 
 - [ ] Still to try on a real PC: Settings → Import from another copy,
   150 % scaling (optional).
+- [x] **New Settings window** (asked for on Reddit): a sidebar with General,
+  Appearance, Transfers, Drives, Notifications, Updates, Network, Tasks &
+  mirrors and Advanced, a *Find a setting* box, switches and plain
+  explanations. New *Transfers* page: files at once, a speed limit (optionally
+  only during certain hours), what to do when a file already exists, compare
+  by checksum and attempts. The transfer window, quick download and drop
+  upload now start from these values (they used fixed ones before); a saved
+  task's own options still win, mirrors are unaffected. New *Drives* page:
+  default cache, read-only, cache size and folder. The raw rclone option boxes
+  moved to *Advanced*. Changelog notes: the mount window's cache choice is no
+  longer overridden by the old default `--vfs-cache-mode writes` (it moved
+  into the mount window's own default); existing settings carry over.
+  Still to try on a real PC: the new Settings window on Windows.
 
 Ideas from Reddit, to discuss before building:
 

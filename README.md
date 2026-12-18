@@ -125,7 +125,7 @@ The **[user guide (PDF)](docs/Rclone-Explorer-Guide.pdf)** explains every featur
 
 ## Updating
 
-Rclone Explorer checks for a new version of itself and of rclone about once a day. A gold dot on **Help** in the sidebar means an update is ready; **Help → Check for updates…** checks both at once. **Update now** downloads the update, checks it against the published checksum, installs it and restarts. Your settings, saved tasks, mirrors, rclone and remotes are kept. Turn the automatic checks off in **Settings → General → Updates**.
+Rclone Explorer checks for a new version of itself and of rclone about once a day. A gold dot on **Help** in the sidebar means an update is ready; **Help → Check for updates…** checks both at once. **Update now** downloads the update, checks it against the published checksum, installs it and restarts. Your settings, saved tasks, mirrors, rclone and remotes are kept. Turn the automatic checks off in **Settings → Updates**.
 
 **Portable copies keep their data in their own folder.** To update one by hand, don't delete the old folder: extract the new zip elsewhere and copy `Rclone Explorer.ini`, `tasks.bin`, `mirrors.json`, `mirror_history.json` and the `rclone` folder into it. A new portable folder that starts empty offers to bring saved tasks and mirrors over from the installed copy or a portable folder next to it, and **Settings → Tasks & mirrors** shows where this copy keeps them and imports them from any other copy, with their schedules.
 
@@ -192,7 +192,7 @@ Files the source removed or replaced are kept in `_SyncTrash/<date>/` on each co
 
 ## Removing Rclone Explorer
 
-None of these delete your rclone remotes (`rclone.conf`). To remove a remote too, right-click it on the Home page → **Remove…** first. If *Start when I log in* is on, turn it off in *Settings → Interface* first (the Windows uninstaller does this by itself).
+None of these delete your rclone remotes (`rclone.conf`). To remove a remote too, right-click it on the Home page → **Remove…** first. If *Start when I log in* is on, turn it off in *Settings → General* first (the Windows uninstaller does this by itself).
 
 - **Windows, installed:** *Settings → Apps → Installed apps → Rclone Explorer → Uninstall*. It asks whether to also delete your settings, saved tasks and mirrors.
 - **Windows, portable:** delete the folder. Everything the app wrote is in it.
@@ -218,7 +218,7 @@ Rclone Explorer has no account, no telemetry, no analytics and no ads. It connec
 - **rclone updates:** about once a day it asks `downloads.rclone.org` for the newest rclone version number, and when you install an update it downloads rclone from `downloads.rclone.org`, or `github.com/rclone/rclone` as a fallback. Nothing about you or your files is sent.
 - **Links:** the website, GitHub and user-guide links open in your browser only when you click them.
 
-Both update checks can be turned off in **Settings → General → Updates**. Settings, saved tasks, mirrors and their history are stored only on your computer.
+Both update checks can be turned off in **Settings → Updates**. Settings, saved tasks, mirrors and their history are stored only on your computer.
 
 ## Security
 

@@ -17,7 +17,7 @@ set(SOURCES
   job_widget.cpp job_widget.h job_widget.ui
   mount_widget.cpp mount_widget.h mount_widget.ui
   stream_widget.cpp stream_widget.h stream_widget.ui
-  preferences_dialog.cpp preferences_dialog.h preferences_dialog.ui
+  preferences_dialog.cpp preferences_dialog.h nav_delegate.h
   item_model.cpp item_model.h
   drop_upload.cpp drop_upload.h
   batch_dialog.cpp batch_dialog.h
