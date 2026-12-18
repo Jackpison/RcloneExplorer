@@ -15,6 +15,7 @@ public:
   ~JobWidget();
 
   void showDetails();
+  bool isRunning() const { return mRunning; }
   bool wasCancelled() const { return mClosing; }
   QString summaryText() const;
   // a "Retry" button on a failed card; it asks the window to run the same

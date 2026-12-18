@@ -433,7 +433,7 @@ void JobWidget::buildFluentLayout() {
 }
 
 void JobWidget::setPaused(bool paused) {
-  if (!mRunning || paused == mPaused) {
+  if (!mRunning || !mProcess || paused == mPaused) {
     return;
   }
   const qint64 pid = mProcess->processId();

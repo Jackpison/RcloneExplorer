@@ -80,7 +80,7 @@ private:
   void setSource();
   void loadFolder(QTreeWidgetItem *item);
   void folderSelected();
-  void stopLoading();
+  void stopLoading(bool wait = false);
   void fillDestinations();
   void checkDest(int i);
   void showDestInfo(int i);

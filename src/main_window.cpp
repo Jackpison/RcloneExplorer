@@ -430,7 +430,7 @@ MainWindow::MainWindow() {
       rclone = RcloneUpdater::managedSettingValue();
     } else if (!bundled.isEmpty()) {
       SetRclone(bundled);
-      rcloneGetVersion();
+      QTimer::singleShot(0, this, &MainWindow::rcloneGetVersion);
       return;
     } else {
       rclone = QStandardPaths::findExecutable("rclone");
@@ -441,10 +441,10 @@ MainWindow::MainWindow() {
       auto settings = GetSettings();
       settings->setValue("Settings/rclone", rclone);
       SetRclone(rclone);
-      rcloneGetVersion();
+      QTimer::singleShot(0, this, &MainWindow::rcloneGetVersion);
     }
   } else {
-    rcloneGetVersion();
+    QTimer::singleShot(0, this, &MainWindow::rcloneGetVersion);
   }
 }
 
@@ -1153,11 +1153,14 @@ void MainWindow::scheduleTick() {
       continue; // the previous run is not finished yet
     }
     if (JobWidget *w = runTask(jo, false)) {
-      mScheduledRunning.insert(id);
-      QObject::connect(w, &JobWidget::finished, this,
-                       [this, id]() { mScheduledRunning.remove(id); });
-      QObject::connect(w, &QObject::destroyed, this,
-                       [this, id]() { mScheduledRunning.remove(id); });
+      // On Windows FailedToStart can emit finished synchronously inside runTask().
+      if (w->isRunning()) {
+        mScheduledRunning.insert(id);
+        QObject::connect(w, &JobWidget::finished, this,
+                         [this, id]() { mScheduledRunning.remove(id); });
+        QObject::connect(w, &QObject::destroyed, this,
+                         [this, id]() { mScheduledRunning.remove(id); });
+      }
       if (mNotifyFinishedTransfers) {
         mNotifier->notify(tr("Scheduled task started"),
                           jo->description.isEmpty()
@@ -1566,9 +1569,11 @@ void MainWindow::addStream(const QString &remote, const QString &stream) {
     }
     player->deleteLater();
     if (failedToStart) {
-      Theme::warn(this, tr("Stream"), tr("The player could not be started."),
-                  ForMessage(stream) + "\n\n" +
-                      tr("Choose another one in Preferences."));
+      QTimer::singleShot(0, this, [this, stream]() {
+        Theme::warn(this, tr("Stream"), tr("The player could not be started."),
+                    ForMessage(stream) + "\n\n" +
+                        tr("Choose another one in Preferences."));
+      });
       auto settings = GetSettings();
       settings->remove("Settings/streamConfirmed");
     }
@@ -1627,6 +1632,26 @@ void MainWindow::addStream(const QString &remote, const QString &stream) {
     QStringList cmd = QProcess::splitCommand(stream);
     const QString program = cmd.isEmpty() ? QString() : cmd.takeFirst();
     player->start(program, cmd, QProcess::ReadOnly);
+  }
+  if (*playerHandled) {
+    // On Windows FailedToStart fires synchronously above; do not start rclone
+    // piped to a player scheduled for deletion.
+    ui.jobs->removeWidget(widget);
+    if (linePtr) {
+      ui.jobs->removeWidget(linePtr);
+      delete linePtr;
+    }
+    widget->deleteLater();
+    rclone->deleteLater();
+    if (--mJobCount == 0) {
+      setJobsTabText("Jobs");
+    } else {
+      setJobsTabText(QString("Jobs (%1)").arg(mJobCount));
+    }
+    if (ui.jobs->count() == 2) {
+      ui.noJobsAvailable->show();
+    }
+    return;
   }
   UseRclonePassword(rclone);
   rclone->start(GetRclone(),

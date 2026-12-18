@@ -698,6 +698,11 @@ void MirrorPage::startPair(int i) {
         pairDone(i, -2, tr("The transfer was closed."));
       }
     });
+    // On Windows FailedToStart emits finished synchronously inside addTransfer().
+    if (!job->isRunning()) {
+      pairDone(i, 1, tr("The transfer could not be started."));
+      return;
+    }
   } else {
     const int run = mRun;
     pair.proc = MirrorUtil::runRclone(this, args, [this, i, run](int code, const QByteArray &, const QString &err) {

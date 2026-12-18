@@ -63,16 +63,18 @@ MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringL
   mSteps = new QLabel;
   v->addWidget(mSteps);
 
-  mPages = new QStackedWidget;
-  mPages->addWidget(buildFolderStep());
-  mPages->addWidget(buildDestinationStep());
-  v->addWidget(mPages, 1);
-
+  // Created before buildFolderStep(), which calls setSource().
   mError = new QLabel;
   mError->setTextFormat(Qt::PlainText); // messages quote folder names
   mError->setWordWrap(true);
   mError->setStyleSheet(QString("color: %1;").arg(Theme::color("critical").name()));
   mError->hide();
+
+  mPages = new QStackedWidget;
+  mPages->addWidget(buildFolderStep());
+  mPages->addWidget(buildDestinationStep());
+  v->addWidget(mPages, 1);
+
   v->addWidget(mError);
 
   auto *bar = new QHBoxLayout;
@@ -94,6 +96,9 @@ MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringL
       if (mTyping && mTyping->isActive()) {
         mTyping->stop();
         folderSelected();
+        if (mNext && !mNext->isEnabled()) {
+          return;
+        }
       }
       fillDestinations();
       showStep(1);
@@ -121,7 +126,7 @@ MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringL
   }
 }
 
-MirrorDialog::~MirrorDialog() { stopLoading(); }
+MirrorDialog::~MirrorDialog() { stopLoading(true); }
 
 void MirrorDialog::presetSource(const QString &remote, const QString &path) {
   const int i = mSource->findData(remote);
@@ -269,14 +274,21 @@ QWidget *MirrorDialog::buildFolderStep() {
   return page;
 }
 
-void MirrorDialog::stopLoading() {
+void MirrorDialog::stopLoading(bool wait) {
   const auto running = mRunning;
+  mRunning.clear();
   for (QProcess *p : running) {
-    p->disconnect();
-    p->kill();
+    p->disconnect(this);
+    if (p->state() != QProcess::NotRunning) {
+      p->kill();
+      if (wait) {
+        p->waitForFinished(2000);
+        delete p;
+        continue;
+      }
+    }
     p->deleteLater();
   }
-  mRunning.clear();
 }
 
 void MirrorDialog::setSource() {
@@ -742,23 +754,26 @@ void MirrorDialog::checkDest(int i) {
   }
   d.state = Dest::Loading;
   showDestInfo(i);
-  MirrorUtil::runRclone(this, {"size", "--json", Mirror::remotePath(d.remote, path)},
-                        [this, i, gen](int code, const QByteArray &out, const QString &err) {
-                          if (i >= mDests.size() || mDests[i].generation != gen) {
-                            return;
-                          }
-                          Dest &dest = mDests[i];
-                          if (code == 0) {
-                            const QJsonObject o = QJsonDocument::fromJson(out).object();
-                            dest.files = o.value("count").toInteger();
-                            dest.bytes = o.value("bytes").toInteger();
-                            dest.state = dest.files == 0 ? Dest::Empty : Dest::Holds;
-                          } else {
-                            dest.state = err.contains("not found", Qt::CaseInsensitive) ? Dest::Missing
-                                                                                       : Dest::Failed;
-                          }
-                          showDestInfo(i);
-                        });
+  QProcess *p = MirrorUtil::runRclone(
+      this, {"size", "--json", Mirror::remotePath(d.remote, path)},
+      [this, i, gen](int code, const QByteArray &out, const QString &err) {
+        if (i >= mDests.size() || mDests[i].generation != gen) {
+          return;
+        }
+        Dest &dest = mDests[i];
+        if (code == 0) {
+          const QJsonObject o = QJsonDocument::fromJson(out).object();
+          dest.files = o.value("count").toInteger();
+          dest.bytes = o.value("bytes").toInteger();
+          dest.state = dest.files == 0 ? Dest::Empty : Dest::Holds;
+        } else {
+          dest.state = err.contains("not found", Qt::CaseInsensitive) ? Dest::Missing
+                                                                     : Dest::Failed;
+        }
+        showDestInfo(i);
+      });
+  mRunning << p;
+  QObject::connect(p, &QObject::destroyed, this, [this, p]() { mRunning.removeOne(p); });
 }
 
 void MirrorDialog::showDestInfo(int i) {

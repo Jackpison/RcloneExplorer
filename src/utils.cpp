@@ -520,6 +520,14 @@ void ListRemoteNames(
                                 << "--ask-password=false");
   p->setProcessChannelMode(QProcess::SeparateChannels);
   auto answered = std::make_shared<bool>(false);
+  if (context) {
+    // Disconnect before QObject::deleteChildren() destroys a running QProcess
+    // (whose destructor can emit FailedToStart after subclass widgets are gone).
+    QObject::connect(context, &QObject::destroyed, p, [p, context, answered]() {
+      *answered = true;
+      p->disconnect(context);
+    });
+  }
   auto answer = [done, answered](const QStringList &names, const QString &error) {
     if (!*answered) {
       *answered = true;
