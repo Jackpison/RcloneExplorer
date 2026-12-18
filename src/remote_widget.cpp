@@ -177,6 +177,7 @@ QString root = isLocal ? "/" : QString();
     if (!model->isFolder(index)) {
       index = index.parent();
     }
+    const QPersistentModelIndex persistentIndex(index);
     QDir path = model->path(index);
     QString pathMsg =
         isLocal ? QDir::toNativeSeparators(path.path()) : path.path();
@@ -197,8 +198,8 @@ QString root = isLocal ? "/" : QString();
 
       ProgressDialog progress("New Folder", "Creating...", folderMsg, &process,
                               this);
-      if (progress.exec() == QDialog::Accepted) {
-        model->refresh(index);
+      if (progress.exec() == QDialog::Accepted && persistentIndex.isValid()) {
+        model->refresh(persistentIndex);
       }
     }
   });
@@ -213,28 +214,29 @@ QString root = isLocal ? "/" : QString();
     if (picked.size() != 1) {
       return; // works on one item (the button is off otherwise)
     }
-    QModelIndex index = picked.front();
+    const QPersistentModelIndex index(picked.front());
 
     QString path = model->path(index).path();
+    const QDir parentDir = model->path(index.parent());
     QString pathMsg = isLocal ? QDir::toNativeSeparators(path) : path;
 
     QString name = model->data(index, Qt::DisplayRole).toString();
+    bool ok = false;
     name = QInputDialog::getText(this, "Rename",
                                  QString("New name for %1").arg(pathMsg),
-                                 QLineEdit::Normal, name);
-    if (!name.isEmpty()) {
+                                 QLineEdit::Normal, name, &ok);
+    if (ok && !name.isEmpty()) {
       QProcess process;
       UseRclonePassword(&process);
       process.setProgram(GetRclone());
       process.setArguments(
           QStringList() << "moveto" << GetRcloneConf() << GetDriveSharedWithMe()
                         << GetDefaultRcloneOptionsList() << remote + ":" + path
-                        << remote + ":" +
-                               model->path(index.parent()).filePath(name));
+                        << remote + ":" + parentDir.filePath(name));
       process.setProcessChannelMode(QProcess::MergedChannels);
 
       ProgressDialog progress("Rename", "Renaming...", pathMsg, &process, this);
-      if (progress.exec() == QDialog::Accepted) {
+      if (progress.exec() == QDialog::Accepted && index.isValid()) {
         model->rename(index, name);
       }
     }
@@ -250,7 +252,12 @@ QString root = isLocal ? "/" : QString();
     if (picked.isEmpty()) {
       return;
     }
-    const QModelIndex folder = picked.front().parent();
+    const QPersistentModelIndex folder(picked.front().parent());
+    QList<QPersistentModelIndex> persistentPicked;
+    persistentPicked.reserve(picked.size());
+    for (const QModelIndex &i : picked) {
+      persistentPicked.append(QPersistentModelIndex(i));
+    }
     const QString from = model->path(folder).path();
     const QString fromShown = from == "." ? remote + ":" : from + "/";
     QString what = picked.size() == 1
@@ -261,9 +268,13 @@ QString root = isLocal ? "/" : QString();
     }
 
     QString start = from == "." ? QString() : from + "/";
+    bool ok = false;
     QString dest = QInputDialog::getText(this, tr("Move"),
                                          tr("Move %1 to this folder:").arg(what),
-                                         QLineEdit::Normal, start);
+                                         QLineEdit::Normal, start, &ok);
+    if (!ok) {
+      return;
+    }
     dest = QDir::cleanPath(dest.trimmed());
     if (dest.isEmpty() || dest == "." || dest == "/") {
       dest = QString(); // the top of the remote
@@ -276,7 +287,10 @@ QString root = isLocal ? "/" : QString();
       return; // already there (or the box was left as it was)
     }
     // never into one of the items being moved
-    for (const QModelIndex &i : picked) {
+    for (const QPersistentModelIndex &i : std::as_const(persistentPicked)) {
+      if (!i.isValid()) {
+        continue;
+      }
       const QString p = model->path(i).path();
       if (dest == p || dest.startsWith(p + "/")) {
         Theme::warn(this, tr("Move"), tr("A folder cannot be moved into itself."),
@@ -286,16 +300,22 @@ QString root = isLocal ? "/" : QString();
     }
     const QString destSpec = remote + ":" + dest;
     QList<BatchDialog::Step> steps;
-    for (const QModelIndex &i : picked) {
-      const QString name = model->data(i.siblingAtColumn(0), Qt::DisplayRole).toString();
+    for (const QPersistentModelIndex &i : std::as_const(persistentPicked)) {
+      if (!i.isValid()) {
+        continue;
+      }
+      const QString name = model->data(QModelIndex(i).siblingAtColumn(0), Qt::DisplayRole).toString();
       const QString p = model->path(i).path();
       steps.append({ForMessage(name),
                     {"moveto", remote + ":" + p,
                      destSpec + (dest.isEmpty() ? QString() : "/") + name}});
     }
+    if (steps.isEmpty()) {
+      return;
+    }
     BatchDialog run(tr("Move"), tr("Moving"), steps, this);
     run.exec();
-    if (run.succeeded() > 0) {
+    if (run.succeeded() > 0 && folder.isValid()) {
       model->refresh(folder);
     }
   });
@@ -312,9 +332,14 @@ QString root = isLocal ? "/" : QString();
     }
     bool anyFolder = false;
     QStringList names;
+    QList<QPersistentModelIndex> persistentPicked;
+    persistentPicked.reserve(picked.size());
+    const QPersistentModelIndex folder(picked.front().parent());
+    const int firstRow = picked.front().row();
     for (const QModelIndex &i : picked) {
       anyFolder = anyFolder || model->isFolder(i);
       names << ForMessage(model->data(i.siblingAtColumn(0), Qt::DisplayRole).toString());
+      persistentPicked << QPersistentModelIndex(i);
     }
     const bool one = picked.size() == 1;
     // A short question; the names go in the details below it, which wrap.
@@ -357,14 +382,18 @@ QString root = isLocal ? "/" : QString();
     // --fast-list) just to find the file, which can take minutes.
     QList<BatchDialog::Step> steps;
     QList<QPersistentModelIndex> items;
-    for (int k = 0; k < picked.size(); ++k) {
-      const QModelIndex &i = picked[k];
+    for (int k = 0; k < persistentPicked.size(); ++k) {
+      const QPersistentModelIndex &i = persistentPicked[k];
+      if (!i.isValid()) {
+        continue;
+      }
       steps.append({names[k], {model->isFolder(i) ? "purge" : "deletefile",
                                remote + ":" + model->path(i).path()}});
-      items << QPersistentModelIndex(i);
+      items << i;
     }
-    const QPersistentModelIndex folder = picked.front().parent();
-    const int firstRow = picked.front().row();
+    if (steps.isEmpty()) {
+      return;
+    }
     BatchDialog run(tr("Delete"), tr("Deleting"), steps, this);
     run.exec();
     const int deleted = run.succeeded();
@@ -510,6 +539,7 @@ QString root = isLocal ? "/" : QString();
     if (!model->isFolder(index)) {
       index = index.parent();
     }
+    const QPersistentModelIndex persistentIndex(index);
     QDir path = model->path(index);
 
     TransferDialog t(false, false, remote, path, true, this);
@@ -547,8 +577,14 @@ QString root = isLocal ? "/" : QString();
       return;
     }
 
-    // several items: where to, then one rclone run for all of them
+    // several items: where to, then one or more rclone runs for all of them
     const QModelIndex folder = picked.front().parent();
+    const QString from = model->path(folder).path();
+    QList<QPersistentModelIndex> persistentPicked;
+    persistentPicked.reserve(picked.size());
+    for (const QModelIndex &i : picked) {
+      persistentPicked << QPersistentModelIndex(i);
+    }
     QString start = settings->value("Settings/defaultDownloadDir").toString();
     if (start.isEmpty() || !QDir(start).exists()) {
       start = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
@@ -558,16 +594,38 @@ QString root = isLocal ? "/" : QString();
     if (target.isEmpty()) {
       return;
     }
-    QStringList names;
-    QStringList filters;
-    for (const QModelIndex &i : picked) {
-      const QString name = model->data(i.siblingAtColumn(0), Qt::DisplayRole).toString();
-      names << name;
-      // exactly this name in this folder: rclone's filter characters escaped
-      const QString pattern = "/" + DropUpload::escapeGlob(name);
-      filters << "--filter" << ("+ " + pattern + (model->isFolder(i) ? "/**" : ""));
+    constexpr int kMaxFilterChars = 6000;
+    struct FilterChunk {
+      QStringList filters;
+      int items = 0;
+    };
+    QList<FilterChunk> chunks;
+    FilterChunk current;
+    int chars = 0;
+    for (const QPersistentModelIndex &i : std::as_const(persistentPicked)) {
+      if (!i.isValid()) {
+        continue;
+      }
+      const QString name = model->data(QModelIndex(i).siblingAtColumn(0), Qt::DisplayRole).toString();
+      const QString rule = "+ /" + DropUpload::escapeGlob(name) + (model->isFolder(i) ? "/**" : "");
+      const int cost = int(rule.size()) + 12;
+      if (current.items > 0 && chars + cost > kMaxFilterChars) {
+        current.filters << "--filter" << "- **";
+        chunks.append(current);
+        current = {};
+        chars = 0;
+      }
+      current.filters << "--filter" << rule;
+      ++current.items;
+      chars += cost;
     }
-    filters << "--filter" << "- **";
+    if (current.items > 0) {
+      current.filters << "--filter" << "- **";
+      chunks.append(current);
+    }
+    if (chunks.isEmpty()) {
+      return;
+    }
 
     JobOptions jo(true);
     jo.operation = JobOptions::Copy;
@@ -576,17 +634,19 @@ QString root = isLocal ? "/" : QString();
     jo.connectTimeout = "60";
     jo.idleTimeout = "300";
     jo.lowLevelRetries = "10";
+    jo.DriveSharedWithMe = ui.checkBoxShared->isChecked();
     jo.extra = settings->value("Settings/defaultDownloadOptions").toString();
-    const QString from = model->path(folder).path();
     jo.source = remote + ":" + (from == "." ? QString() : from);
     jo.dest = target;
-    QStringList args = jo.getOptions();
-    for (int i = 0; i < filters.size(); ++i) {
-      args.insert(args.size() - 2, filters[i]); // before source and destination
+    for (const FilterChunk &chunk : std::as_const(chunks)) {
+      QStringList args = jo.getOptions();
+      for (int i = 0; i < chunk.filters.size(); ++i) {
+        args.insert(args.size() - 2, chunk.filters[i]); // before source and destination
+      }
+      emit addTransfer(tr("Download %n item(s) from %1", nullptr, chunk.items)
+                           .arg(jo.source),
+                       jo.source, target, args);
     }
-    emit addTransfer(tr("Download %n item(s) from %1", nullptr, int(picked.size()))
-                         .arg(jo.source),
-                     jo.source, target, args);
   });
 
   QObject::connect(ui.getTree, &QAction::triggered, this, [=, this]() {
@@ -1584,6 +1644,9 @@ QString RemoteWidget::spec(const QModelIndex &index) const {
 
 void RemoteWidget::navigateTo(const QModelIndex &folderIn, bool remember) {
   const QModelIndex folder = folderIn.siblingAtColumn(0);
+  if (!folder.isValid() && !mIsLocal) {
+    return;
+  }
   if (folder.isValid() && !mModel->isFolder(folder)) {
     return;
   }
@@ -2090,7 +2153,8 @@ void RemoteWidget::fillMoreMenu(QMenu *menu, bool forContextMenu) {
       if (oneFile) {
         menu->addAction(mOpen);
         const QPersistentModelIndex f = sel.front();
-        if (QuickLook::kind(mModel->item(f)->name) != QuickLook::None) {
+        const Item *it = mModel->item(f);
+        if (it && QuickLook::kind(it->name) != QuickLook::None) {
           auto *preview = menu->addAction(Theme::icon("eye"), tr("Preview"));
           preview->setShortcut(QKeySequence(Qt::Key_Space));
           QObject::connect(preview, &QAction::triggered, this, [this, f]() { previewItem(f); });
@@ -2197,6 +2261,9 @@ void RemoteWidget::previewItem(const QModelIndex &indexIn) {
     return;
   }
   const Item *it = mModel->item(index);
+  if (!it) {
+    return;
+  }
   auto *look = new QuickLook(spec(index), it->name, it->size, this);
   QObject::connect(look, &QuickLook::openRequested, this, [this, index]() {
     if (index.isValid()) {
@@ -2226,6 +2293,7 @@ void RemoteWidget::openItem(const QModelIndex &indexIn) {
                     .arg(ForMessage(name)));
     return;
   }
+  const QString remoteSpec = spec(index);
   if (it && it->size > OpenLocally::kAskAbove &&
       !Theme::confirm(this, tr("Open"), tr("Download %1 to open it?").arg(ForMessage(name)),
                       tr("It is %1. It goes to a temporary folder.")
@@ -2242,7 +2310,7 @@ void RemoteWidget::openItem(const QModelIndex &indexIn) {
   UseRclonePassword(&process);
   process.setProgram(GetRclone());
   process.setArguments(QStringList() << "copyto" << GetRcloneConf() << GetDriveSharedWithMe()
-                                     << GetDefaultRcloneOptionsList() << spec(index)
+                                     << GetDefaultRcloneOptionsList() << remoteSpec
                                      << local);
   process.setProcessChannelMode(QProcess::MergedChannels);
   ProgressDialog progress(tr("Open"), tr("Downloading…"), ForMessage(name), &process, this);
@@ -2257,7 +2325,7 @@ void RemoteWidget::makeCopy(const QModelIndex &indexIn) {
   if (!index.isValid()) {
     return;
   }
-  const QModelIndex folder = index.parent();
+  const QPersistentModelIndex folder(index.parent());
   QSet<QString> taken;
   for (int r = 0; r < mModel->rowCount(folder); ++r) {
     taken.insert(mModel->data(mModel->index(r, 0, folder), Qt::DisplayRole).toString().toLower());
@@ -2276,7 +2344,7 @@ void RemoteWidget::makeCopy(const QModelIndex &indexIn) {
                                      << mRemote + ":" + to);
   process.setProcessChannelMode(QProcess::MergedChannels);
   ProgressDialog progress(tr("Make a copy"), tr("Copying…"), ForMessage(copyName), &process, this);
-  if (progress.exec() == QDialog::Accepted) {
+  if (progress.exec() == QDialog::Accepted && folder.isValid()) {
     mModel->refresh(folder);
   }
 }
@@ -2438,7 +2506,10 @@ void RemoteWidget::setIconView(bool icons) {
 void RemoteWidget::updateBreadcrumbs() {
   QLayout *l = mCrumbs->layout();
   while (QLayoutItem *it = l->takeAt(0)) {
-    delete it->widget();
+    if (QWidget *w = it->widget()) {
+      w->hide();
+      w->deleteLater();
+    }
     delete it;
   }
 

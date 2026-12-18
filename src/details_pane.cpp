@@ -159,7 +159,13 @@ void DetailsPane::stopJobs() {
       p->deleteLater();
     } else {
       // without waiting, so the window never stalls; gone once rclone has stopped
+      p->setParent(nullptr);
       QObject::connect(p, &QProcess::finished, p, &QObject::deleteLater);
+      QObject::connect(p, &QProcess::errorOccurred, p, [p](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart) {
+          p->deleteLater();
+        }
+      });
       p->kill();
     }
   }
@@ -504,8 +510,10 @@ void DetailsPane::paintStorage() {
     mStorage->hide();
     return;
   }
-  mStorageBar->setValue(int(qBound(qint64(0), used * 1000 / s.total, qint64(1000))));
-  mStorageBar->setProperty("full", used * 10 >= s.total * 9);
+  const double ratio =
+      qBound(0.0, double(used) / double(s.total), 1.0);
+  mStorageBar->setValue(int(ratio * 1000.0));
+  mStorageBar->setProperty("full", ratio >= 0.9);
   mStorageBar->style()->unpolish(mStorageBar);
   mStorageBar->style()->polish(mStorageBar);
   mStorageText->setText(tr("%1 of %2 used").arg(niceSize(used), niceSize(s.total)) +
