@@ -26,10 +26,18 @@ RcloneUpdater::RcloneUpdater(QObject *parent)
   // Honour the proxy configured in Rclone Explorer's preferences; otherwise
   // use the Windows/system proxy settings.
   auto settings = GetSettings();
-  QUrl proxyUrl(settings->value("Settings/https_proxy").toString());
+  QString rawProxy = settings->value("Settings/https_proxy").toString().trimmed();
+  if (!rawProxy.isEmpty() && !rawProxy.contains("://")) {
+    rawProxy.prepend(QLatin1String("http://"));
+  }
+  QUrl proxyUrl(rawProxy);
   if (settings->value("Settings/useProxy").toBool() && proxyUrl.isValid() &&
       !proxyUrl.host().isEmpty()) {
-    mNet->setProxy(QNetworkProxy(QNetworkProxy::HttpProxy, proxyUrl.host(),
+    const QString scheme = proxyUrl.scheme().toLower();
+    const auto proxyType = (scheme == QLatin1String("socks5") || scheme == QLatin1String("socks5h"))
+                               ? QNetworkProxy::Socks5Proxy
+                               : QNetworkProxy::HttpProxy;
+    mNet->setProxy(QNetworkProxy(proxyType, proxyUrl.host(),
                                  quint16(proxyUrl.port(8080)),
                                  proxyUrl.userName(), proxyUrl.password()));
   } else {
@@ -125,11 +133,17 @@ QString RcloneUpdater::platformSuffix() {
   const QString os = "linux";
 #endif
   const QString cpu = QSysInfo::currentCpuArchitecture();
-  QString arch = "amd64";
-  if (cpu == "arm64") {
+  QString arch;
+  if (cpu == "x86_64") {
+    arch = "amd64";
+  } else if (cpu == "arm64") {
     arch = "arm64";
   } else if (cpu == "i386") {
     arch = "386";
+  } else if (cpu == "arm") {
+    arch = "arm";
+  } else {
+    return QString();
   }
   return os + "-" + arch;
 }
@@ -228,13 +242,22 @@ void RcloneUpdater::downloadFrom(int i, const QString &version) {
     fail(tr("Downloading rclone %1 failed from all sources.").arg(version));
     return;
   }
+  const QString suffix = platformSuffix();
+  if (suffix.isEmpty()) {
+    fail(tr("Unsupported CPU architecture: %1.").arg(QSysInfo::currentCpuArchitecture()));
+    return;
+  }
   const QString base = mSources[i].baseUrl.arg(version);
   const QString zipName =
-      QString("rclone-%1-%2.zip").arg(version, platformSuffix());
+      QString("rclone-%1-%2.zip").arg(version, suffix);
   const QString host = QUrl(base).host();
 
   // 1) checksums (small)  2) the archive itself (with progress)
   emit status(tr("Fetching checksums from %1…").arg(host));
+  if (mCancelled) {
+    fail(QString());
+    return;
+  }
   QNetworkReply *sumsReply = get(QUrl(base + "/SHA256SUMS"));
   connect(sumsReply, &QNetworkReply::finished, this, [=, this]() {
     sumsReply->deleteLater();
@@ -242,19 +265,26 @@ void RcloneUpdater::downloadFrom(int i, const QString &version) {
       fail(QString());
       return;
     }
-    if (sumsReply->error() != QNetworkReply::NoError) {
+    constexpr qint64 kMaxSums = 4 * 1024 * 1024;
+    const QByteArray sums = sumsReply->read(kMaxSums + 1);
+    if (sumsReply->error() != QNetworkReply::NoError || sums.size() > kMaxSums) {
       downloadFrom(i + 1, version);
       return;
     }
-    const QByteArray sums = sumsReply->readAll();
 
     emit status(tr("Downloading %1 from %2…").arg(zipName, host));
+    if (mCancelled) {
+      fail(QString());
+      return;
+    }
     QNetworkReply *zipReply = get(QUrl(base + "/" + zipName));
+    auto oversize = std::make_shared<bool>(false);
     connect(zipReply, &QNetworkReply::downloadProgress, this,
-            [this, zipReply](qint64 got, qint64 total) {
+            [this, zipReply, oversize](qint64 got, qint64 total) {
               // rclone zips are ~30 MB; refuse anything absurdly large
               constexpr qint64 kMaxDownload = 256LL * 1024 * 1024;
               if (got > kMaxDownload || total > kMaxDownload) {
+                *oversize = true;
                 zipReply->abort();
                 return;
               }
@@ -264,6 +294,10 @@ void RcloneUpdater::downloadFrom(int i, const QString &version) {
       zipReply->deleteLater();
       if (mCancelled) {
         fail(QString());
+        return;
+      }
+      if (*oversize) {
+        fail(tr("The downloaded rclone archive is unexpectedly large."));
         return;
       }
       // after redirects the file must still have come over HTTPS
@@ -319,12 +353,15 @@ void RcloneUpdater::verifyAndExtract(const QString &version,
 void RcloneUpdater::extract(const QString &version, const QString &zipPath,
                             int attempt) {
   const QString outDir = mWorkDir->filePath("x");
+  QDir(outDir).removeRecursively();
   QDir().mkpath(outDir);
 
   // Qt has no public unzip API. Windows 10 (1803+) and 11 ship bsdtar as
   // tar.exe which reads zip; PowerShell's Expand-Archive is the fallback.
   QString program;
   QStringList args;
+  QProcessEnvironment env;
+  bool useEnv = false;
 #ifdef Q_OS_WIN
   const QString sys32 = QDir(qEnvironmentVariable("SystemRoot", "C:\\Windows"))
                             .filePath("System32");
@@ -333,13 +370,13 @@ void RcloneUpdater::extract(const QString &version, const QString &zipPath,
     args << "-xf" << QDir::toNativeSeparators(zipPath) << "-C"
          << QDir::toNativeSeparators(outDir);
   } else if (attempt == 1) {
-    auto quote = [](QString s) { return "'" + s.replace("'", "''") + "'"; };
     program = QDir(sys32).filePath("WindowsPowerShell/v1.0/powershell.exe");
+    env = QProcessEnvironment::systemEnvironment();
+    env.insert("RB_ZIP", QDir::toNativeSeparators(zipPath));
+    env.insert("RB_OUT", QDir::toNativeSeparators(outDir));
+    useEnv = true;
     args << "-NoProfile" << "-NonInteractive" << "-Command"
-         << "Expand-Archive -LiteralPath " +
-                quote(QDir::toNativeSeparators(zipPath)) +
-                " -DestinationPath " + quote(QDir::toNativeSeparators(outDir)) +
-                " -Force";
+         << "Expand-Archive -LiteralPath $env:RB_ZIP -DestinationPath $env:RB_OUT -Force";
   }
 #else
   // unzip is not installed everywhere; Python's zipfile nearly always is
@@ -365,7 +402,14 @@ void RcloneUpdater::extract(const QString &version, const QString &zipPath,
     return;
   }
   emit status(tr("Unpacking…"));
+  if (mCancelled) {
+    fail(QString());
+    return;
+  }
   auto *p = new QProcess(this);
+  if (useEnv) {
+    p->setProcessEnvironment(env);
+  }
   mProc = p;
   connect(p, &QProcess::errorOccurred, this, [=, this](QProcess::ProcessError e) {
     if (e == QProcess::FailedToStart) {
@@ -424,14 +468,16 @@ void RcloneUpdater::finishInstall(const QString &version,
     }
   });
   connect(p, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
-          [this, p, version, newExe](int, QProcess::ExitStatus) {
+          [this, p, version, newExe](int code, QProcess::ExitStatus st) {
             p->deleteLater();
             if (mCancelled) {
               fail(QString());
               return;
             }
             const QString out = QString::fromUtf8(p->readAllStandardOutput());
-            if (!out.startsWith("rclone " + version)) {
+            const QRegularExpression verRx(
+                "^rclone " + QRegularExpression::escape(version) + R"((\s|$))");
+            if (code != 0 || st != QProcess::NormalExit || !verRx.match(out).hasMatch()) {
               fail(tr("The downloaded rclone did not run correctly; nothing was changed."));
               return;
             }
@@ -444,20 +490,32 @@ void RcloneUpdater::finishInstall(const QString &version,
 void RcloneUpdater::replaceExe(const QString &version, const QString &newExe) {
   emit status(tr("Installing…"));
   const QString target = managedPath();
-  const QString old = target + ".old";
+  const QString staged = target + ".new";
+  QString old = target + ".old";
   QDir().mkpath(QFileInfo(target).absolutePath());
-  QFile::remove(old);
+  QFile::remove(staged);
+  if (!QFile::copy(newExe, staged)) {
+    fail(tr("Cannot write %1.").arg(QDir::toNativeSeparators(staged)));
+    return;
+  }
+  if (QFile::exists(old) && !QFile::remove(old)) {
+    old = target + "." + QUuid::createUuid().toString(QUuid::Id128) + ".old";
+  }
 
   // A running rclone.exe (job, mount) cannot be overwritten, but it can be
   // renamed; running processes continue with the old file.
   if (QFile::exists(target) && !QFile::rename(target, old)) {
+    QFile::remove(staged);
     fail(tr("Cannot replace %1. Is the folder read-only?")
              .arg(QDir::toNativeSeparators(target)));
     return;
   }
-  if (!QFile::copy(newExe, target)) {
-    QFile::rename(old, target);
-    fail(tr("Cannot write %1.").arg(QDir::toNativeSeparators(target)));
+  if (!QFile::rename(staged, target)) {
+    QFile::remove(staged);
+    const bool restored = !QFile::exists(old) || QFile::rename(old, target);
+    fail(restored ? tr("Cannot write %1.").arg(QDir::toNativeSeparators(target))
+                  : tr("Cannot write %1 and could not restore the previous copy.")
+                        .arg(QDir::toNativeSeparators(target)));
     return;
   }
   QFile::remove(old); // fails harmlessly if still in use; cleanup() retries

@@ -183,10 +183,8 @@ private slots:
   }
 
   void droppedFilesComeBackOnFailure() {
-#ifdef Q_OS_WIN
-    QSKIP("read-only folders work differently on Windows");
-#else
     QTemporaryDir root;
+    QVERIFY(root.isValid());
     const QString app = root.filePath("app"), next = root.filePath("new");
     write(app + "/Rclone Explorer.exe", "old exe");
     write(app + "/Qt6Old.dll", "dropped");
@@ -199,7 +197,6 @@ private slots:
     QCOMPARE(read(app + "/Qt6Old.dll"), QByteArray("dropped"));
     QCOMPARE(read(app + "/Rclone Explorer.exe"), QByteArray("old exe"));
     QVERIFY(!QFileInfo::exists(app + "/Qt6Old.dll.old"));
-#endif
   }
 
   void relativeFoldersWork() {
@@ -223,10 +220,8 @@ private slots:
   }
 
   void failedUpdateIsRolledBack() {
-#ifdef Q_OS_WIN
-    QSKIP("read-only folders work differently on Windows");
-#else
     QTemporaryDir root;
+    QVERIFY(root.isValid());
     const QString app = root.filePath("app"), next = root.filePath("new");
     write(app + "/Rclone Explorer.exe", "old exe");
     write(app + "/Qt6Core.dll", "old dll");
@@ -244,6 +239,35 @@ private slots:
     QCOMPARE(read(app + "/zz"), QByteArray("in the way"));
     QVERIFY(!QFileInfo::exists(app + "/Rclone Explorer.exe.old"));
     QVERIFY(!QFileInfo::exists(leftoversFile(app)));
+  }
+
+  void duplicateDroppedEntriesKeepBackup() {
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    const QString app = root.filePath("app"), next = root.filePath("new");
+    write(app + "/Rclone Explorer.exe", "old exe");
+    write(app + "/drop.dll", "dropped");
+    write(app + "/" + fileListName(), "drop.dll\ndrop.dll\n");
+    write(next + "/Rclone Explorer.exe", "new exe");
+    write(next + "/" + fileListName(), "Rclone Explorer.exe\n");
+    QString error;
+    QVERIFY2(apply(next, app, &error), qPrintable(error));
+    QVERIFY(!QFileInfo::exists(app + "/drop.dll"));
+    QCOMPARE(read(app + "/drop.dll.old"), QByteArray("dropped"));
+  }
+
+  void leftoversRewriteEndsWithNewline() {
+#ifdef Q_OS_WIN
+    QSKIP("POSIX folder permissions used to keep .old file in place");
+#else
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    write(root.filePath("a.dll.old"), "old");
+    write(root.filePath("update-leftovers.txt"), "a.dll.old\n");
+    QFile::setPermissions(root.path(), QFileDevice::ReadOwner | QFileDevice::ExeOwner);
+    removeLeftovers(root.path());
+    QFile::setPermissions(root.path(), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    QCOMPARE(read(root.filePath("update-leftovers.txt")), QByteArray("a.dll.old\n"));
 #endif
   }
 

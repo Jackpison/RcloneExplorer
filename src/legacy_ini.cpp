@@ -33,15 +33,28 @@ bool MigrateLegacyIni(const QString &exeFilePath) {
     static const QStringList shipped = {"Settings/rclone", "Settings/checkRcloneUpdates"};
     {
       QSettings existing(current, QSettings::IniFormat);
+      if (existing.status() != QSettings::NoError) {
+        return false;
+      }
       for (const QString &key : existing.allKeys()) {
         if (!shipped.contains(key)) {
           return false;
         }
       }
     }
-    if (!QFile::remove(current)) {
-      return false;
-    }
   }
-  return QFile::copy(legacy, current);
+  const QString tmp = current + ".migrating";
+  QFile::remove(tmp);
+  if (!QFile::copy(legacy, tmp)) {
+    return false;
+  }
+  if (QFileInfo::exists(current) && !QFile::remove(current)) {
+    QFile::remove(tmp);
+    return false;
+  }
+  if (!QFile::rename(tmp, current)) {
+    QFile::remove(tmp);
+    return false;
+  }
+  return true;
 }

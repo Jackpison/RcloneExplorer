@@ -27,16 +27,33 @@ void RcloneRc::start() {
   env.insert("RCLONE_RC_PASS", mPass);
   mProcess->setProcessEnvironment(env);
 
-  QObject::connect(mProcess, &QProcess::readyReadStandardError, this, &RcloneRc::readLog);
+  QObject::connect(mProcess, &QProcess::readyReadStandardError, this,
+                   [this]() { readLog(false); });
   QObject::connect(mProcess, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
     if (e == QProcess::FailedToStart) {
+      if (mProcess) {
+        QProcess *p = mProcess;
+        mProcess = nullptr;
+        p->disconnect(this);
+        p->deleteLater();
+      }
+      mPort = 0;
       emit failed(tr("rclone could not be started. Check its location in Preferences."));
     }
   });
   QObject::connect(mProcess, &QProcess::finished, this, [this](int, QProcess::ExitStatus) {
-    readLog();
+    QPointer<RcloneRc> self(this);
+    QPointer<QProcess> proc(mProcess);
+    readLog(true);
+    if (!self || self->mProcess != proc) {
+      return;
+    }
     const bool wasReady = mPort > 0;
     mPort = 0;
+    if (mProcess) {
+      mProcess->deleteLater();
+      mProcess = nullptr;
+    }
     QString why = mLastLines.join('\n').trimmed();
     if (why.isEmpty()) {
       why = tr("rclone stopped.");
@@ -57,15 +74,24 @@ void RcloneRc::restart() {
   start();
 }
 
-void RcloneRc::readLog() {
+void RcloneRc::readLog(bool flush) {
   if (!mProcess) {
     return;
   }
+  QPointer<RcloneRc> self(this);
+  QPointer<QProcess> proc(mProcess);
   mLog += mProcess->readAllStandardError();
-  int nl;
-  while ((nl = mLog.indexOf('\n')) >= 0) {
-    const QString line = QString::fromUtf8(mLog.left(nl)).trimmed();
-    mLog.remove(0, nl + 1);
+  while (true) {
+    const int nl = mLog.indexOf('\n');
+    if (nl < 0 && !(flush && !mLog.isEmpty())) {
+      break;
+    }
+    const QString line = QString::fromUtf8(nl >= 0 ? mLog.left(nl) : mLog).trimmed();
+    if (nl >= 0) {
+      mLog.remove(0, nl + 1);
+    } else {
+      mLog.clear();
+    }
     if (line.isEmpty()) {
       continue;
     }
@@ -87,12 +113,18 @@ void RcloneRc::readLog() {
         if (port > 0 && port < 65536) {
           mPort = port;
           emit ready();
+          if (!self || self->mProcess != proc) {
+            return;
+          }
         }
       }
     }
     const QString link = RemoteSetup::signInLink(line);
     if (!link.isEmpty()) {
       emit signInLink(link, !line.contains(QLatin1String("Failed to open browser")));
+      if (!self || self->mProcess != proc) {
+        return;
+      }
     }
   }
   if (mLog.size() > 64 * 1024) {
@@ -102,11 +134,20 @@ void RcloneRc::readLog() {
 
 QNetworkReply *RcloneRc::call(const QString &path, const QJsonObject &body, Done done,
                               int timeoutMs) {
+  const int gen = mGeneration;
   if (mPort <= 0) {
-    QTimer::singleShot(0, this, [done]() { done({}, tr("rclone is not running.")); });
+    QTimer::singleShot(0, this, [this, gen, done]() {
+      if (gen == mGeneration) {
+        done({}, tr("rclone is not running."));
+      }
+    });
     return nullptr;
   }
-  QNetworkRequest req(QUrl(QStringLiteral("http://127.0.0.1:%1/%2").arg(mPort).arg(path)));
+  QString cleanPath = path;
+  while (cleanPath.startsWith('/')) {
+    cleanPath.remove(0, 1);
+  }
+  QNetworkRequest req(QUrl(QStringLiteral("http://127.0.0.1:%1/%2").arg(mPort).arg(cleanPath)));
   req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
   req.setRawHeader("Authorization",
                    "Basic " + (mUser + ":" + mPass).toUtf8().toBase64());
@@ -115,18 +156,26 @@ QNetworkReply *RcloneRc::call(const QString &path, const QJsonObject &body, Done
                    QNetworkRequest::ManualRedirectPolicy);
   QNetworkReply *reply = mNet->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
   mReplies << reply;
-  QObject::connect(reply, &QNetworkReply::finished, this, [this, reply, done]() {
+  QObject::connect(reply, &QNetworkReply::finished, this, [this, reply, done, gen]() {
     mReplies.removeAll(reply);
     reply->deleteLater();
-    if (reply->error() == QNetworkReply::OperationCanceledError &&
-        reply->property("cancelled").toBool()) {
+    if (gen != mGeneration || reply->property("cancelled").toBool()) {
       return; // stopped on purpose
     }
+    const int httpStatus =
+        reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     const QByteArray data = reply->readAll();
     QJsonParseError pe;
     const QJsonDocument doc = QJsonDocument::fromJson(data, &pe);
     if (pe.error == QJsonParseError::NoError && doc.isObject()) {
-      done(doc.object(), QString()); // rclone's errors are in the JSON
+      const QJsonObject obj = doc.object();
+      // rclone returns its own error JSON ({"error": "..."}) with HTTP 500;
+      // only pass non-2xx responses as answers when they carry "error".
+      if (httpStatus >= 400 && !obj.contains(QLatin1String("error"))) {
+        done({}, tr("rclone returned HTTP %1.").arg(httpStatus));
+        return;
+      }
+      done(obj, QString()); // rclone's errors are in the JSON
       return;
     }
     if (reply->error() == QNetworkReply::OperationCanceledError ||
@@ -145,6 +194,7 @@ QNetworkReply *RcloneRc::call(const QString &path, const QJsonObject &body, Done
 }
 
 void RcloneRc::stop() {
+  ++mGeneration;
   const auto replies = mReplies;
   mReplies.clear();
   for (const QPointer<QNetworkReply> &r : replies) {

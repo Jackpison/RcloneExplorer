@@ -11,14 +11,28 @@ AppUpdater::AppUpdater(QObject *parent)
     : QObject(parent), mNet(new QNetworkAccessManager(this)) {
   // the proxy from the preferences, as for rclone updates
   auto settings = GetSettings();
-  const QUrl proxyUrl(settings->value("Settings/https_proxy").toString());
+  QString rawProxy = settings->value("Settings/https_proxy").toString().trimmed();
+  if (!rawProxy.isEmpty() && !rawProxy.contains("://")) {
+    rawProxy.prepend(QLatin1String("http://"));
+  }
+  const QUrl proxyUrl(rawProxy);
   if (settings->value("Settings/useProxy").toBool() && proxyUrl.isValid() &&
       !proxyUrl.host().isEmpty()) {
-    mNet->setProxy(QNetworkProxy(QNetworkProxy::HttpProxy, proxyUrl.host(),
+    const QString scheme = proxyUrl.scheme().toLower();
+    const auto proxyType = (scheme == QLatin1String("socks5") || scheme == QLatin1String("socks5h"))
+                               ? QNetworkProxy::Socks5Proxy
+                               : QNetworkProxy::HttpProxy;
+    mNet->setProxy(QNetworkProxy(proxyType, proxyUrl.host(),
                                  quint16(proxyUrl.port(8080)), proxyUrl.userName(),
                                  proxyUrl.password()));
   } else {
     QNetworkProxyFactory::setUseSystemConfiguration(true);
+  }
+}
+
+AppUpdater::~AppUpdater() {
+  if (mWorker && mWorker->isRunning()) {
+    mWorker->wait();
   }
 }
 
@@ -72,9 +86,15 @@ void AppUpdater::check() {
   QNetworkReply *reply = get(QUrl(kLatest));
   connect(reply, &QNetworkReply::finished, this, [this, reply]() {
     reply->deleteLater();
+    if (mCancelled) {
+      fail(QString());
+      return;
+    }
+    constexpr qint64 kMaxJson = 4 * 1024 * 1024;
+    const QByteArray body = reply->read(kMaxJson + 1);
     AppUpdate::Release release;
-    if (reply->error() != QNetworkReply::NoError ||
-        !AppUpdate::parseRelease(reply->readAll(), &release)) {
+    if (reply->error() != QNetworkReply::NoError || body.size() > kMaxJson ||
+        !AppUpdate::parseRelease(body, &release)) {
       fail(tr("Could not reach GitHub to check for a new Rclone Explorer."));
       return;
     }
@@ -133,6 +153,8 @@ void AppUpdater::install(const AppUpdate::Release &release) {
     auto writeFailed = std::make_shared<bool>(false);
     if (!out->open(QIODevice::WriteOnly)) {
       reply->abort();
+      reply->deleteLater();
+      mReply = nullptr;
       fail(tr("Cannot write %1.").arg(QDir::toNativeSeparators(out->fileName())));
       return;
     }
@@ -247,17 +269,19 @@ void AppUpdater::unpackAndApply(const QString &zip) {
             // Swapping the files takes a while (a USB stick): in the
             // background, so the window keeps responding. It cannot be
             // cancelled halfway: it finishes or puts everything back.
+            mInstalling = true;
             emit status(tr("Installing…"));
             emit cancellable(false);
-            mInstalling = true;
             auto error = std::make_shared<QString>();
             auto ok = std::make_shared<bool>(false);
             const QString appDir = QCoreApplication::applicationDirPath();
             QThread *worker = QThread::create(
                 [newRoot, appDir, error, ok]() { *ok = AppUpdate::apply(newRoot, appDir, error.get()); });
-            connect(worker, &QThread::finished, this, [this, worker, error, ok]() {
-              worker->deleteLater();
+            mWorker = worker;
+            connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+            connect(worker, &QThread::finished, this, [this, error, ok]() {
               mInstalling = false;
+              mWorker = nullptr;
               if (!*ok) {
                 fail(*error + " " + tr("Nothing was changed."));
                 return;
