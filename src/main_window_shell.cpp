@@ -392,7 +392,7 @@ void MainWindow::buildShell() {
   // sleep blocking.
   mMirror = new MirrorPage(
       [this](const QString &message, const QString &source, const QString &dest,
-             const QStringList &args) { return addTransfer(message, source, dest, args); },
+             const QStringList &args) { return addTransfer(message, source, dest, args, false); },
       [this]() { showPage(TransfersPage); });
   mPages->addWidget(mMirror);
   QObject::connect(mMirror, &MirrorPage::runFinished, this,
@@ -554,7 +554,11 @@ void MainWindow::buildShell() {
           *dragged = now;
         }
         const int n = int(dragged->size());
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         QListWidgetItem *it = ui.remotes->itemAt(d->position().toPoint());
+#else
+        QListWidgetItem *it = ui.remotes->itemAt(d->pos());
+#endif
         const bool ok = n > 0 && it && !it->data(Home::SignedOutRole).toBool();
         for (int i = 0; i < ui.remotes->count(); ++i) {
           QListWidgetItem *x = ui.remotes->item(i);
@@ -581,7 +585,11 @@ void MainWindow::buildShell() {
           paths = *dragged;
         }
         dragged->clear();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         QListWidgetItem *it = ui.remotes->itemAt(d->position().toPoint());
+#else
+        QListWidgetItem *it = ui.remotes->itemAt(d->pos());
+#endif
         clearDrop();
         if (paths.isEmpty() || !it || it->data(Home::SignedOutRole).toBool()) {
           d->ignore();
@@ -998,18 +1006,19 @@ void MainWindow::buildShell() {
                        return;
                      }
                      const QString name = item->data(TargetRole).toString();
+                     const QString type = item->data(TypeRole).toString();
                      QMenu menu;
-                     menu.addAction(Theme::icon("open"), tr("Open"), this, [=, this]() {
-                       openRemote(name, item->data(TypeRole).toString());
+                     menu.addAction(Theme::icon("open"), tr("Open"), this, [this, name, type]() {
+                       openRemote(name, type);
                      });
-                     menu.addAction(Theme::icon("new_tab"), tr("Open in new tab"), this, [=, this]() {
-                       openRemote(name, item->data(TypeRole).toString(), true);
+                     menu.addAction(Theme::icon("new_tab"), tr("Open in new tab"), this, [this, name, type]() {
+                       openRemote(name, type, true);
                      });
                      QAction *close = menu.addAction(Theme::icon("close"), tr("Close all tabs"), this,
-                                                     [=, this]() { closeRemote(name); });
+                                                     [this, name]() { closeRemote(name); });
                      close->setEnabled(remoteTab(name) >= 0);
                      menu.addSeparator();
-                     addRemoteActions(&menu, name, item->data(TypeRole).toString());
+                     addRemoteActions(&menu, name, type);
                      menu.addSeparator();
                      menu.addAction(Theme::icon("refresh"), tr("Reload remotes"), this,
                                     &MainWindow::rcloneListRemotes);
@@ -1040,7 +1049,11 @@ void MainWindow::openRemote(const QString &name, const QString &type,
     remote->setRemoteType(type);
     QObject::connect(remote, &RemoteWidget::addMount, this, &MainWindow::addMount);
     QObject::connect(remote, &RemoteWidget::addStream, this, &MainWindow::addStream);
-    QObject::connect(remote, &RemoteWidget::addTransfer, this, &MainWindow::addTransfer);
+    QObject::connect(remote, &RemoteWidget::addTransfer, this,
+                     [this](const QString &message, const QString &source,
+                            const QString &dest, const QStringList &args) {
+                       addTransfer(message, source, dest, args, false);
+                     });
     QObject::connect(remote, &RemoteWidget::closeRequested, this,
                      [this, remote]() { closeRemoteWidget(remote); });
     QObject::connect(remote, &RemoteWidget::newTabRequested, this,
@@ -1476,8 +1489,8 @@ QWidget *homeRow(const QString &mark, const QString &title, const QString &text,
     h->addWidget(tm, 0, Qt::AlignVCenter);
   }
   v->addLayout(h);
-  // long names: cut with "…", the whole text in the tooltip
-  t->setToolTip(title.size() > 40 ? title : QString());
+  // long names: cut with "…", the whole text in the tooltip (plain text escaped)
+  t->setToolTip(title.size() > 40 ? plainToolTip(title) : QString());
   return row;
 }
 } // namespace
@@ -1529,7 +1542,11 @@ void MainWindow::updateHomeLower(const QStringList &runningTitles) {
   std::sort(items.begin(), items.end(),
             [](const Item &a, const Item &b) { return a.at > b.at; });
   if (items.size() > 3) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     items.resize(3);
+#else
+    items = items.mid(0, 3);
+#endif
   }
 
   // failed transfers still in Transfers can be tried again from here
@@ -1556,8 +1573,8 @@ void MainWindow::updateHomeLower(const QStringList &runningTitles) {
       retry->setCursor(Qt::PointingHandCursor);
       QPointer<JobWidget> card(w);
       QObject::connect(retry, &QPushButton::clicked, this, [card]() {
-        if (card && card->isRetryable()) {
-          emit card->retryRequested();
+        if (card) {
+          card->triggerRetry();
         }
       });
     }

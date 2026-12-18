@@ -14,6 +14,8 @@
 class PowerInhibitor {
 public:
   PowerInhibitor() = default;
+  PowerInhibitor(const PowerInhibitor &) = delete;
+  PowerInhibitor &operator=(const PowerInhibitor &) = delete;
   ~PowerInhibitor();
 
   void acquire();

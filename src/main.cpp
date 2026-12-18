@@ -78,39 +78,6 @@ int main(int argc, char *argv[]) {
   QDir::setCurrent(currentDir);
 #endif
 
-  auto settings = GetSettings();
-
-  // initialize proxy settings
-  if (!(settings->contains("Settings/useProxy"))) {
-    settings->setValue("Settings/useProxy", "false");
-  };
-  if (!(settings->contains("Settings/http_proxy"))) {
-    settings->setValue("Settings/http_proxy", "");
-  };
-  if (!(settings->contains("Settings/https_proxy"))) {
-    settings->setValue("Settings/https_proxy", "");
-  };
-  if (!(settings->contains("Settings/no_proxy"))) {
-    settings->setValue("Settings/no_proxy", "");
-  };
-
-  if (settings->value("Settings/useProxy").toBool()) {
-    qputenv("HTTP_PROXY", settings->value("Settings/http_proxy").toByteArray());
-    qputenv("http_proxy", settings->value("Settings/http_proxy").toByteArray());
-    qputenv("HTTPS_PROXY",
-            settings->value("Settings/https_proxy").toByteArray());
-    qputenv("https_proxy",
-            settings->value("Settings/https_proxy").toByteArray());
-    qputenv("NO_PROXY", settings->value("Settings/no_proxy").toByteArray());
-    qputenv("no_proxy", settings->value("Settings/no_proxy").toByteArray());
-  }
-
-  // during first run the iconSize key might not exist
-  if (!(settings->contains("Settings/iconSize"))) {
-    // if iconSize does not exist create new key
-    settings->setValue("Settings/iconSize", "medium");
-  };
-
   // enforce one instance of Rclone Explorer per user
   // The folder the app must be able to write to: a portable copy's own
   // folder, otherwise the temp folder.
@@ -152,7 +119,11 @@ int main(int argc, char *argv[]) {
                          .arg(QDir::toNativeSeparators(tmpDir)));
     }
     msgBox.exec();
+#ifdef Q_OS_WIN
     return static_cast<int>(0x80004004); // exit immediately if folder not writable
+#else
+    return 1;
+#endif
   }
 
 
@@ -172,33 +143,39 @@ int main(int argc, char *argv[]) {
   // another user's lock would stop this user from starting the app.
   // (On Windows the temp folder is already the user's own.)
   QString lockDir = QDir::tempPath();
+  bool usingSharedTemp = true;
 #ifndef Q_OS_WIN
   const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
   if (!runtime.isEmpty() && QDir().mkpath(runtime)) {
     lockDir = runtime;
+    usingSharedTemp = false;
   }
+#else
+  usingSharedTemp = false;
 #endif
+  const QString userId = QString::fromLatin1(
+      QCryptographicHash::hash(QDir::homePath().toUtf8(), QCryptographicHash::Sha256)
+          .toHex()
+          .left(12));
+  const QString lockSuffix = usingSharedTemp ? ("_" + userId) : QString();
   QLockFile lockFile(QDir(lockDir).filePath("RcloneExplorer_" +
-                                            QString::fromLatin1(installId) + ".lock"));
+                                            QString::fromLatin1(installId) + lockSuffix + ".lock"));
 
   // A second start (from the menu, or at login while it already runs) brings
   // the running window to the front instead. The connection is private to
   // this user: a socket in the user's own runtime folder on Linux, a pipe
   // only this user may open on Windows.
 #ifdef Q_OS_WIN
-  const QString userId = QString::fromLatin1(
-      QCryptographicHash::hash(QDir::homePath().toUtf8(), QCryptographicHash::Sha256)
-          .toHex()
-          .left(12));
   const QString serverName =
       "RcloneExplorer_" + QString::fromLatin1(installId) + "_" + userId;
 #else
   QString serverName =
-      QDir(lockDir).filePath("RcloneExplorer_" + QString::fromLatin1(installId) + ".sock");
+      QDir(lockDir).filePath("RcloneExplorer_" + QString::fromLatin1(installId) + lockSuffix + ".sock");
   if (serverName.toUtf8().size() > 100) {
     // a socket path is limited to about 100 bytes; Qt then puts a plain name
     // in the temporary folder, still only usable by this user
     serverName = "RcloneExplorer_" + QString::fromLatin1(installId) + "_" +
+                 userId + "_" +
                  QString::fromLatin1(QCryptographicHash::hash(lockDir.toUtf8(),
                                                               QCryptographicHash::Sha256)
                                          .toHex()
@@ -227,38 +204,78 @@ int main(int argc, char *argv[]) {
     msgBox.setText("Rclone Explorer is already running."
                    "\r\n\nOnly one instance is allowed.");
     msgBox.exec();
+#ifdef Q_OS_WIN
     return static_cast<int>(
         0x80004004); // exit immediately if another instance is running
+#else
+    return 1;
+#endif
+  }
+
+  // Only the instance holding the lock reads/seeds portable settings.
+  {
+    auto settings = GetSettings();
+
+    // initialize proxy settings
+    if (!(settings->contains("Settings/useProxy"))) {
+      settings->setValue("Settings/useProxy", "false");
+    }
+    if (!(settings->contains("Settings/http_proxy"))) {
+      settings->setValue("Settings/http_proxy", "");
+    }
+    if (!(settings->contains("Settings/https_proxy"))) {
+      settings->setValue("Settings/https_proxy", "");
+    }
+    if (!(settings->contains("Settings/no_proxy"))) {
+      settings->setValue("Settings/no_proxy", "");
+    }
+
+    if (settings->value("Settings/useProxy").toBool()) {
+      qputenv("HTTP_PROXY", settings->value("Settings/http_proxy").toByteArray());
+      qputenv("http_proxy", settings->value("Settings/http_proxy").toByteArray());
+      qputenv("HTTPS_PROXY",
+              settings->value("Settings/https_proxy").toByteArray());
+      qputenv("https_proxy",
+              settings->value("Settings/https_proxy").toByteArray());
+      qputenv("NO_PROXY", settings->value("Settings/no_proxy").toByteArray());
+      qputenv("no_proxy", settings->value("Settings/no_proxy").toByteArray());
+    }
+
+    // during first run the iconSize key might not exist
+    if (!(settings->contains("Settings/iconSize"))) {
+      settings->setValue("Settings/iconSize", "medium");
+    }
   }
 
   // files an update replaced while they were in use (see AppUpdate::apply)
   AppUpdate::removeLeftovers(QCoreApplication::applicationDirPath());
 
-  // Apply fonts, colours and the style sheet before any widget exists, so
-  // nothing is created with Windows' default font and styled from it.
-  Theme::apply();
-
-  MainWindow w;
-  if (trayStart) {
-    w.startInTray();
-  } else {
-    w.show();
-  }
-
+  // Listen before building MainWindow so a quick second launch does not time out.
+  MainWindow *readyWindow = nullptr;
+  bool pendingShow = false;
   QLocalServer::removeServer(serverName); // left by a crash (the lock is ours)
   QLocalServer server;
   server.setSocketOptions(QLocalServer::UserAccessOption);
   if (server.listen(serverName)) {
-    QObject::connect(&server, &QLocalServer::newConnection, &w, [&server, &w]() {
+    QObject::connect(&server, &QLocalServer::newConnection, &app,
+                     [&server, &readyWindow, &pendingShow]() {
       while (QLocalSocket *s = server.nextPendingConnection()) {
+        auto buf = std::make_shared<QByteArray>();
         QObject::connect(s, &QLocalSocket::disconnected, s, &QObject::deleteLater);
-        QObject::connect(s, &QLocalSocket::readyRead, &w, [s, &w]() {
+        QObject::connect(s, &QLocalSocket::readyRead, s,
+                         [s, buf, &readyWindow, &pendingShow]() {
           // one short word is all that is ever sent; anything else is ignored
-          const QByteArray msg = s->read(16);
-          if (msg == "show\n") {
-            w.bringToFront();
+          buf->append(s->read(16 - buf->size()));
+          if (buf->contains('\n') || buf->size() >= 16) {
+            if (*buf == "show\n") {
+              if (readyWindow) {
+                readyWindow->bringToFront();
+              } else {
+                pendingShow = true;
+              }
+            }
+            s->disconnectFromServer();
           }
-          s->disconnectFromServer();
         });
         // a connection that sends nothing is dropped
         QTimer::singleShot(5000, s, [s]() { s->abort(); });
@@ -269,6 +286,21 @@ int main(int argc, char *argv[]) {
              qPrintable(server.errorString()));
   }
 
+  // Apply fonts, colours and the style sheet before any widget exists, so
+  // nothing is created with Windows' default font and styled from it.
+  Theme::apply();
+
+  MainWindow w;
+  readyWindow = &w;
+  if (trayStart && !pendingShow) {
+    w.startInTray();
+  } else {
+    w.show();
+    if (pendingShow) {
+      w.bringToFront();
+    }
+  }
+
   // "Start when I log in": keep the entry pointing at this copy of the app
   QTimer::singleShot(3000, qApp, []() { Autostart::refresh(); });
   // housekeeping in the background: files opened on earlier days, old previews
@@ -277,5 +309,7 @@ int main(int argc, char *argv[]) {
     Thumbnails::trimDiskCache();
   });
 
-  return app.exec();
+  const int rc = app.exec();
+  readyWindow = nullptr;
+  return rc;
 }

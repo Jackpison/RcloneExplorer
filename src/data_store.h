@@ -28,6 +28,15 @@ bool sameFolder(const QString &a, const QString &b);
 std::unique_ptr<QSettings> settingsOf(const QString &dir);
 // Other copies' data folders worth offering, newest first: the installed
 // copy's, and portable copies in folders next to this one.
+struct SearchContext {
+  QString mine;
+  bool portable = false;
+  QString installed;
+  QString appDir;
+  QString appImage;
+};
+SearchContext captureSearchContext();
+QStringList otherCopies(const SearchContext &ctx);
 QStringList otherCopies();
 
 // Bounded read of a small data file, the pending copy of an interrupted save

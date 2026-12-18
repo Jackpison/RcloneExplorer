@@ -44,7 +44,12 @@ QString soundFile(Sound sound) {
 void play(Sound sound) {
 #if defined(Q_OS_WIN)
   // PlaySound with SND_ASYNC keeps reading the buffer after it returns, so
-  // the bytes have to stay alive: keep them for the life of the program.
+  // stop playback before static destructors free the bytes on exit.
+  static bool registeredStop = [] {
+    qAddPostRoutine([] { PlaySoundW(nullptr, nullptr, 0); });
+    return true;
+  }();
+  Q_UNUSED(registeredStop);
   static const QByteArray finished = [] {
     QFile f(resourceOf(Finished));
     return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
@@ -70,8 +75,8 @@ void play(Sound sound) {
         {"paplay", {}}, {"pw-play", {}}, {"aplay", {"-q"}}, {"play", {"-q"}}};
     for (const Player &p : players) {
       const QString exe = QStandardPaths::findExecutable(p.program);
-      if (!exe.isEmpty()) {
-        QProcess::startDetached(exe, p.args + QStringList{file});
+      if (!exe.isEmpty() &&
+          QProcess::startDetached(exe, p.args + QStringList{file})) {
         return;
       }
     }
