@@ -1,4 +1,5 @@
 #include "remote_widget.h"
+#include "home_page.h"
 #include "quick_look.h"
 #include "search_dialog.h"
 #include "mount_dialog.h"
@@ -722,109 +723,8 @@ QString root = isLocal ? "/" : QString();
 
   // Files from the file manager. Queued: the file manager is not kept waiting
   // while our dialog is open.
-  QObject::connect(
-      model, &ItemModel::drop, this,
-      [=, this](const QStringList &localPaths, const QString &folder) {
-        auto settings = GetSettings();
-        bool driveShared = ui.checkBoxShared->checkState();
-        (driveShared
-             ? settings->setValue("Settings/driveShared", Qt::Checked)
-             : settings->setValue("Settings/driveShared", Qt::Unchecked));
-
-        activateWindow(); // the window the files were dropped on comes to the front
-        if (driveShared) {
-          QMessageBox::information(this, tr("Upload"),
-                                   tr("Files cannot be uploaded to \"Shared with me\"."));
-          return;
-        }
-        const QStringList paths = DropUpload::normalize(localPaths);
-        if (paths.isEmpty()) {
-          return;
-        }
-        const QDir destPath(folder);
-        // the top of the remote is "." here: shown and passed as "remote:"
-        const QString folderPath = destPath.path() == "." ? QString() : destPath.path();
-
-        if (paths.size() == 1) {
-          const QString path = paths.front();
-          const QString name = QFileInfo(path).fileName();
-          QString dest = folderPath;
-          if (QFileInfo(path).isDir() && !name.isEmpty()) {
-            dest = folderPath.isEmpty() ? name : folderPath + "/" + name;
-          }
-          TransferDialog t(false, true, remote, dest, true, this);
-          t.setSource(path);
-
-          if (t.exec() == QDialog::Accepted) {
-            QString src = t.getSource();
-            QString dst = t.getDest();
-
-            QStringList args = t.getOptions();
-            emit addTransfer(QString("%1 from %2").arg(t.getMode()).arg(src), src,
-                             dst, args);
-          }
-          return;
-        }
-
-        // several items: one question, then as few rclone runs as possible
-        const QString target = remote + ":" + folderPath;
-        QStringList names;
-        for (const QString &p : paths) {
-          const QString n = QFileInfo(p).fileName();
-          names << (n.isEmpty() ? QDir::toNativeSeparators(p) : n);
-        }
-        const int shown = 8;
-        QString list = QStringList(names.mid(0, shown)).join('\n');
-        if (names.size() > shown) {
-          list += '\n' + tr("… and %n more", nullptr, int(names.size() - shown));
-        }
-        // all in the main text, which is plain text: file names are not markup
-        QMessageBox box(QMessageBox::Question, tr("Upload"),
-                        tr("Upload %n items to %1?", nullptr, int(paths.size())).arg(target) +
-                            "\n\n" + list,
-                        QMessageBox::Cancel, this);
-        box.setTextFormat(Qt::PlainText);
-        QPushButton *copy = box.addButton(tr("Copy"), QMessageBox::AcceptRole);
-        QPushButton *move = box.addButton(tr("Move"), QMessageBox::AcceptRole);
-        move->setToolTip(tr("Upload, then delete them on this computer"));
-        box.setDefaultButton(copy);
-        box.exec();
-        if (box.clickedButton() != copy && box.clickedButton() != move) {
-          return;
-        }
-        const bool isMove = box.clickedButton() == move;
-
-        // the upload dialog's defaults, and the default upload options
-        JobOptions jo(false);
-        jo.operation = isMove ? JobOptions::Move : JobOptions::Copy;
-        jo.useTransferDefaults();
-        jo.checkers = "8";
-        jo.connectTimeout = "60";
-        jo.idleTimeout = "300";
-        jo.lowLevelRetries = "10";
-        jo.extra = settings->value("Settings/defaultUploadOptions").toString();
-
-        for (const DropUpload::Run &run : DropUpload::plan(paths)) {
-          jo.source = run.source;
-          jo.dest = run.destSuffix.isEmpty()
-                        ? target
-                        : remote + ":" +
-                              (folderPath.isEmpty() ? run.destSuffix
-                                                    : folderPath + "/" + run.destSuffix);
-          QStringList args = jo.getOptions();
-          for (int i = 0; i < run.filters.size(); ++i) {
-            args.insert(args.size() - 2, run.filters[i]); // before source and destination
-          }
-          const int files = int(run.filters.size() / 2) - 1;
-          const QString what =
-              run.filters.isEmpty()
-                  ? QDir::toNativeSeparators(run.source)
-                  : tr("%n file(s) in %1", nullptr, files).arg(QDir::toNativeSeparators(run.source));
-          emit addTransfer(QString("%1 from %2").arg(isMove ? tr("Move") : tr("Copy"), what),
-                           run.source, jo.dest, args);
-        }
-      },
-      Qt::QueuedConnection);
+  QObject::connect(model, &ItemModel::drop, this, &RemoteWidget::uploadDropped,
+                   Qt::QueuedConnection);
 
   if (isLocal) {
     QHash<QString, QPersistentModelIndex> drives;
@@ -1015,6 +915,16 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
     if (f.isValid()) {
       const QString p = mModel->path(f).path();
       emit mirrorRequested(p == "." ? QString() : p);
+    }
+  });
+  mPin = new QAction(Theme::icon("pin"), tr("Pin to Home"), this);
+  QObject::connect(mPin, &QAction::triggered, this, [this]() {
+    const QModelIndex f = targetFolder();
+    if (f.isValid()) {
+      const QString p = mModel->path(f).path();
+      if (p != "." && !p.isEmpty()) {
+        Home::Pins::toggle(mRemote, p);
+      }
     }
   });
   mShowHidden = new QAction(tr("Hidden files"), this);
@@ -1790,6 +1700,121 @@ void RemoteWidget::finishTypingPath(bool go) {
   openPath(path);
 }
 
+void RemoteWidget::uploadDropped(const QStringList &localPaths, const QString &folder) {
+  const QString &remote = mRemote;
+  auto settings = GetSettings();
+  bool driveShared = ui.checkBoxShared->checkState();
+  (driveShared
+       ? settings->setValue("Settings/driveShared", Qt::Checked)
+       : settings->setValue("Settings/driveShared", Qt::Unchecked));
+
+  activateWindow(); // the window the files were dropped on comes to the front
+  if (driveShared) {
+    QMessageBox::information(this, tr("Upload"),
+                             tr("Files cannot be uploaded to \"Shared with me\"."));
+    return;
+  }
+  const QStringList paths = DropUpload::normalize(localPaths);
+  if (paths.isEmpty()) {
+    return;
+  }
+  const QDir destPath(folder);
+  // the top of the remote is "." here: shown and passed as "remote:"
+  const QString folderPath = destPath.path() == "." ? QString() : destPath.path();
+
+  if (paths.size() == 1) {
+    const QString path = paths.front();
+    const QString name = QFileInfo(path).fileName();
+    QString dest = folderPath;
+    if (QFileInfo(path).isDir() && !name.isEmpty()) {
+      dest = folderPath.isEmpty() ? name : folderPath + "/" + name;
+    }
+    TransferDialog t(false, true, remote, dest, true, this);
+    t.setSource(path);
+
+    if (t.exec() == QDialog::Accepted) {
+      QString src = t.getSource();
+      QString dst = t.getDest();
+
+      QStringList args = t.getOptions();
+      emit addTransfer(QString("%1 from %2").arg(t.getMode()).arg(src), src,
+                       dst, args);
+    }
+    return;
+  }
+
+  // several items: one question, then as few rclone runs as possible
+  const QString target = remote + ":" + folderPath;
+  QStringList names;
+  for (const QString &p : paths) {
+    const QString n = QFileInfo(p).fileName();
+    names << (n.isEmpty() ? QDir::toNativeSeparators(p) : n);
+  }
+  const int shown = 8;
+  QString list = QStringList(names.mid(0, shown)).join('\n');
+  if (names.size() > shown) {
+    list += '\n' + tr("… and %n more", nullptr, int(names.size() - shown));
+  }
+  // all in the main text, which is plain text: file names are not markup
+  QMessageBox box(QMessageBox::Question, tr("Upload"),
+                  tr("Upload %n items to %1?", nullptr, int(paths.size())).arg(target) +
+                      "\n\n" + list,
+                  QMessageBox::Cancel, this);
+  box.setTextFormat(Qt::PlainText);
+  QPushButton *copy = box.addButton(tr("Copy"), QMessageBox::AcceptRole);
+  QPushButton *move = box.addButton(tr("Move"), QMessageBox::AcceptRole);
+  move->setToolTip(tr("Upload, then delete them on this computer"));
+  box.setDefaultButton(copy);
+  box.exec();
+  if (box.clickedButton() != copy && box.clickedButton() != move) {
+    return;
+  }
+  const bool isMove = box.clickedButton() == move;
+
+  // the upload dialog's defaults, and the default upload options
+  JobOptions jo(false);
+  jo.operation = isMove ? JobOptions::Move : JobOptions::Copy;
+  jo.useTransferDefaults();
+  jo.checkers = "8";
+  jo.connectTimeout = "60";
+  jo.idleTimeout = "300";
+  jo.lowLevelRetries = "10";
+  jo.extra = settings->value("Settings/defaultUploadOptions").toString();
+
+  for (const DropUpload::Run &run : DropUpload::plan(paths)) {
+    jo.source = run.source;
+    jo.dest = run.destSuffix.isEmpty()
+                  ? target
+                  : remote + ":" +
+                        (folderPath.isEmpty() ? run.destSuffix
+                                              : folderPath + "/" + run.destSuffix);
+    QStringList args = jo.getOptions();
+    for (int i = 0; i < run.filters.size(); ++i) {
+      args.insert(args.size() - 2, run.filters[i]); // before source and destination
+    }
+    const int files = int(run.filters.size() / 2) - 1;
+    const QString what =
+        run.filters.isEmpty()
+            ? QDir::toNativeSeparators(run.source)
+            : tr("%n file(s) in %1", nullptr, files).arg(QDir::toNativeSeparators(run.source));
+    emit addTransfer(QString("%1 from %2").arg(isMove ? tr("Move") : tr("Copy"), what),
+                     run.source, jo.dest, args);
+  }
+}
+
+void RemoteWidget::addPinAction(QMenu *menu) {
+  const QModelIndex f = targetFolder();
+  const QString p = f.isValid() ? mModel->path(f).path() : QString();
+  if (p.isEmpty() || p == ".") {
+    return; // the top of a remote has its card on Home already
+  }
+  const bool pinned = Home::Pins::contains(mRemote, p);
+  mPin->setText(pinned ? tr("Unpin from Home") : tr("Pin to Home"));
+  mPin->setToolTip(pinned ? tr("Remove it from Pinned on Home")
+                          : tr("Show it under Pinned on Home, one click away"));
+  menu->addAction(mPin);
+}
+
 void RemoteWidget::openPath(const QString &pathIn) {
   QString path = QDir::fromNativeSeparators(pathIn.trimmed());
   QStringList parts;
@@ -2098,6 +2123,7 @@ void RemoteWidget::fillMoreMenu(QMenu *menu, bool forContextMenu) {
     menu->addAction(mCopyPath);
     if (!mIsLocal) {
       menu->addAction(mMirror);
+      addPinAction(menu);
     }
     addMenuHeading(menu, tr("Show"));
     menu->addAction(mFolderSizes);
@@ -2129,6 +2155,7 @@ void RemoteWidget::fillMoreMenu(QMenu *menu, bool forContextMenu) {
     }
     if (!mIsLocal) {
       menu->addAction(mMirror);
+      addPinAction(menu);
     }
     menu->addSeparator();
     menu->addAction(ui.getSize);

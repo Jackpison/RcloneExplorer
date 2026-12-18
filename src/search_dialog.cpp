@@ -1,4 +1,6 @@
 #include "search_dialog.h"
+
+#include "elided_label.h"
 #include "rclone_commands.h"
 #include "rclone_output.h"
 #include "theme.h"
@@ -11,6 +13,7 @@ constexpr int kMaxResults = 5000;
 
 constexpr int kPathRole = Qt::UserRole;     // relative path of the match
 constexpr int kSizeRole = Qt::UserRole + 1; // bytes, for sorting
+constexpr int kRemoteRole = Qt::UserRole + 2; // the remote it is on
 
 enum Column { Name, Folder, Size, Modified };
 
@@ -33,6 +36,20 @@ SearchDialog::SearchDialog(const QString &remote, const QString &folder,
                            bool isLocal, QWidget *parent)
     : QDialog(parent), mRemote(remote), mFolder(folder), mIsLocal(isLocal) {
   setWindowTitle(tr("Search %1").arg(remote));
+  build();
+}
+
+SearchDialog::SearchDialog(const QStringList &remotes, const QString &term, QWidget *parent)
+    : QDialog(parent), mMulti(true), mAll(remotes) {
+  setWindowTitle(tr("Search all clouds"));
+  build();
+  mTerm->setText(term);
+  if (!term.trimmed().isEmpty()) {
+    QTimer::singleShot(0, this, [this]() { start(); });
+  }
+}
+
+void SearchDialog::build() {
   setAttribute(Qt::WA_DeleteOnClose);
   resize(920, 540);
 
@@ -41,10 +58,15 @@ SearchDialog::SearchDialog(const QString &remote, const QString &folder,
   auto *where = new QLabel;
   where->setTextFormat(Qt::PlainText); // names may hold < or &
   where->setWordWrap(true);
-  const QString shown = mIsLocal ? QDir::toNativeSeparators(folder)
-                        : folder.isEmpty() ? remote
-                                           : remote + ":" + folder;
-  where->setText(tr("Searches %1, including every folder inside it.").arg(shown));
+  const QString shown = mIsLocal ? QDir::toNativeSeparators(mFolder)
+                        : mFolder.isEmpty() ? mRemote
+                                            : mRemote + ":" + mFolder;
+  where->setText(mMulti ? (mAll.size() == 1
+                               ? tr("Searches %1, every folder.").arg(mAll.front())
+                               : tr("Searches %1 remotes one after the other: %2.")
+                                     .arg(mAll.size())
+                                     .arg(mAll.join(QStringLiteral(", "))))
+                        : tr("Searches %1, including every folder inside it.").arg(shown));
   layout->addWidget(where);
 
   auto *row = new QHBoxLayout;
@@ -61,7 +83,8 @@ SearchDialog::SearchDialog(const QString &remote, const QString &folder,
   layout->addLayout(row);
 
   mResults = new QTreeWidget;
-  mResults->setHeaderLabels({tr("Name"), tr("Folder"), tr("Size"), tr("Modified")});
+  mResults->setHeaderLabels({tr("Name"), mMulti ? tr("Where") : tr("Folder"), tr("Size"),
+                             tr("Modified")});
   mResults->setRootIsDecorated(false);
   mResults->setUniformRowHeights(true);
   mResults->setAlternatingRowColors(false);
@@ -121,7 +144,7 @@ SearchDialog::~SearchDialog() {
 
 void SearchDialog::start() {
   const QString term = mTerm->text().trimmed();
-  if (term.isEmpty()) {
+  if (term.isEmpty() || (mMulti && mAll.isEmpty())) {
     mTerm->setFocus();
     return;
   }
@@ -132,7 +155,22 @@ void SearchDialog::start() {
   mFound = 0;
   mStopped = false;
   mCapped = false;
+  mFailed.clear();
+  mLastError.clear();
+  if (mMulti) {
+    mQueue = mAll;
+    mRemote = mQueue.takeFirst();
+    mFolder.clear();
+  }
+  mGo->setText(tr("Stop"));
+  mTerm->setEnabled(false);
+  Theme::setStatus(mStatus, "running");
+  startProcess();
+}
 
+void SearchDialog::startProcess() {
+  const QString term = mSearching;
+  mPending.clear();
   mProcess = new QProcess(this);
   UseRclonePassword(mProcess);
   mProcess->setProcessChannelMode(QProcess::SeparateChannels);
@@ -164,10 +202,8 @@ void SearchDialog::start() {
                        finished();
                      }
                    });
-  mGo->setText(tr("Stop"));
-  mTerm->setEnabled(false);
-  Theme::setStatus(mStatus, "running");
-  mStatus->setText(tr("Searching..."));
+  mStatus->setText(mMulti ? tr("Searching %1... %n found", nullptr, mFound).arg(mRemote)
+                          : tr("Searching..."));
   mProcess->start(GetRclone(), args, QIODevice::ReadOnly);
 }
 
@@ -206,6 +242,8 @@ void SearchDialog::readLines(bool all) {
     }
     if (mIsLocal) {
       folder = QDir::toNativeSeparators(folder);
+    } else if (mMulti) {
+      folder = folder.isEmpty() ? mRemote : mRemote + " › " + folder;
     } else if (folder.isEmpty()) {
       folder = mRemote; // its top, as in the line above the results
     }
@@ -213,7 +251,7 @@ void SearchDialog::readLines(bool all) {
     item->setText(Name, e.name);
     item->setIcon(Name, Theme::fileIcon(e.name, e.isDir));
     item->setText(Folder, folder);
-    item->setToolTip(Folder, folder);
+    item->setToolTip(Folder, plainToolTip(folder));
     if (!e.isDir) {
       item->setText(Size, QLocale().formattedDataSize(
                               qint64(e.size), 1, QLocale::DataSizeTraditionalFormat));
@@ -222,6 +260,7 @@ void SearchDialog::readLines(bool all) {
     item->setTextAlignment(Size, Qt::AlignRight | Qt::AlignVCenter);
     item->setText(Modified, e.modified);
     item->setData(Name, kPathRole, e.path);
+    item->setData(Name, kRemoteRole, mRemote);
     batch << item;
     if (++mFound >= kMaxResults) {
       mCapped = true;
@@ -236,7 +275,8 @@ void SearchDialog::readLines(bool all) {
     return;
   }
   if (mProcess && !mStopped && !mCapped) {
-    mStatus->setText(tr("Searching... %n found", nullptr, mFound));
+    mStatus->setText(mMulti ? tr("Searching %1... %n found", nullptr, mFound).arg(mRemote)
+                            : tr("Searching... %n found", nullptr, mFound));
   }
   if (wasEmpty && mFound > 0 && !mResults->currentItem()) {
     // the first match is ready for Enter, as soon as there is one
@@ -270,6 +310,18 @@ void SearchDialog::finished() {
     }
   }
 
+  if (mMulti) {
+    if (failed) {
+      mFailed << mRemote;
+      mLastError = error;
+    }
+    if (!mStopped && !mCapped && !mQueue.isEmpty()) {
+      mRemote = mQueue.takeFirst();
+      startProcess();
+      return;
+    }
+  }
+
   mResults->setSortingEnabled(true);
   mResults->sortByColumn(Name, Qt::AscendingOrder);
   if (mResults->currentItem()) {
@@ -283,7 +335,11 @@ void SearchDialog::finished() {
     Theme::setStatus(mStatus, "error");
     mStatus->setText(tr("Stopped at %1 matches. Type more of the name to find "
                         "fewer.").arg(QLocale().toString(kMaxResults)));
-  } else if (failed) {
+  } else if (mMulti && !mFailed.isEmpty()) {
+    Theme::setStatus(mStatus, "error");
+    mStatus->setText(tr("%n found. Couldn't search %1: %2", nullptr, mFound)
+                         .arg(mFailed.join(QStringLiteral(", ")), mLastError));
+  } else if (failed && !mMulti) {
     Theme::setStatus(mStatus, "error");
     mStatus->setText(mFound > 0 ? tr("%n found, then the search failed: %1",
                                      nullptr, mFound).arg(error)
@@ -300,7 +356,10 @@ void SearchDialog::finished() {
 
 void SearchDialog::openCurrent() {
   QTreeWidgetItem *item = mResults->currentItem();
-  if (item) {
+  if (item && mMulti) {
+    emit openInRemote(item->data(Name, kRemoteRole).toString(),
+                      item->data(Name, kPathRole).toString());
+  } else if (item) {
     emit openRequested(item->data(Name, kPathRole).toString());
   }
 }

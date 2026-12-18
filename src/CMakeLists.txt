@@ -18,7 +18,7 @@ set(SOURCES
   mount_widget.cpp mount_widget.h mount_widget.ui
   stream_widget.cpp stream_widget.h stream_widget.ui
   preferences_dialog.cpp preferences_dialog.h nav_delegate.h
-  home_page.cpp home_page.h
+  home_page.cpp home_page.h home_rules.cpp home_rules.h
   encryption.cpp encryption.h
   encryption_dialog.cpp encryption_dialog.h
   item_model.cpp item_model.h
@@ -212,6 +212,12 @@ if(RB_BUILD_TESTS)
     target_link_libraries(test_encryption PRIVATE Qt::Core Qt::Test)
     set_target_properties(test_encryption PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME encryption COMMAND test_encryption)
+
+    add_executable(test_home_rules ../tests/test_home_rules.cpp home_rules.cpp home_rules.h)
+    target_include_directories(test_home_rules PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_home_rules PRIVATE Qt::Core Qt::Test)
+    set_target_properties(test_home_rules PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME home_rules COMMAND test_home_rules)
 
     add_executable(test_transfer_history ../tests/test_transfer_history.cpp transfer_history.cpp transfer_history.h)
     target_include_directories(test_transfer_history PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

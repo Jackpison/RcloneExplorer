@@ -274,10 +274,24 @@ p("Your rclone remotes appear on the Home page and in the sidebar. If you have n
   "**New remote** on the Home page, or **+** next to *Remotes* in the sidebar, pick your service "
   "and sign in (see *Adding, editing and removing remotes*). The new remote then appears in the "
   "app.")
-p("Home also shows how much space is free on each remote, a few **Get started** shortcuts (add a "
-  "cloud, sync a folder from this PC, use a cloud as a drive, schedule a task; **Hide** removes them and "
-  "*Settings → Appearance* brings them back) and, while something runs, a slim bar at the bottom "
-  "with the running transfers, the last mirror and the next scheduled run.")
+h2("The Home page")
+p("Each remote has a card showing how full it is. Over 90% full, the bar turns red and says "
+  "**Almost full**. When a cloud's sign-in has run out (common with Google Drive and OneDrive), "
+  "the card says **Sign-in expired**; click **Reconnect** to sign in again in your browser.")
+bullets("Point at a card for three small buttons: **Open**, **Mirror** (a new mirror of that "
+         "remote) and **Drive** (use it as a drive).",
+         "**Drop files** from your file manager onto a card to upload them to the top of that "
+         "remote. The card lights up while you drag.",
+         "**Search all clouds** at the top finds files and folders by name on every remote, one "
+         "after the other. Double-click a result to open its folder.",
+         "**Pinned**: right-click a folder in a remote → **Pin to Home**. Click the pin to open the "
+         "folder; right-click it to unpin.",
+         "**Recent activity** lists the last few transfers and mirror runs; a failed transfer has "
+         "**Retry**. **See all** opens the full history.",
+         "**Next up** shows the next scheduled run and how your mirrors are.",
+         "**Get started** shows only what you haven't used yet (sync a folder, use a cloud as a "
+         "drive, schedule a task). **Hide** removes it; *Settings → Appearance* brings it back.",
+         "While something runs, a slim bar at the bottom shows it, with a link to Transfers.")
 note("Tip", "If rclone is missing, the app offers to download the latest official version for you. "
      "The download is checked against rclone's published checksum before it is used.")
 h2("Coming from Rclone Browser")
@@ -289,7 +303,8 @@ p("Rclone Explorer is an improved fork of Rclone Browser, so settings and saved 
 chapter("The window at a glance")
 shot("home.png", "The Home page: one card for each remote.")
 table(["Area", "What it does"], [
-    ["Sidebar: **Home**", "All remotes as cards. Double-click a card to browse it."],
+    ["Sidebar: **Home**", "All remotes as cards, pinned folders, recent activity and what runs "
+     "next. Double-click a card to browse it."],
     ["Sidebar: **Transfers**", "Running and finished copies, syncs, mounts and streams. The "
      "number shows how many are running."],
     ["Sidebar: **Saved tasks**", "Transfers you saved to run again, by hand or on a schedule."],

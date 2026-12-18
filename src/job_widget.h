@@ -20,6 +20,7 @@ public:
   // a "Retry" button on a failed card; it asks the window to run the same
   // command again in a new card
   void setRetryable(bool on);
+  bool isRetryable() const;
 
 public slots:
   void cancel();

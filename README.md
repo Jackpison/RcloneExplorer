@@ -29,6 +29,14 @@
 
 Rclone Explorer gives rclone a complete graphical interface (a desktop rclone client, or rclone frontend), so you can manage cloud files without the command line. It works with every storage type rclone supports (Google Drive, OneDrive, Dropbox, pCloud, S3, SFTP, WebDAV, encrypted remotes and more than 70 others) and uses your existing rclone remotes.
 
+**Home**
+- **Your remotes** as cards with how full each one is. A remote over 90% full says **Almost full**, and one whose sign-in has run out says **Sign-in expired**, with a **Reconnect** button.
+- Point at a card for **Open**, **Mirror** and **Drive**, or **drop files onto a card** to upload them there.
+- **Search all clouds** from the top of Home: finds files and folders by name on every remote.
+- **Pinned folders**: right-click a folder → *Pin to Home* to open it in one click.
+- **Recent activity** (with **Retry** on a failed transfer), **Next up** (the next scheduled run, and how your mirrors are), and a bar at the bottom while something runs.
+- **Get started** shows the features you haven't used yet, and **Hide** removes it.
+
 **Browse**
 - File Explorer–style **tabs** (Ctrl+T): several remotes, or the same one twice.
 - **Back, Forward and Up** (Alt + arrow keys or the mouse's side buttons), an **address bar** you can type or paste a path into (Ctrl+L), and a **filter** for the current folder (Ctrl+F).
@@ -219,7 +227,7 @@ Rclone Explorer is an improved fork of Rclone Browser (4.x and older), so your s
 
 Rclone Explorer has no account, no telemetry, no analytics and no ads. It connects to other systems only in these cases:
 
-- **Your storage:** it runs rclone against the cloud services and servers you set up, when you browse, transfer, mount, stream, sync or mirror, and when it mounts remembered drives again at start. The details pane asks the remote how full it is, and asks for checksums or folder sizes only when you click. Photo previews download photos up to 25 MB from your own remote, only for the folder you're looking at (turn them off in **⋯ → Photo previews**).
+- **Your storage:** it runs rclone against the cloud services and servers you set up, when you browse, transfer, mount, stream, sync or mirror, and when it mounts remembered drives again at start. Home and the details pane ask each remote how full it is (at most every ten minutes, in the background), and the details pane asks for checksums or folder sizes only when you click. **Search all clouds** lists the folders of each remote one after the other, only when you start a search. Photo previews download photos up to 25 MB from your own remote, only for the folder you're looking at (turn them off in **⋯ → Photo previews**).
 - **Adding a remote:** rclone itself sets up the remote and, for services you sign in to in the browser, talks to that service's sign-in page. While the *Add a remote* window is open, the app talks to rclone through a private helper (`rclone rcd`) that listens only on this computer (127.0.0.1) and only answers the app. After setup, the app lists the new remote's top folder once to check that it works.
 - **Rclone Explorer updates:** about once a day it asks `api.github.com` for the newest release, and when you install an update it downloads it from `github.com`. Nothing about you or your files is sent. (The Flatpak doesn't check: Flathub updates it.)
 - **rclone updates:** about once a day it asks `downloads.rclone.org` for the newest rclone version number, and when you install an update it downloads rclone from `downloads.rclone.org`, or `github.com/rclone/rclone` as a fallback. Nothing about you or your files is sent.

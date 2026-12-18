@@ -1,4 +1,6 @@
 #include "home_page.h"
+#include "home_rules.h"
+#include "elided_label.h"
 #include "theme.h"
 #include "utils.h"
 
@@ -53,10 +55,21 @@ double Storage::used(const QString &remote, QString *text) const {
     return -1;
   }
   if (text) {
-    *text = tr("%1 free").arg(NiceSize(it->free >= 0 ? it->free : qMax<qint64>(0, it->total - it->used)));
+    *text = tr("%1 of %2 used").arg(NiceSize(it->used), NiceSize(it->total));
   }
   return qBound(0.0, double(it->used) / double(it->total), 1.0);
 }
+
+bool Storage::signedOut(const QString &remote) const {
+  const auto it = mCache.constFind(remote);
+  return it != mCache.constEnd() && it->signedOut;
+}
+
+void Storage::forget(const QString &remote) {
+  mCache.remove(remote);
+  mQueue.removeAll(remote);
+}
+
 
 void Storage::pump() {
   while (mRunning.size() < kParallel && !mQueue.isEmpty()) {
@@ -67,7 +80,7 @@ void Storage::pump() {
 
     auto *p = new QProcess(this);
     UseRclonePassword(p);
-    p->setStandardErrorFile(QProcess::nullDevice());
+    p->setProcessChannelMode(QProcess::SeparateChannels); // stderr only for the reason
     mRunning << p;
     auto *timer = new QTimer(p);
     timer->setSingleShot(true);
@@ -89,6 +102,9 @@ void Storage::pump() {
         e.used = num("used");
         e.total = num("total");
         e.free = num("free"); // what rclone says is left; can be less than total - used
+      } else {
+        // only the start: enough for the reason, never a big buffer
+        e.signedOut = looksSignedOut(QString::fromUtf8(p->readAllStandardError().left(8192)));
       }
       mCache.insert(remote, e);
       emit updated();
@@ -316,8 +332,8 @@ Activity::Activity(QWidget *parent) : QFrame(parent) {
 void Activity::set(Part part, const QString &title, const QString &body) {
   mTitle[part]->setText(title);
   mText[part]->setText(body);
-  mTitle[part]->setToolTip(title);
-  mText[part]->setToolTip(body);
+  mTitle[part]->setToolTip(plainToolTip(title)); // titles hold file and folder names
+  mText[part]->setToolTip(plainToolTip(body));
   relayout();
 }
 
@@ -385,5 +401,311 @@ void emptyState(QWidget *host, const QString &icon, const QString &title, const 
   v->addLayout(h);
   v->addStretch(2);
 }
+
+// --------------------------------------------------------- remote cards --
+
+namespace {
+constexpr qreal kInset = 6.5; // half the gap between cards
+constexpr qreal kPad = 16;
+constexpr qreal kSquare = 28; // the small buttons
+} // namespace
+
+RemoteCards::RemoteCards(QAbstractItemView *view, bool drives)
+    : QStyledItemDelegate(view), mView(view), mDrives(drives) {}
+
+QSize RemoteCards::sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const {
+  return mSize;
+}
+
+QVector<QPair<RemoteCards::Button, QRectF>>
+RemoteCards::buttons(const QRectF &card, const QModelIndex &index, bool hover) const {
+  QVector<QPair<Button, QRectF>> out;
+  if (index.data(DropRole).toInt() > 0) {
+    return out;
+  }
+  if (index.data(SignedOutRole).toBool()) {
+    QFont f = Theme::uiFont(0.9);
+    f.setWeight(QFont::DemiBold);
+    // icon + gap + text + padding, so no translation is cut off
+    const qreal w = qMin(card.width() - 2 * kPad,
+                         qreal(12 + 16 + 6 + QFontMetrics(f).horizontalAdvance(tr("Reconnect")) + 14));
+    out.append({Reconnect, QRectF(card.right() - kPad - w, card.top() + 64, w, 30)});
+    return out;
+  }
+  if (!hover) {
+    return out;
+  }
+  QList<Button> list{Open, Mirror};
+  if (mDrives) {
+    list << Drive;
+  }
+  qreal x = card.right() - 12 - list.size() * kSquare - (list.size() - 1) * 4;
+  for (Button b : list) {
+    out.append({b, QRectF(x, card.top() + 14, kSquare, kSquare)});
+    x += kSquare + 4;
+  }
+  return out;
+}
+
+RemoteCards::Button RemoteCards::buttonAt(const QStyleOptionViewItem &opt,
+                                          const QModelIndex &index, const QPoint &pos) const {
+  const QRectF card = QRectF(opt.rect).adjusted(kInset, kInset, -kInset, -kInset);
+  for (const auto &b : buttons(card, index, card.contains(pos))) {
+    if (b.second.contains(pos)) {
+      return b.first;
+    }
+  }
+  return NoButton;
+}
+
+void RemoteCards::paint(QPainter *p, const QStyleOptionViewItem &opt,
+                        const QModelIndex &index) const {
+  p->save();
+  p->setRenderHint(QPainter::Antialiasing);
+  const QRectF card = QRectF(opt.rect).adjusted(kInset, kInset, -kInset, -kInset);
+  const bool hover = opt.state & QStyle::State_MouseOver;
+  const bool selected = opt.state & QStyle::State_Selected;
+  const bool signedOut = index.data(SignedOutRole).toBool();
+  const int dropping = index.data(DropRole).toInt();
+  const QPoint mouse = mView->viewport()->mapFromGlobal(QCursor::pos());
+
+  // the card
+  if (dropping > 0) {
+    QPen pen(Theme::color("accentBtn"), 2, Qt::DashLine);
+    p->setPen(pen);
+    p->setBrush(Theme::color("accentTint"));
+  } else {
+    QColor edge = selected ? Theme::color("accentText") : Theme::color("cardStroke");
+    if (signedOut) {
+      edge = Theme::color("critical");
+      edge.setAlphaF(0.55);
+    }
+    p->setPen(QPen(edge, 1));
+    p->setBrush(hover || selected ? Theme::color("cardHover") : Theme::color("card"));
+  }
+  p->drawRoundedRect(card, 12, 12);
+
+  const auto btns = buttons(card, index, hover);
+  qreal nameRight = card.right() - kPad;
+  for (const auto &b : btns) {
+    if (b.first != Reconnect) {
+      nameRight = qMin(nameRight, b.second.left() - 8);
+    }
+  }
+
+  // logo, name, and the type (or what is wrong)
+  const QRectF logo(card.left() + kPad, card.top() + 16, 38, 38);
+  index.data(Qt::DecorationRole).value<QIcon>().paint(p, logo.toRect());
+  QFont bold = Theme::uiFont(1.05);
+  bold.setWeight(QFont::DemiBold);
+  p->setFont(bold);
+  p->setPen(Theme::color("text"));
+  const QRectF nameRect(logo.right() + 12, card.top() + 15, nameRight - logo.right() - 12, 21);
+  p->drawText(nameRect, Qt::AlignLeft | Qt::AlignVCenter,
+              QFontMetrics(bold).elidedText(index.data(Qt::DisplayRole).toString(),
+                                            Qt::ElideRight, int(nameRect.width())));
+  const QFont small = Theme::uiFont(0.9);
+  QFont smallBold = small;
+  smallBold.setWeight(QFont::DemiBold);
+  const QRectF line2(nameRect.left(), nameRect.bottom(), nameRect.width(), 18);
+  if (signedOut) {
+    p->setFont(smallBold);
+    p->setPen(Theme::color("critical"));
+    p->drawText(line2, Qt::AlignLeft | Qt::AlignVCenter, tr("Sign-in expired"));
+  } else {
+    p->setFont(small);
+    p->setPen(Theme::color("text2"));
+    p->drawText(line2, Qt::AlignLeft | Qt::AlignVCenter,
+                QFontMetrics(small).elidedText(index.data(Qt::UserRole).toString(),
+                                               Qt::ElideRight, int(line2.width())));
+  }
+
+  // the lower part: files being dragged over, a sign-in, or how full it is
+  const QRectF lower(card.left() + kPad, card.top() + 64, card.width() - 2 * kPad, 34);
+  if (dropping > 0) {
+    p->setFont(smallBold);
+    p->setPen(Theme::color("accentText"));
+    const QRectF ic(lower.left(), lower.top() + 1, 16, 16);
+    Theme::icon("upload", Theme::color("accentText")).paint(p, ic.toRect());
+    p->drawText(QRectF(ic.right() + 6, lower.top(), lower.width() - 22, 18),
+                Qt::AlignLeft | Qt::AlignVCenter, tr("Drop to upload here"));
+    p->setFont(small);
+    p->setPen(Theme::color("text2"));
+    p->drawText(QRectF(lower.left(), lower.top() + 18, lower.width(), 18),
+                Qt::AlignLeft | Qt::AlignVCenter,
+                dropping == 1 ? tr("1 item") : tr("%1 items").arg(dropping));
+  } else if (signedOut) {
+    p->setFont(small);
+    p->setPen(Theme::color("text2"));
+    // the hint only where it fits whole: "Sign-in expired" above says it already
+    const auto list = buttons(card, index, false);
+    const qreal room = list.isEmpty() ? lower.width() : list.first().second.left() - lower.left() - 8;
+    const QString hint = tr("Sign in to use it again.");
+    if (QFontMetrics(small).horizontalAdvance(hint) <= room) {
+      p->drawText(QRectF(lower.left(), lower.top(), room, 30), Qt::AlignLeft | Qt::AlignVCenter, hint);
+    }
+  } else {
+    const QVariant fraction = index.data(UsedFractionRole);
+    if (fraction.isValid() && fraction.toDouble() >= 0) {
+      const double f = fraction.toDouble();
+      const bool full = f >= 0.9;
+      const QRectF bar(lower.left(), lower.top() + 2, lower.width(), 6);
+      p->setPen(Qt::NoPen);
+      p->setBrush(Theme::color("track"));
+      p->drawRoundedRect(bar, 3, 3);
+      QRectF fill = bar;
+      fill.setWidth(qMax(bar.height(), bar.width() * f));
+      p->setBrush(full ? Theme::color("critical") : Theme::color("accentBtn"));
+      p->drawRoundedRect(fill, 3, 3);
+      QRectF t(lower.left(), bar.bottom() + 5, lower.width(), 18);
+      if (full) {
+        const QString warn = tr("Almost full") + QStringLiteral(" · ");
+        p->setFont(smallBold);
+        p->setPen(Theme::color("critical"));
+        p->drawText(t, Qt::AlignLeft | Qt::AlignVCenter, warn);
+        t.setLeft(t.left() + QFontMetrics(smallBold).horizontalAdvance(warn));
+      }
+      p->setFont(small);
+      p->setPen(Theme::color("text2"));
+      p->drawText(t, Qt::AlignLeft | Qt::AlignVCenter,
+                  QFontMetrics(small).elidedText(index.data(UsedTextRole).toString(),
+                                                 Qt::ElideRight, int(t.width())));
+    }
+  }
+
+  // the buttons
+  for (const auto &b : btns) {
+    const bool over = b.second.contains(mouse);
+    const bool accent = b.first == Open || b.first == Reconnect;
+    p->setPen(accent ? Qt::NoPen : QPen(Theme::color("ctrlStroke"), 1));
+    p->setBrush(accent ? (over ? Theme::color("accentBtnHover") : Theme::color("accentBtn"))
+                       : (over ? Theme::color("ctrlHover") : Theme::color("ctrl")));
+    p->drawRoundedRect(b.second.adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
+    const QColor ink = accent ? Theme::color("onAccent") : Theme::color("text");
+    const char *name = b.first == Open     ? "open"
+                       : b.first == Mirror ? "mirror"
+                       : b.first == Drive  ? "mount"
+                                           : "refresh";
+    if (b.first == Reconnect) {
+      const QRectF ic(b.second.left() + 12, b.second.center().y() - 8, 16, 16);
+      Theme::icon(name, ink).paint(p, ic.toRect());
+      p->setFont(smallBold);
+      p->setPen(ink);
+      p->drawText(QRectF(ic.right() + 6, b.second.top(), b.second.right() - ic.right() - 10,
+                         b.second.height()),
+                  Qt::AlignLeft | Qt::AlignVCenter, tr("Reconnect"));
+    } else {
+      const QRectF ic(b.second.center().x() - 8, b.second.center().y() - 8, 16, 16);
+      Theme::icon(name, ink).paint(p, ic.toRect());
+    }
+  }
+  p->restore();
+}
+
+bool RemoteCards::editorEvent(QEvent *e, QAbstractItemModel *model,
+                              const QStyleOptionViewItem &opt, const QModelIndex &index) {
+  if (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::MouseButtonRelease ||
+      e->type() == QEvent::MouseButtonDblClick) {
+    auto *me = static_cast<QMouseEvent *>(e);
+    const Button b = buttonAt(opt, index, me->position().toPoint());
+    if (b != NoButton) {
+      if (e->type() == QEvent::MouseButtonRelease && me->button() == Qt::LeftButton) {
+        emit clicked(index, b);
+      }
+      return true; // a button: no selecting or opening the card as well
+    }
+  }
+  return QStyledItemDelegate::editorEvent(e, model, opt, index);
+}
+
+bool RemoteCards::helpEvent(QHelpEvent *e, QAbstractItemView *view,
+                            const QStyleOptionViewItem &opt, const QModelIndex &index) {
+  if (e->type() == QEvent::ToolTip) {
+    QString tip;
+    switch (buttonAt(opt, index, e->pos())) {
+    case Open:
+      tip = tr("Open");
+      break;
+    case Mirror:
+      tip = tr("Mirror a folder");
+      break;
+    case Drive:
+#ifdef Q_OS_WIN
+      tip = tr("Use as a drive letter");
+#else
+      tip = tr("Use as a local folder");
+#endif
+      break;
+    case Reconnect:
+      tip = tr("Sign in again in your browser");
+      break;
+    case NoButton:
+      break;
+    }
+    if (!tip.isEmpty()) {
+      QToolTip::showText(e->globalPos(), tip, view->viewport());
+    } else {
+      QToolTip::hideText();
+    }
+    return true;
+  }
+  return QStyledItemDelegate::helpEvent(e, view, opt, index);
+}
+
+// --------------------------------------------------------------- pins --
+
+namespace Pins {
+namespace {
+const char *kKey = "Home/pinned";
+} // namespace
+
+QObject *notifier() {
+  static auto *n = new PinsNotifier;
+  return n;
+}
+
+
+QStringList load() {
+  QStringList out;
+  for (const QString &e : GetSettings()->value(kKey).toStringList()) {
+    QString r, pth;
+    if (split(e, &r, &pth) && !out.contains(r + ":" + pth)) {
+      out << r + ":" + pth;
+      if (out.size() >= kMax) {
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+bool contains(const QString &remote, const QString &path) {
+  return load().contains(remote + ":" + path);
+}
+
+void toggle(const QString &remote, const QString &path) {
+  QStringList list = load();
+  const QString entry = remote + ":" + path;
+  if (!list.removeOne(entry)) {
+    if (!split(entry, nullptr, nullptr)) {
+      return;
+    }
+    if (list.size() >= kMax) {
+      list.removeFirst(); // the oldest goes
+    }
+    list << entry;
+  }
+  GetSettings()->setValue(kKey, list);
+  emit static_cast<PinsNotifier *>(notifier())->changed();
+}
+
+void remove(const QString &entry) {
+  QStringList list = load();
+  if (list.removeOne(entry)) {
+    GetSettings()->setValue(kKey, list);
+    emit static_cast<PinsNotifier *>(notifier())->changed();
+  }
+}
+} // namespace Pins
 
 } // namespace Home

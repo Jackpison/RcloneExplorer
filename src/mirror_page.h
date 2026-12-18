@@ -27,6 +27,7 @@ public:
   // saves. Returns how many were added.
   int importPlans(const QList<Mirror::Plan> &plans, const QHash<QUuid, Schedule> &schedules);
   bool hasPlan(const QUuid &id) const { return find(id) != nullptr; }
+  int planCount() const { return int(mPlans.size()); }
 
 signals:
   // a check or sync has ended (not when it was stopped): for a notification

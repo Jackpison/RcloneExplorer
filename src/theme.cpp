@@ -302,6 +302,13 @@ QPushButton[destructive="true"] { color: @critical; border-color: @critical; }
 
 /* ---------- Home page ---------- */
 QLabel#HomeSection { font-size: 12.5pt; font-weight: 700; }
+QLabel#HomeHint { color: @text2; font-size: 9.5pt; }
+QLabel#HomeRowTitle { font-weight: 600; }
+QLabel#HomeMarkOk { background: @successTint; border-radius: 12px; }
+QLabel#HomeMarkBad { background: @criticalTint; border-radius: 12px; }
+QLabel#HomeMarkIdle { background: @track; border-radius: 12px; }
+QPushButton#HomePin { background: @card; border: 1px solid @cardStroke; border-radius: 9px; padding: 7px 12px; text-align: left; }
+QPushButton#HomePin:hover { background: @cardHover; border-color: @accentText; }
 QFrame#HomeCard { background: @card; border: 1px solid @cardStroke; border-radius: 12px; }
 QPushButton#HomeAction { background: @card; border: 1px solid @cardStroke; border-radius: 12px; padding: 0; text-align: left; }
 QPushButton#HomeAction:hover { background: @cardHover; }

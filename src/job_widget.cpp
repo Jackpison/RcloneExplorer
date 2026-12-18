@@ -245,6 +245,10 @@ void JobWidget::showDetails() { ui.showDetails->setChecked(true); }
 
 QString JobWidget::summaryText() const { return mSummary ? mSummary->text() : QString(); }
 
+bool JobWidget::isRetryable() const {
+  return mRetry && !mRetry->isHidden() && mRetry->isEnabled();
+}
+
 void JobWidget::setRetryable(bool on) {
   if (mRetry) {
     mRetry->setVisible(on && !mRunning && !mClosing);

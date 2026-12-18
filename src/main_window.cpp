@@ -1186,8 +1186,12 @@ JobWidget *MainWindow::addTransfer(const QString &message,
           e.summary = widget->summaryText();
           TransferHistory::add(e);
           widget->setRetryable(!success && !widget->wasCancelled());
+          // Home's Recent activity finds the card by this, for Retry
+          widget->setProperty("historyKey",
+                              QString::number(e.finished.toSecsSinceEpoch()) + '|' + e.title);
         }
         trimFinishedCards();
+        updateHomeActivity();
 
         if (--mJobCount == 0) {
           setJobsTabText("Jobs");
@@ -1319,6 +1323,7 @@ void MainWindow::addMount(const QString &remote, const QString &folder,
   const bool driveShared = GetSettings()->value("Settings/driveShared").toBool();
   {
     auto settings = GetSettings();
+    settings->setValue("Home/usedDrive", true); // Home's Get started stops offering it
     if (remember) {
       RememberedMounts::Entry e;
       e.remote = remote;

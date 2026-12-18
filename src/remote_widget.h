@@ -28,6 +28,11 @@ public:
   // Opens a folder by its path on the remote ("Photos/Trips"; "" = the top).
   void openPath(const QString &path);
 
+  // Files and folders dropped from the file manager into `folder` (its path
+  // in the model, "." for the top): the upload dialog, or for several items
+  // one question and as few rclone runs as possible.
+  void uploadDropped(const QStringList &localPaths, const QString &folder);
+
 signals:
   void addTransfer(const QString &message, const QString &source,
                    const QString &remote, const QStringList &args);
@@ -88,6 +93,8 @@ private:
   QAction *mMakeCopy = nullptr;
   QAction *mNewTab = nullptr;
   QAction *mMirror = nullptr;
+  QAction *mPin = nullptr; // "Pin to Home" / "Unpin from Home"
+  void addPinAction(QMenu *menu);
   QAction *mShowHidden = nullptr;
   QAction *mPreviews = nullptr;
   QAction *mSharedWithMe = nullptr;

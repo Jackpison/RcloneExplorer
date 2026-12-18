@@ -86,6 +86,22 @@ Ideas from Reddit, to discuss before building:
   shows a photo (up to 25 MB) or the first 256 KB of a text file, read by
   rclone in the background and stopped when the window closes.
 - [x] **Keyboard shortcuts list**: *Help → Keyboard shortcuts*.
+- [x] **Home, second round**: wide remote cards with *Open*, *Mirror* and
+  *Drive* buttons on hover; **Almost full** in red over 90 %; **Sign-in
+  expired** with a *Reconnect* button (only for browser sign-in services, and
+  only for rclone's token errors, never a network error); files dropped on a
+  card upload there; **Search all clouds** in the header (skips this PC's own
+  disks and signed-out remotes, one remote after the other); **Pinned
+  folders** (right-click a folder → *Pin to Home*, at most 20, checked when
+  read back); **Recent activity** with *Retry* and *See all*; **Next up** (the
+  next scheduled run, how the mirrors are, or a mirror not synced yet); *Get
+  started* shows only unused features; the running bar stays at the bottom.
+  Fixed along the way: the multi-remote search could show an empty *Where*
+  column (an unset flag). Checked under Linux: every part in light and dark,
+  a 1000×580 window, a real drag from another program, Reconnect, Retry,
+  pins, search, mount and mirror buttons; 14 test suites; no memory errors.
+  Still to try on a real PC: all of it on Windows, and a real expired
+  Google Drive or OneDrive sign-in.
 - [x] **Polish**: one rounding scale across the app (cards 12 px, controls
   8 px, menu items 6 px), larger remote cards on Home so names fit, Transfers
   and Saved tasks show an icon and a short line when empty, and the tray rows

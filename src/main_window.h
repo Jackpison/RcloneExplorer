@@ -17,6 +17,7 @@ class MirrorPage;
 namespace Home {
 class Storage;
 class Activity;
+class RemoteCards;
 } // namespace Home
 
 class MainWindow : public QMainWindow {
@@ -165,6 +166,20 @@ private:
   QWidget *mHomeGetStarted = nullptr;
   Home::Storage *mHomeStorage = nullptr;
   Home::Activity *mHomeActivity = nullptr;
+  Home::RemoteCards *mHomeCards = nullptr;
+  QLineEdit *mHomeSearch = nullptr;     // "Search all clouds…"
+  QHash<QString, QPushButton *> mHomeStart; // Get started cards, by what they start
+  std::function<void()> mHomeStartRelayout;
+  QWidget *mHomePins = nullptr;         // the Pinned section
+  QWidget *mHomePinsBox = nullptr;      // ...its chips
+  QLabel *mHomePinsEmpty = nullptr;     // ...or how to pin one
+  QWidget *mHomeRecent = nullptr;       // Recent activity rows
+  QWidget *mHomeNext = nullptr;         // Next up rows
+  void homeCardClicked(const QModelIndex &index, int button);
+  void updateHomePins();
+  void updateHomeLower(const QStringList &runningTitles);
+  void searchAllClouds(const QString &term);
+  void uploadToRemote(const QString &name, const QStringList &paths);
   // greeting, subtitle, storage bars and the activity bar; cheap, and only
   // asks rclone anything while Home is showing
   void updateHome();
