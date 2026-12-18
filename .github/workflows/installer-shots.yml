@@ -235,7 +235,10 @@ jobs:
               if (-not $w) { continue }
               $el = $A::FromHandle($w.MainWindowHandle)
               $cond = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
-              $buttons = $el.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
+              $buttons = @($el.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond))
+              if ($t % 10 -eq 0) {
+                Write-Host ("t=$t buttons: " + (($buttons | ForEach-Object { "[" + $_.Current.Name + " en=" + $_.Current.IsEnabled + " off=" + $_.Current.IsOffscreen + "]" }) -join " "))
+              }
               foreach ($name in @("Finish", "Install", "Next")) {
                 $b = $buttons | Where-Object { $_.Current.Name -replace '&','' -like "$name*" -and $_.Current.IsEnabled -and -not $_.Current.IsOffscreen } | Select-Object -First 1
                 if ($b) {
