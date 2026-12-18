@@ -99,7 +99,7 @@ JobWidget::JobWidget(QProcess *process, const QString &info,
         cancel();
       }
     } else {
-      emit closed();
+      emitClosedOnce();
     }
   });
 
@@ -182,57 +182,82 @@ JobWidget::JobWidget(QProcess *process, const QString &info,
     }
   });
 
+  auto finish = [=, this](int status, QProcess::ExitStatus exitStatus, bool failedToStart) {
+    if (!mRunning) {
+      return;
+    }
+    if (mProcess) {
+      if (!failedToStart) {
+        const QString tail = QString::fromUtf8(mProcess->readAll()).trimmed();
+        if (!tail.isEmpty()) {
+          ui.output->appendPlainText(tail);
+        }
+      }
+      mProcess->deleteLater();
+      mProcess = nullptr;
+    }
+    for (FileProgressRow *row : std::as_const(mActive)) {
+      ui.progress->removeRow(row);
+    }
+    mActive.clear();
+    mUpdated.clear();
+
+    mRunning = false;
+    mPaused = false;
+    if (mPause) {
+      mPause->hide();
+    }
+    const bool ok = !failedToStart && exitStatus == QProcess::NormalExit && status == 0;
+    if (ok) {
+      Theme::setStatus(ui.showDetails, "done");
+      ui.showDetails->setText("Finished");
+    } else {
+      Theme::setStatus(ui.showDetails, "error");
+      ui.showDetails->setText("Error");
+    }
+    // replace the last live reading ("100% · 3.9 MiB/s ·
+    // 0s left") with a result summary
+    if (mSummary) {
+      const QString total =
+          !ui.totalsize->text().isEmpty()
+              ? ui.totalsize->text()
+              : ui.size->text().section(',', 0, 0);
+      const QString took = ui.elapsed->text();
+      QString text;
+      if (ok) {
+        text = took.isEmpty() ? tr("Done")
+                              : tr("Done · %1 in %2").arg(total, took);
+      } else if (mClosing) {
+        text = took.isEmpty() ? tr("Stopped")
+                              : tr("Stopped after %1").arg(took);
+      } else {
+        text = took.isEmpty() ? tr("Failed")
+                              : tr("Failed after %1").arg(took);
+      }
+      mSummary->setText(text);
+    }
+
+    ui.cancel->setEnabled(true);
+    ui.cancel->setToolTip("Close");
+
+    emit finished(ui.info->text(), ok);
+    if (mClosing) {
+      emitClosedOnce(); // cancelled: the card goes away
+    }
+  };
+
+  QObject::connect(mProcess, &QProcess::errorOccurred, this,
+                   [finish](QProcess::ProcessError e) {
+                     if (e == QProcess::FailedToStart) {
+                       finish(-1, QProcess::NormalExit, true);
+                     }
+                   });
+
   QObject::connect(mProcess,
                    static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(
                        &QProcess::finished),
-                   this, [=, this](int status, QProcess::ExitStatus) {
-                     mProcess->deleteLater();
-                     for (FileProgressRow *row : std::as_const(mActive)) {
-                       ui.progress->removeRow(row);
-                     }
-                     mActive.clear();
-                     mUpdated.clear();
-
-                     mRunning = false;
-                     mPaused = false;
-                     if (mPause) {
-                       mPause->hide();
-                     }
-                     if (status == 0) {
-                       Theme::setStatus(ui.showDetails, "done");
-                       ui.showDetails->setText("Finished");
-                     } else {
-                       Theme::setStatus(ui.showDetails, "error");
-                       ui.showDetails->setText("Error");
-                     }
-                     // replace the last live reading ("100% · 3.9 MiB/s ·
-                     // 0s left") with a result summary
-                     if (mSummary) {
-                       const QString total =
-                           !ui.totalsize->text().isEmpty()
-                               ? ui.totalsize->text()
-                               : ui.size->text().section(',', 0, 0);
-                       const QString took = ui.elapsed->text();
-                       QString text;
-                       if (status == 0) {
-                         text = took.isEmpty() ? tr("Done")
-                                               : tr("Done · %1 in %2").arg(total, took);
-                       } else if (mClosing) {
-                         text = took.isEmpty() ? tr("Stopped")
-                                               : tr("Stopped after %1").arg(took);
-                       } else {
-                         text = took.isEmpty() ? tr("Failed")
-                                               : tr("Failed after %1").arg(took);
-                       }
-                       mSummary->setText(text);
-                     }
-
-                     ui.cancel->setToolTip("Close");
-
-                     emit finished(ui.info->text(), status == 0);
-                     if (mClosing) {
-                       emit closed(); // cancelled: the card goes away
-                     }
+                   this, [finish](int status, QProcess::ExitStatus exitStatus) {
+                     finish(status, exitStatus, false);
                    });
 
   Theme::setStatus(ui.showDetails, "running");
@@ -255,6 +280,22 @@ void JobWidget::setRetryable(bool on) {
   }
 }
 
+void JobWidget::emitClosedOnce() {
+  if (mClosed) {
+    return;
+  }
+  mClosed = true;
+  emit closed();
+}
+
+void JobWidget::triggerRetry() {
+  if (!isRetryable()) {
+    return;
+  }
+  mRetry->setEnabled(false); // one new card per click
+  emit retryRequested();
+}
+
 void JobWidget::cancel() {
   if (!mRunning) {
     return;
@@ -263,7 +304,10 @@ void JobWidget::cancel() {
   // The card closes once rclone has ended (see "finished"), without the
   // window waiting for it.
   mClosing = true;
-  mProcess->kill();
+  ui.cancel->setEnabled(false);
+  if (mProcess && mProcess->state() != QProcess::NotRunning) {
+    mProcess->kill();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -377,10 +421,7 @@ void JobWidget::buildFluentLayout() {
   mRetry->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   mRetry->setToolTip(tr("Run this transfer again"));
   mRetry->hide();
-  QObject::connect(mRetry, &QToolButton::clicked, this, [this]() {
-    mRetry->setEnabled(false); // one new card per click
-    emit retryRequested();
-  });
+  QObject::connect(mRetry, &QToolButton::clicked, this, [this]() { triggerRetry(); });
   header->insertWidget(header->indexOf(ui.cancel), mRetry);
   mSummary = new QLabel;
   mSummary->setObjectName("JobSummary");

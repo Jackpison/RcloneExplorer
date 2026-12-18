@@ -21,9 +21,11 @@ public:
   // command again in a new card
   void setRetryable(bool on);
   bool isRetryable() const;
+  void triggerRetry();
 
 public slots:
   void cancel();
+  void emitClosedOnce();
 
 signals:
   void finished(const QString &info, bool success);
@@ -35,7 +37,8 @@ private:
 
   bool mRunning = true;
   bool mClosing = false; // cancelled: close the card once rclone has ended
-  QProcess *mProcess;
+  bool mClosed = false;
+  QPointer<QProcess> mProcess;
 
   QStringList mArgs;
   QHash<QString, FileProgressRow *> mActive;
