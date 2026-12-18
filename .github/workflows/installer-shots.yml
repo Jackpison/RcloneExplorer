@@ -223,19 +223,29 @@ jobs:
             Start-Sleep -Seconds 1
             if ($case.up) { Press $h "{UP}"; Start-Sleep -Milliseconds 400 }
             Press $h "{ENTER}"                     # Next
-            # then the remaining pages up to Install (the "anyone" case goes on
-            # in the new setup's own wizard, which starts at its Welcome page),
-            # nothing while the files are copied, then Finish
-            Start-Sleep -Seconds 3
-            $next = if ($case.up) { 4 } else { 3 }
-            for ($i = 0; $i -lt $next; $i++) {
-              $w = Get-Process | Where-Object { $_.MainWindowTitle -like "Setup - Rclone Explorer*" } | Sort-Object StartTime -Descending | Select-Object -First 1
-              if ($w) { Press $w.MainWindowHandle "{ENTER}" }
+            # then click through by the buttons' names (Next, Install, Finish),
+            # never a blind Enter, which hits Cancel while files are copied;
+            # the "anyone" case goes on in the new setup's own wizard
+            Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+            $A = [System.Windows.Automation.AutomationElement]
+            $done = $false
+            for ($t = 0; $t -lt 90 -and -not $done; $t++) {
               Start-Sleep -Seconds 2
+              $w = Get-Process | Where-Object { $_.MainWindowTitle -like "Setup - Rclone Explorer*" } | Sort-Object StartTime -Descending | Select-Object -First 1
+              if (-not $w) { continue }
+              $el = $A::FromHandle($w.MainWindowHandle)
+              $cond = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+              $buttons = $el.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
+              foreach ($name in @("Finish", "Install", "Next")) {
+                $b = $buttons | Where-Object { $_.Current.Name -replace '&','' -like "$name*" -and $_.Current.IsEnabled -and -not $_.Current.IsOffscreen } | Select-Object -First 1
+                if ($b) {
+                  if ($name -eq "Finish") { Shot $w.MainWindowHandle "full-$($case.name)-finish.png"; $done = $true }
+                  $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                  break
+                }
+              }
             }
-            Start-Sleep -Seconds 45
-            $w = Get-Process | Where-Object { $_.MainWindowTitle -like "Setup - Rclone Explorer*" } | Sort-Object StartTime -Descending | Select-Object -First 1
-            if ($w) { Shot $w.MainWindowHandle "full-$($case.name)-finish.png"; Press $w.MainWindowHandle "{ENTER}" }
+            if (-not $done) { Write-Host "case $($case.name): never reached the Finish page" }
             Start-Sleep -Seconds 10
             $left = Setup-Left $copy
             $del = Can-Delete $copy
