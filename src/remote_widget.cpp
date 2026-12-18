@@ -1299,8 +1299,10 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
     }
     ToolDialog dialog(tool, spec(f), this);
     if (dialog.exec() == QDialog::Accepted) {
-      emit addTransfer(dialog.message(), dialog.source(), dialog.dest(),
-                       dialog.args() + GetDefaultRcloneOptionsList());
+      emit addTransfer(
+          dialog.message(), dialog.source(), dialog.dest(),
+          RcloneCommands::withTransferDefaults(dialog.args(), GetTransferDefaults()) +
+              GetDefaultRcloneOptionsList());
     }
   };
   auto *compare = mToolsMenu->addAction(Theme::icon("tool_compare"), tr("Compare with…"));

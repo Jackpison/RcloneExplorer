@@ -1289,7 +1289,7 @@ JobWidget *MainWindow::addTransfer(const QString &message,
 
   // the same command again, in a new card; the failed one goes away
   QObject::connect(widget, &JobWidget::retryRequested, this, [=, this]() {
-    addTransfer(message, source, dest, args, false);
+    addTransfer(message, source, dest, withDefaults, false);
     widget->emitClosedOnce();
   });
 

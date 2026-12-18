@@ -54,6 +54,7 @@ StreamWidget::StreamWidget(QProcess *rclone, QProcess *player,
     if (!mRclone) {
       return;
     }
+    mRclone->setReadChannel(QProcess::StandardError);
     while (mRclone->canReadLine()) {
       ui.output->appendPlainText(QString::fromUtf8(mRclone->readLine()).trimmed());
     }

@@ -75,7 +75,7 @@ unsigned int compareVersion(std::string version1, std::string version2) {
 static QString GetIniFilename() {
 #ifdef Q_OS_WIN
   QFileInfo applicationPath(qApp->applicationFilePath());
-  return applicationPath.dir().filePath(applicationPath.completeBaseName() + ".ini");
+  return applicationPath.dir().filePath(applicationPath.baseName() + ".ini");
 #else
   // Portable mode on Linux: the AppImage runtime sets XDG_CONFIG_HOME to
   // "<AppImage>.config" when that folder exists next to the AppImage.
@@ -302,10 +302,6 @@ void WriteSettings(QSettings *settings, QObject *widget) {
   QString name = widget->objectName();
   if (!name.isEmpty()) {
     if (QCheckBox *obj = qobject_cast<QCheckBox *>(widget)) {
-      settings->setValue(name, obj->isChecked());
-      return;
-    }
-    if (QRadioButton *obj = qobject_cast<QRadioButton *>(widget)) {
       settings->setValue(name, obj->isChecked());
       return;
     }
