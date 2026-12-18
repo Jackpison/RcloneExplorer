@@ -223,14 +223,19 @@ jobs:
             Start-Sleep -Seconds 1
             if ($case.up) { Press $h "{UP}"; Start-Sleep -Milliseconds 400 }
             Press $h "{ENTER}"                     # Next
-            # then Next / Install / Finish until no wizard is left (the
-            # "anyone" case continues in the new setup's own wizard)
-            $gone = 0
-            for ($i = 0; $i -lt 90 -and $gone -lt 6; $i++) {
-              Start-Sleep -Seconds 1
-              $w = Get-Process | Where-Object { $_.MainWindowTitle -like "Setup - Rclone Explorer*" } | Select-Object -First 1
-              if ($w) { $gone = 0; Press $w.MainWindowHandle "{ENTER}" } else { $gone++ }
+            # then the remaining pages up to Install (the "anyone" case goes on
+            # in the new setup's own wizard, which starts at its Welcome page),
+            # nothing while the files are copied, then Finish
+            Start-Sleep -Seconds 3
+            $next = if ($case.up) { 4 } else { 3 }
+            for ($i = 0; $i -lt $next; $i++) {
+              $w = Get-Process | Where-Object { $_.MainWindowTitle -like "Setup - Rclone Explorer*" } | Sort-Object StartTime -Descending | Select-Object -First 1
+              if ($w) { Press $w.MainWindowHandle "{ENTER}" }
+              Start-Sleep -Seconds 2
             }
+            Start-Sleep -Seconds 45
+            $w = Get-Process | Where-Object { $_.MainWindowTitle -like "Setup - Rclone Explorer*" } | Sort-Object StartTime -Descending | Select-Object -First 1
+            if ($w) { Shot $w.MainWindowHandle "full-$($case.name)-finish.png"; Press $w.MainWindowHandle "{ENTER}" }
             Start-Sleep -Seconds 10
             $left = Setup-Left $copy
             $del = Can-Delete $copy
@@ -245,6 +250,7 @@ jobs:
               if (Test-Path $u) { Start-Process -FilePath $u -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -Wait }
             }
             Start-Sleep -Seconds 3
+            Remove-Item -Recurse -Force "$env:LOCALAPPDATA\Programs\Rclone Explorer", "$env:ProgramFiles\Rclone Explorer" -ErrorAction SilentlyContinue
           }
           Get-ChildItem shots | Format-Table Name, Length
           if ($problems.Count -gt 0) { throw "Setup did not end after installing: $($problems -join ', ')" }
