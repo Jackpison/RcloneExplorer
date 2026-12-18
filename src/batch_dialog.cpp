@@ -75,28 +75,50 @@ void BatchDialog::startNext() {
   mItem->setText(step.label);
   mBar->setValue(mDone);
 
-  mProcess = new QProcess;
+  mProcess = new QProcess(this);
+  QProcess *proc = mProcess;
+  auto outputBuf = std::make_shared<QByteArray>();
+  auto handled = std::make_shared<bool>(false);
   mProcess->setProcessChannelMode(QProcess::MergedChannels);
   UseRclonePassword(mProcess);
-  QObject::connect(mProcess, &QProcess::finished, this, [this](int code, QProcess::ExitStatus st) {
-    const QString out = QString::fromUtf8(mProcess->readAll());
-    const bool failedToStart = mProcess->error() == QProcess::FailedToStart;
-    mProcess->deleteLater();
-    mProcess = nullptr;
-    if (code != 0 || st != QProcess::NormalExit || failedToStart) {
-      fail(failedToStart ? tr("rclone could not be started.") : out);
-      return;
-    }
-    ++mDone;
-    startNext();
-  });
-  QObject::connect(mProcess, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
-    if (e == QProcess::FailedToStart && mProcess) {
-      mProcess->deleteLater();
-      mProcess = nullptr;
-      fail(tr("rclone could not be started."));
+  QObject::connect(proc, &QProcess::readyRead, this, [proc, outputBuf]() {
+    outputBuf->append(proc->readAll());
+    constexpr qint64 kMaxOutput = 128 * 1024;
+    if (outputBuf->size() > kMaxOutput) {
+      *outputBuf = outputBuf->right(kMaxOutput);
     }
   });
+  QObject::connect(proc, &QProcess::finished, this,
+                   [this, proc, outputBuf, handled](int code, QProcess::ExitStatus st) {
+                     if (*handled) {
+                       return;
+                     }
+                     *handled = true;
+                     outputBuf->append(proc->readAll());
+                     const bool failedToStart = proc->error() == QProcess::FailedToStart;
+                     if (mProcess == proc) {
+                       mProcess = nullptr;
+                     }
+                     proc->deleteLater();
+                     if (code != 0 || st != QProcess::NormalExit || failedToStart) {
+                       fail(failedToStart ? tr("rclone could not be started.")
+                                          : QString::fromUtf8(*outputBuf));
+                       return;
+                     }
+                     ++mDone;
+                     startNext();
+                   });
+  QObject::connect(proc, &QProcess::errorOccurred, this,
+                   [this, proc, handled](QProcess::ProcessError e) {
+                     if (e == QProcess::FailedToStart && !*handled) {
+                       *handled = true;
+                       if (mProcess == proc) {
+                         mProcess = nullptr;
+                       }
+                       proc->deleteLater();
+                       fail(tr("rclone could not be started."));
+                     }
+                   });
   mProcess->start(GetRclone(), GetRcloneConf() + GetDriveSharedWithMe() +
                                    GetDefaultRcloneOptionsList() + step.args,
                   QIODevice::ReadOnly);

@@ -5,7 +5,11 @@
 #include "utils.h"
 
 namespace {
-enum { PathRole = Qt::UserRole, PlaceholderRole = Qt::UserRole + 1 };
+enum {
+  PathRole = Qt::UserRole,
+  PlaceholderRole = Qt::UserRole + 1,
+  LoadingRole = Qt::UserRole + 2
+};
 
 QString joinPath(const QString &parent, const QString &name) {
   return parent.isEmpty() ? name : parent + "/" + name;
@@ -30,6 +34,7 @@ RemoteFolderDialog::RemoteFolderDialog(const QString &start, QWidget *parent)
   layout->addWidget(mTree, 1);
 
   mHint = new QLabel;
+  mHint->setTextFormat(Qt::PlainText);
   mHint->setWordWrap(true);
   mHint->setProperty("secondary", true);
   layout->addWidget(mHint);
@@ -53,7 +58,8 @@ RemoteFolderDialog::RemoteFolderDialog(const QString &start, QWidget *parent)
                    [this]() { setRemote(); });
   QObject::connect(mTree, &QTreeWidget::itemExpanded, this,
                    [this](QTreeWidgetItem *item) {
-                     if (item->childCount() == 1 &&
+                     if (!item->data(0, LoadingRole).toBool() &&
+                         item->childCount() == 1 &&
                          item->child(0)->data(0, PlaceholderRole).toBool()) {
                        load(item);
                      }
@@ -129,6 +135,8 @@ QTreeWidgetItem *RemoteFolderDialog::makeFolderItem(const QString &name,
   return item;
 }
 
+RemoteFolderDialog::~RemoteFolderDialog() { stopLoading(); }
+
 void RemoteFolderDialog::stopLoading() {
   const auto running = mRunning;
   for (QProcess *p : running) {
@@ -153,6 +161,7 @@ void RemoteFolderDialog::setRemote() {
 void RemoteFolderDialog::load(QTreeWidgetItem *item) {
   const QString remote = mRemote->currentData().toString();
   const QString path = item->data(0, PathRole).toString();
+  item->setData(0, LoadingRole, true);
   // the item can disappear (another remote chosen) while rclone is running
   const QPersistentModelIndex where(mTree->indexFromItem(item));
 
@@ -160,48 +169,79 @@ void RemoteFolderDialog::load(QTreeWidgetItem *item) {
   mRunning.append(p);
   UseRclonePassword(p);
   p->setProcessChannelMode(QProcess::SeparateChannels);
+  auto stdoutBuf = std::make_shared<QByteArray>();
+  auto stderrBuf = std::make_shared<QByteArray>();
+  auto handled = std::make_shared<bool>(false);
+  QObject::connect(p, &QProcess::readyReadStandardOutput, p,
+                   [p, stdoutBuf]() { stdoutBuf->append(p->readAllStandardOutput()); });
+  QObject::connect(p, &QProcess::readyReadStandardError, p,
+                   [p, stderrBuf]() {
+                     stderrBuf->append(p->readAllStandardError());
+                     constexpr qint64 kMaxErr = 64 * 1024;
+                     if (stderrBuf->size() > kMaxErr) {
+                       *stderrBuf = stderrBuf->right(kMaxErr);
+                     }
+                   });
 
-  QObject::connect(
-      p, &QProcess::finished, this,
-      [this, p, where, path](int status, QProcess::ExitStatus) {
-        mRunning.removeAll(p);
-        p->deleteLater();
-        QTreeWidgetItem *node = mTree->itemFromIndex(where);
-        if (!node) {
-          return;
-        }
-        bool parsed = false;
-        const auto entries =
-            RcloneOutput::parseLsJson(p->readAllStandardOutput(), &parsed);
-        qDeleteAll(node->takeChildren());
+  auto done = [this, p, where, path, stdoutBuf, stderrBuf, handled](
+                  int status, QProcess::ExitStatus exitStatus, bool failedToStart) {
+    if (*handled) {
+      return;
+    }
+    *handled = true;
+    stdoutBuf->append(p->readAllStandardOutput());
+    stderrBuf->append(p->readAllStandardError());
+    mRunning.removeAll(p);
+    p->deleteLater();
+    QTreeWidgetItem *node = mTree->itemFromIndex(where);
+    if (!node) {
+      return;
+    }
+    node->setData(0, LoadingRole, false);
+    bool parsed = false;
+    const auto entries =
+        failedToStart ? QVector<RcloneOutput::ListEntry>()
+                      : RcloneOutput::parseLsJson(*stdoutBuf, &parsed);
+    qDeleteAll(node->takeChildren());
 
-        if (status != 0 || !parsed) {
-          const QString err = QString::fromUtf8(p->readAllStandardError())
-                                  .trimmed()
-                                  .section('\n', -1);
-          mHint->setText(tr("Could not list this folder. %1").arg(err));
-          node->setChildIndicatorPolicy(QTreeWidgetItem::DontShowIndicator);
-          return;
-        }
-        mHint->clear();
+    if (failedToStart || exitStatus != QProcess::NormalExit || status != 0 || !parsed) {
+      const QString err = failedToStart
+                              ? tr("rclone could not be started.")
+                              : QString::fromUtf8(*stderrBuf).trimmed().section('\n', -1);
+      mHint->setText(tr("Could not list this folder. %1").arg(err));
+      node->setChildIndicatorPolicy(QTreeWidgetItem::DontShowIndicator);
+      return;
+    }
+    mHint->clear();
 
-        QStringList names;
-        for (const auto &e : entries) {
-          if (e.isDir) {
-            names << e.name;
-          }
-        }
-        std::stable_sort(names.begin(), names.end(),
-                         [](const QString &a, const QString &b) {
-                           return naturalCompare(a, b) < 0;
-                         });
-        for (const QString &name : names) {
-          node->addChild(makeFolderItem(name, joinPath(path, name)));
-        }
-        if (names.isEmpty()) {
-          node->setChildIndicatorPolicy(QTreeWidgetItem::DontShowIndicator);
-        }
-      });
+    QStringList names;
+    for (const auto &e : entries) {
+      if (e.isDir) {
+        names << e.name;
+      }
+    }
+    std::stable_sort(names.begin(), names.end(),
+                     [](const QString &a, const QString &b) {
+                       return naturalCompare(a, b) < 0;
+                     });
+    for (const QString &name : names) {
+      node->addChild(makeFolderItem(name, joinPath(path, name)));
+    }
+    if (names.isEmpty()) {
+      node->setChildIndicatorPolicy(QTreeWidgetItem::DontShowIndicator);
+    }
+  };
+
+  QObject::connect(p, &QProcess::errorOccurred, this,
+                   [done](QProcess::ProcessError e) {
+                     if (e == QProcess::FailedToStart) {
+                       done(-1, QProcess::NormalExit, true);
+                     }
+                   });
+  QObject::connect(p, &QProcess::finished, this,
+                   [done](int status, QProcess::ExitStatus exitStatus) {
+                     done(status, exitStatus, false);
+                   });
 
   p->start(GetRclone(),
            QStringList() << "lsjson" << "--dirs-only" << "--no-mimetype"

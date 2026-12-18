@@ -1218,7 +1218,8 @@ namespace {
 void polishText(QMessageBox &box) {
   for (QLabel *l : box.findChildren<QLabel *>()) {
     l->ensurePolished();
-    if (l->objectName() == "qt_msgbox_informativelabel") {
+    if (l->objectName() == "qt_msgbox_informativelabel" &&
+        box.textFormat() == Qt::PlainText) {
       l->setTextFormat(Qt::PlainText); // whatever the Qt version does
     }
     if (l->objectName() == "qt_msgbox_label" ||

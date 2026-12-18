@@ -36,22 +36,79 @@ ProgressDialog::ProgressDialog(const QString &title, const QString &operation,
                      }
                    });
 
+  auto decodeUtf8 = [this](const QByteArray &chunk, bool flush) {
+    mPendingUtf8.append(chunk);
+    int validEnd = int(mPendingUtf8.size());
+    if (!flush && validEnd > 0) {
+      int cont = 0;
+      int idx = validEnd - 1;
+      while (idx >= 0 && cont < 3 &&
+             (static_cast<unsigned char>(mPendingUtf8[idx]) & 0xC0) == 0x80) {
+        ++cont;
+        --idx;
+      }
+      if (idx >= 0) {
+        const unsigned char lead = static_cast<unsigned char>(mPendingUtf8[idx]);
+        int expected = 1;
+        if ((lead & 0xE0) == 0xC0) {
+          expected = 2;
+        } else if ((lead & 0xF0) == 0xE0) {
+          expected = 3;
+        } else if ((lead & 0xF8) == 0xF0) {
+          expected = 4;
+        }
+        if (expected > cont + 1) {
+          validEnd = idx;
+        }
+      }
+    }
+    const QByteArray ready = mPendingUtf8.left(validEnd);
+    mPendingUtf8.remove(0, validEnd);
+    return QString::fromUtf8(ready);
+  };
+  auto handled = std::make_shared<bool>(false);
+  auto onDone = [=, this](int code, QProcess::ExitStatus status, bool failedToStart) {
+    if (*handled) {
+      return;
+    }
+    *handled = true;
+    const QString rest = decodeUtf8(process->readAll(), true);
+    if (!rest.isEmpty()) {
+      const QString shown = trim ? rest.trimmed() : rest;
+      ui.output->appendPlainText(shown);
+      emit outputAvailable(shown);
+    }
+    if (!failedToStart && status == QProcess::NormalExit && code == 0) {
+      if (close) {
+        emit accept();
+      }
+    } else {
+      if (failedToStart) {
+        ui.output->appendPlainText(tr("rclone could not be started."));
+      }
+      ui.buttonShowOutput->setChecked(true);
+      ui.buttonBox->setEnabled(true);
+    }
+  };
+
+  QObject::connect(process, &QProcess::errorOccurred, this,
+                   [onDone](QProcess::ProcessError e) {
+                     if (e == QProcess::FailedToStart) {
+                       onDone(-1, QProcess::NormalExit, true);
+                     }
+                   });
   QObject::connect(process,
                    static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(
                        &QProcess::finished),
-                   this, [=, this](int code, QProcess::ExitStatus status) {
-                     if (status == QProcess::NormalExit && code == 0) {
-                       if (close) {
-                         emit accept();
-                       }
-                     } else {
-                       ui.buttonShowOutput->setChecked(true);
-                       ui.buttonBox->setEnabled(true);
-                     }
+                   this, [onDone](int code, QProcess::ExitStatus status) {
+                     onDone(code, status, false);
                    });
 
   QObject::connect(process, &QProcess::readyRead, this, [=, this]() {
-    QString output = QString::fromUtf8(process->readAll());
+    QString output = decodeUtf8(process->readAll(), false);
+    if (output.isEmpty()) {
+      return;
+    }
     if (trim) {
       output = output.trimmed();
     }

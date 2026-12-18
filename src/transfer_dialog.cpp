@@ -36,14 +36,20 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
   ui.buttonDefaultSource->setIcon(style->standardIcon(QStyle::SP_DirHomeIcon));
   ui.buttonDefaultDest->setIcon(style->standardIcon(QStyle::SP_DirHomeIcon));
 
+  QPushButton *dryRun = nullptr;
+  QPushButton *runButton = nullptr;
   if (!mIsEditMode) {
-    QPushButton *dryRun =
-        ui.buttonBox->addButton("&Dry run", QDialogButtonBox::AcceptRole);
-    QPushButton *runButton =
-        ui.buttonBox->addButton("&Run", QDialogButtonBox::AcceptRole);
+    dryRun = ui.buttonBox->addButton("&Dry run", QDialogButtonBox::AcceptRole);
+    runButton = ui.buttonBox->addButton("&Run", QDialogButtonBox::AcceptRole);
     runButton->setDefault(true); // Enter runs the transfer, not a dry run
-    QObject::connect(dryRun, &QPushButton::clicked, this,
-                     [=, this]() { mDryRun = true; });
+    QObject::connect(ui.buttonBox, &QDialogButtonBox::clicked, this,
+                     [this, dryRun, runButton](QAbstractButton *button) {
+                       if (button == dryRun) {
+                         mDryRun = true;
+                       } else if (button == runButton) {
+                         mDryRun = false;
+                       }
+                     });
   }
 
   QPushButton *saveTask = ui.buttonBox->addButton(
@@ -123,6 +129,7 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
     }
     JobOptions *jobo = getJobOptions();
     ListOfJobOptions::getInstance()->Persist(jobo);
+    mOwnsJobOptions = false;
     // always close on save
     // if (mIsEditMode)
     this->close();
@@ -318,6 +325,10 @@ TransferDialog::~TransferDialog() {
     settings->remove("textDest");
     settings->endGroup();
   }
+  if (mOwnsJobOptions) {
+    delete mJobOptions;
+    mJobOptions = nullptr;
+  }
 }
 
 void TransferDialog::setSource(const QString &path) {
@@ -381,15 +392,21 @@ void TransferDialog::addStoreAs() {
     }
   }
   QObject::connect(mStoreAs, &QComboBox::activated, this, [this, remote](int index) {
+    QString destRemote = remote;
+    QString destPath;
+    if (!Encryption::splitRemotePath(ui.textDest->text(), &destRemote, &destPath)) {
+      destRemote = remote;
+      destPath.clear();
+    }
     Encryption::Link link;
-    if (index == 1 && !Encryption::pick(Encryption::links(), remote, QString(), &link)) {
+    if (index == 1 && !Encryption::pick(Encryption::links(), destRemote, destPath, &link)) {
       // none yet: set one up first
-      EncryptionDialog d(remote, Encryption::remoteNames(), this);
+      EncryptionDialog d(destRemote, Encryption::remoteNames(), this);
       if (d.exec() != QDialog::Accepted) {
         mStoreAs->setCurrentIndex(0);
       }
     }
-    GetSettings()->setValue("Encryption/" + remote, mStoreAs->currentIndex() == 1);
+    GetSettings()->setValue("Encryption/" + destRemote, mStoreAs->currentIndex() == 1);
     updateStoreAs();
   });
   QObject::connect(ui.textDest, &QLineEdit::textChanged, this, [this]() { updateStoreAs(); });
@@ -448,8 +465,10 @@ QStringList TransferDialog::getOptions() {
  * This needs to be edited whenever options are added or changed.
  */
 JobOptions *TransferDialog::getJobOptions() {
-  if (mJobOptions == nullptr)
+  if (mJobOptions == nullptr) {
     mJobOptions = new JobOptions(mIsDownload);
+    mOwnsJobOptions = true;
+  }
 
   if (ui.rbCopy->isChecked()) {
     mJobOptions->operation = JobOptions::Copy;
@@ -560,9 +579,10 @@ void TransferDialog::putJobOptions() {
   ui.rbSync->setChecked(mJobOptions->operation == JobOptions::Sync);
 
   mDryRun = mJobOptions->dryRun;
-  ui.rbSync->setChecked(mJobOptions->sync);
 
-  ui.cbSyncDelete->setCurrentIndex((int)mJobOptions->syncTiming);
+  const int timing = int(mJobOptions->syncTiming);
+  ui.cbSyncDelete->setCurrentIndex(
+      timing >= 0 && timing < ui.cbSyncDelete->count() ? timing : 0);
   // set combobox tooltips
   ui.cbSyncDelete->setItemData(0, "--delete-during", Qt::ToolTipRole);
   ui.cbSyncDelete->setItemData(1, "--delete-after", Qt::ToolTipRole);
@@ -573,7 +593,9 @@ void TransferDialog::putJobOptions() {
 
   ui.checkCompare->setChecked(mJobOptions->compare);
 
-  ui.cbCompare->setCurrentIndex(mJobOptions->compareOption);
+  const int compareIdx = int(mJobOptions->compareOption);
+  ui.cbCompare->setCurrentIndex(
+      compareIdx >= 0 && compareIdx < ui.cbCompare->count() ? compareIdx : 0);
   // set combobox tooltips
   ui.cbCompare->setItemData(0, "default", Qt::ToolTipRole);
   ui.cbCompare->setItemData(1, "--checksum", Qt::ToolTipRole);
@@ -612,15 +634,18 @@ void TransferDialog::done(int r) {
   if (r == QDialog::Accepted) {
     if (mIsDownload) {
       if (ui.textDest->text().isEmpty()) {
+        mDryRun = false;
         QMessageBox::warning(this, "Warning", "Please enter destination!");
         return;
       }
     } else {
       if (ui.textSource->text().isEmpty()) {
+        mDryRun = false;
         QMessageBox::warning(this, "Warning", "Please enter source!");
         return;
       }
       if (mStoreAs && mStoreAs->currentIndex() == 1 && finalDest() == ui.textDest->text()) {
+        mDryRun = false;
         QMessageBox::warning(this, tr("Upload"),
                              tr("This destination can't be stored encrypted. Choose Normal, "
                                 "or a folder on a remote that has encryption set up."));
