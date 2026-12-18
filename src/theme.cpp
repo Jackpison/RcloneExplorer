@@ -301,13 +301,13 @@ QPushButton[destructive="true"] { color: @critical; border-color: @critical; }
 
 /* ---------- Home page ---------- */
 QLabel#HomeSection { font-size: 12.5pt; font-weight: 700; }
-QFrame#HomeCard { background: @card; border: 1px solid @cardStroke; border-radius: 10px; }
-QPushButton#HomeAction { background: @card; border: 1px solid @cardStroke; border-radius: 10px; padding: 0; text-align: left; }
+QFrame#HomeCard { background: @card; border: 1px solid @cardStroke; border-radius: 12px; }
+QPushButton#HomeAction { background: @card; border: 1px solid @cardStroke; border-radius: 12px; padding: 0; text-align: left; }
 QPushButton#HomeAction:hover { background: @cardHover; }
 QPushButton#HomeAction:focus { border-color: @accentText; }
 QLabel#HomeCardTitle { font-weight: 700; background: transparent; }
 QLabel#HomeCardText { color: @text2; background: transparent; }
-QLabel#HomeIconTile { background: @accentTint; border-radius: 9px; }
+QLabel#HomeIconTile { background: @accentTint; border-radius: 10px; }
 QLabel#HomeStep { background: @accentBtn; color: @onAccent; border-radius: 14px; font-weight: 700; }
 QLabel#HomeStepLater { background: @tile; color: @text2; border-radius: 14px; font-weight: 700; }
 QFrame#HomeSeparator { background: @divider; border: none; }
@@ -316,12 +316,12 @@ QPushButton#HomeLink:hover { text-decoration: underline; }
 
 /* ---------- Settings window ---------- */
 QWidget#SettingsFooter { background: @bg; border-top: 1px solid @divider; }
-QFrame#SettingsCard { background: @card; border: 1px solid @cardStroke; border-radius: 8px; }
+QFrame#SettingsCard { background: @card; border: 1px solid @cardStroke; border-radius: 12px; }
 QFrame#SettingsDivider { background: @divider; max-height: 1px; min-height: 1px; border: none; margin: 0 16px; }
 QWidget#SettingsRow { background: transparent; border-radius: 8px; }
 QWidget#SettingsRow[found="true"] { background: @accentTint; }
 QLabel#SettingsSection { font-weight: 700; padding: 4px 0 2px 2px; }
-QLabel#SettingsNote { background: @accentTint; color: @text; border-radius: 8px; padding: 12px 14px; }
+QLabel#SettingsNote { background: @accentTint; color: @text; border-radius: 10px; padding: 12px 14px; }
 QPushButton#SearchResult { text-align: left; background: transparent; border: none; border-radius: 0; padding: 12px 16px; }
 QPushButton#SearchResult:hover { background: @subtleHover; }
 QPushButton#SearchResult:focus { background: @subtleHover; }
@@ -360,7 +360,7 @@ QLabel#DetailsName { font-size: 13.5pt; font-weight: 700; }
 QLabel#DetailsHeading { font-weight: 600; }
 QFrame#DetailsDivider { background: @divider; border: none; }
 QFrame#DetailsPane QPushButton { padding: 5px 8px; }
-QPlainTextEdit#Checksum { font-family: monospace; font-size: 10pt; background: @tile; border: none; border-radius: 6px; padding: 2px; }
+QPlainTextEdit#Checksum { font-family: monospace; font-size: 10pt; background: @tile; border: none; border-radius: 8px; padding: 2px; }
 QProgressBar#StorageBar { min-height: 6px; max-height: 6px; border-radius: 3px; }
 QProgressBar#StorageBar::chunk { border-radius: 3px; }
 QProgressBar#StorageBar[full="true"]::chunk { background: @critical; }
@@ -391,16 +391,16 @@ QLabel[badge="bad"] { color: @critical; background: @criticalTint; }
 QWidget#MirrorBanner { background: @accentTint; border: 1px solid @accentBtn; border-radius: 12px; }
 QLabel#MirrorBannerTitle { font-size: 13.5pt; font-weight: 700; background: transparent; }
 QWidget#MirrorBanner QLabel { background: transparent; }
-QPlainTextEdit#MirrorFiles { background: @layer; border: 1px solid @divider; border-radius: 6px; }
+QPlainTextEdit#MirrorFiles { background: @layer; border: 1px solid @divider; border-radius: 8px; }
 QPushButton#ScheduleChip { border-radius: 13px; padding: 3px 14px; font-size: 10.5pt; }
 QPushButton#ScheduleChip[scheduled="true"] { color: @accentText; border-color: @accentText; }
 
 /* ---------- boxed sections ---------- */
-QWidget#StatTile { background: @tile; border: none; border-radius: 10px; }
+QWidget#StatTile { background: @tile; border: none; border-radius: 12px; }
 QLabel#JobSummary { color: @text2; background: transparent; padding: 0 8px; }
 QLabel#StatLabel { color: @text2; font-size: 10.5pt; background: transparent; border: none; }
 QLineEdit[statValue="true"], QLineEdit[statValue="true"]:read-only { background: transparent; border: none; padding: 0; font-weight: 600; font-size: 13.5pt; }
-QLineEdit[pathValue="true"], QLineEdit[pathValue="true"]:read-only { background: @tile; border: none; border-radius: 5px; padding: 5px 9px; }
+QLineEdit[pathValue="true"], QLineEdit[pathValue="true"]:read-only { background: @tile; border: none; border-radius: 8px; padding: 5px 9px; }
 QWidget[card="true"] QHeaderView::section { background: @headerBg; }
 QWidget[card="true"] QHeaderView::section:first { border-top-left-radius: 11px; }
 QWidget[card="true"] QHeaderView::section:last { border-top-right-radius: 11px; }
@@ -485,7 +485,7 @@ QComboBox QAbstractItemView {
   background: @flyout; border: 1px solid @flyoutStroke; padding: 4px;
   selection-background-color: @subtleHover; selection-color: @text;
 }
-QComboBox QAbstractItemView::item { min-height: 30px; padding-left: 6px; border-radius: 4px; }
+QComboBox QAbstractItemView::item { min-height: 30px; padding-left: 6px; border-radius: 6px; }
 QAbstractSpinBox { padding-right: 26px; }
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button { border: none; width: 22px; background: transparent; }
 QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover { background: @subtleHover; border-radius: 3px; }
@@ -533,6 +533,7 @@ QHeaderView::down-arrow { image: url(@imgDown); width: 10px; height: 10px; }
 
 QListWidget#remotes { background: transparent; border: none; }
 QListView#IconGrid { padding: 14px 10px 10px 12px; }
+QListView#IconGrid::item { border-radius: 8px; }
 QListWidget#remotes::item {
   background: @card; border: 1px solid @cardStroke; border-radius: 8px;
   margin: 6px; padding: 10px 6px 8px 6px; color: @text;
@@ -542,35 +543,35 @@ QListWidget#remotes::item:selected { background: @cardHover; border: 1px solid @
 
 QListWidget#tasksListWidget { background: transparent; border: none; }
 QListWidget#tasksListWidget::item {
-  background: @card; border: 1px solid @cardStroke; border-radius: 8px; margin: 3px 0; padding: 8px 10px;
+  background: @card; border: 1px solid @cardStroke; border-radius: 10px; margin: 3px 0; padding: 8px 10px;
 }
 QListWidget#tasksListWidget::item:hover { background: @cardHover; }
 QListWidget#tasksListWidget::item:selected { background: @cardHover; border: 1px solid @accentText; color: @text; }
 
 /* ---------- menus, tooltips ---------- */
 QMenuBar { background: @bg; }
-QMenu { background: @flyout; border: 1px solid @flyoutStroke; padding: 4px; }
-QMenu::item { padding: 7px 28px 7px 10px; border-radius: 4px; margin: 1px 0; }
+QMenu { background: @flyout; border: 1px solid @flyoutStroke; padding: 5px; }
+QMenu::item { padding: 7px 28px 7px 10px; border-radius: 6px; margin: 1px 0; }
 QMenu::item:selected { background: @subtleHover; color: @text; }
 QMenu::item:disabled { color: @text3; }
 QMenu::separator { height: 1px; background: @divider; margin: 4px 2px; }
 QMenu::icon { padding-left: 10px; }
-QWidget#DangerMenuRow { border-radius: 4px; margin: 1px 0; }
+QWidget#DangerMenuRow { border-radius: 6px; margin: 1px 0; }
 QWidget#DangerMenuRow:hover, QWidget#DangerMenuRow:focus { background: @criticalTint; }
 QWidget#DangerMenuRow QLabel { color: @critical; background: transparent; }
 QWidget#DangerMenuRow QLabel#Shortcut { color: @text3; }
 QMenu::indicator { width: 14px; height: 14px; left: 6px; }
 QMenu::indicator:checked { image: url(@imgCheck); background: @accentBtn; border-radius: 3px; }
 QMenu::indicator:non-exclusive:unchecked { border: 1px solid @checkStroke; border-radius: 3px; width: 12px; height: 12px; }
-QToolTip { background: @flyout; color: @text; border: 1px solid @flyoutStroke; padding: 5px 8px; }
+QToolTip { background: @flyout; color: @text; border: 1px solid @flyoutStroke; padding: 5px 9px; }
 
 /* ---------- containers ---------- */
 QGroupBox {
-  background: @card; border: 1px solid @cardStroke; border-radius: 8px;
+  background: @card; border: 1px solid @cardStroke; border-radius: 12px;
   margin-top: 26px; padding: 14px 10px 10px 10px;
 }
 QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 2px; top: 2px; font-weight: 600; }
-QTabWidget::pane { border: 1px solid @cardStroke; border-radius: 8px; background: @card; top: -1px; }
+QTabWidget::pane { border: 1px solid @cardStroke; border-radius: 12px; background: @card; top: -1px; }
 QTabBar { qproperty-drawBase: 0; }
 QTabBar::tab {
   background: transparent; color: @text2; border: none; border-bottom: 2px solid transparent;

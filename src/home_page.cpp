@@ -343,4 +343,37 @@ void onResize(QWidget *watched, std::function<void()> f) {
   watched->installEventFilter(new Filter(watched, std::move(f)));
 }
 
+void emptyState(QWidget *host, const QString &icon, const QString &title, const QString &text) {
+  if (auto *l = qobject_cast<QLabel *>(host)) {
+    l->setText(QString());
+  }
+  auto *v = new QVBoxLayout(host);
+  v->setContentsMargins(24, 16, 24, 16);
+  v->setSpacing(10);
+  v->addStretch(1);
+  auto *pic = new QLabel;
+  pic->setPixmap(Theme::icon(icon, Theme::accent()).pixmap(56, 56));
+  pic->setAlignment(Qt::AlignCenter);
+  v->addWidget(pic);
+  auto *head = new QLabel(title);
+  head->setTextFormat(Qt::PlainText);
+  head->setAlignment(Qt::AlignCenter);
+  QFont f = head->font();
+  f.setWeight(QFont::DemiBold);
+  head->setFont(f);
+  v->addWidget(head);
+  auto *body = new QLabel(text);
+  body->setTextFormat(Qt::PlainText);
+  body->setAlignment(Qt::AlignCenter);
+  body->setWordWrap(true);
+  body->setProperty("secondary", true);
+  body->setMaximumWidth(560);
+  auto *h = new QHBoxLayout;
+  h->addStretch(1);
+  h->addWidget(body, 0);
+  h->addStretch(1);
+  v->addLayout(h);
+  v->addStretch(2);
+}
+
 } // namespace Home

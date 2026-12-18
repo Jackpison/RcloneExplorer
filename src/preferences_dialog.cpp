@@ -372,11 +372,11 @@ void PreferencesDialog::buildGeneral() {
         Autostart::isOn(), tr("startup login boot autostart"));
   }
   const bool tray = QSystemTrayIcon::isSystemTrayAvailable();
-  mAlwaysTray = toggleRow(card, "expand", tr("Always show in the system tray"),
+  mAlwaysTray = toggleRow(card, "pin", tr("Always show in the system tray"),
                           tr("The icon stays next to the clock while the window is open."),
                           tray && settings->value("Settings/alwaysShowInTray", false).toBool(),
                           tr("tray icon notification area"));
-  mCloseToTray = toggleRow(card, "collapse", tr("Close to the system tray"),
+  mCloseToTray = toggleRow(card, "minimize", tr("Close to the system tray"),
                            tr("The \u00d7 button hides the window instead of quitting."),
                            tray && settings->value("Settings/closeToTray", false).toBool(),
                            tr("tray minimize hide quit"));

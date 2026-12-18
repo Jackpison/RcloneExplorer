@@ -65,7 +65,7 @@ public:
   using QStyledItemDelegate::QStyledItemDelegate;
 
   QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override {
-    return QSize(164, 150);
+    return QSize(176, 158);
   }
 
   void paint(QPainter *p, const QStyleOptionViewItem &opt,
@@ -78,7 +78,7 @@ public:
 
     p->setPen(QPen(selected ? Theme::color("accentText") : Theme::color("cardStroke"), 1));
     p->setBrush(hover || selected ? Theme::color("cardHover") : Theme::color("card"));
-    p->drawRoundedRect(card, 8, 8);
+    p->drawRoundedRect(card, 12, 12);
 
     // service tile
     const QRectF tile(card.center().x() - 22, card.top() + 14, 44, 44);
@@ -502,7 +502,7 @@ void MainWindow::buildShell() {
     ui.remotes->setResizeMode(QListView::Adjust);
     ui.remotes->setWrapping(true);
     ui.remotes->setUniformItemSizes(true);
-    ui.remotes->setGridSize(QSize(170, 156));
+    ui.remotes->setGridSize(QSize(182, 164));
     ui.remotes->setIconSize(QSize(40, 40));
     ui.remotes->setWordWrap(true);
     ui.remotes->setSpacing(0);
@@ -664,10 +664,9 @@ void MainWindow::buildShell() {
     ui.jobsArea->setFrameShape(QFrame::NoFrame);
     ui.jobsArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     ui.jobs->setSpacing(8);
-    ui.noJobsAvailable->setText(tr("No transfers yet.\n\nUploads, downloads, "
-                                   "mounts and tasks you run will appear here."));
-    ui.noJobsAvailable->setAlignment(Qt::AlignCenter);
-    ui.noJobsAvailable->setMinimumHeight(160);
+    Home::emptyState(ui.noJobsAvailable, QStringLiteral("transfers"), tr("No transfers yet"),
+                     tr("Uploads, downloads, mounts and tasks you run will appear here."));
+    ui.noJobsAvailable->setMinimumHeight(260);
   }
 
   // --------------------------------------------------------- Tasks page --
@@ -713,13 +712,12 @@ void MainWindow::buildShell() {
     // inside the scroll area with a 32 px height cap from the .ui file,
     // which cut the buttons off at the bottom of the page.
     v->insertWidget(1, ui.tasksActionBar);
-    mNoTasks = new QLabel(tr("No saved tasks yet.\n\nIn an upload, download or transfer window, "
-                             "click Save task to keep it here. Run it again with one click, try "
-                             "it as a dry run, or schedule it."));
-    mNoTasks->setAlignment(Qt::AlignCenter);
-    mNoTasks->setWordWrap(true);
-    mNoTasks->setMinimumHeight(160);
-    mNoTasks->setProperty("secondary", true);
+    mNoTasks = new QLabel;
+    Home::emptyState(mNoTasks, QStringLiteral("tasks"), tr("No saved tasks yet"),
+                     tr("In an upload, download or transfer window, click Save task to keep "
+                        "it here. Run it again with one click, try it as a dry run, or "
+                        "schedule it."));
+    mNoTasks->setMinimumHeight(260);
     mNoTasks->hide();
     v->insertWidget(2, mNoTasks, 1); // takes the list's room while the list is hidden
     ui.tasksActionBar->setMinimumSize(0, 0);

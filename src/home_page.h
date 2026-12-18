@@ -72,4 +72,9 @@ private:
 // Calls `f` whenever `watched` is resized.
 void onResize(QWidget *watched, std::function<void()> f);
 
+// Fills `host` with the app's empty-page look: a large gold icon, a bold
+// title and a line of help, a little above the middle. The host keeps its
+// own show/hide; a QLabel host has its text cleared.
+void emptyState(QWidget *host, const QString &icon, const QString &title, const QString &text);
+
 } // namespace Home

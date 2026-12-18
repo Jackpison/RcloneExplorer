@@ -76,6 +76,10 @@ Ideas from Reddit, to discuss before building:
   the Mirror page has a *From this PC…* button, and a folder dragged from the
   file manager onto the Mirror page starts a new mirror of it. On a narrow
   window the Mirror page's less used buttons show only their icon.
+- [x] **Polish**: one rounding scale across the app (cards 12 px, controls
+  8 px, menu items 6 px), larger remote cards on Home so names fit, Transfers
+  and Saved tasks show an icon and a short line when empty, and the tray rows
+  in Settings got matching icons.
 - [ ] **Retake the screenshots** in `docs/`: they still show 5.4.4.
 
 ## Shipped in 5.5.1
