@@ -104,6 +104,7 @@ EncryptionDialog::EncryptionDialog(const QString &remote, const QStringList &exi
     if (mWaiting) {
       mWaiting = false;
       showProblem(tr("rclone stopped: %1").arg(error));
+      setFieldsEnabled(true);
       refresh();
     }
   });
@@ -121,6 +122,11 @@ QString EncryptionDialog::check() const {
   }
   if (folder.contains(':')) {
     return tr("The folder name can't contain a colon.");
+  }
+  for (const QString &part : folder.split('/')) {
+    if (part.isEmpty() || part == QLatin1String(".") || part == QLatin1String("..")) {
+      return tr("Choose a simple folder path without empty parts, '.' or '..'.");
+    }
   }
   if (Encryption::folderTaken(Encryption::links(), mRemote, folder)) {
     return tr("Another encrypted remote already uses this folder. Choose a different one.");
@@ -217,6 +223,18 @@ void EncryptionDialog::make() {
               mRepeat->clear();
               accept();
             });
+}
+
+void EncryptionDialog::reject() {
+  if (mWaiting) {
+    mWaiting = false;
+    setFieldsEnabled(true);
+    refresh();
+  }
+  if (mRc) {
+    mRc->stop();
+  }
+  QDialog::reject();
 }
 
 void EncryptionDialog::setFieldsEnabled(bool on) {

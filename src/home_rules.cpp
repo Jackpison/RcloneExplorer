@@ -30,8 +30,9 @@ namespace Pins {
 namespace {
 // rclone remote names: letters, digits, "_", "-", ".", "+", "@" and spaces
 bool validRemote(const QString &r) {
-  static const QRegularExpression re(QStringLiteral(R"(^[\w.+@\- ]{1,100}$)"),
-                                     QRegularExpression::UseUnicodePropertiesOption);
+  static const QRegularExpression re(
+      QRegularExpression::anchoredPattern(QStringLiteral(R"([\w.+@\- ]{1,100})")),
+      QRegularExpression::UseUnicodePropertiesOption);
   return re.match(r).hasMatch() && !r.startsWith(QLatin1Char('-')) &&
          !r.startsWith(QLatin1Char(' '));
 }

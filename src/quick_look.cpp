@@ -3,6 +3,28 @@
 #include "theme.h"
 #include "utils.h"
 
+#include <mutex>
+
+namespace {
+struct AppLifetime {
+  std::mutex mutex;
+  bool alive = true;
+};
+
+std::shared_ptr<AppLifetime> quickLookLifetime() {
+  static auto state = []() {
+    auto s = std::make_shared<AppLifetime>();
+    qAddPostRoutine([]() {
+      auto &st = *quickLookLifetime();
+      std::lock_guard<std::mutex> lock(st.mutex);
+      st.alive = false;
+    });
+    return s;
+  }();
+  return state;
+}
+} // namespace
+
 QuickLook::Kind QuickLook::kind(const QString &name) {
   if (Thumbnails::canPreview(name)) {
     return Image;
@@ -55,8 +77,16 @@ QuickLook::QuickLook(const QString &spec, const QString &name, quint64 size, QWi
   v->addLayout(bottom);
   QObject::connect(closeButton, &QPushButton::clicked, this, &QDialog::close);
   QObject::connect(open, &QPushButton::clicked, this, [this]() {
+    if (mProcess && mProcess->state() != QProcess::NotRunning) {
+      mProcess->disconnect(this);
+      mProcess->kill();
+    }
+    hide();
+    QPointer<QuickLook> self(this);
     emit openRequested();
-    close();
+    if (self) {
+      self->close();
+    }
   });
   // the space bar closes it again, as it opened it (the text box would
   // otherwise take the key, and a focused button would be pressed by it)
@@ -86,7 +116,7 @@ QuickLook::QuickLook(const QString &spec, const QString &name, quint64 size, QWi
     }
   });
   QObject::connect(
-      mProcess, &QProcess::finished, this,
+      mProcess, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
       [this, data, k, limit, size](int code, QProcess::ExitStatus st) {
         const bool cut = data->size() >= limit;
         if ((code != 0 || st != QProcess::NormalExit) && !(k == Text && cut)) {
@@ -104,9 +134,14 @@ QuickLook::QuickLook(const QString &spec, const QString &name, quint64 size, QWi
           return;
         }
         const QByteArray bytes = *data;
+        const auto life = quickLookLifetime();
         QPointer<QuickLook> self(this);
-        QThreadPool::globalInstance()->start([self, bytes]() {
+        QThreadPool::globalInstance()->start([life, self, bytes]() {
           const QImage img = Thumbnails::decode(bytes, 2560); // safe formats, memory-limited
+          std::lock_guard<std::mutex> lock(life->mutex);
+          if (!life->alive || !qApp) {
+            return;
+          }
           QMetaObject::invokeMethod(qApp, [self, img]() {
             if (self) {
               self->showImage(img);
@@ -126,7 +161,7 @@ QuickLook::QuickLook(const QString &spec, const QString &name, quint64 size, QWi
   if (k == Text) {
     args << "--count" << QString::number(limit);
   }
-  mProcess->start(GetRclone(), args << spec, QIODevice::ReadOnly);
+  mProcess->start(GetRclone(), args << "--" << spec, QIODevice::ReadOnly);
 }
 
 QuickLook::~QuickLook() {
