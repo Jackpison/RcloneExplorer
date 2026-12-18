@@ -31,6 +31,8 @@ private slots:
     QVERIFY(!splitRemotePath(":s3,provider=AWS:bucket", &r, &p));
     QVERIFY(!splitRemotePath("gdrive,shared_with_me:x", &r, &p));
     QVERIFY(!splitRemotePath(" gdrive:x", &r, &p));
+    QVERIFY(!splitRemotePath("-gdrive:x", &r, &p));
+    QVERIFY(!splitRemotePath("gdrive\n:x", &r, &p));
     QVERIFY(!splitRemotePath("", &r, &p));
   }
 
@@ -88,6 +90,8 @@ private slots:
     QVERIFY(folderTaken(links, "box", "Encrypted"));
     QVERIFY(folderTaken(links, "box", "encrypted"));
     QVERIFY(folderTaken(links, "box", "Encrypted/sub"));
+    QVERIFY(folderTaken(links, "box", "/Encrypted/"));
+    QVERIFY(folderTaken(links, "box", "Encrypted\\sub"));
     QVERIFY(folderTaken(links, "box", ""));
     QVERIFY(!folderTaken(links, "box", "Encrypted-2"));
     QVERIFY(!folderTaken(links, "box", "EncryptedMore"));
@@ -118,7 +122,8 @@ private slots:
     auto run = [&](const QStringList &args, QByteArray *out = nullptr) {
       QProcess p;
       p.start(rclone, args + QStringList{"--config", conf});
-      if (!p.waitForFinished(60000) || p.exitCode() != 0) {
+      if (!p.waitForFinished(60000) || p.exitStatus() != QProcess::NormalExit ||
+          p.exitCode() != 0) {
         qWarning() << p.readAllStandardError();
         return false;
       }

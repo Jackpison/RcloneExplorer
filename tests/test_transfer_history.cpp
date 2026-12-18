@@ -1,6 +1,7 @@
 #include "transfer_history.h"
 
 #include <QJsonObject>
+#include <QTimeZone>
 #include <QtTest>
 
 using namespace TransferHistory;
@@ -11,7 +12,7 @@ class TestTransferHistory : public QObject {
 private slots:
   void roundTrips() {
     Entry e;
-    e.finished = QDateTime(QDate(2026, 12, 18), QTime(10, 30), QTimeZone::UTC);
+    e.finished = QDateTime(QDate(2026, 12, 18), QTime(10, 30), QTimeZone::utc());
     e.title = "Upload to Photos:";
     e.source = "/home/me/pics";
     e.dest = "Photos:2026";

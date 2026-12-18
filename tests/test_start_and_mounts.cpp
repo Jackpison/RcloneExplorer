@@ -107,7 +107,11 @@ private slots:
 #endif
       many << e;
     }
-    QVERIFY(RememberedMounts::fromJson(RememberedMounts::toJson(many)).size() <= 32);
+#ifdef Q_OS_WIN
+    QVERIFY(RememberedMounts::fromJson(RememberedMounts::toJson(many)).size() == many.size());
+#else
+    QCOMPARE(RememberedMounts::fromJson(RememberedMounts::toJson(many)).size(), 32);
+#endif
   }
 
   void rememberAndForget() {
