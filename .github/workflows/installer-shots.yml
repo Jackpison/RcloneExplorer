@@ -217,36 +217,30 @@ jobs:
             New-Item -ItemType Directory -Force $dir | Out-Null
             $copy = "$dir\setup.exe"
             Copy-Item $setup $copy
+            Remove-Item -Recurse -Force "$env:LOCALAPPDATA\Programs\Rclone Explorer", "$env:ProgramFiles\Rclone Explorer" -ErrorAction SilentlyContinue
             $p = Start-Process -FilePath $copy -ArgumentList ($case.args + "/LOG=$PWD\shots\full-$($case.name).log") -PassThru
             $h = Find-Wizard
             Press $h "{ENTER}"                     # Welcome → Install for
             Start-Sleep -Seconds 1
             if ($case.up) { Press $h "{UP}"; Start-Sleep -Milliseconds 400 }
             Press $h "{ENTER}"                     # Next
-            # then click through by the buttons' names (Next, Install, Finish),
-            # never a blind Enter, which hits Cancel while files are copied;
-            # the "anyone" case goes on in the new setup's own wizard
-            Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-            $A = [System.Windows.Automation.AutomationElement]
+            # then Enter through the remaining pages (the "anyone" case goes on
+            # in the new setup's own wizard) until the install folder appears,
+            # which means the files are being copied: no key then, as Enter
+            # would hit Cancel. When the uninstaller's data is written, the
+            # copy is done and the Finish page is up.
+            $app = if ($case.up) { "$env:ProgramFiles\Rclone Explorer" } else { "$env:LOCALAPPDATA\Programs\Rclone Explorer" }
             $done = $false
-            for ($t = 0; $t -lt 90 -and -not $done; $t++) {
-              Start-Sleep -Seconds 2
+            for ($t = 0; $t -lt 15 -and -not (Test-Path $app); $t++) {
               $w = Get-Process | Where-Object { $_.MainWindowTitle -like "Setup - Rclone Explorer*" } | Sort-Object StartTime -Descending | Select-Object -First 1
-              if (-not $w) { continue }
-              $el = $A::FromHandle($w.MainWindowHandle)
-              $cond = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
-              $buttons = @($el.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond))
-              if ($t % 10 -eq 0) {
-                Write-Host ("t=$t buttons: " + (($buttons | ForEach-Object { "[" + $_.Current.Name + " en=" + $_.Current.IsEnabled + " off=" + $_.Current.IsOffscreen + "]" }) -join " "))
-              }
-              foreach ($name in @("Finish", "Install", "Next")) {
-                $b = $buttons | Where-Object { $_.Current.Name -replace '&','' -like "$name*" -and $_.Current.IsEnabled -and -not $_.Current.IsOffscreen } | Select-Object -First 1
-                if ($b) {
-                  if ($name -eq "Finish") { Shot $w.MainWindowHandle "full-$($case.name)-finish.png"; $done = $true }
-                  $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                  break
-                }
-              }
+              if ($w) { Press $w.MainWindowHandle "{ENTER}" }
+              for ($k = 0; $k -lt 6 -and -not (Test-Path $app); $k++) { Start-Sleep -Milliseconds 500 }
+            }
+            for ($t = 0; $t -lt 120 -and -not (Test-Path "$app\unins000.dat"); $t++) { Start-Sleep -Seconds 1 }
+            if (Test-Path "$app\unins000.dat") {
+              Start-Sleep -Seconds 5
+              $w = Get-Process | Where-Object { $_.MainWindowTitle -like "Setup - Rclone Explorer*" } | Sort-Object StartTime -Descending | Select-Object -First 1
+              if ($w) { Shot $w.MainWindowHandle "full-$($case.name)-finish.png"; Press $w.MainWindowHandle "{ENTER}"; $done = $true }
             }
             if (-not $done) { Write-Host "case $($case.name): never reached the Finish page" }
             Start-Sleep -Seconds 10
