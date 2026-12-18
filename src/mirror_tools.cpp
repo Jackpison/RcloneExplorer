@@ -401,8 +401,11 @@ void MirrorTrashDialog::scanRow(int i, int gen) {
         }
         Row &r = mRows[i];
         if (code != 0) {
-          if (!err.contains("not found", Qt::CaseInsensitive)) {
+          if (!err.contains("directory not found", Qt::CaseInsensitive) && code != 3) {
             r.error = MirrorUtil::lastError(err);
+            if (r.error.isEmpty()) {
+              r.error = tr("Could not check trash (exit code %1).").arg(code);
+            }
           }
           r.busy = false;
           update();
@@ -481,6 +484,9 @@ void MirrorTrashDialog::cleanNext(int i, int k) {
                         [this, i, k](int code, const QByteArray &, const QString &err) {
                           if (code != 0) {
                             mRows[i].error = MirrorUtil::lastError(err);
+                            if (mRows[i].error.isEmpty()) {
+                              mRows[i].error = tr("Delete failed (exit code %1).").arg(code);
+                            }
                             mRows[i].busy = false;
                             update();
                             return;

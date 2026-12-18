@@ -39,6 +39,7 @@ private:
   // step 1
   QComboBox *mSource = nullptr;
   QTreeWidget *mTree = nullptr;
+  QTimer *mTyping = nullptr;
   QWidget *mLocalRow = nullptr;   // shown instead of the tree for a folder on this PC
   QLineEdit *mLocalPath = nullptr;
   QLabel *mSelected = nullptr;

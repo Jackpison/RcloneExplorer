@@ -66,7 +66,7 @@ private:
   struct Pair {
     QUuid plan;
     int target = 0;
-    QString source, dest, destRemote;
+    QString source, dest, sourceRemote, destRemote;
     QString status; // waiting, running, done, error, cancelled
     Mirror::Changes changes;
     QStringList errors;
@@ -78,12 +78,14 @@ private:
   int mRun = 0; // counts runs, so that news from an earlier run is ignored
   bool mSync = false;
   bool mActive = false;
+  bool mConfirming = false;
+  bool mPumping = false;
   bool mStopping = false;
   bool mDismissed = false;
   QDateTime mStarted;
   QString mStamp;
   std::unique_ptr<QTemporaryDir> mTmp;
-  QSet<QString> mBusy;      // destination remotes with a copy running
+  QSet<QString> mBusy;      // remotes with a copy/check writing to them
   QSet<QString> mOpenFiles; // "plan/target" whose file list is shown
   void start(bool sync, QList<QUuid> ids, bool interactive = true);
   void pump();

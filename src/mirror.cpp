@@ -211,7 +211,8 @@ QString validate(const Plan &plan, const QList<Plan> &others) {
     if (!isLocalPath(plan.sourcePath)) {
       return QObject::tr("Choose the folder to mirror.");
     }
-    if (plan.sourcePath.split('/').contains(trashDir(), Qt::CaseInsensitive)) {
+    if (plan.sourcePath.split('/').contains(trashDir(), Qt::CaseInsensitive) ||
+        resolved(plan.sourcePath).split('/').contains(trashDir(), Qt::CaseInsensitive)) {
       return QObject::tr("The %1 folder cannot be mirrored.").arg(trashDir());
     }
   } else if (plan.sourceRemote.startsWith('-')) {
@@ -235,7 +236,8 @@ QString validate(const Plan &plan, const QList<Plan> &others) {
       if (QDir(t.path).isRoot() || QFileInfo(t.path).fileName().isEmpty()) {
         return QObject::tr("Choose a folder on this PC, not a whole drive.");
       }
-      if (t.path.split('/').contains(trashDir(), Qt::CaseInsensitive)) {
+      if (t.path.split('/').contains(trashDir(), Qt::CaseInsensitive) ||
+          resolved(t.path).split('/').contains(trashDir(), Qt::CaseInsensitive)) {
         return QObject::tr("The %1 folder cannot be a destination.").arg(trashDir());
       }
       const QString guarded = protectedFolder(t.path);
@@ -415,21 +417,42 @@ QJsonArray toJson(const QList<Plan> &plans) {
 
 QList<Plan> fromJson(const QJsonArray &array) {
   QList<Plan> plans;
+  QSet<QUuid> seenIds;
   for (const QJsonValue &v : array) {
+    if (!v.isObject()) {
+      continue;
+    }
     const QJsonObject o = v.toObject();
     Plan p;
     p.id = QUuid(o.value("id").toString());
-    if (p.id.isNull()) {
+    if (p.id.isNull() || seenIds.contains(p.id)) {
       p.id = QUuid::createUuid();
     }
+    seenIds.insert(p.id);
     p.sourceRemote = o.value("sourceRemote").toString();
     const QString sp = o.value("sourcePath").toString();
-    p.sourcePath = p.sourceRemote.isEmpty() ? cleanLocalPath(sp) : cleanPath(sp);
+    bool sourceOk = true;
+    p.sourcePath =
+        p.sourceRemote.isEmpty() ? cleanLocalPath(sp) : cleanPath(sp, &sourceOk);
+    if (!sourceOk) {
+      continue;
+    }
+    bool targetsBad = false;
     for (const QJsonValue &tv : o.value("targets").toArray()) {
       const QJsonObject t = tv.toObject();
       const QString remote = t.value("remote").toString();
       const QString path = t.value("path").toString();
-      p.targets << Target{remote, remote.isEmpty() ? cleanLocalPath(path) : cleanPath(path)};
+      bool targetOk = true;
+      const QString cleaned =
+          remote.isEmpty() ? cleanLocalPath(path) : cleanPath(path, &targetOk);
+      if (!targetOk) {
+        targetsBad = true;
+        continue;
+      }
+      p.targets << Target{remote, cleaned};
+    }
+    if (targetsBad && p.targets.isEmpty()) {
+      continue;
     }
     for (const QJsonValue &e : o.value("exclude").toArray()) {
       p.exclude << e.toString();
