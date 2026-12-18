@@ -52,6 +52,14 @@ ready.
   light/dark switch (about 0.16 s, Qt restyling every window once, already
   hidden by the switch animation).
 
+- [x] **Setup stayed running after "Anyone who uses this computer"**: the
+  first setup closed its hidden window, which Windows ignores, so it kept
+  running unseen, held its own file and blocked signing out. It now ends
+  properly. A new check on GitHub's Windows machine clicks through the
+  whole setup for "Only for me", "Only for me" with the app starting, and
+  "Anyone", and confirms that nothing is left running and the setup file can
+  be deleted.
+
 Ideas from Reddit, to discuss before building:
 
 - [x] **Encrypt while uploading**: the upload window has *Store as: Normal /
