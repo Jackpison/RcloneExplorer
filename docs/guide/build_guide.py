@@ -301,7 +301,7 @@ p("Rclone Explorer is an improved fork of Rclone Browser, so settings and saved 
   "`Rclone Explorer.exe`; they are picked up on the first start and the old file stays as a backup.")
 
 chapter("The window at a glance")
-shot("home.png", "The Home page: one card for each remote.")
+shot("home.png", "The Home page: a card for each remote with its storage, Get started, recent activity and what runs next.")
 table(["Area", "What it does"], [
     ["Sidebar: **Home**", "All remotes as cards, pinned folders, recent activity and what runs "
      "next. Double-click a card to browse it."],
@@ -542,7 +542,7 @@ p("A mirror keeps a folder, or any sub-folder, identical on your other remotes, 
   "folder you choose: for example `Google Drive:Photos/Trips` → `pCloud:Backups/Trips` and "
   "`Koofr:Photos/Trips`. A folder on this PC works too, as the source (back up `D:\\Photos` to "
   "your clouds) or as a copy (an offline copy of a cloud folder on your computer).")
-shot("mirror.png", "The Mirror page: a check found 53 changes. Each copy shows its size, file "
+shot("mirror.png", "The Mirror page: a check found 41 changes. Each copy shows its size, file "
      "count and a Matches or Differs badge.")
 h2("Making a mirror")
 steps("Open **Mirror** in the sidebar and click **New mirror**. For a folder on your computer, "

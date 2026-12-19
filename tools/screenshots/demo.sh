@@ -1,6 +1,6 @@
 #!/bin/bash
 # Demo set-up for the README and website screenshots: see README.md here.
-#   demo.sh setup | run <1 light, 2 dark> | capture
+#   demo.sh setup | run <1 light, 2 dark> | mirrors <1|2> | capture
 set -e
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 D=${SHOTS:-/tmp/rclone-explorer-shots}
@@ -67,9 +67,53 @@ if [[ " \$* " == *" listremotes "* && " \$* " == *" --long "* ]]; then
   "$REAL" "\$@" | sed -E 's/^(Google Drive: +)alias/\1drive/; s/^(OneDrive: +)alias/\1onedrive/; s/^(Dropbox: +)alias/\1dropbox/; s/^(pCloud: +)alias/\1pcloud/; s/^(Koofr: +)alias/\1koofr/; s/^(Filen: +)alias/\1filen/; s/^(Backups S3: +)alias/\1s3/'
   exit \${PIPESTATUS[0]}
 fi
+# "about": made-up storage for each demo remote (they are all on one disk here)
+if [[ " \$* " == *" about "* ]]; then
+  G=1073741824
+  case "\${@: -1}" in
+    "Google Drive:") t=16; u=11.2 ;; "OneDrive:") t=1024; u=212 ;; "Dropbox:") t=2; u=1.9 ;;
+    "pCloud:") t=500; u=96 ;; "Koofr:") t=10; u=2.4 ;; "Filen:") t=20; u=6.1 ;;
+    *) echo "ERROR : about not supported by this remote" >&2; exit 1 ;; # like S3
+  esac
+  awk -v t=\$t -v u=\$u -v g=\$G 'BEGIN{printf "{\\"total\\":%d,\\"used\\":%d,\\"free\\":%d}\\n", t*g, u*g, (t-u)*g}'
+  exit 0
+fi
 exec "$REAL" "\$@"
 WRAP
 chmod +x "$D/bin/rclone"
+}
+
+# Demo mirrors for the Mirror shots: a folder on this PC, Taxes, Paris
+# (pCloud matches, Koofr differs) and Videos (OneDrive matches, Filen new).
+# The PC folders are under /home/alex, as on a real machine.
+mirrors() {
+  local A=/home/alex G=$D/data/gdrive
+  rm -rf "$A/Pictures/Holidays" "$A/Backups/Taxes-2025"
+  mkdir -p "$A/Pictures" "$A/Backups" "$D/data/pcloud/Backups" "$D/data/dropbox/Archive"
+  cp -a "$G/Photos/Trips/Lisbon" "$A/Pictures/Holidays"
+  rm -rf "$D/data/pcloud/Backups/Holidays"; cp -a "$A/Pictures/Holidays" "$D/data/pcloud/Backups/Holidays"
+  rm -rf "$D/data/dropbox/Archive/Taxes-2025"; cp -a "$G/Taxes/2025" "$D/data/dropbox/Archive/Taxes-2025"
+  cp -a "$G/Taxes/2025" "$A/Backups/Taxes-2025"
+  local data="$D/home/.local/share/rclone-browser/rclone-browser"
+  mkdir -p "$data"
+  cat > "$data/mirrors.json" <<JSON
+[
+ {"id":"11111111-1111-4111-8111-111111111111","sourceRemote":"","sourcePath":"$A/Pictures/Holidays",
+  "targets":[{"remote":"pCloud","path":"Backups/Holidays"},{"remote":"Google Drive","path":"Photos/Holidays"}],
+  "exclude":[],"mode":"trash","exportGoogleDocs":false},
+ {"id":"22222222-2222-4222-8222-222222222222","sourceRemote":"Google Drive","sourcePath":"Taxes/2025",
+  "targets":[{"remote":"Dropbox","path":"Archive/Taxes-2025"},{"remote":"","path":"$A/Backups/Taxes-2025"}],
+  "exclude":[],"mode":"trash","exportGoogleDocs":false},
+ {"id":"33333333-3333-4333-8333-333333333333","sourceRemote":"Google Drive","sourcePath":"Photos/Trips/Paris",
+  "targets":[{"remote":"pCloud","path":"Backups/Paris"},{"remote":"Koofr","path":"Photos/Paris"}],
+  "exclude":["*.tmp","Thumbs.db"],"mode":"trash","exportGoogleDocs":false},
+ {"id":"44444444-4444-4444-8444-444444444444","sourceRemote":"Google Drive","sourcePath":"Videos",
+  "targets":[{"remote":"OneDrive","path":"Archive/Videos"},{"remote":"Filen","path":"Videos"}],
+  "exclude":[],"mode":"trash","exportGoogleDocs":false}
+]
+JSON
+  printf '\n[MirrorSchedules]\n44444444-4444-4444-8444-444444444444=daily|0|02:00|0\n' \
+    >> "$D/home/.config/rclone-browser/rclone-browser.conf"
 }
 
 window() { xdotool search --name "^Rclone Explorer" | head -1; }
@@ -93,6 +137,7 @@ defaultDownloadDir=$D/dl
 bandwidthLimit=4M
 showFolderSizes=true
 CONF
+  if [ -n "${WITH_MIRRORS:-}" ]; then mirrors; fi
   (cd "$D/home" && HOME="$D/home" XDG_CONFIG_HOME="$D/home/.config" XDG_RUNTIME_DIR="$D/runtime" \
     QT_QPA_PLATFORMTHEME= nohup "$APP" > "$D/app.log" 2>&1 &) </dev/null >/dev/null 2>&1
   sleep 4
@@ -124,6 +169,7 @@ capture() {
 case "$1" in
   setup) setup ;;
   run) run "$2" ;;
+  mirrors) WITH_MIRRORS=1 run "${2:-2}" ;; # run, with the demo mirrors
   capture) setup; capture ;;
-  *) echo "usage: $0 setup | run <1 light, 2 dark> | capture" >&2; exit 1 ;;
+  *) echo "usage: $0 setup | run <1 light, 2 dark> | mirrors <1|2> | capture" >&2; exit 1 ;;
 esac

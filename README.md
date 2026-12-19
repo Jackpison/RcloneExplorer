@@ -156,11 +156,11 @@ Files the source removed or replaced are kept in `_SyncTrash/<date>/` on each co
 
 <table>
   <tr>
-    <td colspan="2"><img src="docs/mirror.png" alt="The Mirror page: a check found 53 changes; each copy shows its size, file count and a Matches or Differs badge"></td>
+    <td colspan="2"><img src="docs/mirror.png" alt="The Mirror page: a check found 41 changes; each copy shows its size, file count and a Matches or Differs badge"></td>
   </tr>
   <tr>
     <td><img src="docs/mirror-destinations.png" alt="New mirror: choosing the folder on pCloud and Koofr"></td>
-    <td><img src="docs/mirror-pc-destination.png" alt="An offline copy on this PC next to the Dropbox copy"></td>
+    <td><img src="docs/mirror-pc-destination.png" alt="New mirror: a folder on this PC as one of the copies"></td>
   </tr>
 </table>
 
