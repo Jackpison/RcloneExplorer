@@ -157,6 +157,22 @@ jobs:
           Start-Sleep -Seconds 12
           Check "14-second-start" 1
 
+          # Get started hidden, and a start in the tray (as at login): nothing
+          # may show up then either
+          Stop-Process -Id $script:p.Id -Force; Start-Sleep -Seconds 2
+          Add-Content "$app\Rclone Explorer.ini" "homeGetStarted=false"
+          $script:p = Start-Process "$app\Rclone Explorer.exe" -PassThru
+          Start-Sleep -Seconds 12
+          Check "15-get-started-hidden" 1
+          Stop-Process -Id $script:p.Id -Force; Start-Sleep -Seconds 2
+          (Get-Content "$app\Rclone Explorer.ini") -replace 'homeGetStarted=false', '' | Set-Content "$app\Rclone Explorer.ini"
+          $script:p = Start-Process "$app\Rclone Explorer.exe" -ArgumentList "--tray" -PassThru
+          Start-Sleep -Seconds 12
+          Check "16-started-in-tray" 0
+          Start-Process "$app\Rclone Explorer.exe" | Out-Null
+          Start-Sleep -Seconds 4
+          Check "17-opened-from-tray" 1
+
           Stop-Process -Id $script:p.Id -Force -ErrorAction SilentlyContinue
           Get-Process rclone -ErrorAction SilentlyContinue | Stop-Process -Force
           if ($script:problems.Count -gt 0) {
