@@ -10,8 +10,12 @@ Collected until there is enough for a release. Done items are ticked; the
 changelog section and the `VERSION` bump are written only when the release is
 ready.
 
-- [ ] Still to try on a real PC: Settings → Import from another copy,
-  150 % scaling (optional).
+- [x] Tried by the owner on Windows with the `dev` builds: the new Settings
+  and Home, encryption, the folder drag onto Mirror, history, Retry,
+  preview, shortcuts, tabs, light and dark, the "Anyone" install, Import from
+  another copy, 150 % scaling, and after the merge downloads, uploads, big
+  folders, Mirror and saved tasks. Still untested: a real expired Google
+  Drive or OneDrive sign-in (*Sign-in expired* / *Reconnect*).
 - [x] **New Settings window** (asked for on Reddit): a sidebar with General,
   Appearance, Transfers, Drives, Notifications, Updates, Network, Tasks &
   mirrors and Advanced, a *Find a setting* box, switches and plain
@@ -24,7 +28,6 @@ ready.
   moved to *Advanced*. Changelog notes: the mount window's cache choice is no
   longer overridden by the old default `--vfs-cache-mode writes` (it moved
   into the mount window's own default); existing settings carry over.
-  Still to try on a real PC: the new Settings window on Windows.
 - [x] **Memory and disk check**: Transfers keeps the newest 30 finished cards
   (an app left running with schedules for weeks kept every card and its log);
   the output box of short jobs such as *Show directories tree* keeps its
@@ -100,12 +103,31 @@ Ideas from Reddit, to discuss before building:
   column (an unset flag). Checked under Linux: every part in light and dark,
   a 1000×580 window, a real drag from another program, Reconnect, Retry,
   pins, search, mount and mirror buttons; 14 test suites; no memory errors.
-  Still to try on a real PC: all of it on Windows, and a real expired
-  Google Drive or OneDrive sign-in.
 - [x] **Polish**: one rounding scale across the app (cards 12 px, controls
   8 px, menu items 6 px), larger remote cards on Home so names fit, Transfers
   and Saved tasks show an icon and a short line when empty, and the tray rows
   in Settings got matching icons.
+- [x] **Stray small windows on Windows**: with *Get started* hidden, its
+  cards opened as three small empty windows at every start. They now belong
+  to Home from the start. A new manual check, `windows-ui.yml`, walks the app
+  on GitHub's Windows machine (pages, Settings, tray, a second start, hidden
+  Get started, a start in the tray) and fails on any extra window.
+- [x] **A new encrypted remote opens empty**: setting one up now makes its
+  folder, and an encrypted remote whose folder doesn't exist yet says
+  "Nothing here yet" instead of an error (also in *Search all clouds*).
+- [x] **Contributed fixes (pull request #4 by N4YuC4)**: crashes and stuck
+  rclone processes when a window or transfer closes at the wrong moment,
+  safer updaters (size limits, no symbolic links, the old rclone kept if the
+  new one fails), the single-instance lock per user, saved tasks and mirrors
+  keeping their own transfer options, and 4 new test suites (18 in all).
+  Reviewed for anything harmful before merging; none found.
+- [x] **Check-up**: if rclone can't read `rclone.conf`, its reason is shown
+  once and in the status bar, Home shows the empty page, and the list is read
+  again when you come back to the app; a cancelled password no longer shows
+  a vague error; unused code removed; the status bar shows plain text only.
+  Checked: static analysis, all tests, the memory checker, both walkthroughs.
+  Dependabot now offers updates to the pinned GitHub actions (weekly, one
+  pull request against `dev`, a week after a release).
 - [ ] **Retake the screenshots** in `docs/`: they still show 5.4.4.
 
 ## Shipped in 5.5.1
