@@ -1,0 +1,20 @@
+# Keeps the GitHub actions used by the workflows up to date. Once a week at
+# most, all updates in one pull request against dev, so they're tested on the
+# dev build like any other change. A new version waits a week before it's
+# offered, so a bad or tampered release is usually caught first. The actions
+# stay pinned to an exact commit; Dependabot moves the pin and its comment.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "CI"
+    open-pull-requests-limit: 2
