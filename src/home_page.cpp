@@ -38,13 +38,20 @@ Storage::~Storage() {
 
 void Storage::request(const QStringList &remotes) {
   const QDateTime now = QDateTime::currentDateTimeUtc();
+  bool known = false;
   for (const QString &r : remotes) {
     const auto it = mCache.constFind(r);
+    known = known || (it != mCache.constEnd() && it->at.isValid());
     const bool fresh = it != mCache.constEnd() && it->at.isValid() &&
                        it->at.secsTo(now) < kFreshSeconds;
     if (!fresh && !mQueue.contains(r)) {
       mQueue << r;
     }
+  }
+  if (known) {
+    // the remote list may have been read again: give the new list what is
+    // already known at once (asking again only when it's old)
+    emit updated();
   }
   pump();
 }

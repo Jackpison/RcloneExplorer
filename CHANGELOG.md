@@ -1,5 +1,42 @@
 # Changelog
 
+## [5.6.0] - 2026-12-19
+
+### Added
+-   **A new Settings window**: a sidebar with General, Appearance, Transfers, Drives, Notifications, Updates, Network, Tasks & mirrors and Advanced, a *Find a setting* box, switches and plain explanations. The new *Transfers* page sets files at once, a speed limit (optionally only during certain hours), what to do when a file already exists, compare by checksum and attempts; the transfer window, quick download and drop upload now start from these values (a saved task's own options still win). The new *Drives* page sets the default cache, read-only, cache size and folder. The raw rclone option boxes moved to *Advanced*. Existing settings carry over
+-   **A new Home page**: a greeting, your remotes with how much space is used (**Almost full** in red over 90 %, **Sign-in expired** with a *Reconnect* button), *Open*, *Mirror* and *Drive* buttons on hover, files dropped on a card upload there, **Search all clouds**, **Pinned folders** (right-click a folder → *Pin to Home*), **Recent activity** with *Retry*, **Next up** (the next scheduled run and how your mirrors are), *Get started* cards for features you haven't used yet, and a slim bar at the bottom while something runs. With no remotes yet, a welcome page shows the first steps
+-   **Encrypt while uploading**: the upload window has *Store as: Normal / Encrypted*, and right-clicking a remote offers *Set up encryption…*, which makes an rclone crypt remote in a few clicks (folder, password, hide names). Files and their names are scrambled on the cloud and open normally through the new remote
+-   **Sync a folder from this PC, easily**: the *Sync a folder* card on Home and the *From this PC…* button on the Mirror page open a new mirror with *This PC* already chosen, and a folder dragged from your file manager onto the Mirror page starts a new mirror of it
+-   **Transfer history**: *Transfers → History* lists finished transfers across restarts (the newest 500), with *Clear history*
+-   **Retry** on a failed transfer runs it again in a new card
+-   **Quick preview**: the space bar (or *Preview* in the right-click menu) shows a photo or the start of a text file without downloading it
+-   **Help → Keyboard shortcuts** lists every shortcut
+-   A sync that would delete files at the destination asks first
+
+### Changed
+-   **Smoother theme switch**: the light/dark animation plays two ready-made pictures, so nothing redraws mid-animation
+-   **Light mode is golden** rather than brownish: warmer gold text and icons, cleaner off-white backgrounds
+-   **One rounding scale** across the app (cards, buttons, menus), larger remote cards on Home, and empty Transfers and Saved tasks pages with an icon and a short line
+-   **Cancel lets rclone stop on its own first** (Linux), so it removes its half-written `.partial` file; Windows ends it straight away as before
+-   The mount window's cache choice is no longer overridden by the old default `--vfs-cache-mode writes`
+-   Transfers keeps the newest 30 finished cards, and the output of short jobs keeps its newest 20 000 lines, so an app left running for weeks doesn't keep growing
+-   The version number is at the top of the sidebar, rclone's at the bottom; GitHub is first in the Help menu
+-   Saved tasks and mirrors keep their own transfer options
+
+### Fixed
+-   **Three small empty windows at every start on Windows** when *Get started* was hidden
+-   **Setup stayed running after "Anyone who uses this computer"**, which held its own file and blocked signing out
+-   New folder and Rename accepted names such as `../x`, which made a folder outside the remote; Move could do the same. Such names are now refused, and spaces at the ends are dropped
+-   Switching between Details and Icons with thousands of files selected froze the window for about 2 seconds; filtering with a big selection did the same
+-   Storage bars on Home went blank after the list of remotes was read again
+-   A new encrypted remote showed an error until something was uploaded; it now opens empty
+-   If rclone can't read `rclone.conf`, its reason is shown once instead of a vague error, and the list is read again when you come back to the app
+-   Crashes and stuck rclone processes when a window or transfer closed at the wrong moment, safer app and rclone updaters (size limits, no symbolic links, the old rclone kept if the new one fails) and the single-instance lock per user: contributed by N4YuC4 in pull request #4. Thank you!
+
+### Tests
+-   4 new test suites (18 in all), a check on GitHub's Windows machine that walks the app and fails on any extra window, and one that clicks through the whole installer for both install options
+-   Dependabot offers updates to the GitHub actions the builds use
+
 ## [5.5.1] - 2026-12-16
 
 ### Fixed

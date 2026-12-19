@@ -6,13 +6,17 @@
 
 namespace {
 
-// Covers the window with the old look, minus a growing circle.
+// Covers the window with the old look, minus a growing circle that shows
+// the new look. Both looks are pictures taken once, so a frame is only a
+// copy of two images: the real window underneath isn't repainted while the
+// circle grows (that made the animation stutter on large or scaled screens).
 class RevealOverlay : public QWidget {
 public:
   RevealOverlay(QWidget *window, const QPixmap &before, const QPointF &center)
       : QWidget(window), mBefore(before), mCenter(center) {
     setAttribute(Qt::WA_TransparentForMouseEvents);
     setAttribute(Qt::WA_NoSystemBackground);
+    setAttribute(Qt::WA_OpaquePaintEvent); // fully covers what is underneath
     setGeometry(window->rect());
     // the circle must reach the farthest corner
     const QRectF r = rect();
@@ -21,6 +25,9 @@ public:
     }
     window->installEventFilter(this);
   }
+
+  // The new look, shown inside the circle.
+  void setAfter(const QPixmap &after) { mAfter = after; }
 
   void start(int ms) {
     auto *anim = new QVariantAnimation(this);
@@ -62,6 +69,10 @@ protected:
       p.drawEllipse(mCenter, mRadius, mRadius);
     }
     QPainter w(this);
+    if (!mAfter.isNull()) {
+      const qreal adpr = mAfter.devicePixelRatio();
+      w.drawPixmap(area, mAfter, QRectF(QPointF(area.topLeft()) * adpr, QSizeF(area.size()) * adpr));
+    }
     w.drawImage(area, mFrame, QRectF(QPointF(0, 0), QSizeF(area.size()) * dpr));
   }
 
@@ -76,6 +87,7 @@ protected:
 
 private:
   QPixmap mBefore;
+  QPixmap mAfter;
   QImage mFrame;
   QPointF mCenter;
   qreal mRadius = 0;
@@ -170,10 +182,21 @@ void run(QWidget *from, const std::function<void()> &change) {
   overlay->show();
   overlay->raise();
   change(); // restyles everything underneath; the overlay still shows the old look
-  if (overlay) {
-    overlay->raise();
-    overlay->start(400);
+  if (!overlay) {
+    return;
   }
+  // a picture of the new look, taken without the overlay (nothing is shown
+  // in between: the screen only updates once control returns to Qt)
+  overlay->hide();
+  const QPixmap after = window->grab();
+  overlay->show();
+  overlay->raise();
+  if (after.isNull() || after.size() != before.size()) {
+    delete overlay; // the window changed size: just show the new look
+    return;
+  }
+  overlay->setAfter(after);
+  overlay->start(400);
 }
 
 } // namespace ThemeReveal

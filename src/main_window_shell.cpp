@@ -323,14 +323,14 @@ void MainWindow::buildShell() {
     if (!helpMenu->isEmpty()) {
       helpMenu->addSeparator();
     }
-    auto *guide = helpMenu->addAction(Theme::icon("guide_filled"), tr("User guide"));
-    QObject::connect(guide, &QAction::triggered, this, []() { openUserGuide(); });
-    auto *keysAction = helpMenu->addAction(Theme::icon("keyboard_filled"), tr("Keyboard shortcuts"));
-    QObject::connect(keysAction, &QAction::triggered, this, [this]() { ShowShortcutsDialog(this); });
     auto *github = helpMenu->addAction(Theme::icon("github"), tr("GitHub"));
     QObject::connect(github, &QAction::triggered, this, []() {
       QDesktopServices::openUrl(QUrl("https://github.com/Jackpison/RcloneExplorer"));
     });
+    auto *guide = helpMenu->addAction(Theme::icon("guide_filled"), tr("User guide"));
+    QObject::connect(guide, &QAction::triggered, this, []() { openUserGuide(); });
+    auto *keysAction = helpMenu->addAction(Theme::icon("keyboard_filled"), tr("Keyboard shortcuts"));
+    QObject::connect(keysAction, &QAction::triggered, this, [this]() { ShowShortcutsDialog(this); });
     helpMenu->addSeparator();
     if (!IsFlatpak()) { // Flathub updates both
       auto *check = helpMenu->addAction(Theme::icon("check_updates_filled"), tr("Check for updates…"));
@@ -1685,7 +1685,7 @@ void MainWindow::updateHomePins() {
         w->openPath(path);
       }
     });
-    QObject::connect(chip, &QWidget::customContextMenuRequested, this, [this, chip, entry]() {
+    QObject::connect(chip, &QWidget::customContextMenuRequested, this, [this, entry]() {
       QMenu menu;
       menu.addAction(Theme::icon("pin"), tr("Unpin from Home"), this,
                      [entry]() { Home::Pins::remove(entry); });

@@ -156,11 +156,11 @@ Files the source removed or replaced are kept in `_SyncTrash/<date>/` on each co
 
 <table>
   <tr>
-    <td colspan="2"><img src="docs/mirror.png" alt="The Mirror page: a check found 53 changes; each copy shows its size, file count and a Matches or Differs badge"></td>
+    <td colspan="2"><img src="docs/mirror.png" alt="The Mirror page: a check found 41 changes; each copy shows its size, file count and a Matches or Differs badge"></td>
   </tr>
   <tr>
     <td><img src="docs/mirror-destinations.png" alt="New mirror: choosing the folder on pCloud and Koofr"></td>
-    <td><img src="docs/mirror-pc-destination.png" alt="An offline copy on this PC next to the Dropbox copy"></td>
+    <td><img src="docs/mirror-pc-destination.png" alt="New mirror: a folder on this PC as one of the copies"></td>
   </tr>
 </table>
 
@@ -228,7 +228,7 @@ Rclone Explorer is an improved fork of Rclone Browser (4.x and older), so your s
 Rclone Explorer has no account, no telemetry, no analytics and no ads. It connects to other systems only in these cases:
 
 - **Your storage:** it runs rclone against the cloud services and servers you set up, when you browse, transfer, mount, stream, sync or mirror, and when it mounts remembered drives again at start. Home and the details pane ask each remote how full it is (at most every ten minutes, in the background), and the details pane asks for checksums or folder sizes only when you click. **Search all clouds** lists the folders of each remote one after the other, only when you start a search. Photo previews download photos up to 25 MB from your own remote, only for the folder you're looking at (turn them off in **⋯ → Photo previews**).
-- **Adding a remote:** rclone itself sets up the remote and, for services you sign in to in the browser, talks to that service's sign-in page. While the *Add a remote* window is open, the app talks to rclone through a private helper (`rclone rcd`) that listens only on this computer (127.0.0.1) and only answers the app. After setup, the app lists the new remote's top folder once to check that it works.
+- **Adding a remote:** rclone itself sets up the remote and, for services you sign in to in the browser, talks to that service's sign-in page. While the *Add a remote* or *Set up encryption* window is open, the app talks to rclone through a private helper (`rclone rcd`) that listens only on this computer (127.0.0.1) and only answers the app. After setup, the app lists the new remote's top folder once to check that it works.
 - **Rclone Explorer updates:** about once a day it asks `api.github.com` for the newest release, and when you install an update it downloads it from `github.com`. Nothing about you or your files is sent. (The Flatpak doesn't check: Flathub updates it.)
 - **rclone updates:** about once a day it asks `downloads.rclone.org` for the newest rclone version number, and when you install an update it downloads rclone from `downloads.rclone.org`, or `github.com/rclone/rclone` as a fallback. Nothing about you or your files is sent.
 - **Links:** the website, GitHub and user-guide links open in your browser only when you click them.
@@ -238,7 +238,7 @@ Both update checks can be turned off in **Settings → Updates**. Settings, save
 ## Security
 
 - **Your cloud credentials stay in rclone's own configuration**; the app never stores them. A config password is kept only in memory and passed to rclone in an environment variable, never on a command line.
-- **Add a remote** sends what you type to rclone's helper on this computer, never on a command line. The helper accepts only requests with a random password made for that window. Passwords are scrambled by rclone in `rclone.conf`, as `rclone config` does, and a remote whose setup is cancelled or fails is removed again.
+- **Add a remote** and **Set up encryption** send what you type to rclone's helper on this computer, never on a command line. The helper accepts only requests with a random password made for that window. Passwords are scrambled by rclone in `rclone.conf`, as `rclone config` does, and a remote whose setup is cancelled or fails is removed again.
 - **Downloads are verified:** Rclone Explorer and rclone updates are HTTPS-only, checked against the published SHA-256 checksums, size-limited, and test-run before installing.
 - **No shell:** rclone, terminals and media players are started with each argument passed separately, so a file or folder name can't run commands.
 - **Open** refuses programs, scripts, shortcuts and installers, and asks before downloading a file over 200 MB. On Windows the copy is marked as downloaded from the internet, so Windows and Office open it with the usual care.

@@ -8,7 +8,12 @@
 #include <QMutex>
 #include <QMutexLocker>
 #include <QSaveFile>
+#include <QPointer>
+#include <QTimer>
 #include <climits>
+#ifndef Q_OS_WIN
+#include <signal.h>
+#endif
 
 static QString gRclone;
 static QString gRcloneConf;
@@ -419,6 +424,27 @@ QString ForMessage(const QString &text) {
                                        : word;
   }
   return out;
+}
+
+void StopRclone(QProcess *process) {
+  if (!process || process->state() == QProcess::NotRunning) {
+    return;
+  }
+#ifdef Q_OS_WIN
+  process->kill();
+#else
+  const qint64 pid = process->processId();
+  if (pid > 0) {
+    ::kill(pid_t(pid), SIGCONT); // a paused transfer can't act on the request
+  }
+  process->terminate();
+  QPointer<QProcess> p(process);
+  QTimer::singleShot(4000, process, [p]() {
+    if (p && p->state() != QProcess::NotRunning) {
+      p->kill();
+    }
+  });
+#endif
 }
 
 void UseRclonePassword(QProcess *process) {
