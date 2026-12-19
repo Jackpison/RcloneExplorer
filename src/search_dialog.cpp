@@ -293,7 +293,7 @@ void SearchDialog::finished() {
   mProcess = nullptr;
   p->deleteLater();
 
-  const bool failed = !mStopped && !mCapped &&
+  bool failed = !mStopped && !mCapped &&
                       (p->exitStatus() != QProcess::NormalExit || p->exitCode() != 0);
   QString error;
   if (failed) {
@@ -311,6 +311,11 @@ void SearchDialog::finished() {
   }
 
   if (mMulti) {
+    // a remote whose folder is not on the cloud yet (a new encrypted remote)
+    // has nothing in it: not an error
+    if (failed && error.contains(QLatin1String("directory not found"), Qt::CaseInsensitive)) {
+      failed = false;
+    }
     if (failed) {
       mFailed << mRemote;
       mLastError = error;
