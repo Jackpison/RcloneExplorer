@@ -5,15 +5,7 @@
 struct Item {
   Item() {}
 
-  ~Item() {
-    for (auto child : childs) {
-      if (child->isLoading()) {
-        child->isDeleted = true;
-      } else {
-        delete child;
-      }
-    }
-  }
+  ~Item() { qDeleteAll(childs); }
 
   bool isLoading() const { return state == Loading1 || state == Loading2; }
 
@@ -119,11 +111,33 @@ private:
   // At most a few `rclone lsjson` runs at once; the rest wait their turn.
   // A big tree (or a provider with rate limits, such as Google Drive) must
   // not be hit by dozens of listings in parallel.
+  struct LoadHandle {
+    QPointer<QProcess> ls;
+    QPointer<QTimer> timer;
+    Item *loading = nullptr;
+    std::shared_ptr<bool> active;
+    std::shared_ptr<bool> started;
+    std::shared_ptr<bool> accounted;
+  };
+  struct PendingLoad {
+    std::shared_ptr<bool> active;
+    std::shared_ptr<bool> started;
+    std::function<void()> start;
+  };
   static constexpr int kMaxParallelLoads = 4;
   int mActiveLoads = 0;
-  QList<std::function<void()>> mPendingLoads;
-  void startOrQueueLoad(const std::function<void()> &start);
+  bool mLoadPumpScheduled = false;
+  bool mSizePumpScheduled = false;
+  QList<PendingLoad> mPendingLoads;
+  QHash<Item *, LoadHandle> mLoads;
+  void startOrQueueLoad(const std::shared_ptr<bool> &active,
+                        const std::shared_ptr<bool> &started,
+                        const std::function<void()> &start);
   void loadFinished();
+  void pumpPendingLoads();
+  void scheduleSizePump();
+  void cancelLoad(Item *item, bool waitForProcess = false);
+  void cancelSubtree(Item *root, bool waitForProcess = false);
 
   bool mShowFolderSizes = false;
   static constexpr int kMaxParallelSizes = 2;
@@ -143,8 +157,8 @@ private:
   QIcon mFolderIcon;
 
 
-  int mSortColumn;
-  Qt::SortOrder mSortOrder;
+  int mSortColumn = 0;
+  Qt::SortOrder mSortOrder = Qt::AscendingOrder;
 
 
   Item *get(const QModelIndex &index) const;

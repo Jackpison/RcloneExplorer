@@ -88,11 +88,20 @@ std::unique_ptr<QSettings> settingsOf(const QString &dir) {
   return nullptr;
 }
 
-QStringList otherCopies() {
-  const QString mine = folder();
+SearchContext captureSearchContext() {
+  SearchContext ctx;
+  ctx.mine = folder();
+  ctx.portable = IsPortableMode();
+  ctx.installed = installedFolder();
+  ctx.appDir = qApp->applicationDirPath();
+  ctx.appImage = qEnvironmentVariable("APPIMAGE");
+  return ctx;
+}
+
+QStringList otherCopies(const SearchContext &ctx) {
   QList<QPair<QDateTime, QString>> found;
   auto consider = [&](const QString &dir) {
-    if (sameFolder(dir, mine)) {
+    if (sameFolder(dir, ctx.mine)) {
       return;
     }
     const QDateTime when = newestData(dir);
@@ -100,13 +109,13 @@ QStringList otherCopies() {
       found.append({when, QDir(dir).absolutePath()});
     }
   };
-  if (IsPortableMode()) {
-    consider(installedFolder());
+  if (ctx.portable) {
+    consider(ctx.installed);
   }
   // portable copies unpacked next to this one (each update in its own folder)
 #ifdef Q_OS_WIN
-  QDir parent(qApp->applicationDirPath());
-  if (IsPortableMode() && parent.cdUp()) {
+  QDir parent(ctx.appDir);
+  if (ctx.portable && parent.cdUp()) {
     const QStringList dirs = parent.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QString &name : dirs.mid(0, 300)) {
       const QDir d(parent.filePath(name));
@@ -120,9 +129,8 @@ QStringList otherCopies() {
     }
   }
 #else
-  const QString appImage = qEnvironmentVariable("APPIMAGE");
-  if (IsPortableMode() && !appImage.isEmpty()) {
-    const QDir parent = QFileInfo(appImage).dir();
+  if (ctx.portable && !ctx.appImage.isEmpty()) {
+    const QDir parent = QFileInfo(ctx.appImage).dir();
     const QStringList dirs =
         parent.entryList({"*.config"}, QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QString &name : dirs.mid(0, 300)) {
@@ -141,13 +149,19 @@ QStringList otherCopies() {
   return out;
 }
 
+QStringList otherCopies() { return otherCopies(captureSearchContext()); }
+
 QByteArray readDataFile(const QString &path) {
   for (const QString &p : {PendingSaveFile(path), path}) {
     QFile f(p);
-    if (!f.open(QIODevice::ReadOnly) || f.size() > 32 * 1024 * 1024) {
+    if (!f.open(QIODevice::ReadOnly)) {
       continue;
     }
-    const QByteArray data = f.readAll();
+    constexpr qint64 kLimit = 32 * 1024 * 1024;
+    const QByteArray data = f.read(kLimit + 1);
+    if (data.size() > kLimit) {
+      continue;
+    }
     if (!data.isEmpty()) {
       return data;
     }

@@ -438,7 +438,7 @@ void MirrorPage::editPlan(const QUuid &id, const QString &presetRemote,
     mPlans << p;
   }
   save();
-  rebuild();
+  scheduleRebuild();
 }
 
 void MirrorPage::removePlan(const QUuid &id) {
@@ -459,7 +459,7 @@ void MirrorPage::removePlan(const QUuid &id) {
   mSchedules.remove(id);
   mNextRun.remove(id);
   save();
-  rebuild();
+  scheduleRebuild();
 }
 
 // ---------------------------------------------------------- schedules --
@@ -490,13 +490,13 @@ void MirrorPage::editSchedule(const QUuid &id) {
   if (s.enabled()) {
     GetSettings()->setValue(scheduleKey(id), s.serialize());
     mSchedules.insert(id, s);
+    mNextRun.insert(id, s.next(QDateTime::currentDateTime()));
   } else {
     GetSettings()->remove(scheduleKey(id));
     mSchedules.remove(id);
+    mNextRun.remove(id);
   }
-  mNextRun.remove(id);
-  tick(); // works out the next run
-  rebuild();
+  scheduleRebuild();
 }
 
 QDateTime MirrorPage::nextScheduled(QString *title) const {
@@ -519,6 +519,9 @@ QDateTime MirrorPage::nextScheduled(QString *title) const {
 }
 
 void MirrorPage::tick() {
+  if (mConfirming) {
+    return;
+  }
   const QDateTime now = QDateTime::currentDateTime();
   for (const auto &p : std::as_const(mPlans)) {
     const auto s = mSchedules.constFind(p.id);
@@ -526,8 +529,11 @@ void MirrorPage::tick() {
       continue;
     }
     auto next = mNextRun.find(p.id);
-    if (next == mNextRun.end()) {
-      mNextRun.insert(p.id, s->next(now));
+    if (next == mNextRun.end() || !next.value().isValid()) {
+      const QDateTime t = s->next(now);
+      if (t.isValid()) {
+        mNextRun.insert(p.id, t);
+      }
       continue;
     }
     if (now < next.value() || mActive) {
@@ -564,6 +570,7 @@ void MirrorPage::start(bool sync, QList<QUuid> ids, bool interactive) {
       pair.target = t;
       pair.source = Mirror::remotePath(p->sourceRemote, p->sourcePath);
       pair.dest = Mirror::targetPath(p->targets[t]);
+      pair.sourceRemote = p->sourceRemote;
       pair.destRemote = p->targets[t].remote;
       pair.status = "waiting";
       pairs << pair;
@@ -572,12 +579,22 @@ void MirrorPage::start(bool sync, QList<QUuid> ids, bool interactive) {
   if (pairs.isEmpty()) {
     return;
   }
-  if (sync && deletes && interactive &&
-      QMessageBox::warning(this, tr("Sync"),
-                           tr("Files removed from the source will be permanently deleted from "
-                              "the destinations of at least one of these mirrors. Continue?"),
-                           QMessageBox::Yes | QMessageBox::Cancel,
-                           QMessageBox::Cancel) != QMessageBox::Yes) {
+  if (sync && deletes && interactive) {
+    mConfirming = true;
+    const auto answer = QMessageBox::warning(
+        this, tr("Sync"),
+        tr("Files removed from the source will be permanently deleted from "
+           "the destinations of at least one of these mirrors. Continue?"),
+        QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
+    mConfirming = false;
+    if (answer != QMessageBox::Yes || mActive) {
+      return;
+    }
+  }
+  auto tmp = std::make_unique<QTemporaryDir>();
+  if (!tmp->isValid()) {
+    QMessageBox::warning(this, tr("Mirror"),
+                         tr("Could not create a temporary folder for the mirror report."));
     return;
   }
   mPairs = pairs;
@@ -590,26 +607,51 @@ void MirrorPage::start(bool sync, QList<QUuid> ids, bool interactive) {
   mBusy.clear();
   mStarted = QDateTime::currentDateTime();
   mStamp = mStarted.toString(Mirror::stampFormat());
-  mTmp = std::make_unique<QTemporaryDir>();
+  mTmp = std::move(tmp);
   pump();
   updateBanner();
-  rebuild();
+  scheduleRebuild();
 }
 
 void MirrorPage::pump() {
-  for (int i = 0; i < mPairs.size(); ++i) {
-    if (mPairs[i].status == "waiting" && !mBusy.contains(mPairs[i].destRemote)) {
-      startPair(i);
-    }
+  if (mPumping) {
+    return;
   }
+  mPumping = true;
+  auto conflicts = [this](const Pair &cand) {
+    if (mBusy.contains(cand.destRemote)) {
+      return true;
+    }
+    if (!cand.sourceRemote.isEmpty() && mBusy.contains(cand.sourceRemote)) {
+      return true;
+    }
+    for (const Pair &r : std::as_const(mPairs)) {
+      if (r.status == "running" && !r.sourceRemote.isEmpty() &&
+          r.sourceRemote == cand.destRemote) {
+        return true;
+      }
+    }
+    return false;
+  };
+  bool started;
+  do {
+    started = false;
+    for (int i = 0; i < mPairs.size(); ++i) {
+      if (mPairs[i].status == "waiting" && !conflicts(mPairs[i])) {
+        startPair(i);
+        started = true;
+      }
+    }
+  } while (started && !mStopping && mActive);
+  mPumping = false;
 }
 
 void MirrorPage::startPair(int i) {
   Pair &pair = mPairs[i];
   const Mirror::Plan *plan = find(pair.plan);
   if (!plan || pair.target >= plan->targets.size()) {
-    pair.status = "error";
-    pair.errors << tr("This mirror was changed or removed.");
+    pair.status = "running";
+    pairDone(i, -1, tr("This mirror was changed or removed."));
     return;
   }
   const Mirror::Target target = plan->targets[pair.target];
@@ -656,6 +698,11 @@ void MirrorPage::startPair(int i) {
         pairDone(i, -2, tr("The transfer was closed."));
       }
     });
+    // On Windows FailedToStart emits finished synchronously inside addTransfer().
+    if (!job->isRunning()) {
+      pairDone(i, 1, tr("The transfer could not be started."));
+      return;
+    }
   } else {
     const int run = mRun;
     pair.proc = MirrorUtil::runRclone(this, args, [this, i, run](int code, const QByteArray &, const QString &err) {
@@ -724,6 +771,9 @@ void MirrorPage::stop() {
 }
 
 void MirrorPage::finishRun() {
+  if (!mActive) {
+    return;
+  }
   mActive = false;
   for (const Pair &p : std::as_const(mPairs)) {
     dropSizes(p.source);
@@ -755,7 +805,7 @@ void MirrorPage::finishRun() {
     emit runFinished(mSync ? tr("Mirror sync finished") : tr("Mirror check finished"),
                      mBannerTitle->text(), problem);
   }
-  rebuild();
+  scheduleRebuild();
   QTimer::singleShot(0, this, [this]() { tick(); }); // a schedule may have waited for us
 }
 
@@ -867,7 +917,11 @@ void MirrorPage::rebuild() {
     }
     v->addStretch(1);
   }
-  mScroll->setWidget(host); // deletes the previous list
+  if (QWidget *old = mScroll->takeWidget()) {
+    old->hide();
+    old->deleteLater();
+  }
+  mScroll->setWidget(host);
   mListHost = host;
   const int width = mScroll->viewport()->width();
   QLayout *layout = host->layout();

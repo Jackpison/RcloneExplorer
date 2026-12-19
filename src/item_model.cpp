@@ -174,31 +174,74 @@ ItemModel::ItemModel(const QString &remote, QObject *parent)
   mRoot->state = Item::Ready;
 }
 
-ItemModel::~ItemModel() { delete mRoot; }
+ItemModel::~ItemModel() {
+  mPendingLoads.clear();
+  mPendingSizes.clear();
+  const QList<Item *> loadingItems = mLoads.keys();
+  for (Item *item : loadingItems) {
+    cancelLoad(item, true);
+  }
+  const QList<QProcess *> sizeRuns = mSizeRuns;
+  mSizeRuns.clear();
+  mActiveSizes = 0;
+  for (QProcess *p : sizeRuns) {
+    p->disconnect(this);
+    if (p->state() != QProcess::NotRunning) {
+      p->kill();
+      p->waitForFinished(2000);
+    }
+    delete p;
+  }
+  delete mRoot;
+}
 
 const QDir &ItemModel::path(const QModelIndex &index) const {
   return get(index)->path;
 }
 
 bool ItemModel::isLoading(const QModelIndex &index) const {
-  return get(index)->parent->isLoading();
+  if (!index.isValid()) {
+    return false;
+  }
+  const Item *item = get(index);
+  return item->parent && item->parent->isLoading();
 }
 
 void ItemModel::refresh(const QModelIndex &index) {
   Item *item = get(index);
   Item *folderItem = item->isFolder ? item : item->parent;
-  if (folderItem->isLoading()) {
+  if (!folderItem || folderItem->isLoading()) {
     return;
   }
   load(item->isFolder ? index : index.parent(), folderItem);
 }
 
 void ItemModel::rename(const QModelIndex &index, const QString &name) {
+  if (!index.isValid()) {
+    return;
+  }
   Item *item = get(index);
+  if (!item->parent) {
+    return;
+  }
   item->name = name;
   item->typeCache.clear();
   item->path.setPath(item->parent->path.filePath(item->name));
-  emit dataChanged(index, index, QVector<int>{Qt::DisplayRole});
+  std::function<void(Item *)> updateChildPaths = [&](Item *node) {
+    for (Item *child : std::as_const(node->childs)) {
+      if (child->state != Item::Special) {
+        child->path.setPath(node->path.filePath(child->name));
+        if (child->isFolder) {
+          updateChildPaths(child);
+        }
+      }
+    }
+  };
+  if (item->isFolder) {
+    updateChildPaths(item);
+  }
+  emit dataChanged(index, index.siblingAtColumn(columnCount(QModelIndex()) - 1),
+                   QVector<int>{Qt::DisplayRole});
 }
 
 bool ItemModel::isTopLevel(const QModelIndex &index) const {
@@ -218,12 +261,102 @@ bool ItemModel::isFolderLoading(const QModelIndex &index) const {
   return index.isValid() && get(index)->isLoading();
 }
 
-void ItemModel::startOrQueueLoad(const std::function<void()> &start) {
+void ItemModel::startOrQueueLoad(const std::shared_ptr<bool> &active,
+                                 const std::shared_ptr<bool> &started,
+                                 const std::function<void()> &start) {
+  if (!*active) {
+    return;
+  }
   if (mActiveLoads < kMaxParallelLoads) {
+    *started = true;
     ++mActiveLoads;
     start();
   } else {
-    mPendingLoads.append(start);
+    mPendingLoads.append({active, started, start});
+  }
+}
+
+void ItemModel::pumpPendingLoads() {
+  if (mLoadPumpScheduled) {
+    return;
+  }
+  mLoadPumpScheduled = true;
+  QTimer::singleShot(0, this, [this]() {
+    mLoadPumpScheduled = false;
+    while (mActiveLoads < kMaxParallelLoads && !mPendingLoads.isEmpty()) {
+      PendingLoad next = mPendingLoads.takeFirst();
+      if (!next.active || !*next.active) {
+        continue;
+      }
+      *next.started = true;
+      ++mActiveLoads;
+      next.start();
+    }
+  });
+}
+
+void ItemModel::scheduleSizePump() {
+  if (mSizePumpScheduled) {
+    return;
+  }
+  mSizePumpScheduled = true;
+  QTimer::singleShot(0, this, [this]() {
+    mSizePumpScheduled = false;
+    startNextSize();
+  });
+}
+
+void ItemModel::cancelLoad(Item *item, bool waitForProcess) {
+  auto it = mLoads.find(item);
+  if (it == mLoads.end()) {
+    return;
+  }
+  LoadHandle h = it.value();
+  mLoads.erase(it);
+  if (h.active) {
+    *h.active = false;
+  }
+  if (h.timer) {
+    h.timer->stop();
+    h.timer->deleteLater();
+  }
+  if (h.ls) {
+    QProcess *p = h.ls;
+    p->disconnect(this);
+    if (p->state() != QProcess::NotRunning) {
+      p->kill();
+      if (waitForProcess) {
+        p->waitForFinished(2000);
+        delete p;
+      } else {
+        QObject::connect(
+            p,
+            static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(
+                &QProcess::finished),
+            p, &QObject::deleteLater);
+      }
+    } else {
+      p->deleteLater();
+    }
+  }
+  if (h.accounted && !*h.accounted) {
+    *h.accounted = true;
+    if (h.started && *h.started && mActiveLoads > 0) {
+      --mActiveLoads;
+      if (!waitForProcess) {
+        pumpPendingLoads();
+      }
+    }
+  }
+}
+
+void ItemModel::cancelSubtree(Item *root, bool waitForProcess) {
+  if (!root) {
+    return;
+  }
+  cancelLoad(root, waitForProcess);
+  for (Item *child : std::as_const(root->childs)) {
+    cancelSubtree(child, waitForProcess);
   }
 }
 
@@ -231,10 +364,7 @@ void ItemModel::loadFinished() {
   if (mActiveLoads > 0) {
     --mActiveLoads;
   }
-  while (mActiveLoads < kMaxParallelLoads && !mPendingLoads.isEmpty()) {
-    ++mActiveLoads;
-    mPendingLoads.takeFirst()();
-  }
+  pumpPendingLoads();
 }
 
 void ItemModel::setShowFolderSizes(bool on) {
@@ -270,8 +400,16 @@ void ItemModel::setShowFolderSizes(bool on) {
   mActiveSizes = 0;
   for (QProcess *p : runs) {
     p->disconnect(this);
-    p->kill();
-    p->deleteLater();
+    if (p->state() != QProcess::NotRunning) {
+      QObject::connect(
+          p,
+          static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(
+              &QProcess::finished),
+          p, &QObject::deleteLater);
+      p->kill();
+    } else {
+      p->deleteLater();
+    }
   }
   std::function<void(Item *)> clear = [&](Item *folder) {
     for (int i = 0; i < folder->childs.count(); ++i) {
@@ -328,17 +466,19 @@ void ItemModel::startNextSize() {
       p->deleteLater();
       if (target.isValid()) {
         Item *folder = get(target);
-        bool ok = p->exitStatus() == QProcess::NormalExit && p->exitCode() == 0;
-        // {"count":12,"bytes":3456,"sizeless":0}
-        const QJsonObject o = QJsonDocument::fromJson(p->readAllStandardOutput()).object();
-        const qint64 bytes = o.value(QLatin1String("bytes")).toInteger(-1);
-        ok = ok && bytes >= 0;
-        folder->size = ok ? quint64(bytes) : 0;
-        folder->sizeState = ok ? Item::SizeKnown : Item::SizeUnknown;
-        const QModelIndex cell = target.sibling(target.row(), 1);
-        emit dataChanged(cell, cell, QVector<int>{Qt::DisplayRole});
+        if (folder->isFolder) {
+          bool ok = p->exitStatus() == QProcess::NormalExit && p->exitCode() == 0;
+          // {"count":12,"bytes":3456,"sizeless":0}
+          const QJsonObject o = QJsonDocument::fromJson(p->readAllStandardOutput()).object();
+          const qint64 bytes = o.value(QLatin1String("bytes")).toInteger(-1);
+          ok = ok && bytes >= 0;
+          folder->size = ok ? quint64(bytes) : 0;
+          folder->sizeState = ok ? Item::SizeKnown : Item::SizeUnknown;
+          const QModelIndex cell = target.sibling(target.row(), 1);
+          emit dataChanged(cell, cell, QVector<int>{Qt::DisplayRole});
+        }
       }
-      startNextSize();
+      scheduleSizePump();
     };
     QObject::connect(p,
                      static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(
@@ -525,24 +665,26 @@ QVariant ItemModel::headerData(int section, Qt::Orientation orientation,
 }
 
 bool ItemModel::removeRows(int row, int count, const QModelIndex &parent) {
-  if (!hasIndex(row, 0, parent)) {
+  if (count <= 0 || row < 0 || !hasIndex(row, 0, parent)) {
     return false;
   }
 
   Item *item = get(parent);
-  if (row + count > item->childs.count()) {
+  if (row > item->childs.count() - count) {
     return false;
+  }
+  for (int i = row; i < row + count; ++i) {
+    if (item->childs.at(i)->state == Item::Special) {
+      return false;
+    }
   }
 
   emit beginRemoveRows(parent, row, row + count - 1);
 
   for (int i = row; i < row + count; i++) {
     Item *node = item->childs.at(i);
-    if (node->isLoading()) {
-      node->isDeleted = true;
-    } else {
-      delete node;
-    }
+    cancelSubtree(node);
+    delete node;
   }
   item->childs.remove(row, count);
 
@@ -578,7 +720,7 @@ bool ItemModel::canDropMimeData(const QMimeData *data, Qt::DropAction action,
     return false;
   }
 
-  if (!data->hasUrls()) {
+  if (!data || !data->hasUrls()) {
     return false;
   }
   // only files on this computer: not web links, phones or items inside a zip
@@ -622,11 +764,24 @@ Item *ItemModel::get(const QModelIndex &index) const {
 }
 
 void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
+  if (auto it = mLoads.find(parent); it != mLoads.end()) {
+    Item *prevLoading = it.value().loading;
+    cancelLoad(parent);
+    const int row = prevLoading ? parent->childs.indexOf(prevLoading) : -1;
+    if (row >= 0) {
+      emit beginRemoveRows(parentIndex, row, row);
+      delete parent->childs.takeAt(row);
+      emit endRemoveRows();
+    }
+  }
   // One `rclone lsjson` call lists folders and files together (previously
   // two separate rclone runs, lsd + lsl, each listing the folder again).
   auto ls = new QProcess(this);
 
   auto cache = std::make_shared<QVector<Item *>>();
+  auto active = std::make_shared<bool>(true);
+  auto started = std::make_shared<bool>(false);
+  auto accounted = std::make_shared<bool>(false);
 
   Item *loading = new Item();
   loading->state = Item::Special;
@@ -634,37 +789,53 @@ void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
   loading->parent = parent;
 
   QTimer *timer = new QTimer(this);
+  mLoads.insert(parent, LoadHandle{ls, timer, loading, active, started, accounted});
 
   QObject::connect(timer, &QTimer::timeout, this, [=, this]() {
+    if (!*active) {
+      timer->stop();
+      return;
+    }
+    const int row = loading->num();
+    if (row < 0) {
+      return;
+    }
     advanceSpinner(loading->name);
-    auto loadingIndex = createIndex(loading->num(), 0, loading);
+    auto loadingIndex = createIndex(row, 0, loading);
     emit dataChanged(loadingIndex, loadingIndex, QVector<int>{Qt::DisplayRole});
   });
 
-  auto accounted = std::make_shared<bool>(false);
   auto release = [=, this]() {
     if (!*accounted) {
       *accounted = true;
-      loadFinished();
+      if (*started) {
+        loadFinished();
+      }
     }
   };
 
-  auto rcloneFinished = [=, this]() {
+  auto rcloneFinished = [=, this](bool failedToStart) {
+    if (!*active) {
+      return;
+    }
+    *active = false;
+    mLoads.remove(parent);
     release();
+    timer->stop();
+    timer->deleteLater();
     ls->deleteLater();
+
     bool parsed = false;
-    const auto entries = RcloneOutput::parseLsJson(ls->readAllStandardOutput(), &parsed);
-    const bool listed = parsed && ls->exitStatus() == QProcess::NormalExit && ls->exitCode() == 0;
+    const auto entries =
+        failedToStart ? QVector<RcloneOutput::ListEntry>()
+                      : RcloneOutput::parseLsJson(ls->readAllStandardOutput(), &parsed);
+    const bool listed = !failedToStart && parsed &&
+                        ls->exitStatus() == QProcess::NormalExit &&
+                        ls->exitCode() == 0;
     if (!listed) {
       // Offline, an expired login...: keep what was shown and say why,
       // instead of making the folder look empty.
       parent->state = Item::Ready;
-      timer->stop();
-      timer->deleteLater();
-      if (parent->isDeleted) {
-        delete parent;
-        return;
-      }
       const int row = parent->childs.indexOf(loading);
       if (row >= 0) {
         emit beginRemoveRows(parentIndex, row, row);
@@ -672,22 +843,26 @@ void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
         emit endRemoveRows();
       }
       QString error;
-      const QStringList lines =
-          QString::fromUtf8(ls->readAllStandardError()).split('\n', Qt::SkipEmptyParts);
-      static const QRegularExpression stamp(R"(^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d \w+\s*: )");
-      for (auto it = lines.crbegin(); it != lines.crend() && error.isEmpty(); ++it) {
-        error = it->trimmed().remove(stamp);
+      if (failedToStart) {
+        error = tr("rclone could not be started.");
+      } else {
+        const QStringList lines =
+            QString::fromUtf8(ls->readAllStandardError()).split('\n', Qt::SkipEmptyParts);
+        static const QRegularExpression stamp(R"(^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d \w+\s*: )");
+        for (auto it = lines.crbegin(); it != lines.crend() && error.isEmpty(); ++it) {
+          error = it->trimmed().remove(stamp);
+        }
+        // "Failed to lsjson with 2 errors: last error was: error in ListJSON:
+        // directory not found" says no more than "directory not found"
+        static const QRegularExpression wrapper(
+            R"(^(Failed to \w+( with \d+ errors?)?: )?(last error was: )?(error in \w+: )?)");
+        error.remove(wrapper);
       }
-      // "Failed to lsjson with 2 errors: last error was: error in ListJSON:
-      // directory not found" says no more than "directory not found"
-      static const QRegularExpression wrapper(
-          R"(^(Failed to \w+( with \d+ errors?)?: )?(last error was: )?(error in \w+: )?)");
-      error.remove(wrapper);
       emit loadFailed(mRemote + ":" + parent->path.path(),
                       error.isEmpty() ? tr("rclone could not list it.") : error);
       return;
     }
-    emit loadSucceeded(mRemote + ":" + parent->path.path());
+
     for (const auto &e : entries) {
       Item *child = new Item();
       child->parent = parent;
@@ -698,15 +873,7 @@ void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
       cache->append(child);
     }
     parent->state = Item::Ready;
-
-    timer->stop();
-    timer->deleteLater();
-
-    if (parent->isDeleted) {
-      qDeleteAll(*cache);
-      delete parent;
-      return;
-    }
+    emit loadSucceeded(mRemote + ":" + parent->path.path());
 
     QHash<QString, int> existing;
     int shown = 0;
@@ -744,7 +911,10 @@ void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
           --first;
         }
         emit beginRemoveRows(parentIndex, first, end - 1);
-        qDeleteAll(parent->childs.begin() + first, parent->childs.begin() + end);
+        for (int k = first; k < end; ++k) {
+          cancelSubtree(parent->childs[k]);
+          delete parent->childs[k];
+        }
         parent->childs.erase(parent->childs.begin() + first, parent->childs.begin() + end);
         emit endRemoveRows();
         end = first;
@@ -770,12 +940,28 @@ void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
         // A folder's size is worked out separately (lsjson has none): it is
         // worked out again, as what is inside may have changed.
         const bool staleSize = old->isFolder && old->sizeState == Item::SizeKnown;
-        if (staleSize || old->isFolder != item->isFolder ||
-            old->modified != item->modified ||
-            (!old->isFolder && old->size != item->size)) {
-          if (old->isFolder != item->isFolder || old->modified != item->modified ||
-              (!old->isFolder && old->size != item->size)) {
-            old->state = Item::Unknown;
+        const bool changed = old->isFolder != item->isFolder ||
+                             old->modified != item->modified ||
+                             (!old->isFolder && old->size != item->size);
+        if (staleSize || changed) {
+          const bool turnedIntoFile = old->isFolder && !item->isFolder;
+          if (turnedIntoFile && !old->childs.isEmpty()) {
+            const QModelIndex oldIdx = createIndex(it.value(), 0, old);
+            emit beginRemoveRows(oldIdx, 0, old->childs.count() - 1);
+            for (Item *c : std::as_const(old->childs)) {
+              cancelSubtree(c);
+              delete c;
+            }
+            old->childs.clear();
+            emit endRemoveRows();
+          }
+          if (changed) {
+            if (!old->isLoading() || turnedIntoFile) {
+              if (turnedIntoFile) {
+                cancelLoad(old);
+              }
+              old->state = Item::Unknown;
+            }
             modified = true;
           }
           old->isFolder = item->isFolder;
@@ -815,7 +1001,9 @@ void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
   QObject::connect(ls,
                    static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(
                        &QProcess::finished),
-                   this, rcloneFinished);
+                   this, [rcloneFinished](int, QProcess::ExitStatus) {
+                     rcloneFinished(false);
+                   });
 
   parent->state = Item::Loading2;
 
@@ -826,19 +1014,23 @@ void ItemModel::load(const QPersistentModelIndex &parentIndex, Item *parent) {
   timer->start(100);
   // a process that cannot even start never reports "finished"
   QObject::connect(ls, &QProcess::errorOccurred, this,
-                   [=](QProcess::ProcessError e) {
+                   [rcloneFinished](QProcess::ProcessError e) {
                      if (e == QProcess::FailedToStart) {
-                       release();
+                       rcloneFinished(true);
                      }
                    });
-  startOrQueueLoad([=, this]() {
+  startOrQueueLoad(active, started, [=, this]() {
+    if (!*active) {
+      return;
+    }
     UseRclonePassword(ls);
     ls->setProcessChannelMode(QProcess::SeparateChannels);
+    const QString rel = parent->path.path();
     ls->start(GetRclone(),
               QStringList() << "lsjson" << "--no-mimetype"
                             << GetRcloneConf() << GetDriveSharedWithMe()
                             << GetShowHidden() << GetDefaultRcloneOptionsList()
-                            << mRemote + ":" + parent->path.path(),
+                            << mRemote + ":" + (rel == "." ? QString() : rel),
               QIODevice::ReadOnly);
   });
 }
@@ -856,8 +1048,8 @@ void ItemModel::sort(const QModelIndex &parent, Item *item) {
     return;
   }
 
+  Q_UNUSED(parent);
   QList<QPersistentModelIndex> parents;
-  parents << parent;
   emit layoutAboutToBeChanged(parents, QAbstractItemModel::VerticalSortHint);
 
   QModelIndexList oldList = persistentIndexList();

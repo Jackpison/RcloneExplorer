@@ -98,9 +98,10 @@ Schedule Schedule::parse(const QString &text) {
   const int minutes = p[1].toInt(&ok);
   s.intervalMinutes = ok ? qBound(1, minutes, 7 * 24 * 60) : 60;
   const QTime t = QTime::fromString(p[2], "HH:mm");
-  if (t.isValid()) {
-    s.time = t;
+  if (!t.isValid()) {
+    return Schedule{};
   }
+  s.time = t;
   s.weekdays = p[3].toInt() & 0x7f;
   if (!s.enabled()) {
     s.kind = Off;

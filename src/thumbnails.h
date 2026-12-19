@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pch.h"
+#include <mutex>
 
 // Small previews of photos on a remote, for the Icons view and the details
 // pane. A preview is made only when it is asked for (an item being drawn, a
@@ -42,11 +43,17 @@ signals:
 
 private:
   explicit Thumbnails(QObject *parent);
+  ~Thumbnails() override;
   struct Job {
     QString key;
     QString spec;
     quint64 size;
   };
+  struct Lifetime {
+    std::mutex mutex;
+    bool alive = true;
+  };
+  std::shared_ptr<Lifetime> mLifetime = std::make_shared<Lifetime>();
   QCache<QString, QImage> mMemory;
   QSet<QString> mFailed;  // no preview possible: not asked again
   QSet<QString> mWaiting; // queued or running
@@ -54,6 +61,7 @@ private:
   int mRunning = 0;
   void startNext();
   void finished(const Job &job, const QImage &image);
+  void clearQueue();
   static QString keyFor(const QString &spec, quint64 size, const QString &modified);
   static QString diskPath(const QString &key);
 };

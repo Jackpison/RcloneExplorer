@@ -41,7 +41,8 @@ private slots:
   void listTasks();
 
   JobWidget *addTransfer(const QString &message, const QString &source,
-                         const QString &dest, const QStringList &args);
+                         const QString &dest, const QStringList &args,
+                         bool applyDefaults = true);
   void addMount(const QString &remote, const QString &folder,
                 const RcloneCommands::MountOptions &options, bool remember);
   void addStream(const QString &remote, const QString &stream);
@@ -67,6 +68,9 @@ private:
   void remountRemembered();
   bool mRemountDone = false;
   bool mQuitting = false; // mounts ended by quitting stay remembered
+  bool mQuitRequested = false;
+  bool mConfirmingClose = false;
+  int mListRemotesGen = 0;
 
   QSystemTrayIcon mSystemTray;
   class Notifier *mNotifier = nullptr; // desktop notifications
@@ -141,6 +145,7 @@ private:
   void importFromFolder(QWidget *parent);
   void importData(const QString &dir, QWidget *parent, bool offered);
   void offerImport();
+  QPointer<QThread> mImportThread;
   QIcon mUploadIcon;
   QIcon mDownloadIcon;
 

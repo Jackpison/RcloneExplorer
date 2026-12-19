@@ -136,7 +136,11 @@ QString checksumFor(const QByteArray &sums, const QString &name) {
 }
 
 Rule ruleFor(const QString &relativePath) {
-  const QString p = relativePath.toLower();
+  QString p = relativePath.toLower();
+  p.replace('\\', '/');
+  while (p.startsWith("./")) {
+    p.remove(0, 2);
+  }
   static const QStringList userFiles{"rclone explorer.ini", "rclonebrowser.ini",
                                      "rcloneexplorer.ini", "tasks.bin", "mirrors.json",
                                      "mirror_history.json", "transfer_history.json",
@@ -166,6 +170,21 @@ void removeLeftovers(const QString &appDir) {
       continue;
     }
     const QString path = dir.filePath(rel);
+    bool symlinkParent = false;
+    const QString parentRel = QFileInfo(rel).path();
+    if (parentRel != ".") {
+      QString cur;
+      for (const QString &part : parentRel.split('/')) {
+        cur = cur.isEmpty() ? part : cur + "/" + part;
+        if (QFileInfo(dir.filePath(cur)).isSymLink()) {
+          symlinkParent = true;
+          break;
+        }
+      }
+    }
+    if (symlinkParent || QFileInfo(path).isSymLink()) {
+      continue;
+    }
     if (QFileInfo::exists(path) && !QFile::remove(path)) {
       still << rel; // still in use: try again next time
     }
@@ -174,7 +193,7 @@ void removeLeftovers(const QString &appDir) {
   if (still.isEmpty()) {
     QFile::remove(leftoversFile(appDir));
   } else if (list.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-    list.write(still.join('\n').toUtf8());
+    list.write((still.join('\n') + '\n').toUtf8());
   }
 }
 
@@ -210,9 +229,14 @@ bool apply(const QString &newRootIn, const QString &appDirIn, QString *error) {
     rels << from.relativeFilePath(files.next());
   }
   rels.sort(); // the same order every time
+  auto setError = [error](const QString &msg) {
+    if (error) {
+      *error = msg;
+    }
+  };
   if (!rels.contains(QStringLiteral("Rclone Explorer.exe")) &&
       !rels.contains(QStringLiteral("rclone-explorer"))) {
-    *error = QObject::tr("The downloaded update does not contain Rclone Explorer.");
+    setError(QObject::tr("The downloaded update does not contain Rclone Explorer."));
     return false;
   }
 
@@ -227,10 +251,13 @@ bool apply(const QString &newRootIn, const QString &appDirIn, QString *error) {
       for (const QString &rel : std::as_const(rels)) {
         fresh.insert(rel.toLower());
       }
+      QSet<QString> seenDropped;
       for (const QByteArray &raw : list.readAll().split('\n')) {
         const QString rel = QString::fromUtf8(raw).trimmed();
-        if (safeRelative(rel) && ruleFor(rel) == Rule::Replace && !fresh.contains(rel.toLower()) &&
-            QFileInfo(to.filePath(rel)).isFile()) {
+        const QString key = rel.toLower();
+        if (safeRelative(rel) && ruleFor(rel) == Rule::Replace && !fresh.contains(key) &&
+            !seenDropped.contains(key) && QFileInfo(to.filePath(rel)).isFile()) {
+          seenDropped.insert(key);
           dropped << rel;
         }
       }
@@ -240,8 +267,8 @@ bool apply(const QString &newRootIn, const QString &appDirIn, QString *error) {
     const QString target = to.filePath(rel);
     QFile::remove(target + ".old");
     if (!QFile::rename(target, target + ".old")) {
-      *error = QObject::tr("Cannot replace %1. Is the folder read-only?")
-                   .arg(QDir::toNativeSeparators(target));
+      setError(QObject::tr("Cannot replace %1. Is the folder read-only?")
+                   .arg(QDir::toNativeSeparators(target)));
       rollback();
       return false;
     }
@@ -263,7 +290,7 @@ bool apply(const QString &newRootIn, const QString &appDirIn, QString *error) {
         sub = sub.isEmpty() ? part : sub + "/" + part;
         if (!to.exists(sub)) {
           if (!to.mkdir(sub)) {
-            *error = QObject::tr("Cannot create %1.").arg(QDir::toNativeSeparators(to.filePath(sub)));
+            setError(QObject::tr("Cannot create %1.").arg(QDir::toNativeSeparators(to.filePath(sub))));
             rollback();
             return false;
           }
@@ -275,15 +302,15 @@ bool apply(const QString &newRootIn, const QString &appDirIn, QString *error) {
     if (step.hadOld) {
       QFile::remove(target + ".old"); // from an earlier, unfinished update
       if (!QFile::rename(target, target + ".old")) {
-        *error = QObject::tr("Cannot replace %1. Is the folder read-only?")
-                     .arg(QDir::toNativeSeparators(target));
+        setError(QObject::tr("Cannot replace %1. Is the folder read-only?")
+                     .arg(QDir::toNativeSeparators(target)));
         rollback();
         return false;
       }
     }
     done << step;
     if (!QFile::copy(from.filePath(rel), target)) {
-      *error = QObject::tr("Cannot write %1.").arg(QDir::toNativeSeparators(target));
+      setError(QObject::tr("Cannot write %1.").arg(QDir::toNativeSeparators(target)));
       rollback();
       return false;
     }

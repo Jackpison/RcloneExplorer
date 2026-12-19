@@ -46,18 +46,24 @@ private slots:
   }
 
   void temporaryPath() {
+    QStandardPaths::setTestModeEnabled(true);
     const QString p = OpenLocally::temporaryPathFor("../../evil.txt");
     QVERIFY(!p.isEmpty());
     QCOMPARE(QFileInfo(p).fileName(), QString(".._.._evil.txt"));
     const QFileInfo dir(QFileInfo(p).path());
+    auto guard = qScopeGuard([&] {
+      QDir(dir.absoluteFilePath()).removeRecursively();
+      QStandardPaths::setTestModeEnabled(false);
+    });
     QVERIFY(dir.isDir());
 #ifndef Q_OS_WIN
     // Windows keeps access in ACLs, which QFileInfo does not report by default;
     // the user's own temporary folder is private there already
-    QCOMPARE(dir.permissions() & (QFile::ReadGroup | QFile::ReadOther | QFile::WriteOther),
-             QFileDevice::Permissions());
+    const QFileDevice::Permissions forbidden =
+        QFile::ReadGroup | QFile::WriteGroup | QFile::ExeGroup |
+        QFile::ReadOther | QFile::WriteOther | QFile::ExeOther;
+    QCOMPARE(dir.permissions() & forbidden, QFileDevice::Permissions());
 #endif
-    QDir(dir.absoluteFilePath()).removeRecursively();
   }
 
   void plurals() {
@@ -66,10 +72,10 @@ private slots:
     QCOMPARE(EnglishPlurals::apply("%n item(s), %n folder(s)", 2), QString("%n items, %n folders"));
     EnglishPlurals t;
     QCoreApplication::installTranslator(&t);
+    auto guard = qScopeGuard([&] { QCoreApplication::removeTranslator(&t); });
     QCOMPARE(QCoreApplication::translate("x", "%n item(s)", nullptr, 1), QString("1 item"));
     QCOMPARE(QCoreApplication::translate("x", "%n item(s)", nullptr, 3), QString("3 items"));
     QCOMPARE(QCoreApplication::translate("x", "No count (s)"), QString("No count (s)"));
-    QCoreApplication::removeTranslator(&t);
   }
 };
 

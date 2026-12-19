@@ -164,21 +164,36 @@ QString lastError(const QString &stderrText) {
 QProcess *runRclone(QObject *owner, const QStringList &args,
                     std::function<void(int, const QByteArray &, const QString &)> done) {
   auto *p = new QProcess(owner);
+  auto handled = std::make_shared<bool>(false);
   UseRclonePassword(p);
   p->setProcessChannelMode(QProcess::SeparateChannels);
+  if (owner) {
+    // Disconnect before QObject::deleteChildren() destroys running QProcess
+    // children (whose destructor can emit FailedToStart after subclass teardown).
+    QObject::connect(owner, &QObject::destroyed, p, [p, owner, handled]() {
+      *handled = true;
+      p->disconnect(owner);
+    });
+  }
   QObject::connect(p, &QProcess::finished, owner,
-                   [p, done](int code, QProcess::ExitStatus status) {
+                   [p, done, handled](int code, QProcess::ExitStatus status) {
+                     if (*handled) {
+                       return;
+                     }
+                     *handled = true;
                      const QByteArray out = p->readAllStandardOutput();
                      const QString err = QString::fromUtf8(p->readAllStandardError());
                      p->deleteLater();
                      done(status == QProcess::NormalExit ? code : -1, out, err);
                    });
-  QObject::connect(p, &QProcess::errorOccurred, owner, [p, done](QProcess::ProcessError e) {
-    if (e == QProcess::FailedToStart) {
-      p->deleteLater();
-      done(-1, QByteArray(), QObject::tr("rclone could not be started."));
-    }
-  });
+  QObject::connect(p, &QProcess::errorOccurred, owner,
+                   [p, done, handled](QProcess::ProcessError e) {
+                     if (e == QProcess::FailedToStart && !*handled) {
+                       *handled = true;
+                       p->deleteLater();
+                       done(-1, QByteArray(), QObject::tr("rclone could not be started."));
+                     }
+                   });
   p->start(GetRclone(), GetRcloneConf() + GetDefaultRcloneOptionsList() + args,
            QIODevice::ReadOnly);
   return p;
@@ -401,8 +416,11 @@ void MirrorTrashDialog::scanRow(int i, int gen) {
         }
         Row &r = mRows[i];
         if (code != 0) {
-          if (!err.contains("not found", Qt::CaseInsensitive)) {
+          if (!err.contains("directory not found", Qt::CaseInsensitive) && code != 3) {
             r.error = MirrorUtil::lastError(err);
+            if (r.error.isEmpty()) {
+              r.error = tr("Could not check trash (exit code %1).").arg(code);
+            }
           }
           r.busy = false;
           update();
@@ -481,6 +499,9 @@ void MirrorTrashDialog::cleanNext(int i, int k) {
                         [this, i, k](int code, const QByteArray &, const QString &err) {
                           if (code != 0) {
                             mRows[i].error = MirrorUtil::lastError(err);
+                            if (mRows[i].error.isEmpty()) {
+                              mRows[i].error = tr("Delete failed (exit code %1).").arg(code);
+                            }
                             mRows[i].busy = false;
                             update();
                             return;

@@ -5,6 +5,10 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QMutex>
+#include <QMutexLocker>
+#include <QSaveFile>
+#include <climits>
 
 static QString gRclone;
 static QString gRcloneConf;
@@ -25,6 +29,20 @@ std::vector<std::string> split(const std::string &s, char d) {
   return r;
 }
 
+static unsigned long parseVersionPart(const std::string &part) {
+  size_t i = 0;
+  unsigned long value = 0;
+  while (i < part.size() && part[i] >= '0' && part[i] <= '9') {
+    const unsigned long digit = static_cast<unsigned long>(part[i] - '0');
+    if (value > (ULONG_MAX - digit) / 10) {
+      return ULONG_MAX;
+    }
+    value = value * 10 + digit;
+    ++i;
+  }
+  return value;
+}
+
 unsigned int compareVersion(std::string version1, std::string version2) {
   auto v1 = split(version1, '.');
   auto v2 = split(version2, '.');
@@ -40,8 +58,8 @@ unsigned int compareVersion(std::string version1, std::string version2) {
     }
   }
   for (unsigned int i = 0; i < max; i++) {
-    unsigned int n1 = stoi(v1[i]);
-    unsigned int n2 = stoi(v2[i]);
+    const unsigned long n1 = parseVersionPart(v1[i]);
+    const unsigned long n2 = parseVersionPart(v2[i]);
     if (n1 > n2) {
       // version1 is higher than version2
       return 1;
@@ -74,14 +92,14 @@ bool IsPortableMode() {
   QString xdg_config_home = qgetenv("XDG_CONFIG_HOME");
   QString appimage = qgetenv("APPIMAGE");
 
-  // cat ".config" from $XDG_CONFIG_HOME
+  // cut ".config" from $XDG_CONFIG_HOME
   // it should be the same as appimage if run from AppImage
-  xdg_config_home = xdg_config_home.left(xdg_config_home.length() - 7);
-
-  if (!xdg_config_home.isEmpty() && !appimage.isEmpty() &&
-      xdg_config_home == appimage) {
-
-    return true;
+  if (xdg_config_home.endsWith(QLatin1String(".config"))) {
+    xdg_config_home.chop(7);
+    if (!xdg_config_home.isEmpty() && !appimage.isEmpty() &&
+        xdg_config_home == appimage) {
+      return true;
+    }
   }
 
   if (QFileInfo(ini).exists()) {
@@ -134,36 +152,65 @@ QString ShadowIniPath(const QString &ini) {
   return QDir(dir).filePath("rclone-explorer-settings-" + QString::fromLatin1(id) + ".ini");
 }
 
-QByteArray ReadAll(const QString &path) {
+static QMutex &PortableIniMutex() {
+  static QMutex mutex;
+  return mutex;
+}
+
+static bool gShadowSeedOk = false;
+
+QByteArray ReadAll(const QString &path, bool *ok = nullptr) {
   QFile f(path);
-  return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+  if (!f.open(QIODevice::ReadOnly)) {
+    if (ok) {
+      *ok = false;
+    }
+    return QByteArray();
+  }
+  const QByteArray data = f.readAll();
+  if (ok) {
+    *ok = (f.error() == QFileDevice::NoError);
+  }
+  return data;
 }
 
 // Overwrites `to` with the bytes of `from` without replacing the file itself.
 void WriteInPlace(const QString &from, const QString &to) {
-  const QByteArray data = ReadAll(from);
-  if (QFileInfo::exists(to) && ReadAll(to) == data) {
+  QMutexLocker lock(&PortableIniMutex());
+  bool readOk = false;
+  const QByteArray data = ReadAll(from, &readOk);
+  if (!readOk) {
     return;
+  }
+  if (QFileInfo::exists(to)) {
+    bool existingOk = false;
+    if (ReadAll(to, &existingOk) == data && existingOk) {
+      return;
+    }
   }
   QFile out(to);
   if (out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-    out.write(data);
+    if (out.write(data) != data.size() || !out.flush()) {
+      qWarning("Cannot write the portable settings file");
+    }
+    out.close();
   }
 }
 
 class InPlaceIniSettings : public QSettings {
 public:
-  InPlaceIniSettings(const QString &shadow, const QString &ini)
-      : QSettings(shadow, QSettings::IniFormat), mIni(ini) {}
+  InPlaceIniSettings(const QString &shadow, const QString &ini, bool canWriteBack)
+      : QSettings(shadow, QSettings::IniFormat), mIni(ini), mCanWriteBack(canWriteBack) {}
   ~InPlaceIniSettings() override {
     sync();
-    if (status() == QSettings::NoError) {
+    if (mCanWriteBack && status() == QSettings::NoError) {
       WriteInPlace(fileName(), mIni);
     }
   }
 
 private:
   QString mIni;
+  bool mCanWriteBack;
 };
 
 } // namespace
@@ -172,22 +219,38 @@ std::unique_ptr<QSettings> GetSettings() {
   if (IsPortableMode()) {
     const QString ini = GetIniFilename();
     const QString shadow = ShadowIniPath(ini);
+    QMutexLocker lock(&PortableIniMutex());
     static bool seeded = false; // refresh the copy from the real ini once per run
-    if (!seeded) {
+    static QString seededIni;
+    if (!seeded || seededIni != ini) {
       seeded = true;
-      QFile::remove(shadow);
+      seededIni = ini;
+      gShadowSeedOk = false;
+      QByteArray initial;
+      bool sourceOk = true;
       if (QFileInfo::exists(ini)) {
-        QFile::copy(ini, shadow);
-      } else {
-        QFile empty(shadow); // created now, to set its permissions
-        if (!empty.open(QIODevice::WriteOnly)) {
+        initial = ReadAll(ini, &sourceOk);
+      }
+      if (sourceOk) {
+        QFile::remove(shadow);
+        QFile out(shadow);
+        if (out.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+          // for this user only before writing contents (may hold proxy password)
+          out.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+          if (out.write(initial) == initial.size() && out.flush()) {
+            gShadowSeedOk = true;
+          }
+          out.close();
+        }
+        if (!gShadowSeedOk) {
           qWarning("Cannot create the settings copy");
         }
+      } else {
+        qWarning("Cannot read the portable settings file");
       }
-      // for this user only: it may hold the proxy's password
-      QFile(shadow).setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     }
-    return std::unique_ptr<QSettings>(new InPlaceIniSettings(shadow, ini));
+    return std::unique_ptr<QSettings>(
+        new InPlaceIniSettings(shadow, ini, gShadowSeedOk));
   }
   return std::unique_ptr<QSettings>(new QSettings);
 }
@@ -237,38 +300,42 @@ void ReadSettings(QSettings *settings, QObject *widget) {
 
 void WriteSettings(QSettings *settings, QObject *widget) {
   QString name = widget->objectName();
-  if (QCheckBox *obj = qobject_cast<QCheckBox *>(widget)) {
-    settings->setValue(name, obj->isChecked());
-    return;
-  }
-  if (QComboBox *obj = qobject_cast<QComboBox *>(widget)) {
-    settings->setValue(name, obj->currentIndex());
-    return;
-  }
-  if (QSpinBox *obj = qobject_cast<QSpinBox *>(widget)) {
-    settings->setValue(name, obj->value());
-    return;
-  }
-  if (QLineEdit *obj = qobject_cast<QLineEdit *>(widget)) {
-    if (obj->text().isEmpty()) {
-      settings->remove(name);
-    } else {
-      settings->setValue(name, obj->text());
+  if (!name.isEmpty()) {
+    if (QCheckBox *obj = qobject_cast<QCheckBox *>(widget)) {
+      settings->setValue(name, obj->isChecked());
+      return;
     }
-    return;
-  }
-  if (QPlainTextEdit *obj = qobject_cast<QPlainTextEdit *>(widget)) {
-    QString text = obj->toPlainText().trimmed();
-    if (!text.isEmpty()) {
-      QStringList lines = text.split('\n');
-      settings->beginWriteArray(name, lines.size());
-      for (int i = 0; i < lines.count(); i++) {
-        settings->setArrayIndex(i);
-        settings->setValue("value", lines[i]);
+    if (QComboBox *obj = qobject_cast<QComboBox *>(widget)) {
+      settings->setValue(name, obj->currentIndex());
+      return;
+    }
+    if (QSpinBox *obj = qobject_cast<QSpinBox *>(widget)) {
+      settings->setValue(name, obj->value());
+      return;
+    }
+    if (QLineEdit *obj = qobject_cast<QLineEdit *>(widget)) {
+      if (obj->text().isEmpty()) {
+        settings->remove(name);
+      } else {
+        settings->setValue(name, obj->text());
       }
-      settings->endArray();
+      return;
     }
-    return;
+    if (QPlainTextEdit *obj = qobject_cast<QPlainTextEdit *>(widget)) {
+      QString text = obj->toPlainText().trimmed();
+      if (!text.isEmpty()) {
+        QStringList lines = text.split('\n');
+        settings->beginWriteArray(name, lines.size());
+        for (int i = 0; i < lines.count(); i++) {
+          settings->setArrayIndex(i);
+          settings->setValue("value", lines[i]);
+        }
+        settings->endArray();
+      } else {
+        settings->remove(name);
+      }
+      return;
+    }
   }
 
   for (auto child : widget->children()) {
@@ -356,7 +423,9 @@ QString ForMessage(const QString &text) {
 
 void UseRclonePassword(QProcess *process) {
   if (!gRclonePassword.isEmpty()) {
-    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    QProcessEnvironment env = process->processEnvironment().isEmpty()
+                                  ? QProcessEnvironment::systemEnvironment()
+                                  : process->processEnvironment();
     env.insert("RCLONE_CONFIG_PASS", gRclonePassword);
     process->setProcessEnvironment(env);
   }
@@ -443,9 +512,18 @@ void ListRemoteNames(
   auto *p = new QProcess(context);
   UseRclonePassword(p);
   p->setProgram(GetRclone());
-  p->setArguments(QStringList() << "listremotes" << GetRcloneConf());
+  p->setArguments(QStringList() << "listremotes" << GetRcloneConf()
+                                << "--ask-password=false");
   p->setProcessChannelMode(QProcess::SeparateChannels);
   auto answered = std::make_shared<bool>(false);
+  if (context) {
+    // Disconnect before QObject::deleteChildren() destroys a running QProcess
+    // (whose destructor can emit FailedToStart after subclass widgets are gone).
+    QObject::connect(context, &QObject::destroyed, p, [p, context, answered]() {
+      *answered = true;
+      p->disconnect(context);
+    });
+  }
   auto answer = [done, answered](const QStringList &names, const QString &error) {
     if (!*answered) {
       *answered = true;

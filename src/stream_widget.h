@@ -22,6 +22,8 @@ private:
   Ui::StreamWidget ui;
 
   bool mRunning = true;
-  QProcess *mRclone;
-  QProcess *mPlayer;
+  bool mClosed = false;
+  QPointer<QProcess> mRclone;
+  QPointer<QProcess> mPlayer;
+  void emitClosedOnce();
 };

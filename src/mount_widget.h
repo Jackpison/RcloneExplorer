@@ -36,8 +36,10 @@ private:
 
   bool mRunning = true;
   bool mClosing = false; // unmount requested: close the card once it has ended
-  QProcess *mProcess;
+  bool mClosed = false;
+  QPointer<QProcess> mProcess;
   int mRcPort = 0;
   QString mRcUser;
   QString mRcPass;
+  void emitClosedOnce();
 };

@@ -51,7 +51,7 @@ private:
   };
   QHash<QString, Entry> mCache;
   QStringList mQueue;
-  QList<QProcess *> mRunning;
+  QHash<QString, QProcess *> mRunning;
   void pump();
 };
 

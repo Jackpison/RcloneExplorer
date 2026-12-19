@@ -80,28 +80,40 @@ bool readTasks(const QByteArray &data, QList<JobOptions *> *out) {
 
 bool ListOfJobOptions::RestoreFromUserData(ListOfJobOptions &dataIn) {
   const QString path = persistencePath();
+  constexpr qint64 kMaxFileSize = 32 * 1024 * 1024;
   // a complete copy left beside the file by an interrupted save is the newest
   QFile pending(PendingSaveFile(path));
   if (pending.open(QIODevice::ReadOnly)) {
-    QList<JobOptions *> tasks;
-    if (readTasks(pending.readAll(), &tasks)) {
-      dataIn.tasks = tasks;
-      return true;
+    const QByteArray bytes = pending.read(kMaxFileSize + 1);
+    if (bytes.size() <= kMaxFileSize) {
+      QList<JobOptions *> tasks;
+      if (readTasks(bytes, &tasks)) {
+        dataIn.tasks = tasks;
+        return true;
+      }
+      qDeleteAll(tasks);
     }
-    qDeleteAll(tasks);
   }
   QFile f(path);
   if (!f.open(QIODevice::ReadOnly)) {
     return false;
   }
+  const QByteArray bytes = f.read(kMaxFileSize + 1);
+  if (bytes.size() > kMaxFileSize) {
+    return false;
+  }
   QList<JobOptions *> tasks;
-  const bool ok = readTasks(f.readAll(), &tasks);
+  const bool ok = readTasks(bytes, &tasks);
   dataIn.tasks = tasks; // a damaged file: at least the tasks before the damage
   if (!ok) {
-    // kept, as the next save writes over it
+    // kept, as the next save writes over it; don't delete an earlier backup until copy succeeds
     const QString copy = path + ".damaged";
-    QFile::remove(copy);
-    QFile::copy(path, copy);
+    const QString tmp = copy + ".tmp";
+    QFile::remove(tmp);
+    if (QFile::copy(path, tmp)) {
+      QFile::remove(copy);
+      QFile::rename(tmp, copy);
+    }
   }
   return ok;
 }
@@ -117,14 +129,15 @@ QString ListOfJobOptions::fileIn(const QString &dir) {
 
 int ListOfJobOptions::importTasks(QList<JobOptions *> incoming) {
   int added = 0;
+  QSet<QUuid> seen;
+  for (const JobOptions *t : std::as_const(tasks)) {
+    seen.insert(t->uniqueId);
+  }
   for (JobOptions *jo : incoming) {
-    bool known = false;
-    for (const JobOptions *t : std::as_const(tasks)) {
-      known = known || t->uniqueId == jo->uniqueId;
-    }
-    if (known || jo->uniqueId.isNull()) {
+    if (jo->uniqueId.isNull() || seen.contains(jo->uniqueId)) {
       delete jo;
     } else {
+      seen.insert(jo->uniqueId);
       tasks.append(jo);
       ++added;
     }
@@ -169,15 +182,17 @@ QDataStream &operator<<(QDataStream &stream, JobOptions &jo) {
 
 QDataStream &operator>>(QDataStream &stream, JobOptions &jo) {
   QString actualName;
-  qint32 actualVersion;
+  qint32 actualVersion = 0;
 
   stream >> actualName;
-  if (QString::compare(actualName, jo.myName()) != 0)
+  if (stream.status() != QDataStream::Ok ||
+      QString::compare(actualName, jo.myName()) != 0)
     throw SerializationException("incorrect class");
 
   stream >> actualVersion;
-  if (actualVersion > JobOptions::classVersion)
-    throw SerializationException("stored version is newer");
+  if (stream.status() != QDataStream::Ok || actualVersion < 1 ||
+      actualVersion > JobOptions::classVersion)
+    throw SerializationException("stored version is invalid");
 
   stream >> jo.description >> jo.jobType >> jo.operation >>
       /* jo.dryRun >> */ jo.sync >> jo.syncTiming >> jo.skipNewer >>
@@ -197,26 +212,58 @@ QDataStream &operator>>(QDataStream &stream, JobOptions &jo) {
       stream >> jo.uniqueId;
     }
   }
+  if (stream.status() == QDataStream::Ok && actualVersion < 3 &&
+      jo.uniqueId.isNull()) {
+    jo.uniqueId = QUuid::createUuid();
+  }
 
   return stream;
 }
 
 QDataStream &operator>>(QDataStream &in, JobOptions::Operation &e) {
-  in >> (quint32 &)e;
+  qint32 v = 0;
+  in >> v;
+  if (in.status() != QDataStream::Ok || v < JobOptions::UnknownOp ||
+      v > JobOptions::Sync) {
+    in.setStatus(QDataStream::ReadCorruptData);
+    return in;
+  }
+  e = static_cast<JobOptions::Operation>(v);
   return in;
 }
 
 QDataStream &operator>>(QDataStream &in, JobOptions::SyncTiming &e) {
-  in >> (quint32 &)e;
+  qint32 v = 0;
+  in >> v;
+  if (in.status() != QDataStream::Ok || v < JobOptions::During ||
+      v > JobOptions::UnknownTiming) {
+    in.setStatus(QDataStream::ReadCorruptData);
+    return in;
+  }
+  e = static_cast<JobOptions::SyncTiming>(v);
   return in;
 }
 
 QDataStream &operator>>(QDataStream &in, JobOptions::CompareOption &e) {
-  in >> (quint32 &)e;
+  qint32 v = 0;
+  in >> v;
+  if (in.status() != QDataStream::Ok || v < JobOptions::SizeAndModTime ||
+      v > JobOptions::ChecksumIgnoreSize) {
+    in.setStatus(QDataStream::ReadCorruptData);
+    return in;
+  }
+  e = static_cast<JobOptions::CompareOption>(v);
   return in;
 }
 
 QDataStream &operator>>(QDataStream &in, JobOptions::JobType &e) {
-  in >> (quint32 &)e;
+  qint32 v = 0;
+  in >> v;
+  if (in.status() != QDataStream::Ok || v < JobOptions::UnknownJobType ||
+      v > JobOptions::Download) {
+    in.setStatus(QDataStream::ReadCorruptData);
+    return in;
+  }
+  e = static_cast<JobOptions::JobType>(v);
   return in;
 }

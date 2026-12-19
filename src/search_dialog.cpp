@@ -151,6 +151,7 @@ void SearchDialog::start() {
   mResults->clear();
   mResults->setSortingEnabled(false); // sorted once, at the end: much faster
   mPending.clear();
+  mErrorBuf.clear();
   mSearching = term;
   mFound = 0;
   mStopped = false;
@@ -171,6 +172,7 @@ void SearchDialog::start() {
 void SearchDialog::startProcess() {
   const QString term = mSearching;
   mPending.clear();
+  mErrorBuf.clear();
   mProcess = new QProcess(this);
   UseRclonePassword(mProcess);
   mProcess->setProcessChannelMode(QProcess::SeparateChannels);
@@ -192,6 +194,17 @@ void SearchDialog::startProcess() {
                     << mRemote + ":" + mFolder;
   QObject::connect(mProcess, &QProcess::readyReadStandardOutput, this,
                    [this]() { readLines(false); });
+  QObject::connect(mProcess, &QProcess::readyReadStandardError, this,
+                   [this]() {
+                     if (!mProcess) {
+                       return;
+                     }
+                     mErrorBuf += mProcess->readAllStandardError();
+                     constexpr qint64 kMaxErr = 64 * 1024;
+                     if (mErrorBuf.size() > kMaxErr) {
+                       mErrorBuf = mErrorBuf.right(kMaxErr);
+                     }
+                   });
   QObject::connect(mProcess,
                    static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(
                        &QProcess::finished),
@@ -294,10 +307,12 @@ void SearchDialog::finished() {
   p->deleteLater();
 
   bool failed = !mStopped && !mCapped &&
-                      (p->exitStatus() != QProcess::NormalExit || p->exitCode() != 0);
+                (p->error() == QProcess::FailedToStart ||
+                 p->exitStatus() != QProcess::NormalExit || p->exitCode() != 0);
   QString error;
   if (failed) {
-    const QStringList lines = QString::fromUtf8(p->readAllStandardError())
+    mErrorBuf += p->readAllStandardError();
+    const QStringList lines = QString::fromUtf8(mErrorBuf)
                                   .split('\n', Qt::SkipEmptyParts);
     static const QRegularExpression stamp(R"(^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d \w+\s*: )");
     for (auto it = lines.crbegin(); it != lines.crend() && error.isEmpty(); ++it) {

@@ -21,4 +21,5 @@ signals:
 
 private:
   Ui::ProgressDialog ui;
+  QByteArray mPendingUtf8;
 };

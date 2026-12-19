@@ -66,10 +66,17 @@ ScheduleDialog::ScheduleDialog(const QString &taskName, const Schedule &s,
                    &QDialog::reject);
   layout->addWidget(buttons);
 
+  auto updateEveryRange = [this]() {
+    const bool hours = mUnit->currentData().toInt() == 60;
+    mEvery->setRange(1, hours ? 7 * 24 : 7 * 24 * 60);
+  };
+  QObject::connect(mUnit, qOverload<int>(&QComboBox::currentIndexChanged), this,
+                   [updateEveryRange](int) { updateEveryRange(); });
   // current values
   mKind->setCurrentIndex(qMax(0, mKind->findData(s.kind)));
   const bool hours = s.intervalMinutes % 60 == 0;
   mUnit->setCurrentIndex(hours ? 1 : 0);
+  updateEveryRange();
   mEvery->setValue(hours ? s.intervalMinutes / 60 : s.intervalMinutes);
   mTime->setTime(s.time);
   for (int i = 0; i < 7; ++i) {

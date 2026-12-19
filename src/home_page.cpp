@@ -68,12 +68,30 @@ bool Storage::signedOut(const QString &remote) const {
 void Storage::forget(const QString &remote) {
   mCache.remove(remote);
   mQueue.removeAll(remote);
+  if (QProcess *p = mRunning.take(remote)) {
+    p->disconnect(this);
+    if (p->state() != QProcess::NotRunning) {
+      connect(p, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
+              p, &QObject::deleteLater);
+      connect(p, &QProcess::errorOccurred, p, [p](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart) {
+          p->deleteLater();
+        }
+      });
+      p->kill();
+    } else {
+      p->deleteLater();
+    }
+  }
 }
 
 
 void Storage::pump() {
   while (mRunning.size() < kParallel && !mQueue.isEmpty()) {
     const QString remote = mQueue.takeFirst();
+    if (mRunning.contains(remote)) {
+      continue;
+    }
     // remembered at once, so a quick second request doesn't start another
     Entry &pending = mCache[remote];
     pending.at = QDateTime::currentDateTimeUtc();
@@ -81,15 +99,16 @@ void Storage::pump() {
     auto *p = new QProcess(this);
     UseRclonePassword(p);
     p->setProcessChannelMode(QProcess::SeparateChannels); // stderr only for the reason
-    mRunning << p;
+    mRunning.insert(remote, p);
     auto *timer = new QTimer(p);
     timer->setSingleShot(true);
     connect(timer, &QTimer::timeout, p, [p]() { p->kill(); });
 
     auto finish = [this, p, remote](bool ok) {
-      if (!mRunning.removeOne(p)) {
-        return; // already handled (an error after finished, or the reverse)
+      if (mRunning.value(remote) != p) {
+        return; // already handled or cancelled by forget()
       }
+      mRunning.remove(remote);
       p->deleteLater();
       Entry e;
       e.at = QDateTime::currentDateTimeUtc();
@@ -97,7 +116,9 @@ void Storage::pump() {
         const QJsonObject o = QJsonDocument::fromJson(p->readAllStandardOutput()).object();
         auto num = [&o](const char *k) {
           const QJsonValue v = o.value(k);
-          return v.isDouble() && v.toDouble() >= 0 ? qint64(v.toDouble()) : qint64(-1);
+          const double d = v.toDouble();
+          return v.isDouble() && d >= 0.0 && d < 9223372036854775808.0 ? qint64(d)
+                                                                       : qint64(-1);
         };
         e.used = num("used");
         e.total = num("total");
@@ -110,9 +131,10 @@ void Storage::pump() {
       emit updated();
       pump();
     };
-    connect(p, &QProcess::finished, this, [finish](int code, QProcess::ExitStatus st) {
-      finish(code == 0 && st == QProcess::NormalExit);
-    });
+    connect(p, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+            [finish](int code, QProcess::ExitStatus st) {
+              finish(code == 0 && st == QProcess::NormalExit);
+            });
     connect(p, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError e) {
       if (e == QProcess::FailedToStart) {
         finish(false);
@@ -607,7 +629,11 @@ bool RemoteCards::editorEvent(QEvent *e, QAbstractItemModel *model,
   if (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::MouseButtonRelease ||
       e->type() == QEvent::MouseButtonDblClick) {
     auto *me = static_cast<QMouseEvent *>(e);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     const Button b = buttonAt(opt, index, me->position().toPoint());
+#else
+    const Button b = buttonAt(opt, index, me->pos());
+#endif
     if (b != NoButton) {
       if (e->type() == QEvent::MouseButtonRelease && me->button() == Qt::LeftButton) {
         emit clicked(index, b);

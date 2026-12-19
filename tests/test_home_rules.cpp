@@ -43,6 +43,7 @@ private slots:
     QVERIFY(!Home::Pins::split("Photos:a/../b", nullptr, nullptr)); // no climbing out
     QVERIFY(!Home::Pins::split("Photos:a//b", nullptr, nullptr));
     QVERIFY(!Home::Pins::split("Photos:a\nb", nullptr, nullptr));
+    QVERIFY(!Home::Pins::split("Photos\n:Big", nullptr, nullptr));
     QVERIFY(!Home::Pins::split("-x:Big", nullptr, nullptr)); // never looks like an option
     QVERIFY(!Home::Pins::split("a/b:c", nullptr, nullptr));
     QVERIFY(!Home::Pins::split("Photos:" + QString(1200, 'a'), nullptr, nullptr));
