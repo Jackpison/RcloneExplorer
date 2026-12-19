@@ -134,4 +134,179 @@ QStringList withBandwidth(const QStringList &args, const QString &limit) {
   return QStringList(args) << "--bwlimit" << l;
 }
 
+namespace {
+
+// "10M", "512K", "1.5G" (an optional "i" / "iB" / "B" after the unit) in
+// MiB/s; -1 when it is no plain rate.
+double rateMiB(const QString &text) {
+  static const QRegularExpression re(R"(^(\d+(?:\.\d+)?)([KMG])(?:i?B)?$)",
+                                     QRegularExpression::CaseInsensitiveOption);
+  const auto m = re.match(text);
+  if (!m.hasMatch()) {
+    return -1;
+  }
+  const double v = m.captured(1).toDouble();
+  const QChar unit = m.captured(2).at(0).toUpper();
+  return unit == 'K' ? v / 1024 : unit == 'G' ? v * 1024 : v;
+}
+
+QString rateText(double mib) {
+  if (mib >= 1 && qAbs(mib - qRound(mib)) < 0.0001) {
+    return QString("%1M").arg(qRound(mib));
+  }
+  return QString("%1K").arg(qMax(1, qRound(mib * 1024)));
+}
+
+bool hasOption(const QStringList &args, const QString &name) {
+  for (const QString &a : args) {
+    if (a == name || a.startsWith(name + "=")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+} // namespace
+
+bool parseSimpleBandwidth(const QString &limit, SimpleBandwidth *out) {
+  SimpleBandwidth b;
+  const QString l = limit.trimmed();
+  if (l.isEmpty() || l.compare("off", Qt::CaseInsensitive) == 0) {
+    *out = b;
+    return true;
+  }
+  const QStringList parts = l.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+  if (parts.size() == 1) {
+    const double v = rateMiB(parts[0]);
+    if (v <= 0) {
+      return false;
+    }
+    b.on = true;
+    b.mbps = v;
+    *out = b;
+    return true;
+  }
+  static const QRegularExpression slot(R"(^((?:[01]\d|2[0-3]):[0-5]\d),(\S+)$)");
+  if (parts.size() != 2) {
+    return false;
+  }
+  const auto first = slot.match(parts[0]);
+  const auto second = slot.match(parts[1]);
+  if (!first.hasMatch() || !second.hasMatch() ||
+      second.captured(2).compare("off", Qt::CaseInsensitive) != 0 ||
+      first.captured(1) == second.captured(1)) {
+    return false;
+  }
+  const double v = rateMiB(first.captured(2));
+  if (v <= 0) {
+    return false;
+  }
+  b.on = true;
+  b.mbps = v;
+  b.hours = true;
+  b.from = first.captured(1);
+  b.to = second.captured(1);
+  *out = b;
+  return true;
+}
+
+QString composeBandwidth(const SimpleBandwidth &b) {
+  if (!b.on || b.mbps <= 0) {
+    return QString();
+  }
+  const QString rate = rateText(b.mbps);
+  if (!b.hours || b.from == b.to) {
+    return rate;
+  }
+  return QString("%1,%2 %3,off").arg(b.from, rate, b.to);
+}
+
+QStringList withTransferDefaults(const QStringList &args, const TransferDefaults &d) {
+  static const QStringList copying = {"copy", "move", "sync", "copyto", "moveto"};
+  if (args.isEmpty() || !copying.contains(args.first())) {
+    return args; // check, two-way sync, dedupe, cleanup... keep their own rules
+  }
+  QStringList l(args);
+  if (d.transfers > 0 && d.transfers != 4 && !hasOption(args, "--transfers")) {
+    l << "--transfers" << QString::number(d.transfers);
+  }
+  if (d.retries > 0 && d.retries != 3 && !hasOption(args, "--retries")) {
+    l << "--retries" << QString::number(d.retries);
+  }
+  if (d.checksum && !hasOption(args, "--checksum") && !hasOption(args, "-c") &&
+      !hasOption(args, "--size-only")) {
+    l << "--checksum";
+  }
+  const bool ownChoice = hasOption(args, "--ignore-existing") ||
+                         hasOption(args, "--update") || hasOption(args, "-u");
+  if (!ownChoice) {
+    if (d.existing == "skip") {
+      l << "--ignore-existing";
+    } else if (d.existing == "newer") {
+      l << "--update";
+    }
+  }
+  return l;
+}
+
+MountDefaults parseMountDefaults(const QString &options) {
+  MountDefaults m;
+  const QStringList args = splitArguments(options);
+  QStringList rest;
+  // the value of an option written as "--name value" or "--name=value"
+  auto take = [&](int &i, const QString &name, QString *value) {
+    const QString &a = args[i];
+    if (a.startsWith(name + "=")) {
+      *value = a.mid(name.size() + 1);
+      return true;
+    }
+    if (a == name && i + 1 < args.size()) {
+      *value = args[++i];
+      return true;
+    }
+    return false;
+  };
+  static const QRegularExpression wholeGb(R"(^(\d{1,5})G(?:i?B)?$)",
+                                          QRegularExpression::CaseInsensitiveOption);
+  for (int i = 0; i < args.size(); ++i) {
+    QString v;
+    const int start = i;
+    if (take(i, "--vfs-cache-mode", &v)) {
+      if (cacheModes().contains(v)) {
+        m.cacheMode = v;
+        continue;
+      }
+    } else if (take(i, "--vfs-cache-max-size", &v)) {
+      const auto g = wholeGb.match(v);
+      if (g.hasMatch() && g.captured(1).toInt() > 0) {
+        m.maxCacheGb = g.captured(1).toInt();
+        continue;
+      }
+    } else if (take(i, "--cache-dir", &v)) {
+      if (!v.trimmed().isEmpty()) {
+        m.cacheDir = v;
+        continue;
+      }
+    }
+    // not one the Drives page shows: kept as typed
+    for (int k = start; k <= i; ++k) {
+      rest << args[k];
+    }
+  }
+  m.extra = joinArguments(rest);
+  return m;
+}
+
+QString composeMountDefaults(const MountDefaults &m) {
+  QStringList l;
+  if (m.maxCacheGb > 0) {
+    l << "--vfs-cache-max-size" << QString("%1G").arg(m.maxCacheGb);
+  }
+  if (!m.cacheDir.trimmed().isEmpty()) {
+    l << "--cache-dir" << m.cacheDir.trimmed();
+  }
+  l << splitArguments(m.extra);
+  return joinArguments(l);
+}
+
 } // namespace RcloneCommands

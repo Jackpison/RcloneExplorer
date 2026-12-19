@@ -19,6 +19,16 @@ JobOptions::JobOptions()
 
 const qint32 JobOptions::classVersion = 3;
 
+void JobOptions::useTransferDefaults() {
+  const RcloneCommands::TransferDefaults d = GetTransferDefaults();
+  transfers = QString::number(d.transfers);
+  retries = QString::number(d.retries);
+  skipNewer = d.existing == "newer";
+  skipExisting = d.existing == "skip";
+  compare = true;
+  compareOption = d.checksum ? Checksum : SizeAndModTime;
+}
+
 JobOptions::~JobOptions() {}
 
 /*

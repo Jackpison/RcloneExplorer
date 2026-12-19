@@ -17,7 +17,10 @@ set(SOURCES
   job_widget.cpp job_widget.h job_widget.ui
   mount_widget.cpp mount_widget.h mount_widget.ui
   stream_widget.cpp stream_widget.h stream_widget.ui
-  preferences_dialog.cpp preferences_dialog.h preferences_dialog.ui
+  preferences_dialog.cpp preferences_dialog.h nav_delegate.h
+  home_page.cpp home_page.h home_rules.cpp home_rules.h
+  encryption.cpp encryption.h
+  encryption_dialog.cpp encryption_dialog.h
   item_model.cpp item_model.h
   drop_upload.cpp drop_upload.h
   batch_dialog.cpp batch_dialog.h
@@ -48,6 +51,9 @@ set(SOURCES
   rclone_commands.cpp rclone_commands.h
   mirror.cpp mirror.h
   mirror_tools.cpp mirror_tools.h
+  quick_look.cpp quick_look.h
+  shortcuts_dialog.cpp shortcuts_dialog.h
+  transfer_history.cpp transfer_history.h transfer_history_dialog.cpp transfer_history_dialog.h
   mirror_dialog.cpp mirror_dialog.h
   mirror_page.cpp mirror_page.h
   schedule.cpp schedule.h
@@ -200,5 +206,23 @@ if(RB_BUILD_TESTS)
     target_link_libraries(test_safe_file PRIVATE Qt::Core Qt::Test)
     set_target_properties(test_safe_file PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME safe_file COMMAND test_safe_file)
+
+    add_executable(test_encryption ../tests/test_encryption.cpp encryption.cpp encryption.h)
+    target_include_directories(test_encryption PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_encryption PRIVATE Qt::Core Qt::Test)
+    set_target_properties(test_encryption PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME encryption COMMAND test_encryption)
+
+    add_executable(test_home_rules ../tests/test_home_rules.cpp home_rules.cpp home_rules.h)
+    target_include_directories(test_home_rules PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_home_rules PRIVATE Qt::Core Qt::Test)
+    set_target_properties(test_home_rules PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME home_rules COMMAND test_home_rules)
+
+    add_executable(test_transfer_history ../tests/test_transfer_history.cpp transfer_history.cpp transfer_history.h)
+    target_include_directories(test_transfer_history PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_transfer_history PRIVATE Qt::Core Qt::Test)
+    set_target_properties(test_transfer_history PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME transfer_history COMMAND test_transfer_history)
   endif()
 endif()

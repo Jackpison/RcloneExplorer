@@ -107,6 +107,7 @@ private slots:
     QCOMPARE(ruleFor("tasks.bin"), Rule::Skip);
     QCOMPARE(ruleFor("mirrors.json"), Rule::Skip);
     QCOMPARE(ruleFor("mirror_history.json"), Rule::Skip);
+    QCOMPARE(ruleFor("transfer_history.json"), Rule::Skip);
     QCOMPARE(ruleFor("rclone/rclone.exe"), Rule::Skip);
     QCOMPARE(ruleFor("rclone/rclone.conf"), Rule::Skip);
     QCOMPARE(ruleFor("icons/remotes/drive.png"), Rule::KeepExisting);

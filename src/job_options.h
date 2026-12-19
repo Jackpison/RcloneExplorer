@@ -40,6 +40,8 @@ public:
   bool verbose;
   bool sameFilesystem;
   bool dontUpdateModified;
+  // transfers, retries, checksum and existing files from Settings › Transfers
+  void useTransferDefaults();
   QString transfers;
   QString checkers;
   QString bandwidth;

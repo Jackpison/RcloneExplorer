@@ -12,6 +12,101 @@ ready.
 
 - [ ] Still to try on a real PC: Settings → Import from another copy,
   150 % scaling (optional).
+- [x] **New Settings window** (asked for on Reddit): a sidebar with General,
+  Appearance, Transfers, Drives, Notifications, Updates, Network, Tasks &
+  mirrors and Advanced, a *Find a setting* box, switches and plain
+  explanations. New *Transfers* page: files at once, a speed limit (optionally
+  only during certain hours), what to do when a file already exists, compare
+  by checksum and attempts. The transfer window, quick download and drop
+  upload now start from these values (they used fixed ones before); a saved
+  task's own options still win, mirrors are unaffected. New *Drives* page:
+  default cache, read-only, cache size and folder. The raw rclone option boxes
+  moved to *Advanced*. Changelog notes: the mount window's cache choice is no
+  longer overridden by the old default `--vfs-cache-mode writes` (it moved
+  into the mount window's own default); existing settings carry over.
+  Still to try on a real PC: the new Settings window on Windows.
+- [x] **Memory and disk check**: Transfers keeps the newest 30 finished cards
+  (an app left running with schedules for weeks kept every card and its log);
+  the output box of short jobs such as *Show directories tree* keeps its
+  newest 20 000 lines. Checked: no leaks in the app's own code (only 1.5 KB
+  inside Qt's desktop plugin), memory flat at about 60 MB after opening a
+  5 000-file folder 12 times, about 0.05 % CPU when idle, no leftover rclone
+  processes. Already in place: thumbnails capped at 96 MB in memory and
+  150 MB on disk, opened files cleaned up after a day, logs capped, mirror
+  history capped at 100 runs.
+- [x] **New Home page**: a greeting, your remotes with how much space is free,
+  *Get started* cards (Add a cloud, Sync a folder, Use as a drive, Schedule
+  a task; *Hide* removes them, *Settings → Appearance* brings them back) and a
+  slim activity bar at the bottom while something runs (transfers, drives,
+  last mirror, next scheduled run). With no remotes yet, a welcome page with
+  three steps, an *Already use rclone?* note and what the app can do. Free
+  space is asked of each cloud in the background (at most 3 at a time,
+  cached 10 minutes). The cards fit two per row on a narrow window.
+- [x] **Golden light mode**: gold text and icons are warmer (#8A6400, still
+  easy to read), the backgrounds are cleaner off-white, highlights a little
+  stronger; large shapes (the details-pane cloud, progress and storage bars,
+  folder-type remote tiles) use the bright button gold.
+- [x] **Smoothness check**: measured with a stall detector while opening a
+  5 000-file folder, switching views, select-all, filtering, scrolling,
+  changing pages and opening Settings: no pause over 0.1 s except the
+  light/dark switch (about 0.16 s, Qt restyling every window once, already
+  hidden by the switch animation).
+
+- [x] **Setup stayed running after "Anyone who uses this computer"**: the
+  first setup closed its hidden window, which Windows ignores, so it kept
+  running unseen, held its own file and blocked signing out. It now ends
+  properly. A new check on GitHub's Windows machine clicks through the
+  whole setup for "Only for me", "Only for me" with the app starting, and
+  "Anyone", and confirms that nothing is left running and the setup file can
+  be deleted.
+
+Ideas from Reddit, to discuss before building:
+
+- [x] **Encrypt while uploading**: the upload window has *Store as: Normal /
+  Encrypted*, and right-clicking a remote offers *Set up encryption…*, which
+  makes an rclone crypt remote in a few clicks (folder, password, hide names).
+  The choice is remembered per remote; a folder already used by another
+  encrypted remote is refused. Checked under Linux with real rclone: the files
+  on the cloud are scrambled, names too, and open normally through the new
+  remote; no password in any log; no memory errors. Cryptomator vaults are not
+  planned: rclone doesn't support them, and writing the encryption ourselves
+  is too risky.
+- [x] **Make "sync a folder from this PC" easy to find**: the Home card is
+  now *Sync a folder* and opens a new mirror with *This PC* already chosen;
+  the Mirror page has a *From this PC…* button, and a folder dragged from the
+  file manager onto the Mirror page starts a new mirror of it. On a narrow
+  window the Mirror page's less used buttons show only their icon.
+- [x] **Transfer history**: *Transfers → History* lists finished transfers
+  across restarts (at most 500, in `transfer_history.json` beside the saved
+  tasks), with *Clear history*. Mirrors keep their own history.
+- [x] **Retry a failed transfer**: a *Retry* button on a failed card runs the
+  same command again in a new card. A failure now says "Failed after …"
+  instead of "Stopped after …".
+- [x] **Quick preview**: the space bar (or *Preview* in the right-click menu)
+  shows a photo (up to 25 MB) or the first 256 KB of a text file, read by
+  rclone in the background and stopped when the window closes.
+- [x] **Keyboard shortcuts list**: *Help → Keyboard shortcuts*.
+- [x] **Home, second round**: wide remote cards with *Open*, *Mirror* and
+  *Drive* buttons on hover; **Almost full** in red over 90 %; **Sign-in
+  expired** with a *Reconnect* button (only for browser sign-in services, and
+  only for rclone's token errors, never a network error); files dropped on a
+  card upload there; **Search all clouds** in the header (skips this PC's own
+  disks and signed-out remotes, one remote after the other); **Pinned
+  folders** (right-click a folder → *Pin to Home*, at most 20, checked when
+  read back); **Recent activity** with *Retry* and *See all*; **Next up** (the
+  next scheduled run, how the mirrors are, or a mirror not synced yet); *Get
+  started* shows only unused features; the running bar stays at the bottom.
+  Fixed along the way: the multi-remote search could show an empty *Where*
+  column (an unset flag). Checked under Linux: every part in light and dark,
+  a 1000×580 window, a real drag from another program, Reconnect, Retry,
+  pins, search, mount and mirror buttons; 14 test suites; no memory errors.
+  Still to try on a real PC: all of it on Windows, and a real expired
+  Google Drive or OneDrive sign-in.
+- [x] **Polish**: one rounding scale across the app (cards 12 px, controls
+  8 px, menu items 6 px), larger remote cards on Home so names fit, Transfers
+  and Saved tasks show an icon and a short line when empty, and the tray rows
+  in Settings got matching icons.
+- [ ] **Retake the screenshots** in `docs/`: they still show 5.4.4.
 
 ## Shipped in 5.5.1
 
@@ -65,6 +160,13 @@ which also hides the restyling pause; shadowed-name warnings tidied.
 
 ## Windows
 
+- [ ] **winget** (`winget install Jackpison.RcloneExplorer`): the release
+  workflow writes the files (manifest version 1.28.0), and the manual
+  *winget test* workflow checks them with the latest winget and installs and
+  uninstalls through winget for both scopes on a real Windows machine (passed
+  for 5.5.1). Submitted 17 December 2026 as microsoft/winget-pkgs#509122,
+  waiting for Microsoft's checks. Later versions can be submitted with
+  `wingetcreate update`.
 - [ ] **Code signing with SignPath, once the app has grown.** SignPath Foundation offers free signing for open-source projects but turned down the first request (November 2026); apply again when the project has more users. Until then releases are unsigned and users check downloads against `SHA256SUMS.txt`.
 
 ## Linux desktop

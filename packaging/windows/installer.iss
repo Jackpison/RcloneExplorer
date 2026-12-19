@@ -214,6 +214,10 @@ begin
     begin
       Log(Format('Installed for everyone by the new setup (exit code %d)', [Code]));
       Relaunched := True;
+      // a hidden wizard ignores Close, and this setup would stay running
+      // unseen (it held its own file and blocked signing out), so show it
+      // again first; Relaunched skips the "Exit Setup?" question
+      WizardForm.Show;
       WizardForm.Close;
     end
     else

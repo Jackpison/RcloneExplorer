@@ -1,0 +1,241 @@
+#include "encryption_dialog.h"
+#include "encryption.h"
+#include "rclone_rc.h"
+#include "remote_setup.h"
+#include "theme.h"
+
+namespace {
+QString cleanFolder(QString f) {
+  f = f.trimmed();
+  f.replace('\\', '/');
+  while (f.startsWith('/')) {
+    f.remove(0, 1);
+  }
+  while (f.endsWith('/')) {
+    f.chop(1);
+  }
+  return f;
+}
+} // namespace
+
+EncryptionDialog::EncryptionDialog(const QString &remote, const QStringList &existing,
+                                   QWidget *parent)
+    : QDialog(parent), mRemote(remote), mExisting(existing) {
+  setWindowTitle(tr("Encrypt files on %1").arg(remote));
+  setMinimumWidth(520);
+
+  auto *v = new QVBoxLayout(this);
+  v->setSpacing(12);
+
+  auto *intro = new QLabel(
+      tr("Files you upload encrypted are scrambled on your computer before they leave it, "
+         "names too if you like. %1 only ever sees the scrambled files. You see them as "
+         "normal in Rclone Explorer, through a new remote.")
+          .arg(remote));
+  intro->setTextFormat(Qt::PlainText);
+  intro->setWordWrap(true);
+  v->addWidget(intro);
+
+  auto *form = new QFormLayout;
+  form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+  mFolder = new QLineEdit(Encryption::suggestedFolder(Encryption::links(), remote));
+  mFolder->setToolTip(tr("The folder on %1 that holds the encrypted files. It is made when "
+                         "the first file is uploaded.")
+                          .arg(remote));
+  form->addRow(tr("Folder on %1").arg(remote), mFolder);
+  mName = new QLineEdit(Encryption::suggestedName(remote, existing));
+  mName->setToolTip(tr("The new remote you open to see the files as normal."));
+  form->addRow(tr("Name of the new remote"), mName);
+  mPassword = new QLineEdit;
+  mPassword->setEchoMode(QLineEdit::Password);
+  mPassword->setPlaceholderText(tr("At least 8 characters"));
+  form->addRow(tr("Password"), mPassword);
+  mRepeat = new QLineEdit;
+  mRepeat->setEchoMode(QLineEdit::Password);
+  form->addRow(tr("Password again"), mRepeat);
+  auto *show = new QCheckBox(tr("Show the password"));
+  QObject::connect(show, &QCheckBox::toggled, this, [this](bool on) {
+    mPassword->setEchoMode(on ? QLineEdit::Normal : QLineEdit::Password);
+    mRepeat->setEchoMode(on ? QLineEdit::Normal : QLineEdit::Password);
+  });
+  form->addRow(QString(), show);
+  mHideNames = new QCheckBox(tr("Also hide file and folder names"));
+  mHideNames->setChecked(true);
+  mHideNames->setToolTip(tr("Off: the contents are encrypted, the names stay readable on %1.")
+                             .arg(remote));
+  form->addRow(QString(), mHideNames);
+  v->addLayout(form);
+
+  auto *warn = new QLabel(
+      tr("Keep this password safe. Without it nobody can open these files again, not even "
+         "you. It is also kept in rclone.conf, so anyone with a copy of that file can open "
+         "them too, unless rclone.conf has its own password."));
+  warn->setObjectName("SettingsNote");
+  warn->setTextFormat(Qt::PlainText);
+  warn->setWordWrap(true);
+  v->addWidget(warn);
+  mUnderstood = new QCheckBox(tr("I have written the password down somewhere safe"));
+  v->addWidget(mUnderstood);
+
+  mProblem = new QLabel;
+  mProblem->setTextFormat(Qt::PlainText);
+  mProblem->setWordWrap(true);
+  mProblem->setProperty("secondary", true);
+  v->addWidget(mProblem);
+
+  auto *buttons = new QDialogButtonBox;
+  mCreate = buttons->addButton(tr("Turn on encryption"), QDialogButtonBox::AcceptRole);
+  mCreate->setProperty("accent", true);
+  mCreate->setDefault(true);
+  buttons->addButton(QDialogButtonBox::Cancel);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+  QObject::connect(mCreate, &QPushButton::clicked, this, [this]() { create(); });
+  v->addWidget(buttons);
+
+  for (QLineEdit *e : {mFolder, mName, mPassword, mRepeat}) {
+    QObject::connect(e, &QLineEdit::textChanged, this, [this]() { refresh(); });
+  }
+  QObject::connect(mUnderstood, &QCheckBox::toggled, this, [this]() { refresh(); });
+  refresh();
+  mPassword->setFocus();
+
+  mRc = new RcloneRc(this);
+  QObject::connect(mRc, &RcloneRc::failed, this, [this](const QString &error) {
+    if (mWaiting) {
+      mWaiting = false;
+      showProblem(tr("rclone stopped: %1").arg(error));
+      refresh();
+    }
+  });
+  QObject::connect(mRc, &RcloneRc::ready, this, [this]() {
+    if (mWaiting) {
+      send();
+    }
+  });
+}
+
+QString EncryptionDialog::check() const {
+  const QString folder = cleanFolder(mFolder->text());
+  if (folder.isEmpty()) {
+    return tr("Choose a folder for the encrypted files.");
+  }
+  if (folder.contains(':')) {
+    return tr("The folder name can't contain a colon.");
+  }
+  if (Encryption::folderTaken(Encryption::links(), mRemote, folder)) {
+    return tr("Another encrypted remote already uses this folder. Choose a different one.");
+  }
+  const QString name = mName->text().trimmed();
+  const QString nameProblem = RemoteSetup::checkName(name, mExisting);
+  if (!nameProblem.isEmpty()) {
+    return nameProblem;
+  }
+  if (name == mRemote) {
+    return tr("Choose a different name from %1.").arg(mRemote);
+  }
+  return Encryption::checkPassword(mPassword->text(), mRepeat->text());
+}
+
+void EncryptionDialog::refresh() {
+  if (mWaiting) {
+    mCreate->setEnabled(false);
+    return;
+  }
+  const QString problem = check();
+  // the password rule only once something was typed in the second box;
+  // a folder or name problem straight away
+  const bool aboutPassword =
+      problem == Encryption::checkPassword(mPassword->text(), mRepeat->text());
+  const bool quiet = problem.isEmpty() || (aboutPassword && mRepeat->text().isEmpty());
+  mProblem->setText(quiet ? QString() : problem);
+  mCreate->setEnabled(problem.isEmpty() && mUnderstood->isChecked());
+}
+
+void EncryptionDialog::create() {
+  if (!check().isEmpty() || !mUnderstood->isChecked() || mWaiting) {
+    return;
+  }
+  mWaiting = true;
+  mProblem->setText(tr("Turning on encryption…"));
+  setFieldsEnabled(false);
+  refresh();
+  if (mRc->isReady()) {
+    send();
+  } else {
+    mRc->start();
+  }
+}
+
+void EncryptionDialog::send() {
+  // rclone's own list first: config/create would replace a remote that
+  // already has this name
+  const QString wanted = mName->text().trimmed();
+  mRc->call("config/listremotes", {}, [this, wanted](const QJsonObject &a, const QString &error) {
+    if (!error.isEmpty() || a.contains("error")) {
+      mWaiting = false;
+      showProblem(error.isEmpty() ? a.value("error").toString() : error);
+      setFieldsEnabled(true);
+      refresh();
+      return;
+    }
+    for (const QJsonValue &v : a.value("remotes").toArray()) {
+      if (v.toString().compare(wanted, Qt::CaseInsensitive) == 0) {
+        mWaiting = false;
+        mExisting << v.toString();
+        setFieldsEnabled(true);
+        refresh();
+        mProblem->setText(tr("You already have a remote with this name."));
+        return;
+      }
+    }
+    make();
+  });
+}
+
+void EncryptionDialog::make() {
+  const QString name = mName->text().trimmed();
+  const QString folder = cleanFolder(mFolder->text());
+  const bool hide = mHideNames->isChecked();
+  const QJsonObject params{{"remote", mRemote + ':' + folder},
+                           {"password", mPassword->text()},
+                           {"filename_encryption", hide ? "standard" : "off"},
+                           {"directory_name_encryption", hide ? "true" : "false"}};
+  mRc->call("config/create", RemoteSetup::createRequest(name, "crypt", params),
+            [this, name, folder](const QJsonObject &answer, const QString &error) {
+              mWaiting = false;
+              const QString problem =
+                  !error.isEmpty() ? error : answer.value("error").toString().trimmed();
+              if (!problem.isEmpty()) {
+                showProblem(problem);
+                setFieldsEnabled(true);
+                refresh();
+                return;
+              }
+              mMade = name;
+              Encryption::add(Encryption::Link{name, mRemote, folder});
+              mPassword->clear();
+              mRepeat->clear();
+              // make the folder on the cloud now, so the new remote opens
+              // empty instead of "directory not found"; if this fails, the
+              // first upload makes it anyway
+              QPointer<EncryptionDialog> self(this);
+              mRc->call("operations/mkdir", QJsonObject{{"fs", name + ':'}, {"remote", ""}},
+                        [self](const QJsonObject &, const QString &) {
+                          if (self) {
+                            self->accept();
+                          }
+                        },
+                        15000);
+            });
+}
+
+void EncryptionDialog::setFieldsEnabled(bool on) {
+  for (QWidget *w : std::initializer_list<QWidget *>{mFolder, mName, mPassword, mRepeat,
+                                                     mHideNames, mUnderstood}) {
+    w->setEnabled(on);
+  }
+}
+
+void EncryptionDialog::showProblem(const QString &text) {
+  mProblem->setText(tr("Encryption could not be turned on: %1").arg(text));
+}

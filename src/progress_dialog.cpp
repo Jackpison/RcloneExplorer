@@ -15,6 +15,7 @@ ProgressDialog::ProgressDialog(const QString &title, const QString &operation,
   ui.labelInfo->setText(message);
 
   ui.output->setVisible(false);
+  ui.output->setMaximumBlockCount(20000); // a huge folder tree keeps its newest lines
 
   QObject::connect(ui.buttonBox, &QDialogButtonBox::rejected, this,
                    &QDialog::reject);

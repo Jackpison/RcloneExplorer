@@ -128,6 +128,20 @@ void MirrorDialog::presetSource(const QString &remote, const QString &path) {
   }
 }
 
+void MirrorDialog::presetLocal(const QString &path) {
+  if (mEditing) {
+    return;
+  }
+  mLocalPath->setText(QDir::toNativeSeparators(path));
+  const int i = mSource->count() - 1; // "This PC" is always the last
+  if (mSource->currentIndex() == i) {
+    setSource();
+  } else {
+    mSource->setCurrentIndex(i);
+  }
+  mLocalPath->setFocus();
+}
+
 QString MirrorDialog::sourceRemote() const { return mSource->currentData().toString(); }
 
 QString MirrorDialog::selectedPath() const { return mSourcePath; }

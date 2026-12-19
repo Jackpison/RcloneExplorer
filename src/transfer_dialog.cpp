@@ -1,5 +1,7 @@
 #include "transfer_dialog.h"
+#include "encryption_dialog.h"
 #include "list_of_job_options.h"
+#include "theme.h"
 #include "utils.h"
 
 namespace {
@@ -83,6 +85,13 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
         ui.spinLowLevelRetries->setValue(10);
         ui.checkDeleteExcluded->setChecked(false);
         ui.textExclude->clear();
+        // Settings › Transfers
+        const RcloneCommands::TransferDefaults d = GetTransferDefaults();
+        ui.spinTransfers->setValue(d.transfers);
+        ui.spinRetries->setValue(d.retries);
+        ui.checkSkipNewer->setChecked(d.existing == "newer");
+        ui.checkSkipExisting->setChecked(d.existing == "skip");
+        ui.cbCompare->setCurrentIndex(d.checksum ? 1 : 0);
         auto settings = GetSettings();
         if (isDownload) {
           // download
@@ -295,6 +304,9 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
       };
     };
   }
+  if (!isDownload && !mIsEditMode) {
+    addStoreAs();
+  }
 }
 
 TransferDialog::~TransferDialog() {
@@ -326,7 +338,102 @@ QString TransferDialog::getMode() const {
 
 QString TransferDialog::getSource() const { return ui.textSource->text(); }
 
-QString TransferDialog::getDest() const { return ui.textDest->text(); }
+QString TransferDialog::getDest() const { return finalDest(); }
+
+// --------------------------------------------------- encrypted uploads --
+
+void TransferDialog::addStoreAs() {
+  QString remote;
+  if (!Encryption::splitRemotePath(ui.textDest->text(), &remote, nullptr)) {
+    return;
+  }
+  for (const Encryption::Link &l : Encryption::links()) {
+    if (l.name == remote) {
+      return; // already an encrypted remote: everything sent there is encrypted
+    }
+  }
+  auto *grid = qobject_cast<QGridLayout *>(ui.pathGroup->layout());
+  if (!grid) {
+    return;
+  }
+  auto *label = new QLabel(tr("Store as:"));
+  mStoreAs = new QComboBox;
+  mStoreAs->addItem(Theme::icon("upload"), tr("Normal"));
+  mStoreAs->addItem(Theme::icon("t_lock"), tr("Encrypted"));
+  mStoreAs->setToolTip(tr("Encrypted: the files are scrambled on this computer before they "
+                          "are uploaded, through rclone's crypt remote."));
+  mStoreNote = new QLabel;
+  mStoreNote->setTextFormat(Qt::PlainText);
+  mStoreNote->setWordWrap(true);
+  mStoreNote->setProperty("secondary", true);
+  const int row = grid->rowCount();
+  grid->addWidget(label, row, 0);
+  grid->addWidget(mStoreAs, row, 1);
+  grid->addWidget(mStoreNote, row, 2, 1, grid->columnCount() - 2);
+
+  {
+    auto settings = GetSettings();
+    if (settings->value("Encryption/" + remote, false).toBool()) {
+      Encryption::Link link;
+      if (Encryption::pick(Encryption::links(), remote, QString(), &link)) {
+        mStoreAs->setCurrentIndex(1); // what was used last time for this remote
+      }
+    }
+  }
+  QObject::connect(mStoreAs, &QComboBox::activated, this, [this, remote](int index) {
+    Encryption::Link link;
+    if (index == 1 && !Encryption::pick(Encryption::links(), remote, QString(), &link)) {
+      // none yet: set one up first
+      EncryptionDialog d(remote, Encryption::remoteNames(), this);
+      if (d.exec() != QDialog::Accepted) {
+        mStoreAs->setCurrentIndex(0);
+      }
+    }
+    GetSettings()->setValue("Encryption/" + remote, mStoreAs->currentIndex() == 1);
+    updateStoreAs();
+  });
+  QObject::connect(ui.textDest, &QLineEdit::textChanged, this, [this]() { updateStoreAs(); });
+  updateStoreAs();
+}
+
+void TransferDialog::updateStoreAs() {
+  if (!mStoreAs) {
+    return;
+  }
+  QString remote, path;
+  const bool named = Encryption::splitRemotePath(ui.textDest->text(), &remote, &path);
+  Encryption::Link link;
+  const bool has = named && Encryption::pick(Encryption::links(), remote, path, &link);
+  mStoreAs->setItemText(1, has ? tr("Encrypted") : tr("Encrypted (set up…)"));
+  if (mStoreAs->currentIndex() == 1 && has) {
+    QString into = finalDest();
+    if (into.endsWith(QLatin1Char(':'))) {
+      into.chop(1); // the remote's top: just its name
+    }
+    mStoreNote->setText(link.path.isEmpty()
+                            ? tr("Into %1, scrambled on %2").arg(into, remote)
+                            : tr("Into %1, scrambled in the folder \u201C%2\u201D on %3")
+                                  .arg(into, link.path, remote));
+  } else if (mStoreAs->currentIndex() == 1) {
+    mStoreNote->setText(tr("This destination can't be encrypted."));
+  } else {
+    mStoreNote->setText(has ? QString() : tr("Choose Encrypted to set up encryption on %1.").arg(remote));
+  }
+}
+
+QString TransferDialog::finalDest() const {
+  const QString dest = ui.textDest->text();
+  if (!mStoreAs || mStoreAs->currentIndex() != 1) {
+    return dest;
+  }
+  QString remote, path;
+  Encryption::Link link;
+  if (Encryption::splitRemotePath(dest, &remote, &path) &&
+      Encryption::pick(Encryption::links(), remote, path, &link)) {
+    return Encryption::encryptedDest(link, path);
+  }
+  return dest;
+}
 
 QStringList TransferDialog::getOptions() {
   JobOptions *jobo = getJobOptions();
@@ -420,7 +527,7 @@ JobOptions *TransferDialog::getJobOptions() {
   mJobOptions->extra = ui.textExtra->text().trimmed();
 
   mJobOptions->source = ui.textSource->text();
-  mJobOptions->dest = ui.textDest->text();
+  mJobOptions->dest = finalDest();
   mJobOptions->isFolder = mIsFolder;
 
   mJobOptions->description = ui.textDescription->text();
@@ -511,6 +618,12 @@ void TransferDialog::done(int r) {
     } else {
       if (ui.textSource->text().isEmpty()) {
         QMessageBox::warning(this, "Warning", "Please enter source!");
+        return;
+      }
+      if (mStoreAs && mStoreAs->currentIndex() == 1 && finalDest() == ui.textDest->text()) {
+        QMessageBox::warning(this, tr("Upload"),
+                             tr("This destination can't be stored encrypted. Choose Normal, "
+                                "or a folder on a remote that has encryption set up."));
         return;
       }
     }

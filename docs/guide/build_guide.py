@@ -222,7 +222,7 @@ story += [Spacer(1, 18 * mm), logo, Spacer(1, 8),
               "s", parent=BODY, fontSize=13, leading=18, textColor=AMBER)),
           Rule(width=50 * mm),
           Paragraph(md("The rclone GUI for Windows and Linux: browse, transfer, "
-                       "sync and mirror all your cloud storage. Formerly *Rclone Browser*."),
+                       "sync and mirror all your cloud storage. An improved fork of *Rclone Browser*."),
                     ParagraphStyle("lead", parent=BODY, fontSize=11, leading=16)),
           Spacer(1, 10 * mm)]
 shot("browser.png", "Browsing a remote in dark mode: tabs, address bar, command bar, the Icons view and the details pane.")
@@ -274,10 +274,28 @@ p("Your rclone remotes appear on the Home page and in the sidebar. If you have n
   "**New remote** on the Home page, or **+** next to *Remotes* in the sidebar, pick your service "
   "and sign in (see *Adding, editing and removing remotes*). The new remote then appears in the "
   "app.")
+h2("The Home page")
+p("Each remote has a card showing how full it is. Over 90% full, the bar turns red and says "
+  "**Almost full**. When a cloud's sign-in has run out (common with Google Drive and OneDrive), "
+  "the card says **Sign-in expired**; click **Reconnect** to sign in again in your browser.")
+bullets("Point at a card for three small buttons: **Open**, **Mirror** (a new mirror of that "
+         "remote) and **Drive** (use it as a drive).",
+         "**Drop files** from your file manager onto a card to upload them to the top of that "
+         "remote. The card lights up while you drag.",
+         "**Search all clouds** at the top finds files and folders by name on every remote, one "
+         "after the other. Double-click a result to open its folder.",
+         "**Pinned**: right-click a folder in a remote → **Pin to Home**. Click the pin to open the "
+         "folder; right-click it to unpin.",
+         "**Recent activity** lists the last few transfers and mirror runs; a failed transfer has "
+         "**Retry**. **See all** opens the full history.",
+         "**Next up** shows the next scheduled run and how your mirrors are.",
+         "**Get started** shows only what you haven't used yet (sync a folder, use a cloud as a "
+         "drive, schedule a task). **Hide** removes it; *Settings → Appearance* brings it back.",
+         "While something runs, a slim bar at the bottom shows it, with a link to Transfers.")
 note("Tip", "If rclone is missing, the app offers to download the latest official version for you. "
      "The download is checked against rclone's published checksum before it is used.")
 h2("Coming from Rclone Browser")
-p("Rclone Explorer is the new name of Rclone Browser, so settings and saved tasks carry over. On "
+p("Rclone Explorer is an improved fork of Rclone Browser, so settings and saved tasks carry over. On "
   "Linux and in a non-portable Windows setup there is nothing to do. For a portable Windows setup, "
   "copy your old `RcloneBrowser.ini` (or `RcloneExplorer.ini`) and `tasks.bin` next to "
   "`Rclone Explorer.exe`; they are picked up on the first start and the old file stays as a backup.")
@@ -285,7 +303,8 @@ p("Rclone Explorer is the new name of Rclone Browser, so settings and saved task
 chapter("The window at a glance")
 shot("home.png", "The Home page: one card for each remote.")
 table(["Area", "What it does"], [
-    ["Sidebar: **Home**", "All remotes as cards. Double-click a card to browse it."],
+    ["Sidebar: **Home**", "All remotes as cards, pinned folders, recent activity and what runs "
+     "next. Double-click a card to browse it."],
     ["Sidebar: **Transfers**", "Running and finished copies, syncs, mounts and streams. The "
      "number shows how many are running."],
     ["Sidebar: **Saved tasks**", "Transfers you saved to run again, by hand or on a schedule."],
@@ -373,6 +392,11 @@ h2("Photo previews")
 p("Photos up to 25 MB are downloaded in the background to make their previews, only for the "
   "folder you are looking at, and kept in a private cache so the folder opens quickly next time. "
   "Turn them off with **⋯ → Photo previews**.")
+h2("Quick look")
+p("Select a photo or a text file and press the **space bar** (or right-click → **Preview**) to "
+  "look at it in a window without saving it anywhere. Photos up to 25 MB are shown whole; text "
+  "files show their first 256 KB. Press the space bar again, or **Close**, to go back. **Open** "
+  "downloads it and opens it in its usual app. **Help → Keyboard shortcuts** lists every shortcut.")
 h2("Folder sizes")
 p("Turn on **⋯ → Show folder sizes** (or right-click the column headers in the Details view) and "
   "each folder's size is worked out in the background and shown in the Size column, with **…** "
@@ -469,12 +493,29 @@ bullets("The coloured pill shows the state: *Running* (gold), *Paused*, *Done* (
         "The copy button copies the matching rclone command line, handy for scripts.",
         "The **×** removes a finished transfer. On a running one it asks *Cancel this transfer?* "
         "first; *Keep running* or Esc leaves it alone.",
-        "**Show Output** shows rclone's full log. Include it when you report a problem.")
+        "**Show Output** shows rclone's full log. Include it when you report a problem.",
+        "A failed transfer has a **Retry** button: it runs the same transfer again in a new card.",
+        "**History** (top right) lists finished transfers, also from earlier days, newest first. "
+        "Point at one to see where it went from and to. **Clear history** empties the list; your "
+        "files are not touched.")
 h2("Speed limit")
-p("**Settings → General → Speed limit** sets one limit for every transfer, mirrors and scheduled tasks "
-  "included, so the rest of your network stays usable. Examples: `10M` (10 MB/s), `500k`, or a "
-  "timetable such as `08:00,2M 19:00,off` (2 MB/s from 8 in the morning, no limit from 7 in "
-  "the evening). Leave it empty for no limit. A saved task with its own `--bwlimit` keeps it.")
+p("**Settings → Transfers → Limit the speed** sets one limit for every transfer, mirrors and "
+  "scheduled tasks included, so the rest of your network stays usable. Set the *Maximum speed*, "
+  "and turn on *Only during these hours* to limit it only during the day, for example. Other "
+  "rclone limits, such as `10M:2M`, can be typed under **Settings → Advanced**. A saved task "
+  "with its own `--bwlimit` keeps it.")
+h2("Encrypted uploads")
+p("Files can be scrambled on your computer before they go to the cloud, so the service only "
+  "ever stores encrypted data. Right-click a remote and choose **Set up encryption…**: pick a "
+  "folder on that remote, a name for the new encrypted remote and a password, and choose "
+  "whether file and folder names are hidden too. This uses rclone's own crypt, so the files "
+  "can also be opened with rclone on any computer.")
+p("After that, the upload window has **Store as: Normal / Encrypted**. *Encrypted* sends the "
+  "files through the new remote; the note next to it says where they go. The choice is "
+  "remembered for each remote. To see the files as normal, open the encrypted remote, or "
+  "right-click the original remote and choose **Open encrypted files**.")
+p("Keep the password safe: without it nobody can open the files again. It is also stored in "
+  "rclone.conf, so protect that file too (see *A password-protected configuration*).")
 h2("Finishing up")
 p("When a transfer finishes or fails, the app can show a desktop notification and play a sound, "
   "and it keeps the computer awake while transfers run. All three can be turned off in Settings "
@@ -504,7 +545,9 @@ p("A mirror keeps a folder, or any sub-folder, identical on your other remotes, 
 shot("mirror.png", "The Mirror page: a check found 53 changes. Each copy shows its size, file "
      "count and a Matches or Differs badge.")
 h2("Making a mirror")
-steps("Open **Mirror** in the sidebar and click **New mirror**.",
+steps("Open **Mirror** in the sidebar and click **New mirror**. For a folder on your computer, "
+      "click **From this PC…** instead, or drag the folder from your file manager onto the "
+      "Mirror page; the *Sync a folder* card on Home does the same.",
       "Pick the folder to mirror, on a remote or, with **This PC**, on your computer. Its size "
       "and file count show as you select it.",
       "Switch on the remotes that get a copy and choose the folder on each, typed or picked with "
@@ -552,21 +595,22 @@ bullets("**Windows:** install WinFsp from winfsp.dev first. Choose a free drive 
 p("The mount is listed under Transfers. To unmount, click its **×** and confirm; programs still "
   "using the drive lose access to its files, and it is no longer mounted again at start. "
   "Quitting the app also unmounts its drives, but those set to mount again come back next time. "
-  "Default mount options are set in Settings.")
+  "Default cache and drive options are set in **Settings → Drives**.")
 h2("Stream media")
-p("Set **Stream command** in Settings, for example `\"C:\\Program Files\\VideoLAN\\VLC\\vlc.exe\" -` "
+p("Set **Settings → General → Play videos and music with**, for example `\"C:\\Program Files\\VideoLAN\\VLC\\vlc.exe\" -` "
   "on Windows or `mpv -` on Linux, then use **⋯ → Stream** on a video or audio file. The stream "
   "is listed under Transfers; its **×** asks before stopping it.")
 
 chapter("Notifications, sounds and sleep")
-p("Three options in **Settings → Interface**, all on by default:")
+p("Three options in Settings, all on by default (the first two under **Notifications**, the "
+  "last under **General**):")
 table(["Option", "What it does"], [
-    ["Show desktop notifications…", "A message when a transfer finishes or fails, when a mirror "
+    ["Tell me when transfers finish", "A message when a transfer finishes or fails, when a mirror "
      "check or sync finishes (once per run), and when a scheduled task starts. On Linux it uses "
      "the desktop's notification service, so it also shows without the tray icon. On Windows "
      "the tray icon appears for as long as the message."],
-    ["Play a sound…", "A short sound when a transfer finishes or fails."],
-    ["Keep the computer awake…", "Stops the computer from going to sleep while transfers run. "
+    ["Play a sound", "A short sound when a transfer finishes or fails."],
+    ["Keep the computer awake", "Stops the computer from going to sleep while transfers run. "
      "The screen can still turn off."],
 ])
 h2("Start and system tray")
@@ -579,41 +623,36 @@ p("*Start when I log in, in the system tray* starts the app by itself when you l
   "while it already runs brings its window to the front.")
 
 chapter("Settings")
-p("Open **Settings** at the bottom of the sidebar. The sun / moon button next to the app name "
-  "switches between light and dark at once.")
-h2("General")
-table(["Setting", "Meaning"], [
-    ["rclone location", "The rclone program. In the portable version: `rclone\\rclone.exe`."],
-    ["rclone.conf location", "rclone's configuration. Empty means rclone's own default "
-     "(`%APPDATA%\\rclone\\rclone.conf` on Windows, `~/.config/rclone/rclone.conf` on Linux), "
-     "or `rclone\\rclone.conf` in the app folder if there is one."],
-    ["Stream command", "The player command line used by *Stream*."],
-    ["Mount options", "Extra rclone options for every mount."],
-    ["Default download / upload folder", "Filled in for you in the transfer dialog."],
-    ["Default download / upload options", "Extra rclone options for those transfers."],
-    ["Default rclone options", "Added to every rclone call, for example `--fast-list`."],
-    ["Speed limit", "One limit for every transfer (see *Transfers*). Empty means no limit."],
-    ["Check for Rclone Explorer / rclone updates", "The daily update checks (see *Updates*)."],
+p("Open **Settings** at the bottom of the sidebar. Pages are listed on the left; type in "
+  "**Find a setting** (or press Ctrl+F) to jump straight to any option. Changes apply when you "
+  "press **OK**; **Cancel** leaves everything as it was. The sun / moon button next to the app "
+  "name switches between light and dark at once.")
+table(["Page", "What it holds"], [
+    ["General", "Start when I log in, the system tray, keeping the computer awake, the download "
+     "and upload folders, and the player used by *Stream*."],
+    ["Appearance", "Theme (Light, Dark or like the system), file and folder icons, striped rows, "
+     "hidden files and photo thumbnails."],
+    ["Transfers", "Files at once, a speed limit (optionally only during certain hours), what to "
+     "do when a file already exists, comparing by checksum, and attempts. They are the starting "
+     "point for uploads, downloads and the transfer window; a saved task's own options win, and "
+     "mirrors always keep an exact copy."],
+    ["Drives", "Default cache, read-only, and cache size and folder for mounted drives. Not in "
+     "the Flatpak."],
+    ["Notifications", "*Tell me when transfers finish* and *Play a sound*."],
+    ["Updates", "The daily checks for Rclone Explorer and rclone (see *Updates*)."],
+    ["Network", "A proxy for rclone. Restart the app after changing it."],
+    ["Tasks & mirrors", "Where this copy keeps them, and importing them from another copy."],
+    ["Advanced", "The rclone program and rclone.conf, and extra rclone options for every "
+     "command, uploads, downloads and drives, for example `--fast-list`. Any rclone speed limit "
+     "can be typed here too."],
 ])
-h2("Interface")
-table(["Setting", "Meaning"], [
-    ["Theme", "Follow the system, Light or Dark."],
-    ["Start and system tray", "*Always show in system tray*, *Close to system tray*, *Start "
-     "when I log in*."],
-    ["Notifications, sounds and sleep", "See the chapter of that name."],
-    ["User interface", "File and folder icons, alternating row colours, and hidden files and "
-     "folders. Reopen open tabs to see the change."],
-])
-h2("Proxy")
-p("*Use system settings*, or a manual `http_proxy`, `https_proxy` and `no_proxy` for rclone. "
-  "Restart the app after changing it.")
 
 chapter("Updates")
 h2("Rclone Explorer")
 bullets("Once a day the app asks GitHub whether there is a new version, and offers it: **Update "
         "now**, **Skip this version** or **Later**. Check by hand with **Help → Check for "
         "updates…**, which looks for a new Rclone Explorer and a new rclone at once and says "
-        "so if both are up to date; switch the daily checks off in **Settings → General**.",
+        "so if both are up to date; switch the daily checks off in **Settings → Updates**.",
         "**Update now** downloads the new version, checks it against the release's published "
         "SHA-256 checksum, installs it and restarts. Your settings, saved tasks, mirrors, rclone "
         "and remotes are kept. The portable version swaps its files in place, and puts everything "
@@ -677,7 +716,7 @@ p("The folders are still called *rclone-browser* on purpose, so settings from Rc
 h2("Removing Rclone Explorer")
 p("Your rclone remotes (`rclone.conf`) are never deleted by any of these; remove them first with "
   "right-click → **Remove…** on the Home page if you want. If *Start when I log in* is on, turn "
-  "it off first in *Settings → Interface* (the Windows uninstaller removes it by itself).")
+  "it off first in *Settings → General* (the Windows uninstaller removes it by itself).")
 table(["Version", "How to remove it"], [
     ["Windows, installed", "*Settings → Apps → Installed apps → Rclone Explorer → Uninstall*. It asks "
      "whether to also delete your settings, saved tasks and mirrors."],

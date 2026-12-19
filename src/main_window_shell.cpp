@@ -2,100 +2,59 @@
 // left, content pages on the right. The original pages (remotes, jobs, tasks)
 // and their logic are kept; this file only rearranges and restyles them.
 
+#include "shortcuts_dialog.h"
+#include "transfer_history_dialog.h"
 #include "main_window.h"
+#include "home_page.h"
+#include "job_widget.h"
+#include "list_of_job_options.h"
+#include "mount_widget.h"
+#include "mirror_tools.h"
+#include "mount_dialog.h"
 #include "mirror_page.h"
+#include "nav_delegate.h"
 #include "notifier.h"
 #include "remote_widget.h"
 #include "theme.h"
 #include "theme_reveal.h"
 #include "utils.h"
+#include "transfer_history.h"
+#include "add_remote_dialog.h"
+#include "elided_label.h"
+#include "search_dialog.h"
+#include "remote_setup.h"
 
 namespace {
 
-enum NavRole {
-  KindRole = Qt::UserRole + 1, // "page" or "remote"
-  TargetRole,                  // page index or remote name
-  TypeRole,                    // remote type
-  BadgeRole,                   // number shown on the right (0 = none)
-  FilledIconRole,              // icon used while selected (Windows 11 style)
-  DotRole                      // true: a small gold dot on the right (update ready)
-};
-
-// Sidebar entry: rounded highlight, gold text and icon when selected,
-// optional count badge on the right.
-class NavDelegate : public QStyledItemDelegate {
-public:
-  using QStyledItemDelegate::QStyledItemDelegate;
-
-  QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override {
-    return QSize(200, 42);
-  }
-
-  void paint(QPainter *p, const QStyleOptionViewItem &opt,
-             const QModelIndex &index) const override {
-    p->save();
-    p->setRenderHint(QPainter::Antialiasing);
-    const bool selected = opt.state & QStyle::State_Selected;
-    const bool hover = opt.state & QStyle::State_MouseOver;
-    const QRectF r = QRectF(opt.rect).adjusted(6, 3, -6, -3);
-    if (selected || hover) {
-      p->setPen(Qt::NoPen);
-      p->setBrush(selected ? Theme::color("navSel") : Theme::color("subtleHover"));
-      p->drawRoundedRect(r, 10, 10);
-    }
-    QIcon icon = index.data(Qt::DecorationRole).value<QIcon>();
-    if (selected && index.data(FilledIconRole).isValid()) {
-      icon = index.data(FilledIconRole).value<QIcon>();
-    }
-    const QRect iconRect(int(r.left()) + 14, int(r.center().y()) - 11, 22, 22);
-    icon.paint(p, iconRect, Qt::AlignCenter, selected ? QIcon::Selected : QIcon::Normal);
-
-    QFont f = Theme::uiFont(1.04);
-    if (selected) {
-      f.setWeight(QFont::DemiBold);
-    }
-    p->setFont(f);
-    p->setPen(selected ? Theme::color("accentText") : Theme::color("text"));
-
-    const int badge = index.data(BadgeRole).toInt();
-    QRectF textRect(iconRect.right() + 14, r.top(), r.right() - iconRect.right() - 24, r.height());
-    if (badge > 0) {
-      const QString b = QString::number(badge);
-      QFont bf = Theme::uiFont(0.85);
-      bf.setWeight(QFont::DemiBold);
-      const qreal w = qMax<qreal>(22, QFontMetricsF(bf).horizontalAdvance(b) + 12);
-      const QRectF pill(r.right() - 12 - w, r.center().y() - 11, w, 22);
-      p->setPen(Qt::NoPen);
-      p->setBrush(selected ? Theme::color("accentBtn") : Theme::color("tile"));
-      p->drawRoundedRect(pill, 11, 11);
-      p->setFont(bf);
-      p->setPen(selected ? Theme::color("onAccent") : Theme::color("text2"));
-      p->drawText(pill, Qt::AlignCenter, b);
-      p->setFont(f);
-      p->setPen(selected ? Theme::color("accentText") : Theme::color("text"));
-      textRect.setRight(pill.left() - 8);
-    }
-    if (index.data(DotRole).toBool()) {
-      const QPointF c(r.right() - 18, r.center().y());
-      p->setPen(Qt::NoPen);
-      p->setBrush(Theme::color("accentText"));
-      p->drawEllipse(c, 4.5, 4.5);
-      textRect.setRight(c.x() - 12);
-      p->setPen(selected ? Theme::color("accentText") : Theme::color("text"));
-    }
-    const QString text = QFontMetrics(f).elidedText(
-        index.data(Qt::DisplayRole).toString(), Qt::ElideRight, int(textRect.width()));
-    p->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft, text);
-    p->restore();
-  }
-};
-
 enum Page { HomePage = 0, TransfersPage = 1, TasksPage = 2, BrowserPage = 3, MirrorTab = 4 };
+
+// Runs `f` for each event of `watched`; true from `f` eats the event.
+class EventHook : public QObject {
+public:
+  EventHook(QObject *watched, std::function<bool(QEvent *)> f)
+      : QObject(watched), mF(std::move(f)) {
+    watched->installEventFilter(this);
+  }
+  bool eventFilter(QObject *, QEvent *e) override { return mF(e); }
+
+private:
+  std::function<bool(QEvent *)> mF;
+};
 
 QLabel *makeLabel(const QString &text, const char *objectName) {
   auto *l = new QLabel(text);
   l->setObjectName(objectName);
   return l;
+}
+
+// the user guide next to the program (zip and installer), else the website's
+void openUserGuide() {
+  const QString local = QDir(QCoreApplication::applicationDirPath())
+                            .filePath("docs/Rclone-Explorer-Guide.pdf");
+  QDesktopServices::openUrl(
+      QFileInfo::exists(local)
+          ? QUrl::fromLocalFile(local)
+          : QUrl("https://jackpison.github.io/RcloneExplorer/Rclone-Explorer-Guide.pdf"));
 }
 
 // Title + subtitle on the left, optional widgets on the right.
@@ -119,52 +78,6 @@ QWidget *makePageHeader(const QString &title, const QString &subtitle,
   }
   return header;
 }
-
-// Home page remote card: icon tile, name, remote type.
-class RemoteCardDelegate : public QStyledItemDelegate {
-public:
-  using QStyledItemDelegate::QStyledItemDelegate;
-
-  QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override {
-    return QSize(164, 126);
-  }
-
-  void paint(QPainter *p, const QStyleOptionViewItem &opt,
-             const QModelIndex &index) const override {
-    p->save();
-    p->setRenderHint(QPainter::Antialiasing);
-    const QRectF card = QRectF(opt.rect).adjusted(6.5, 6.5, -6.5, -6.5);
-    const bool hover = opt.state & QStyle::State_MouseOver;
-    const bool selected = opt.state & QStyle::State_Selected;
-
-    p->setPen(QPen(selected ? Theme::color("accentText") : Theme::color("cardStroke"), 1));
-    p->setBrush(hover || selected ? Theme::color("cardHover") : Theme::color("card"));
-    p->drawRoundedRect(card, 8, 8);
-
-    // service tile
-    const QRectF tile(card.center().x() - 22, card.top() + 14, 44, 44);
-    const QIcon icon = index.data(Qt::DecorationRole).value<QIcon>();
-    icon.paint(p, tile.toRect());
-
-    // name + type
-    QFont f = Theme::uiFont();
-    f.setWeight(QFont::DemiBold);
-    p->setFont(f);
-    p->setPen(Theme::color("text"));
-    const QRectF nameRect(card.left() + 8, tile.bottom() + 6, card.width() - 16, 20);
-    const QString name = QFontMetrics(f).elidedText(index.data(Qt::DisplayRole).toString(),
-                                                    Qt::ElideRight, int(nameRect.width()));
-    p->drawText(nameRect, Qt::AlignHCenter | Qt::AlignVCenter, name);
-
-    QFont typeFont = Theme::uiFont(0.9);
-    p->setFont(typeFont);
-    p->setPen(Theme::color("text2"));
-    p->drawText(QRectF(nameRect.left(), nameRect.bottom(), nameRect.width(), 18),
-                Qt::AlignHCenter | Qt::AlignVCenter,
-                index.data(Qt::UserRole).toString());
-    p->restore();
-  }
-};
 
 void setPageMargins(QLayout *l) {
   l->setContentsMargins(32, 28, 32, 16);
@@ -254,9 +167,18 @@ void MainWindow::buildShell() {
   auto *logo = new QLabel;
   logo->setPixmap(qApp->windowIcon().pixmap(32, 32));
   bl->addWidget(logo);
+  // name with the version (or an update link) right under it
+  auto *names = new QVBoxLayout;
+  names->setContentsMargins(0, 0, 0, 0);
+  names->setSpacing(0);
   auto *appName = new QLabel(tr("Rclone Explorer"));
   appName->setObjectName("AppTitle");
-  bl->addWidget(appName, 1);
+  names->addWidget(appName);
+  mAppVersion = new QLabel;
+  mAppVersion->setObjectName("AppVersion");
+  mAppVersion->setTextFormat(Qt::RichText);
+  names->addWidget(mAppVersion);
+  bl->addLayout(names, 1);
   mThemeButton = new QToolButton;
   mThemeButton->setObjectName("ThemeSwitch");
   mThemeButton->setIconSize(QSize(20, 20));
@@ -402,15 +324,9 @@ void MainWindow::buildShell() {
       helpMenu->addSeparator();
     }
     auto *guide = helpMenu->addAction(Theme::icon("guide_filled"), tr("User guide"));
-    QObject::connect(guide, &QAction::triggered, this, []() {
-      // the copy next to the program (zip and installer), else the website's
-      const QString local = QDir(QCoreApplication::applicationDirPath())
-                                .filePath("docs/Rclone-Explorer-Guide.pdf");
-      QDesktopServices::openUrl(
-          QFileInfo::exists(local)
-              ? QUrl::fromLocalFile(local)
-              : QUrl("https://jackpison.github.io/RcloneExplorer/Rclone-Explorer-Guide.pdf"));
-    });
+    QObject::connect(guide, &QAction::triggered, this, []() { openUserGuide(); });
+    auto *keysAction = helpMenu->addAction(Theme::icon("keyboard_filled"), tr("Keyboard shortcuts"));
+    QObject::connect(keysAction, &QAction::triggered, this, [this]() { ShowShortcutsDialog(this); });
     auto *github = helpMenu->addAction(Theme::icon("github"), tr("GitHub"));
     QObject::connect(github, &QAction::triggered, this, []() {
       QDesktopServices::openUrl(QUrl("https://github.com/Jackpison/RcloneExplorer"));
@@ -542,9 +458,25 @@ void MainWindow::buildShell() {
     ui.open->hide();
 
     QLabel *sub = nullptr;
-    v->insertWidget(0, makePageHeader(tr("Remotes"),
-                                      tr("Your cloud storage, as configured in rclone."),
-                                      &sub, {ui.refresh, ui.config}));
+    // "Search all clouds…": Enter opens the search, already going
+    mHomeSearch = new QLineEdit;
+    mHomeSearch->setPlaceholderText(tr("Search all clouds…"));
+    mHomeSearch->addAction(Theme::icon("search"), QLineEdit::LeadingPosition);
+    mHomeSearch->setClearButtonEnabled(true);
+    mHomeSearch->setMinimumWidth(120); // gives way first on a narrow window
+    mHomeSearch->setMaximumWidth(320);
+    mHomeSearch->setToolTip(tr("Finds files and folders by name on every remote"));
+    QObject::connect(mHomeSearch, &QLineEdit::returnPressed, this, [this]() {
+      searchAllClouds(mHomeSearch->text().trimmed());
+    });
+    QWidget *header = makePageHeader(Home::greeting(QTime::currentTime()), QString(), &sub,
+                                     {mHomeSearch, ui.refresh, ui.config});
+    mHomeTitle = header->findChild<QLabel *>("PageTitle");
+    if (mHomeTitle) {
+      // the greeting is never cut off: the search box gets narrower instead
+      mHomeTitle->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Preferred);
+    }
+    v->insertWidget(0, header);
     mHomeSubtitle = sub;
 
     ui.remotes->setViewMode(QListView::IconMode);
@@ -552,23 +484,379 @@ void MainWindow::buildShell() {
     ui.remotes->setResizeMode(QListView::Adjust);
     ui.remotes->setWrapping(true);
     ui.remotes->setUniformItemSizes(true);
-    ui.remotes->setGridSize(QSize(170, 132));
-    ui.remotes->setIconSize(QSize(40, 40));
+    ui.remotes->setGridSize(QSize(260, 124));
+    ui.remotes->setIconSize(QSize(38, 38));
     ui.remotes->setWordWrap(true);
     ui.remotes->setSpacing(0);
     ui.remotes->setFrameShape(QFrame::NoFrame);
     ui.remotes->setSelectionRectVisible(false);
-    ui.remotes->setItemDelegate(new RemoteCardDelegate(ui.remotes));
+    mHomeCards = new Home::RemoteCards(ui.remotes, !IsFlatpak());
+    ui.remotes->setItemDelegate(mHomeCards);
+    QObject::connect(mHomeCards, &Home::RemoteCards::clicked, this,
+                     [this](const QModelIndex &index, Home::RemoteCards::Button b) {
+                       homeCardClicked(index, int(b));
+                     });
     ui.remotes->setMouseTracking(true);
     ui.remotes->setCursor(Qt::PointingHandCursor);
+    // the page scrolls as a whole: the cards take the height they need
+    ui.remotes->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    ui.remotes->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    ui.remotes->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    Home::onResize(ui.remotes, [this]() { fitHomeRemotes(); });
 
-    mHomeEmpty = new QLabel(
-        tr("<b>No remotes yet</b><br><br>Click <b>New remote</b> to connect a "
-           "cloud drive, server or folder."));
-    mHomeEmpty->setAlignment(Qt::AlignCenter);
-    mHomeEmpty->setProperty("secondary", true);
-    mHomeEmpty->hide();
-    v->insertWidget(2, mHomeEmpty, 1);
+    // the card buttons light up under the pointer; files dragged from the
+    // file manager onto a card upload to the top of that remote
+    ui.remotes->setAcceptDrops(true);
+    ui.remotes->viewport()->setAcceptDrops(true);
+    auto clearDrop = [this]() {
+      for (int i = 0; i < ui.remotes->count(); ++i) {
+        if (ui.remotes->item(i)->data(Home::DropRole).toInt() != 0) {
+          ui.remotes->item(i)->setData(Home::DropRole, 0);
+        }
+      }
+    };
+    auto localPaths = [](const QMimeData *mime) {
+      QStringList paths;
+      if (!mime || !mime->hasUrls()) {
+        return paths;
+      }
+      for (const QUrl &u : mime->urls()) {
+        if (!u.isLocalFile() || u.toLocalFile().isEmpty()) {
+          return QStringList(); // only files from this computer
+        }
+        paths << u.toLocalFile();
+      }
+      return paths;
+    };
+    // some file managers empty the file list by the time of the drop, so it
+    // is kept from when the drag came in
+    auto dragged = std::make_shared<QStringList>();
+    new EventHook(ui.remotes->viewport(), [this, clearDrop, localPaths, dragged](QEvent *e) {
+      switch (e->type()) {
+      case QEvent::MouseMove:
+      case QEvent::Leave:
+        ui.remotes->viewport()->update(); // the buttons under the pointer
+        return false;
+      case QEvent::DragEnter: {
+        auto *d = static_cast<QDragEnterEvent *>(e);
+        *dragged = localPaths(d->mimeData());
+        if (!dragged->isEmpty()) {
+          d->acceptProposedAction();
+        } else {
+          d->ignore();
+        }
+        return true;
+      }
+      case QEvent::DragMove: {
+        auto *d = static_cast<QDragMoveEvent *>(e);
+        const QStringList now = localPaths(d->mimeData());
+        if (!now.isEmpty()) {
+          *dragged = now;
+        }
+        const int n = int(dragged->size());
+        QListWidgetItem *it = ui.remotes->itemAt(d->position().toPoint());
+        const bool ok = n > 0 && it && !it->data(Home::SignedOutRole).toBool();
+        for (int i = 0; i < ui.remotes->count(); ++i) {
+          QListWidgetItem *x = ui.remotes->item(i);
+          const int want = ok && x == it ? n : 0;
+          if (x->data(Home::DropRole).toInt() != want) {
+            x->setData(Home::DropRole, want);
+          }
+        }
+        if (ok) {
+          d->acceptProposedAction();
+        } else {
+          d->ignore();
+        }
+        return true;
+      }
+      case QEvent::DragLeave:
+        clearDrop();
+        dragged->clear();
+        return true;
+      case QEvent::Drop: {
+        auto *d = static_cast<QDropEvent *>(e);
+        QStringList paths = localPaths(d->mimeData());
+        if (paths.isEmpty()) {
+          paths = *dragged;
+        }
+        dragged->clear();
+        QListWidgetItem *it = ui.remotes->itemAt(d->position().toPoint());
+        clearDrop();
+        if (paths.isEmpty() || !it || it->data(Home::SignedOutRole).toBool()) {
+          d->ignore();
+          return true;
+        }
+        d->acceptProposedAction();
+        const QString name = it->text();
+        // after the drop has ended: the upload asks a question first
+        QTimer::singleShot(0, this, [this, name, paths]() { uploadToRemote(name, paths); });
+        return true;
+      }
+      default:
+        return false;
+      }
+    });
+
+    // remotes, Get started and the first-start welcome scroll together
+    v->removeWidget(ui.remotes);
+    auto *scroll = new QScrollArea;
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto *body = new QWidget;
+    auto *bv = new QVBoxLayout(body);
+    bv->setContentsMargins(0, 0, 0, 0);
+    bv->setSpacing(10);
+    mHomeRemotesTitle = makeLabel(tr("Your remotes"), "HomeSection");
+    bv->addWidget(mHomeRemotesTitle);
+    bv->addWidget(ui.remotes);
+
+    // a section title, with a link or a hint at the right
+    auto sectionHead = [](const QString &title, const QString &icon, QWidget *right) {
+      auto *row = new QWidget;
+      auto *h = new QHBoxLayout(row);
+      h->setContentsMargins(0, 0, 0, 0);
+      h->setSpacing(8);
+      if (!icon.isEmpty()) {
+        auto *ic = new QLabel;
+        auto paint = [ic, icon]() {
+          ic->setPixmap(Theme::icon(icon, Theme::color("text")).pixmap(18, 18));
+        };
+        paint();
+        QObject::connect(Theme::notifier(), &Theme::Notifier::changed, ic, paint);
+        h->addWidget(ic);
+      }
+      h->addWidget(makeLabel(title, "HomeSection"));
+      h->addStretch();
+      if (right) {
+        h->addWidget(right);
+      }
+      return row;
+    };
+
+    mHomeGetStarted = new QWidget;
+    {
+      auto *gv = new QVBoxLayout(mHomeGetStarted);
+      gv->setContentsMargins(0, 8, 0, 0);
+      gv->setSpacing(10);
+      auto *hide = new QPushButton(tr("Hide"));
+      hide->setObjectName("HomeLink");
+      hide->setCursor(Qt::PointingHandCursor);
+      hide->setToolTip(tr("Show it again in Settings › Appearance"));
+      QObject::connect(hide, &QPushButton::clicked, this, [this]() {
+        GetSettings()->setValue("Settings/homeGetStarted", false);
+        updateHome();
+      });
+      gv->addWidget(sectionHead(tr("Get started"), QString(), hide));
+      auto *cardsBox = new QWidget;
+      auto *cards = new QGridLayout(cardsBox);
+      cards->setContentsMargins(0, 0, 0, 0);
+      cards->setSpacing(14);
+      cards->setAlignment(Qt::AlignTop);
+      cardsBox->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+      QList<QPushButton *> all;
+      auto add = [&](const QString &key, const QString &icon, const QString &title,
+                     const QString &text, std::function<void()> f) {
+        QPushButton *c = Home::actionCard(icon, title, text);
+        // owned by the box from the start: a card shown before it is in the
+        // grid would otherwise open as a window of its own
+        c->setParent(cardsBox);
+        QObject::connect(c, &QPushButton::clicked, this, [f]() { f(); });
+        mHomeStart.insert(key, c);
+        all << c;
+      };
+      add("mirror", "mirror", tr("Sync a folder"),
+          tr("Keep a folder on this PC the same on your clouds."), [this]() {
+            showPage(MirrorTab);
+            mMirror->newLocalMirror();
+          });
+      if (!IsFlatpak()) { // FUSE mounts do not work inside the Flatpak sandbox
+        add("drive", "mount", tr("Use as a drive"),
+#ifdef Q_OS_WIN
+            tr("Open a cloud in File Explorer as a drive letter."),
+#else
+            tr("Open a cloud as a local folder."),
+#endif
+            [this]() { mountFromHome(); });
+      }
+      add("schedule", "tasks", tr("Schedule a task"), tr("Copy or sync every day, week or hour."),
+          [this]() { showPage(TasksPage); });
+      // the cards not used yet, in one row on a wide window and two on a
+      // narrow one; all as tall as the longest text
+      auto columns = std::make_shared<int>(-1);
+      auto shown = std::make_shared<QList<QPushButton *>>();
+      mHomeStartRelayout = [cardsBox, cards, all, columns, shown]() {
+        QList<QPushButton *> now;
+        for (QPushButton *c : all) {
+          if (!c->isHidden()) {
+            now << c;
+          }
+        }
+        const int n = int(now.size());
+        if (n == 0) {
+          return;
+        }
+        const int want = cardsBox->width() >= 760 ? n : qMin(2, n);
+        if (want != *columns || now != *shown) {
+          *columns = want;
+          *shown = now;
+          for (QPushButton *c : all) {
+            cards->removeWidget(c);
+          }
+          for (int c = 0; c < 4; ++c) {
+            cards->setColumnStretch(c, c < want ? 1 : 0);
+          }
+          for (int i = 0; i < n; ++i) {
+            cards->addWidget(now.at(i), i / want, i % want);
+          }
+        }
+        const int w = (cardsBox->width() - (want - 1) * cards->horizontalSpacing()) / want;
+        int h = 0;
+        for (QPushButton *c : now) {
+          h = qMax(h, c->layout()->heightForWidth(w));
+        }
+        for (QPushButton *c : now) {
+          if (h > 0 && c->height() != h) {
+            c->setFixedHeight(h);
+          }
+        }
+      };
+      Home::onResize(cardsBox, [this]() { mHomeStartRelayout(); });
+      gv->addWidget(cardsBox);
+    }
+    bv->addWidget(mHomeGetStarted);
+
+    // folders pinned from a remote's right-click menu
+    mHomePins = new QWidget;
+    {
+      auto *pv = new QVBoxLayout(mHomePins);
+      pv->setContentsMargins(0, 8, 0, 0);
+      pv->setSpacing(10);
+      auto *hint = makeLabel(tr("Right-click a folder to pin it"), "HomeHint");
+      pv->addWidget(sectionHead(tr("Pinned"), "pin", hint));
+      mHomePinsBox = new QWidget;
+      mHomePinsBox->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+      pv->addWidget(mHomePinsBox);
+      mHomePinsEmpty = makeLabel(tr("Nothing pinned yet. In a remote, right-click a folder "
+                                    "and choose Pin to Home."),
+                                 "HomeHint");
+      mHomePinsEmpty->setWordWrap(true);
+      pv->addWidget(mHomePinsEmpty);
+      // the chips flow onto as many lines as they need
+      Home::onResize(mHomePinsBox, [this]() {
+        const QList<QPushButton *> chips =
+            mHomePinsBox->findChildren<QPushButton *>(QString(), Qt::FindDirectChildrenOnly);
+        int x = 0, y = 0, line = 0;
+        const int w = mHomePinsBox->width();
+        for (QPushButton *c : chips) {
+          if (c->isHidden()) {
+            continue; // an old chip waiting to be deleted
+          }
+          const QSize s = c->sizeHint();
+          const int cw = qMin(s.width(), w);
+          if (x > 0 && x + cw > w) {
+            x = 0;
+            y += line + 8;
+            line = 0;
+          }
+          c->setGeometry(x, y, cw, s.height());
+          x += cw + 8;
+          line = qMax(line, s.height());
+        }
+        const int h = line == 0 ? 0 : y + line;
+        if (mHomePinsBox->height() != h) {
+          mHomePinsBox->setFixedHeight(h);
+        }
+      });
+    }
+    bv->addWidget(mHomePins);
+    QObject::connect(static_cast<Home::PinsNotifier *>(Home::Pins::notifier()),
+                     &Home::PinsNotifier::changed, this, [this]() { updateHomePins(); });
+
+    // what happened lately, and what comes next: side by side, or one
+    // above the other on a narrow window
+    auto *lower = new QWidget;
+    {
+      auto *box = new QBoxLayout(QBoxLayout::LeftToRight, lower);
+      box->setContentsMargins(0, 8, 0, 0);
+      box->setSpacing(14);
+      auto makeCard = [&](const QString &title, const QString &icon, QWidget *link,
+                          QWidget **list) {
+        auto *card = new QFrame;
+        card->setObjectName("HomeCard");
+        auto *cv = new QVBoxLayout(card);
+        cv->setContentsMargins(16, 14, 16, 10);
+        cv->setSpacing(4);
+        cv->addWidget(sectionHead(title, icon, link));
+        *list = new QWidget;
+        auto *lv = new QVBoxLayout(*list);
+        lv->setContentsMargins(0, 4, 0, 0);
+        lv->setSpacing(0);
+        cv->addWidget(*list);
+        cv->addStretch();
+        return card;
+      };
+      auto *seeAll = new QPushButton(tr("See all ›"));
+      seeAll->setObjectName("HomeLink");
+      seeAll->setCursor(Qt::PointingHandCursor);
+      QObject::connect(seeAll, &QPushButton::clicked, this, [this]() {
+        TransferHistoryDialog(this).exec();
+      });
+      box->addWidget(makeCard(tr("Recent activity"), "history", seeAll, &mHomeRecent), 3);
+      box->addWidget(makeCard(tr("Next up"), "tasks", nullptr, &mHomeNext), 2);
+      Home::onResize(lower, [lower, box]() {
+        const auto dir = lower->width() >= 760 ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom;
+        if (box->direction() != dir) {
+          box->setDirection(dir);
+        }
+      });
+    }
+    bv->addWidget(lower);
+
+    mHomeWelcome = Home::makeWelcome([this]() { this->addRemote(); }, []() { openUserGuide(); });
+    mHomeWelcome->hide();
+    bv->addWidget(mHomeWelcome);
+    bv->addStretch();
+    scroll->setWidget(body);
+    v->insertWidget(1, scroll, 1);
+
+    // what is running, at the bottom
+    mHomeActivity = new Home::Activity;
+    QObject::connect(mHomeActivity, &Home::Activity::openTransfers, this,
+                     [this]() { showPage(TransfersPage); });
+    v->insertWidget(2, mHomeActivity);
+
+    mHomeStorage = new Home::Storage(this);
+    QObject::connect(mHomeStorage, &Home::Storage::updated, this, [this]() {
+      for (int i = 0; i < ui.remotes->count(); ++i) {
+        QListWidgetItem *it = ui.remotes->item(i);
+        QString text;
+        const double f = mHomeStorage->used(it->text(), &text);
+        it->setData(Home::UsedFractionRole, f);
+        it->setData(Home::UsedTextRole, text);
+        // only where signing in again can fix it
+        const bool out = mHomeStorage->signedOut(it->text()) &&
+                         RemoteSetup::usesBrowserSignIn(it->data(Qt::UserRole).toString());
+        if (it->data(Home::SignedOutRole).toBool() != out) {
+          it->setData(Home::SignedOutRole, out);
+        }
+      }
+    });
+    // the greeting and "10 min ago" stay current while Home is open
+    auto *clock = new QTimer(this);
+    clock->setInterval(60 * 1000);
+    QObject::connect(clock, &QTimer::timeout, this, [this]() {
+      if (mPages->currentIndex() == HomePage && isVisible()) {
+        updateHome();
+      }
+    });
+    clock->start();
+    QObject::connect(mPages, &QStackedWidget::currentChanged, this, [this](int page) {
+      if (page == HomePage) {
+        updateHome();
+      }
+    });
   }
 
   // ----------------------------------------------------- Transfers page --
@@ -576,17 +864,21 @@ void MainWindow::buildShell() {
     QWidget *page = mPages->widget(TransfersPage);
     auto *v = qobject_cast<QVBoxLayout *>(page->layout());
     setPageMargins(v);
+    auto *history = new QPushButton(Theme::icon("history"), tr("History"));
+    history->setToolTip(tr("Finished transfers, also from earlier days"));
+    QObject::connect(history, &QPushButton::clicked, this, [this]() {
+      TransferHistoryDialog(this).exec();
+    });
     v->insertWidget(0, makePageHeader(tr("Transfers"),
                                       tr("Running and finished copies, syncs, "
                                          "mounts and streams."),
-                                      nullptr, {}));
+                                      nullptr, {history}));
     ui.jobsArea->setFrameShape(QFrame::NoFrame);
     ui.jobsArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     ui.jobs->setSpacing(8);
-    ui.noJobsAvailable->setText(tr("No transfers yet.\n\nUploads, downloads, "
-                                   "mounts and tasks you run will appear here."));
-    ui.noJobsAvailable->setAlignment(Qt::AlignCenter);
-    ui.noJobsAvailable->setMinimumHeight(160);
+    Home::emptyState(ui.noJobsAvailable, QStringLiteral("transfers"), tr("No transfers yet"),
+                     tr("Uploads, downloads, mounts and tasks you run will appear here."));
+    ui.noJobsAvailable->setMinimumHeight(260);
   }
 
   // --------------------------------------------------------- Tasks page --
@@ -632,13 +924,12 @@ void MainWindow::buildShell() {
     // inside the scroll area with a 32 px height cap from the .ui file,
     // which cut the buttons off at the bottom of the page.
     v->insertWidget(1, ui.tasksActionBar);
-    mNoTasks = new QLabel(tr("No saved tasks yet.\n\nIn an upload, download or transfer window, "
-                             "click Save task to keep it here. Run it again with one click, try "
-                             "it as a dry run, or schedule it."));
-    mNoTasks->setAlignment(Qt::AlignCenter);
-    mNoTasks->setWordWrap(true);
-    mNoTasks->setMinimumHeight(160);
-    mNoTasks->setProperty("secondary", true);
+    mNoTasks = new QLabel;
+    Home::emptyState(mNoTasks, QStringLiteral("tasks"), tr("No saved tasks yet"),
+                     tr("In an upload, download or transfer window, click Save task to keep "
+                        "it here. Run it again with one click, try it as a dry run, or "
+                        "schedule it."));
+    mNoTasks->setMinimumHeight(260);
     mNoTasks->hide();
     v->insertWidget(2, mNoTasks, 1); // takes the list's room while the list is hidden
     ui.tasksActionBar->setMinimumSize(0, 0);
@@ -780,9 +1071,9 @@ void MainWindow::openRemote(const QString &name, const QString &type,
     // outer margin box and ends up above the text line.
     auto *close = new QToolButton;
     close->setObjectName("TabClose");
-    close->setIcon(Theme::hoverIcon("close", Qt::white)); // white on red hover
-    close->setIconSize(QSize(14, 14));
-    close->setFixedSize(24, 24);
+    close->setIcon(Theme::icon("close")); // follows light / dark
+    close->setIconSize(QSize(12, 12));
+    close->setFixedSize(22, 22);
     close->setCursor(Qt::PointingHandCursor);
     close->setToolTip(tr("Close tab (Ctrl+W)"));
     close->setFocusPolicy(Qt::NoFocus);
@@ -955,12 +1246,7 @@ void MainWindow::rebuildNavRemotes() {
   }
   mNavRemoteCount->setText(QString::number(n));
   mNavRemoteCount->setVisible(n > 0);
-  ui.remotes->setVisible(n > 0);
-  mHomeEmpty->setVisible(n == 0);
-  mHomeSubtitle->setText(
-      n == 0 ? tr("Your cloud storage, as configured in rclone.")
-             : (n == 1 ? tr("1 remote. Double-click to browse.")
-                       : tr("%1 remotes. Double-click to browse.").arg(n)));
+  updateHome();
   syncNavToCurrentPage();
 }
 
@@ -982,4 +1268,545 @@ void MainWindow::setJobsTabText(const QString &text) {
     const auto m = rx.match(text);
     mNavTransfers->setData(BadgeRole, m.hasMatch() ? m.captured(1).toInt() : 0);
   }
+  // after the card's own handlers, so "running" is already up to date
+  QTimer::singleShot(0, this, [this]() { updateHomeActivity(); });
+}
+
+// ---------------------------------------------------------------- Home --
+
+namespace {
+// "just now", "10 min ago", "3 h ago", "yesterday", or the date
+QString ago(const QDateTime &when) {
+  const qint64 s = when.secsTo(QDateTime::currentDateTime());
+  if (s < 90) {
+    return QObject::tr("just now");
+  }
+  if (s < 3600) {
+    return QObject::tr("%1 min ago").arg(s / 60);
+  }
+  if (s < 24 * 3600 && when.date() == QDate::currentDate()) {
+    return QObject::tr("%1 h ago").arg(s / 3600);
+  }
+  if (when.date() == QDate::currentDate().addDays(-1)) {
+    return QObject::tr("yesterday");
+  }
+  return QLocale().toString(when.date(), QLocale::ShortFormat);
+}
+
+// "today 02:00", "tomorrow 02:00", "Mon 02:00", or the date
+QString when(const QDateTime &at) {
+  const QString time = QLocale().toString(at.time(), QLocale::ShortFormat);
+  const QDate today = QDate::currentDate();
+  if (at.date() == today) {
+    return QObject::tr("today %1").arg(time);
+  }
+  if (at.date() == today.addDays(1)) {
+    return QObject::tr("tomorrow %1").arg(time);
+  }
+  if (at.date() < today.addDays(7)) {
+    return QStringLiteral("%1 %2").arg(QLocale().dayName(at.date().dayOfWeek(), QLocale::ShortFormat), time);
+  }
+  return QLocale().toString(at, QLocale::ShortFormat);
+}
+
+QString clip(const QString &s, int n = 60) {
+  return s.size() <= n ? s : s.left(n - 1) + QChar(0x2026);
+}
+} // namespace
+
+void MainWindow::updateHome() {
+  if (!mHomeTitle) {
+    return;
+  }
+  const int n = ui.remotes->count();
+  const bool onHome = mPages->currentIndex() == HomePage;
+  mHomeTitle->setText(n == 0 ? tr("Welcome to Rclone Explorer")
+                             : Home::greeting(QTime::currentTime()));
+  mHomeWelcome->setVisible(n == 0);
+  mHomeRemotesTitle->setVisible(n > 0);
+  ui.remotes->setVisible(n > 0);
+  mHomeSearch->setVisible(n > 0);
+  ui.refresh->setVisible(n > 0);
+
+  // Get started: only what hasn't been used yet
+  bool anyScheduled = !mSchedules.isEmpty();
+  if (mMirror && !anyScheduled) {
+    QString ignored;
+    anyScheduled = mMirror->nextScheduled(&ignored).isValid();
+  }
+  const QHash<QString, bool> used{
+      {"mirror", mMirror && mMirror->planCount() > 0},
+      {"drive", GetSettings()->value("Home/usedDrive", false).toBool()},
+      {"schedule", anyScheduled},
+  };
+  bool anyLeft = false;
+  for (auto it = mHomeStart.cbegin(); it != mHomeStart.cend(); ++it) {
+    const bool show = !used.value(it.key(), false);
+    it.value()->setVisible(show);
+    anyLeft = anyLeft || show;
+  }
+  mHomeGetStarted->setVisible(n > 0 && anyLeft &&
+                              GetSettings()->value("Settings/homeGetStarted", true).toBool());
+  if (mHomeStartRelayout && mHomeGetStarted->isVisibleTo(mHomeGetStarted->parentWidget())) {
+    mHomeStartRelayout();
+  }
+
+  mHomePins->setVisible(n > 0);
+  updateHomePins();
+  mHomeRecent->parentWidget()->parentWidget()->setVisible(n > 0);
+  fitHomeRemotes();
+  updateHomeActivity();
+  if (n > 0 && onHome) {
+    QStringList names;
+    for (int i = 0; i < n; ++i) {
+      names << ui.remotes->item(i)->text();
+    }
+    mHomeStorage->request(names); // nothing new while the answers are fresh
+  }
+}
+
+void MainWindow::updateHomeActivity() {
+  if (!mHomeActivity) {
+    return;
+  }
+  // running transfers and mounted drives, newest first
+  QStringList transfers, drives;
+  for (int i = 0; i < ui.jobs->count(); ++i) {
+    QWidget *w = ui.jobs->itemAt(i)->widget();
+    if (qobject_cast<JobWidget *>(w) && !w->property("finishedCard").toBool()) {
+      transfers << w->property("homeTitle").toString();
+    } else if (qobject_cast<MountWidget *>(w) && !w->property("ended").toBool()) {
+      drives << w->property("homeTitle").toString();
+    }
+  }
+  const QString drivesText =
+      drives.isEmpty() ? QString()
+                       : MirrorUtil::plural(drives.size(), tr("%1 drive mounted"),
+                                            tr("%1 drives mounted"));
+  if (!transfers.isEmpty()) {
+    mHomeActivity->set(Home::Activity::Running,
+                       transfers.size() == 1
+                           ? clip(transfers.front())
+                           : tr("%1 transfers running").arg(transfers.size()),
+                       drivesText.isEmpty() ? tr("Running now") : drivesText);
+  } else if (!drives.isEmpty()) {
+    mHomeActivity->set(Home::Activity::Running, drivesText, clip(drives.join(", ")));
+  } else {
+    mHomeActivity->set(Home::Activity::Running, QString(), QString());
+  }
+  // the last mirror and the next run have their own card now
+  mHomeActivity->set(Home::Activity::Mirrors, QString(), QString());
+  mHomeActivity->set(Home::Activity::Next, QString(), QString());
+
+  updateHomeLower(transfers);
+
+  // the subtitle says the same in a few words
+  const int n = ui.remotes->count();
+  QString busy = transfers.isEmpty()
+                     ? tr("nothing running right now")
+                     : MirrorUtil::plural(transfers.size(), tr("%1 transfer running"),
+                                          tr("%1 transfers running"));
+  mHomeSubtitle->setText(
+      n == 0 ? tr("Browse, copy and sync all your clouds in one window. Three steps to get going:")
+             : tr("%1 · %2").arg(MirrorUtil::plural(n, tr("%1 remote"), tr("%1 remotes")), busy));
+}
+
+namespace {
+// Empties a list made by the Home cards (rows are plain widgets).
+void clearRows(QWidget *list) {
+  QLayout *l = list->layout();
+  while (QLayoutItem *it = l->takeAt(0)) {
+    if (QWidget *w = it->widget()) {
+      w->deleteLater();
+    }
+    delete it;
+  }
+}
+
+// One row of Recent activity or Next up: an optional status mark, a title,
+// a line under it, and at the right an optional button and a time.
+QWidget *homeRow(const QString &mark, const QString &title, const QString &text,
+                 const QString &time, QPushButton *button, bool first) {
+  auto *row = new QWidget;
+  auto *v = new QVBoxLayout(row);
+  v->setContentsMargins(0, 0, 0, 0);
+  v->setSpacing(0);
+  if (!first) {
+    auto *line = new QFrame;
+    line->setObjectName("HomeSeparator");
+    line->setFixedHeight(1);
+    v->addWidget(line);
+  }
+  auto *h = new QHBoxLayout;
+  h->setContentsMargins(0, 8, 0, 8);
+  h->setSpacing(12);
+  if (!mark.isEmpty()) {
+    auto *m = new QLabel;
+    m->setFixedSize(24, 24);
+    m->setAlignment(Qt::AlignCenter);
+    m->setObjectName(mark == "done" ? "HomeMarkOk" : mark == "failed" ? "HomeMarkBad" : "HomeMarkIdle");
+    const QString icon = mark == "done" ? "checkmark" : mark == "failed" ? "close" : "pause";
+    const char *color = mark == "done" ? "success" : mark == "failed" ? "critical" : "text2";
+    auto paint = [m, icon, color]() {
+      m->setPixmap(Theme::icon(icon, Theme::color(color)).pixmap(12, 12));
+    };
+    paint();
+    QObject::connect(Theme::notifier(), &Theme::Notifier::changed, m, paint);
+    h->addWidget(m, 0, Qt::AlignVCenter);
+  }
+  auto *texts = new QVBoxLayout;
+  texts->setSpacing(1);
+  // long paths shortened in the middle, drawn as plain text (never markup)
+  auto *t = new ElidedLabel(title);
+  t->setAutoToolTip(true);
+  t->setObjectName("HomeRowTitle");
+  t->setMinimumWidth(40);
+  t->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  texts->addWidget(t);
+  if (!text.isEmpty()) {
+    auto *s = new ElidedLabel(text);
+    s->setObjectName("HomeHint");
+    s->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    texts->addWidget(s);
+  }
+  h->addLayout(texts, 1);
+  if (button) {
+    h->addWidget(button, 0, Qt::AlignVCenter);
+  }
+  if (!time.isEmpty()) {
+    auto *tm = new QLabel(time);
+    tm->setObjectName("HomeHint");
+    h->addWidget(tm, 0, Qt::AlignVCenter);
+  }
+  v->addLayout(h);
+  // long names: cut with "…", the whole text in the tooltip
+  t->setToolTip(title.size() > 40 ? title : QString());
+  return row;
+}
+} // namespace
+
+void MainWindow::updateHomeLower(const QStringList &runningTitles) {
+  Q_UNUSED(runningTitles);
+  if (!mHomeRecent || mPages->currentIndex() != HomePage) {
+    return; // read again when Home shows
+  }
+
+  // Recent activity: the newest finished transfers and mirror runs
+  struct Item {
+    QDateTime at;
+    QString mark, title, text, key;
+  };
+  QList<Item> items;
+  const auto transfers = TransferHistory::load();
+  for (int i = 0; i < transfers.size() && i < 3; ++i) {
+    const auto &e = transfers.at(i);
+    Item it;
+    it.at = e.finished.toLocalTime();
+    it.mark = e.result;
+    it.title = clip(e.title, 70);
+    it.text = clip(e.summary.isEmpty() ? e.dest : e.summary, 80);
+    it.key = QString::number(e.finished.toSecsSinceEpoch()) + '|' + e.title;
+    items << it;
+  }
+  const auto mirrors = MirrorStore::loadHistory();
+  for (int i = 0; i < mirrors.size() && i < 3; ++i) {
+    const auto &e = mirrors.at(i);
+    if (e.pairs.isEmpty()) {
+      continue;
+    }
+    bool problem = false;
+    int changes = 0;
+    for (const auto &pair : e.pairs) {
+      problem = problem || pair.status != "done";
+      changes += pair.added + pair.updated + pair.removed;
+    }
+    Item it;
+    it.at = e.started.toLocalTime();
+    it.mark = problem ? "failed" : "done";
+    it.title = clip(tr("Mirror · %1").arg(e.pairs.front().source), 70);
+    it.text = problem ? tr("Had a problem, see Mirror › History")
+              : e.sync ? MirrorUtil::plural(changes, tr("%1 change"), tr("%1 changes"))
+                       : tr("Checked, nothing changed yet");
+    items << it;
+  }
+  std::sort(items.begin(), items.end(),
+            [](const Item &a, const Item &b) { return a.at > b.at; });
+  if (items.size() > 3) {
+    items.resize(3);
+  }
+
+  // failed transfers still in Transfers can be tried again from here
+  QHash<QString, JobWidget *> retryable;
+  for (int i = 0; i < ui.jobs->count(); ++i) {
+    auto *w = qobject_cast<JobWidget *>(ui.jobs->itemAt(i)->widget());
+    if (w && !w->property("historyKey").toString().isEmpty()) {
+      retryable.insert(w->property("historyKey").toString(), w);
+    }
+  }
+
+  clearRows(mHomeRecent);
+  if (items.isEmpty()) {
+    mHomeRecent->layout()->addWidget(
+        homeRow(QString(), tr("Nothing yet"), tr("Finished transfers and mirrors show up here."),
+                QString(), nullptr, true));
+  }
+  for (int i = 0; i < items.size(); ++i) {
+    const Item &it = items.at(i);
+    QPushButton *retry = nullptr;
+    JobWidget *w = retryable.value(it.key);
+    if (it.mark == "failed" && w && w->isRetryable()) {
+      retry = new QPushButton(Theme::icon("refresh"), tr("Retry"));
+      retry->setCursor(Qt::PointingHandCursor);
+      QPointer<JobWidget> card(w);
+      QObject::connect(retry, &QPushButton::clicked, this, [card]() {
+        if (card && card->isRetryable()) {
+          emit card->retryRequested();
+        }
+      });
+    }
+    mHomeRecent->layout()->addWidget(homeRow(it.mark, it.title, it.text, ago(it.at), retry, i == 0));
+  }
+
+  // Next up: the next scheduled run, and how the mirrors are
+  clearRows(mHomeNext);
+  const QDateTime now = QDateTime::currentDateTime();
+  QDateTime next;
+  QString nextTitle;
+  const QList<JobOptions *> tasks = ListOfJobOptions::getInstance()->getTasks();
+  for (JobOptions *jo : tasks) {
+    const auto s = mSchedules.constFind(jo->uniqueId);
+    if (s == mSchedules.constEnd()) {
+      continue;
+    }
+    const QDateTime at = mNextRun.value(jo->uniqueId, s->next(now));
+    if (at.isValid() && (!next.isValid() || at < next)) {
+      next = at;
+      nextTitle = jo->description;
+    }
+  }
+  if (mMirror) {
+    QString mirrorTitle;
+    const QDateTime at = mMirror->nextScheduled(&mirrorTitle);
+    if (at.isValid() && (!next.isValid() || at < next)) {
+      next = at;
+      nextTitle = mirrorTitle;
+    }
+  }
+  bool first = true;
+  if (next.isValid()) {
+    mHomeNext->layout()->addWidget(
+        homeRow(QString(), clip(nextTitle, 70), when(next), QString(), nullptr, first));
+    first = false;
+  }
+  if (!mirrors.isEmpty() && !mirrors.front().pairs.isEmpty()) {
+    const auto &e = mirrors.front();
+    bool problem = false;
+    for (const auto &pair : e.pairs) {
+      problem = problem || pair.status != "done";
+    }
+    mHomeNext->layout()->addWidget(homeRow(
+        problem ? "failed" : "done", problem ? tr("A mirror needs a look") : tr("Mirrors in sync"),
+        clip(tr("%1, %2").arg(e.pairs.front().source, ago(e.started)), 80), QString(), nullptr,
+        first));
+    first = false;
+  } else if (mMirror && mMirror->planCount() > 0) {
+    // mirrors set up but never run yet
+    mHomeNext->layout()->addWidget(homeRow(
+        "idle",
+        MirrorUtil::plural(mMirror->planCount(), tr("%1 mirror not synced yet"),
+                           tr("%1 mirrors not synced yet")),
+        tr("Open Mirror to make the first copy."), QString(), nullptr, first));
+    first = false;
+  }
+  if (first) {
+    mHomeNext->layout()->addWidget(homeRow(QString(), tr("Nothing scheduled"),
+                                           tr("Saved tasks and mirrors can run on a schedule."),
+                                           QString(), nullptr, true));
+  }
+}
+
+void MainWindow::updateHomePins() {
+  if (!mHomePinsBox) {
+    return;
+  }
+  const QList<QPushButton *> old =
+      mHomePinsBox->findChildren<QPushButton *>(QString(), Qt::FindDirectChildrenOnly);
+  for (QPushButton *b : old) {
+    b->hide();
+    b->deleteLater();
+  }
+  // remotes that still exist, with their type for the logo
+  QHash<QString, QString> types;
+  for (int i = 0; i < ui.remotes->count(); ++i) {
+    types.insert(ui.remotes->item(i)->text(), ui.remotes->item(i)->data(Qt::UserRole).toString());
+  }
+  int shown = 0;
+  for (const QString &entry : Home::Pins::load()) {
+    QString remote, path;
+    if (!Home::Pins::split(entry, &remote, &path) || !types.contains(remote)) {
+      continue;
+    }
+    const QString type = types.value(remote);
+    const QString folder = path.section('/', -1);
+    const QString parent = path.contains('/') ? path.section('/', 0, -2) : QString();
+    auto *chip = new QPushButton(mHomePinsBox);
+    chip->setObjectName("HomePin");
+    chip->setCursor(Qt::PointingHandCursor);
+    chip->setIcon(Theme::remoteIcon(type));
+    chip->setIconSize(QSize(18, 18));
+    // plain text in a button: names are never markup
+    // "&&": a button would read a single "&" in a folder name as a shortcut key
+    chip->setText(clip(parent.isEmpty() ? QStringLiteral("%1 › %2").arg(remote, folder)
+                                        : QStringLiteral("%1 › … › %2").arg(remote, folder),
+                       48)
+                      .replace(QLatin1Char('&'), QLatin1String("&&")));
+    chip->setToolTip(plainToolTip(remote + ":" + path));
+    chip->setContextMenuPolicy(Qt::CustomContextMenu);
+    QObject::connect(chip, &QPushButton::clicked, this, [this, remote, type, path]() {
+      openRemote(remote, type);
+      if (auto *w = qobject_cast<RemoteWidget *>(ui.tabs->currentWidget())) {
+        w->openPath(path);
+      }
+    });
+    QObject::connect(chip, &QWidget::customContextMenuRequested, this, [this, chip, entry]() {
+      QMenu menu;
+      menu.addAction(Theme::icon("pin"), tr("Unpin from Home"), this,
+                     [entry]() { Home::Pins::remove(entry); });
+      menu.exec(QCursor::pos());
+    });
+    chip->show();
+    ++shown;
+  }
+  mHomePinsBox->setVisible(shown > 0);
+  mHomePinsEmpty->setVisible(shown == 0);
+  // lay the chips out now, not on the next resize
+  QResizeEvent re(mHomePinsBox->size(), mHomePinsBox->size());
+  QCoreApplication::sendEvent(mHomePinsBox, &re);
+}
+
+void MainWindow::homeCardClicked(const QModelIndex &index, int button) {
+  const QString name = index.data(Qt::DisplayRole).toString();
+  const QString type = index.data(Qt::UserRole).toString();
+  switch (Home::RemoteCards::Button(button)) {
+  case Home::RemoteCards::Open:
+    openRemote(name, type);
+    break;
+  case Home::RemoteCards::Mirror:
+    showPage(MirrorTab);
+    mMirror->newMirrorOf(name, QString());
+    break;
+  case Home::RemoteCards::Drive: {
+    MountDialog dialog(name + ":", this);
+    if (dialog.exec() == QDialog::Accepted) {
+      addMount(name + ":", dialog.target(), dialog.options(), dialog.remount());
+    }
+    break;
+  }
+  case Home::RemoteCards::Reconnect: {
+    auto *d = new AddRemoteDialog(name, type, this);
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    QObject::connect(d, &QDialog::finished, this, [this, name](int result) {
+      if (result == QDialog::Accepted) {
+        mHomeStorage->forget(name); // ask again, with the new sign-in
+        updateHome();
+      }
+    });
+    d->open();
+    break;
+  }
+  case Home::RemoteCards::NoButton:
+    break;
+  }
+}
+
+void MainWindow::uploadToRemote(const QString &name, const QStringList &paths) {
+  QString type;
+  for (int i = 0; i < ui.remotes->count(); ++i) {
+    if (ui.remotes->item(i)->text() == name) {
+      type = ui.remotes->item(i)->data(Qt::UserRole).toString();
+    }
+  }
+  if (type.isEmpty()) {
+    return; // removed meanwhile
+  }
+  openRemote(name, type);
+  if (auto *w = qobject_cast<RemoteWidget *>(ui.tabs->currentWidget())) {
+    w->uploadDropped(paths, QStringLiteral("."));
+  }
+}
+
+void MainWindow::searchAllClouds(const QString &term) {
+  QStringList remotes;
+  for (int i = 0; i < ui.remotes->count(); ++i) {
+    QListWidgetItem *it = ui.remotes->item(i);
+    // not this computer's own disks, nor a cloud that needs signing in
+    if (it->data(Qt::UserRole).toString() != QLatin1String("local") &&
+        !it->data(Home::SignedOutRole).toBool()) {
+      remotes << it->text();
+    }
+  }
+  if (remotes.isEmpty()) {
+    return;
+  }
+  auto *dialog = new SearchDialog(remotes, term, this);
+  QObject::connect(dialog, &SearchDialog::openInRemote, this,
+                   [this](const QString &remote, const QString &path) {
+                     QString type;
+                     for (int i = 0; i < ui.remotes->count(); ++i) {
+                       if (ui.remotes->item(i)->text() == remote) {
+                         type = ui.remotes->item(i)->data(Qt::UserRole).toString();
+                       }
+                     }
+                     if (type.isEmpty()) {
+                       return;
+                     }
+                     openRemote(remote, type);
+                     if (auto *w = qobject_cast<RemoteWidget *>(ui.tabs->currentWidget())) {
+                       // the folder that holds it
+                       w->openPath(path.contains('/') ? path.section('/', 0, -2) : QString());
+                     }
+                   });
+  dialog->show();
+}
+
+void MainWindow::fitHomeRemotes() {
+  const int n = ui.remotes->count();
+  // the list's own width: its viewport catches up only after this resize
+  const int w = ui.remotes->width();
+  // as many columns as fit at 250 px or more, no more than there are
+  // remotes, and cards no wider than 420 px
+  const int cols = qBound(1, qMin(n, w / 250), 8);
+  // some room to spare: the view wraps a card that would touch the edge
+  const int cardW = qMin(420, qMax(200, (w - 24) / cols));
+  const QSize grid(cardW, 124);
+  if (ui.remotes->gridSize() != grid) {
+    ui.remotes->setGridSize(grid);
+    if (mHomeCards) {
+      mHomeCards->setCardSize(grid);
+    }
+  }
+  const int rows = qMax(1, (n + cols - 1) / cols);
+  const int h = rows * grid.height() + 4;
+  if (ui.remotes->height() != h || ui.remotes->minimumHeight() != h) {
+    ui.remotes->setFixedHeight(h);
+  }
+}
+
+void MainWindow::mountFromHome() {
+  QMenu menu(this);
+  for (int i = 0; i < ui.remotes->count(); ++i) {
+    QListWidgetItem *it = ui.remotes->item(i);
+    const QString name = it->text();
+    menu.addAction(it->icon(), name, this, [this, name]() {
+      MountDialog dialog(name + ":", this);
+      if (dialog.exec() == QDialog::Accepted) {
+        addMount(name + ":", dialog.target(), dialog.options(), dialog.remount());
+      }
+    });
+  }
+  if (menu.isEmpty()) {
+    addRemote(); // nothing to mount yet
+    return;
+  }
+  menu.exec(QCursor::pos());
 }

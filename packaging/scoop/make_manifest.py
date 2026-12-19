@@ -25,7 +25,7 @@ zip_url = repo + "/releases/download/v{0}/RcloneExplorer-{0}-windows-x64-portabl
 # does not exist yet would become a folder, so each is created first: copied
 # from the previous version's folder when it is there (mirrors.json was not
 # persisted before 5.4.3), else empty.
-kept_files = ["tasks.bin", "mirrors.json", "mirror_history.json"]
+kept_files = ["tasks.bin", "mirrors.json", "mirror_history.json", "transfer_history.json"]
 pre_install = (
     "$names = " + ", ".join("'%s'" % n for n in kept_files) + "; "
     "foreach ($n in $names) { "

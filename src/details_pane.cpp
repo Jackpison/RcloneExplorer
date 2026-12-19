@@ -356,7 +356,7 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
       return;
     }
     mPreview->setPixmap((top ? Theme::icon(mIsLocal ? "f_drive" : "t_cloud",
-                                           Theme::color("accentText"))
+                                           Theme::color("accentBtn"))
                              : Theme::fileIcon(QString(), true))
                             .pixmap(QSize(96, 96)));
     mName->setText(top && !mIsLocal ? mRemote : (it ? it->name : QString()));
@@ -472,7 +472,7 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
     }
   }
   const int files = int(sel.size()) - folders;
-  mPreview->setPixmap(Theme::icon("copy", Theme::color("accentText")).pixmap(QSize(96, 96)));
+  mPreview->setPixmap(Theme::icon("copy", Theme::color("accentBtn")).pixmap(QSize(96, 96)));
   mName->setText(tr("%n item(s) selected", nullptr, int(sel.size())));
   QStringList parts;
   if (files) {

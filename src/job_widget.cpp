@@ -217,9 +217,12 @@ JobWidget::JobWidget(QProcess *process, const QString &info,
                        if (status == 0) {
                          text = took.isEmpty() ? tr("Done")
                                                : tr("Done · %1 in %2").arg(total, took);
-                       } else {
+                       } else if (mClosing) {
                          text = took.isEmpty() ? tr("Stopped")
                                                : tr("Stopped after %1").arg(took);
+                       } else {
+                         text = took.isEmpty() ? tr("Failed")
+                                               : tr("Failed after %1").arg(took);
                        }
                        mSummary->setText(text);
                      }
@@ -239,6 +242,18 @@ JobWidget::JobWidget(QProcess *process, const QString &info,
 JobWidget::~JobWidget() {}
 
 void JobWidget::showDetails() { ui.showDetails->setChecked(true); }
+
+QString JobWidget::summaryText() const { return mSummary ? mSummary->text() : QString(); }
+
+bool JobWidget::isRetryable() const {
+  return mRetry && !mRetry->isHidden() && mRetry->isEnabled();
+}
+
+void JobWidget::setRetryable(bool on) {
+  if (mRetry) {
+    mRetry->setVisible(on && !mRunning && !mClosing);
+  }
+}
 
 void JobWidget::cancel() {
   if (!mRunning) {
@@ -356,6 +371,17 @@ void JobWidget::buildFluentLayout() {
                    [this]() { setPaused(!mPaused); });
   auto *header = qobject_cast<QHBoxLayout *>(ui.widget->layout());
   header->insertWidget(header->indexOf(ui.cancel), mPause);
+  mRetry = new QToolButton;
+  mRetry->setIcon(Theme::icon("refresh"));
+  mRetry->setText(tr("Retry"));
+  mRetry->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  mRetry->setToolTip(tr("Run this transfer again"));
+  mRetry->hide();
+  QObject::connect(mRetry, &QToolButton::clicked, this, [this]() {
+    mRetry->setEnabled(false); // one new card per click
+    emit retryRequested();
+  });
+  header->insertWidget(header->indexOf(ui.cancel), mRetry);
   mSummary = new QLabel;
   mSummary->setObjectName("JobSummary");
   header->insertWidget(header->indexOf(ui.copy), mSummary);

@@ -1,4 +1,5 @@
 #include "main_window.h"
+#include "transfer_history.h"
 #include "autostart.h"
 #include "remembered_mounts.h"
 #include "add_remote_dialog.h"
@@ -22,14 +23,20 @@
 #include "schedule_dialog.h"
 #include "sound_player.h"
 #include "stream_widget.h"
+#include "thumbnails.h"
 #include "transfer_dialog.h"
 #include "utils.h"
 #include "data_store.h"
+#include "encryption.h"
+#include "encryption_dialog.h"
 #include "mirror_page.h"
 #include "mirror_tools.h"
 
 MainWindow::MainWindow() {
   ui.setupUi(this);
+  // an encrypted remote made from the upload window: show it in the list
+  QObject::connect(Encryption::notifier(), &Encryption::Notifier::created, this,
+                   [this]() { rcloneListRemotes(); });
 
   if (IsPortableMode()) {
     // (portable mode is indicated in About and Settings, not the title)
@@ -141,6 +148,13 @@ MainWindow::MainWindow() {
       settings->setValue("Settings/notifyFinishedTransfers",
                          dialog.getNotifyFinishedTransfers());
       settings->setValue("Settings/bandwidthLimit", dialog.getBandwidthLimit());
+      const RcloneCommands::TransferDefaults transfer = dialog.getTransferDefaults();
+      settings->setValue("Settings/transfers", transfer.transfers);
+      settings->setValue("Settings/retries", transfer.retries);
+      settings->setValue("Settings/checksum", transfer.checksum);
+      settings->setValue("Settings/existingFiles", transfer.existing);
+      settings->setValue("Mount/cacheMode", dialog.getMountCacheMode());
+      settings->setValue("Mount/readOnly", dialog.getMountReadOnly());
       settings->setValue("Settings/playSounds", dialog.getPlaySounds());
       settings->setValue("Settings/keepAwake", dialog.getKeepAwake());
 
@@ -149,6 +163,11 @@ MainWindow::MainWindow() {
       settings->setValue("Settings/showFileIcons", dialog.getShowFileIcons());
       settings->setValue("Settings/rowColors", dialog.getRowColors());
       settings->setValue("Settings/showHidden", dialog.getShowHidden());
+      settings->setValue("Settings/homeGetStarted", dialog.getHomeGetStarted());
+      updateHome();
+      if (dialog.getPhotoPreviews() != Thumbnails::enabled()) {
+        Thumbnails::setEnabled(dialog.getPhotoPreviews());
+      }
       Theme::save(dialog.getTheme());
       Theme::apply();
       updateThemeButton();
@@ -677,10 +696,75 @@ void MainWindow::addRemoteActions(QMenu *menu, const QString &name, const QStrin
     menu->addAction(Theme::icon("refresh"), tr("Sign in again…"), this,
                     [=, this]() { signInAgain(name, type); });
   }
+  if (type != QLatin1String("crypt")) {
+    QList<Encryption::Link> on;
+    for (const Encryption::Link &l : Encryption::links()) {
+      if (l.remote == name) {
+        on << l;
+      }
+    }
+    for (const Encryption::Link &l : std::as_const(on)) {
+      const QString crypt = l.name;
+      menu->addAction(Theme::icon("t_lock"), tr("Open encrypted files (%1)").arg(crypt), this,
+                      [=, this]() { openRemote(crypt, QStringLiteral("crypt")); });
+    }
+    menu->addAction(Theme::icon("t_lock"),
+                    on.isEmpty() ? tr("Set up encryption…") : tr("Set up another encrypted folder…"),
+                    this, [=, this]() { setUpEncryption(name); });
+  }
   menu->addAction(Theme::icon("edit"), tr("Edit in rclone config"), this,
                   &MainWindow::rcloneConfig);
   menu->addAction(Theme::icon("delete"), tr("Remove…"), this,
                   [=, this]() { removeRemote(name); });
+}
+
+void MainWindow::setUpEncryption(const QString &remote) {
+  QStringList names;
+  for (int i = 0; i < ui.remotes->count(); ++i) {
+    names << ui.remotes->item(i)->text();
+  }
+  auto *d = new EncryptionDialog(remote, names, this);
+  d->setAttribute(Qt::WA_DeleteOnClose);
+  QObject::connect(d, &QDialog::accepted, this, [this, d]() {
+    const QString crypt = d->cryptName();
+    if (Theme::confirm(this, tr("Encryption is on"),
+                       tr("Files you upload through \u201C%1\u201D are now encrypted.").arg(crypt),
+                       tr("When you upload, choose \u201CEncrypted\u201D, or open \u201C%1\u201D "
+                          "and work there. Its files look normal in Rclone Explorer and are "
+                          "scrambled on the cloud.")
+                           .arg(crypt),
+                       tr("Open it"), tr("Close"), QMessageBox::Information)) {
+      openRemote(crypt, QStringLiteral("crypt"));
+    }
+  });
+  d->open();
+}
+
+// The crypt remotes and the folders they encrypt, for "Encrypted" uploads.
+// rclone's config dump holds every remote's settings; only each crypt
+// remote's target is kept, and nothing of it is logged.
+void MainWindow::readEncryptionLinks(bool any) {
+  QStringList names;
+  for (int i = 0; i < ui.remotes->count(); ++i) {
+    names << ui.remotes->item(i)->text();
+  }
+  Encryption::setRemoteNames(names);
+  if (!any) {
+    Encryption::setLinks({});
+    return;
+  }
+  auto *p = new QProcess(this);
+  QObject::connect(p, &QProcess::finished, this, [p](int code, QProcess::ExitStatus st) {
+    if (st == QProcess::NormalExit && code == 0) {
+      Encryption::setLinks(Encryption::parseDump(p->readAllStandardOutput()));
+    }
+    p->deleteLater();
+  });
+  p->setStandardErrorFile(QProcess::nullDevice());
+  UseRclonePassword(p);
+  p->start(GetRclone(),
+           QStringList() << "config" << "dump" << GetRcloneConf() << "--ask-password=false",
+           QIODevice::ReadOnly);
 }
 
 void MainWindow::rcloneListRemotes() {
@@ -697,6 +781,7 @@ void MainWindow::rcloneListRemotes() {
         if (code == 0) {
           QString bytes = p->readAllStandardOutput().trimmed();
           QStringList items = bytes.split('\n');
+          bool anyCrypt = false;
 
           for (const QString &line : items) {
             if (line.isEmpty()) {
@@ -716,10 +801,12 @@ void MainWindow::rcloneListRemotes() {
 
             QListWidgetItem *item = new QListWidgetItem(icon, name);
             item->setData(Qt::UserRole, type);
+            anyCrypt = anyCrypt || type == QLatin1String("crypt");
             item->setToolTip(tooltip);
             ui.remotes->addItem(item);
           }
           rebuildNavRemotes();
+          readEncryptionLinks(anyCrypt);
         } else {
           if (p->error() != QProcess::FailedToStart) {
             if (getConfigPassword(p)) {
@@ -1043,9 +1130,13 @@ JobWidget *MainWindow::addTransfer(const QString &message,
 
   // the speed limit from Preferences (a task's own --bwlimit wins); the
   // card shows the command that runs
+  // Settings › Transfers for commands that do not set these themselves
+  // (the transfer window and quick downloads start from the same values)
   const QStringList runArgs = RcloneCommands::withBandwidth(
-      args, GetSettings()->value("Settings/bandwidthLimit").toString());
+      RcloneCommands::withTransferDefaults(args, GetTransferDefaults()),
+      GetSettings()->value("Settings/bandwidthLimit").toString());
   auto widget = new JobWidget(transfer, message, runArgs, source, dest);
+  widget->setProperty("homeTitle", message); // for the activity bar on Home
 
   auto line = new QFrame();
   line->setFrameShape(QFrame::HLine);
@@ -1081,12 +1172,39 @@ JobWidget *MainWindow::addTransfer(const QString &message,
                             !success);
         }
 
+        widget->setProperty("finishedCard", true);
+        // a mirror keeps its own history (Mirror → History)
+        if (!widget->property("partOfMirror").toBool()) {
+          TransferHistory::Entry e;
+          e.finished = QDateTime::currentDateTime();
+          e.title = info;
+          e.source = source;
+          e.dest = dest;
+          e.result = success ? QStringLiteral("done")
+                     : widget->wasCancelled() ? QStringLiteral("stopped")
+                                              : QStringLiteral("failed");
+          e.summary = widget->summaryText();
+          TransferHistory::add(e);
+          widget->setRetryable(!success && !widget->wasCancelled());
+          // Home's Recent activity finds the card by this, for Retry
+          widget->setProperty("historyKey",
+                              QString::number(e.finished.toSecsSinceEpoch()) + '|' + e.title);
+        }
+        trimFinishedCards();
+        updateHomeActivity();
+
         if (--mJobCount == 0) {
           setJobsTabText("Jobs");
         } else {
           setJobsTabText(QString("Jobs (%1)").arg(mJobCount));
         }
       });
+
+  // the same command again, in a new card; the failed one goes away
+  QObject::connect(widget, &JobWidget::retryRequested, this, [=, this]() {
+    addTransfer(message, source, dest, args);
+    emit widget->closed();
+  });
 
   QObject::connect(widget, &JobWidget::closed, this, [=, this]() {
     if (widget == mLastFinished) {
@@ -1205,6 +1323,7 @@ void MainWindow::addMount(const QString &remote, const QString &folder,
   const bool driveShared = GetSettings()->value("Settings/driveShared").toBool();
   {
     auto settings = GetSettings();
+    settings->setValue("Home/usedDrive", true); // Home's Get started stops offering it
     if (remember) {
       RememberedMounts::Entry e;
       e.remote = remote;
@@ -1230,12 +1349,14 @@ void MainWindow::startMount(const QString &remote, const QString &folder,
   mount->setProcessChannelMode(QProcess::MergedChannels);
 
   auto widget = new MountWidget(mount, remote, folder);
+  widget->setProperty("homeTitle", QDir::toNativeSeparators(folder));
 
   auto line = new QFrame();
   line->setFrameShape(QFrame::HLine);
   line->setFrameShadow(QFrame::Sunken);
 
   QObject::connect(widget, &MountWidget::finished, this, [=, this]() {
+    widget->setProperty("ended", true);
     if (--mJobCount == 0) {
       setJobsTabText("Jobs");
     } else {
@@ -1403,16 +1524,13 @@ void MainWindow::addStream(const QString &remote, const QString &stream) {
 void MainWindow::setupRcloneUpdater() {
   mUpdater = new RcloneUpdater(this);
 
-  // Permanent status-bar indicator (right side): "rclone v1.75.1" or an update link.
+  // Status bar, left (before messages): "rclone v1.75.1" or an update link.
+  // The app's own version sits under its name at the top of the sidebar.
   mRcloneStatus = new QLabel(this);
   mRcloneStatus->setTextFormat(Qt::RichText);
   mRcloneStatus->setContentsMargins(6, 0, 6, 0);
-  // App version on the left (before messages), rclone version on the right.
-  mAppVersion = new QLabel(QString("Rclone Explorer %1").arg(RCLONE_BROWSER_VERSION), this);
-  mAppVersion->setTextFormat(Qt::RichText);
-  mAppVersion->setContentsMargins(6, 0, 6, 0);
-  ui.statusBar->insertWidget(0, mAppVersion);
-  ui.statusBar->addPermanentWidget(mRcloneStatus);
+  ui.statusBar->insertWidget(0, mRcloneStatus);
+  updateAppVersionLabel();
   QObject::connect(mRcloneStatus, &QLabel::linkActivated, this,
                    [this](const QString &link) {
                      if (link == "update" && !mLatestRclone.isEmpty()) {
@@ -1482,10 +1600,10 @@ void MainWindow::updateAppVersionLabel() {
   const QString current = QStringLiteral(RCLONE_BROWSER_VERSION);
   if (!mLatestApp.version.isEmpty() &&
       AppUpdate::compareVersions(mLatestApp.version, current) > 0) {
-    mAppVersion->setText(tr("Rclone Explorer %1 — <a href=\"app-update\">update to %2</a>")
+    mAppVersion->setText(tr("Version %1 · <a href=\"app-update\">update to %2</a>")
                              .arg(current, mLatestApp.version.toHtmlEscaped()));
   } else {
-    mAppVersion->setText(tr("Rclone Explorer %1").arg(current));
+    mAppVersion->setText(tr("Version %1").arg(current));
   }
 }
 
@@ -2090,4 +2208,19 @@ void MainWindow::offerImport() {
     importData(result->first(), this, true);
   });
   thread->start();
+}
+
+void MainWindow::trimFinishedCards() {
+  constexpr int kKeep = 30;
+  int seen = 0;
+  // cards are added at the top: the oldest are at the bottom
+  for (int i = 0; i < ui.jobs->count(); ++i) {
+    auto *card = qobject_cast<JobWidget *>(ui.jobs->itemAt(i)->widget());
+    if (card && card->property("finishedCard").toBool() && ++seen > kKeep &&
+        !card->property("trimming").toBool()) {
+      card->setProperty("trimming", true);
+      // after the current signal: the card may still be finishing
+      QMetaObject::invokeMethod(card, &JobWidget::closed, Qt::QueuedConnection);
+    }
+  }
 }

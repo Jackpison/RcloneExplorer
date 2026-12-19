@@ -14,6 +14,12 @@ class AppUpdater;
 class JobWidget;
 class MirrorPage;
 
+namespace Home {
+class Storage;
+class Activity;
+class RemoteCards;
+} // namespace Home
+
 class MainWindow : public QMainWindow {
   Q_OBJECT
 
@@ -29,6 +35,8 @@ private slots:
   void removeRemote(const QString &name);
   // Sign in again / Edit in rclone config / Remove, for a remote's menu
   void addRemoteActions(QMenu *menu, const QString &name, const QString &type);
+  void setUpEncryption(const QString &remote);
+  void readEncryptionLinks(bool any);
   void rcloneListRemotes();
   void listTasks();
 
@@ -151,8 +159,33 @@ private:
   void updateThemeButton();
   QComboBox *mTasksSort = nullptr;
   QLabel *mNoTasks = nullptr; // shown instead of the list while there are no tasks
+  QLabel *mHomeTitle = nullptr;
   QLabel *mHomeSubtitle = nullptr;
-  QLabel *mHomeEmpty = nullptr;
+  QWidget *mHomeWelcome = nullptr;     // shown while there are no remotes
+  QWidget *mHomeRemotesTitle = nullptr;
+  QWidget *mHomeGetStarted = nullptr;
+  Home::Storage *mHomeStorage = nullptr;
+  Home::Activity *mHomeActivity = nullptr;
+  Home::RemoteCards *mHomeCards = nullptr;
+  QLineEdit *mHomeSearch = nullptr;     // "Search all clouds…"
+  QHash<QString, QPushButton *> mHomeStart; // Get started cards, by what they start
+  std::function<void()> mHomeStartRelayout;
+  QWidget *mHomePins = nullptr;         // the Pinned section
+  QWidget *mHomePinsBox = nullptr;      // ...its chips
+  QLabel *mHomePinsEmpty = nullptr;     // ...or how to pin one
+  QWidget *mHomeRecent = nullptr;       // Recent activity rows
+  QWidget *mHomeNext = nullptr;         // Next up rows
+  void homeCardClicked(const QModelIndex &index, int button);
+  void updateHomePins();
+  void updateHomeLower(const QStringList &runningTitles);
+  void searchAllClouds(const QString &term);
+  void uploadToRemote(const QString &name, const QStringList &paths);
+  // greeting, subtitle, storage bars and the activity bar; cheap, and only
+  // asks rclone anything while Home is showing
+  void updateHome();
+  void updateHomeActivity();
+  void fitHomeRemotes();
+  void mountFromHome();
   bool mSyncingNav = false;
   void buildShell();
   int remoteTab(const QString &name) const;
@@ -163,4 +196,7 @@ private:
   void syncNavToCurrentPage();
   void rebuildNavRemotes();
   void setJobsTabText(const QString &text);
+  // keeps only the newest finished transfer cards, so an app left running
+  // with schedules for weeks doesn't keep every card and its log in memory
+  void trimFinishedCards();
 };

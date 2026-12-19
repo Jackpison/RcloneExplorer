@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rclone Browser alternative: Rclone Explorer, an improved fork for Windows and Linux</title>
+<meta name="description" content="Looking for Rclone Browser? Rclone Explorer is an improved fork of it: a free, open-source rclone GUI for Windows and Linux with a new design, current rclone and regular updates. Your settings and saved tasks come along.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="author" content="Jackpison">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="canonical" href="https://jackpison.github.io/RcloneExplorer/rclone-browser.html">
+<meta property="og:site_name" content="Rclone Explorer">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Rclone Explorer, an improved Rclone Browser">
+<meta property="og:description" content="Looking for Rclone Browser? Rclone Explorer is an improved fork of it: a free, open-source rclone GUI for Windows and Linux with a new design, current rclone and regular updates. Your settings and saved tasks come along.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://jackpison.github.io/RcloneExplorer/rclone-browser.html">
+<meta property="og:image" content="https://jackpison.github.io/RcloneExplorer/img/browser.png">
+<meta property="og:image:width" content="1400">
+<meta property="og:image:height" content="820">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="img/logo.png">
+<link rel="stylesheet" href="style.css">
+<script>
+  // theme: saved choice, else the system setting
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Rclone Explorer, an improved Rclone Browser",
+  "url": "https://jackpison.github.io/RcloneExplorer/rclone-browser.html",
+  "description": "Looking for Rclone Browser? Rclone Explorer is an improved fork of it: a free, open-source rclone GUI for Windows and Linux with a new design, current rclone and regular updates. Your settings and saved tasks come along.",
+  "dateModified": "__DATE__",
+  "about": { "@type": "SoftwareApplication", "name": "Rclone Explorer", "alternateName": "Rclone Browser",
+    "url": "https://jackpison.github.io/RcloneExplorer/", "softwareVersion": "__VERSION__",
+    "operatingSystem": "Windows 10, Windows 11, Linux", "applicationCategory": "UtilitiesApplication",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "isBasedOn": { "@type": "SoftwareApplication", "name": "Rclone Browser", "url": "https://github.com/mmozeiko/RcloneBrowser" } },
+  "breadcrumb": { "@type": "BreadcrumbList", "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "Rclone Explorer", "item": "https://jackpison.github.io/RcloneExplorer/" },
+    { "@type": "ListItem", "position": 2, "name": "Rclone Browser", "item": "https://jackpison.github.io/RcloneExplorer/rclone-browser.html" } ] }
+}
+</script>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="img/logo.png" alt="">Rclone Explorer</a>
+    <nav class="nav-links">
+      <a href="./#features">Features</a>
+      <a href="./#mirror">Mirror</a>
+      <a href="./#screenshots">Screenshots</a>
+      <a href="./#start">Get started</a>
+      <a href="./#faq">FAQ</a>
+      <a href="./#docs">Docs</a>
+      <a href="https://github.com/Jackpison/RcloneExplorer">GitHub</a>
+    </nav>
+    <button class="theme-btn" id="theme" type="button" aria-label="Switch light or dark">
+      <span id="theme-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
+<path d="M10 2C10.2761 2 10.5 2.22386 10.5 2.5V3.5C10.5 3.77614 10.2761 4 10 4C9.72386 4 9.5 3.77614 9.5 3.5V2.5C9.5 2.22386 9.72386 2 10 2ZM10 14C12.2091 14 14 12.2091 14 10C14 7.79086 12.2091 6 10 6C7.79086 6 6 7.79086 6 10C6 12.2091 7.79086 14 10 14ZM10 13C8.34315 13 7 11.6569 7 10C7 8.34315 8.34315 7 10 7C11.6569 7 13 8.34315 13 10C13 11.6569 11.6569 13 10 13ZM17.5 10.5C17.7761 10.5 18 10.2761 18 10C18 9.72386 17.7761 9.5 17.5 9.5H16.5C16.2239 9.5 16 9.72386 16 10C16 10.2761 16.2239 10.5 16.5 10.5H17.5ZM10 16C10.2761 16 10.5 16.2239 10.5 16.5V17.5C10.5 17.7761 10.2761 18 10 18C9.72386 18 9.5 17.7761 9.5 17.5V16.5C9.5 16.2239 9.72386 16 10 16ZM3.5 10.5C3.77614 10.5 4 10.2761 4 10C4 9.72386 3.77614 9.5 3.5 9.5H2.46289C2.18675 9.5 1.96289 9.72386 1.96289 10C1.96289 10.2761 2.18675 10.5 2.46289 10.5H3.5ZM4.14645 4.14645C4.34171 3.95118 4.65829 3.95118 4.85355 4.14645L5.85355 5.14645C6.04882 5.34171 6.04882 5.65829 5.85355 5.85355C5.65829 6.04882 5.34171 6.04882 5.14645 5.85355L4.14645 4.85355C3.95118 4.65829 3.95118 4.34171 4.14645 4.14645ZM4.85355 15.8536C4.65829 16.0488 4.34171 16.0488 4.14645 15.8536C3.95118 15.6583 3.95118 15.3417 4.14645 15.1464L5.14645 14.1464C5.34171 13.9512 5.65829 13.9512 5.85355 14.1464C6.04882 14.3417 6.04882 14.6583 5.85355 14.8536L4.85355 15.8536ZM15.8536 4.14645C15.6583 3.95118 15.3417 3.95118 15.1464 4.14645L14.1464 5.14645C13.9512 5.34171 13.9512 5.65829 14.1464 5.85355C14.3417 6.04882 14.6583 6.04882 14.8536 5.85355L15.8536 4.85355C16.0488 4.65829 16.0488 4.34171 15.8536 4.14645ZM15.1464 15.8536C15.3417 16.0488 15.6583 16.0488 15.8536 15.8536C16.0488 15.6583 16.0488 15.3417 15.8536 15.1464L14.8536 14.1464C14.6583 13.9512 14.3417 13.9512 14.1464 14.1464C13.9512 14.3417 13.9512 14.6583 14.1464 14.8536L15.1464 15.8536Z" fill="currentColor"/>
+</svg></span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <span class="pill">Rclone Browser alternative</span>
+      <h1 class="big">Rclone Browser,<br><span>improved</span></h1>
+      <p class="lead">Rclone Browser is the classic graphical interface for <a href="https://rclone.org/">rclone</a>, but it hasn't had a release in years. Rclone Explorer is an improved fork of it: a free, open-source rclone GUI for Windows and Linux with a modern design, current rclone and regular releases.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/Jackpison/RcloneExplorer/releases/latest">Download Rclone Explorer</a>
+        <a class="btn" href="./">See all features</a>
+      </div>
+      <div class="meta">Windows 10/11: installer or portable zip · Linux: AppImage · 64-bit · rclone included</div>
+      <div class="shot-hero">
+        <img class="only-dark" src="img/browser.png" alt="Rclone Explorer, an improved fork of Rclone Browser, in dark mode" width="1400" height="820">
+        <img class="only-light" src="img/browser-light.png" alt="Rclone Explorer, an improved fork of Rclone Browser, in light mode" width="1400" height="820" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="section-title"><span class="pill">What's new</span><h2>Everything Rclone Browser did, and more</h2>
+        <p>Browsing, uploads and downloads, mounting, streaming and saved tasks all work as before. On top of that:</p></div>
+      <div class="grid">
+        <article class="card"><h3>A new design</h3><p>Navigation pane, tabs, address bar, Icons and Details views, a details pane with photo previews, and light and dark themes.</p></article>
+        <article class="card"><h3>Add a remote without a terminal</h3><p>Pick a service, sign in with your browser, done. <code>rclone config</code> is still there for everything else.</p></article>
+        <article class="card"><h3>Mirror across clouds</h3><p>Keep identical copies of a folder on several clouds or on this PC, checked before anything changes, by hand or on a schedule.</p></article>
+        <article class="card"><h3>Schedules and the tray</h3><p>Run saved tasks on a schedule, start at login in the system tray, and mount drives again when the app starts.</p></article>
+        <article class="card"><h3>Search and folder sizes</h3><p>Find files by name across a whole remote, and see how big every folder is.</p></article>
+        <article class="card"><h3>Always up to date</h3><p>The app updates itself and rclone, and every download is checked against its published checksum.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="section-title"><span class="pill">Upgrading</span><h2>Your settings come along</h2></div>
+      <div class="steps">
+        <div class="step"><h3>Windows, installed</h3><p>Install Rclone Explorer. Your Rclone Browser settings and saved tasks are picked up on the first start.</p></div>
+        <div class="step"><h3>Windows, portable</h3><p>Extract the new zip to a new folder, then copy your old <code>RcloneBrowser.ini</code> and <code>tasks.bin</code> next to <code>Rclone Explorer.exe</code>. The old files stay as a backup.</p></div>
+        <div class="step"><h3>Linux</h3><p>Run the AppImage. Settings stay in <code>~/.config/rclone-browser/</code>, so nothing needs to move.</p></div>
+        <div class="step"><h3>Your remotes</h3><p>Rclone Explorer uses your existing <code>rclone.conf</code>, so every remote you set up for Rclone Browser is there.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="section-title"><span class="pill">FAQ</span><h2>Questions about Rclone Browser</h2></div>
+      <div class="faq">
+        <details open><summary>How is Rclone Explorer related to Rclone Browser?</summary><p>It's an improved fork of <a href="https://github.com/mmozeiko/RcloneBrowser">Rclone Browser</a> by mmozeiko, DinCahill and kapitainsky, released as Rclone Explorer since version 5.0.</p></details>
+        <details><summary>Is there still a Mac version?</summary><p>No. Rclone Explorer is for Windows 10/11 and 64-bit Linux.</p></details>
+        <details><summary>Is it still free?</summary><p>Yes. Free and open source under the MIT license, with no account, no telemetry and no ads.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 <a href="https://github.com/Jackpison">Jackpison</a> · MIT License · An improved fork of Rclone Browser, based on the original by <a href="https://github.com/mmozeiko/RcloneBrowser">Martins Mozeiko</a></span>
+    <span><a href="https://github.com/sponsors/Jackpison">Sponsor</a> · Powered by <a href="https://rclone.org/">rclone</a></span>
+  </div>
+</footer>
+
+<script src="theme.js"></script>
+</body>
+</html>

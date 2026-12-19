@@ -21,6 +21,8 @@ public:
   Mirror::Plan plan() const { return mPlan; }
   // a new mirror of this folder ("" = the whole remote), as picked elsewhere
   void presetSource(const QString &remote, const QString &path);
+  // a new mirror of a folder on this PC ("" = still to be picked)
+  void presetLocal(const QString &path);
 
 private:
   QMap<QString, QString> mRemotes;
