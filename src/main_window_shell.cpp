@@ -1685,7 +1685,7 @@ void MainWindow::updateHomePins() {
         w->openPath(path);
       }
     });
-    QObject::connect(chip, &QWidget::customContextMenuRequested, this, [this, chip, entry]() {
+    QObject::connect(chip, &QWidget::customContextMenuRequested, this, [this, entry]() {
       QMenu menu;
       menu.addAction(Theme::icon("pin"), tr("Unpin from Home"), this,
                      [entry]() { Home::Pins::remove(entry); });

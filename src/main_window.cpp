@@ -405,6 +405,15 @@ MainWindow::MainWindow() {
   mSystemTray.setContextMenu(trayMenu);
 
   mStatusMessage = new QLabel();
+  mStatusMessage->setTextFormat(Qt::PlainText); // it can show rclone's own words
+  // rclone couldn't read rclone.conf: try again when the user comes back to
+  // the app, perhaps after fixing it in an editor
+  QObject::connect(qApp, &QGuiApplication::applicationStateChanged, this,
+                   [this](Qt::ApplicationState state) {
+                     if (state == Qt::ApplicationActive && !mLastListError.isEmpty()) {
+                       rcloneListRemotes();
+                     }
+                   });
   ui.statusBar->addWidget(mStatusMessage);
   ui.statusBar->setStyleSheet("QStatusBar::item { border: 0; }");
 
@@ -545,11 +554,15 @@ void MainWindow::rcloneGetVersion() {
       }
       maybeAutoCheckRclone();
     } else if (!failedToStart) {
-      if (getConfigPassword(p)) {
+      QString why;
+      if (getConfigPassword(p, &why)) {
         rcloneGetVersion();
       } else {
-        QMessageBox::warning(this, tr("Rclone Explorer"),
-                             tr("Could not run rclone version."));
+        // a cancelled password needs no message; anything else says why
+        if (!why.isEmpty()) {
+          Theme::warn(this, tr("Rclone Explorer"), tr("rclone could not start."), why);
+        }
+        mQuitRequested = true; // really quit, also with "Close to the tray" on
         close();
       }
       p->deleteLater();
@@ -866,9 +879,32 @@ void MainWindow::rcloneListRemotes() {
         }
         rebuildNavRemotes();
         readEncryptionLinks(anyCrypt);
+        mLastListError.clear();
+        if (mStatusMessage->property("listError").toBool()) {
+          mStatusMessage->clear(); // the earlier problem is gone
+          mStatusMessage->setProperty("listError", false);
+        }
       } else if (!failedToStart) {
-        if (getConfigPassword(p)) {
+        QString why;
+        if (getConfigPassword(p, &why)) {
           rcloneListRemotes();
+        } else if (!why.isEmpty()) {
+          // for example a mistake in rclone.conf: the list stays as it was,
+          // and the reason is shown once (and in the status bar until fixed)
+          static const QRegularExpression stamp(
+              QStringLiteral("^\\d{4}/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d\\s+(CRITICAL|ERROR|NOTICE)?:?\\s*"),
+              QRegularExpression::MultilineOption);
+          const QString reason = QString(why).remove(stamp).trimmed();
+          mStatusMessage->setText(tr("rclone couldn't list your remotes: %1")
+                                      .arg(reason.section('\n', 0, 0).left(200)));
+          mStatusMessage->setProperty("listError", true);
+          if (reason != mLastListError) {
+            mLastListError = reason;
+            rebuildNavRemotes(); // Home shows what is (not) there
+            Theme::warn(this, tr("Your remotes"),
+                        tr("rclone couldn't read your remotes, so the list may be out of date."),
+                        reason);
+          }
         }
       }
     }
@@ -897,8 +933,8 @@ void MainWindow::rcloneListRemotes() {
            QIODevice::ReadOnly);
 }
 
-bool MainWindow::getConfigPassword(QProcess *p) {
-  QString output = p->readAllStandardError().trimmed();
+bool MainWindow::getConfigPassword(QProcess *p, QString *why) {
+  QString output = QString::fromUtf8(p->readAllStandardError()).trimmed();
   if (output.contains("RCLONE_CONFIG_PASS")) {
     bool ok;
     QString password = QInputDialog::getText(
@@ -914,6 +950,8 @@ bool MainWindow::getConfigPassword(QProcess *p) {
                           "It seems rclone version you are using is too "
                           "old.\nPlease upgrade to the latest version");
     return false;
+  } else if (why) {
+    *why = output.isEmpty() ? tr("rclone stopped without saying why.") : output.left(2000);
   }
   return false;
 }

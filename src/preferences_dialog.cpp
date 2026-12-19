@@ -977,13 +977,6 @@ void PreferencesDialog::showEntry(const Entry &e) {
   }
 }
 
-void PreferencesDialog::openPage(const QString &id) {
-  const int i = int(mPageIds.indexOf(id));
-  if (i >= 0 && !mNav->isRowHidden(i)) {
-    mNav->setCurrentRow(i);
-  }
-}
-
 // ---------------------------------------------------------------- size
 
 void PreferencesDialog::showEvent(QShowEvent *e) {

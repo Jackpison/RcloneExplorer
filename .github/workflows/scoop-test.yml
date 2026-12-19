@@ -31,8 +31,11 @@ jobs:
 
       - name: Install the older release, update it, check what was kept
         shell: pwsh
+        env:
+          FROM: ${{ inputs.from }} # read from the environment, never pasted into the script
         run: |
           $ErrorActionPreference = "Stop"
+          if ($env:FROM -notmatch '^[0-9a-f]{7,40}$') { throw "from must be a commit id" }
           New-Item -ItemType Directory -Force shots | Out-Null
           function Version($exe) { (Get-Item $exe).VersionInfo.ProductVersion }
           scoop bucket add rclone-explorer "https://github.com/${{ github.repository }}"
@@ -42,7 +45,7 @@ jobs:
           # the bucket as it was at the older release (still on its branch,
           # which Scoop needs), and Scoop told it was just refreshed, so it
           # doesn't pull the newest manifest before installing
-          git -C $bucket reset -q --hard "${{ inputs.from }}"
+          git -C $bucket reset -q --hard $env:FROM
           scoop config last_update ([DateTime]::Now.ToString('o'))
           $old = (Get-Content "$bucket\bucket\rclone-explorer.json" | ConvertFrom-Json).version
           scoop install rclone-explorer

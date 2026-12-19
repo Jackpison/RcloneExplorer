@@ -122,14 +122,10 @@ void drawGlyph(QPainter *p, const QRectF &rect, const QString &name, const QColo
 
 class FluentIconEngine : public QIconEngine {
 public:
-  FluentIconEngine(const QString &name, const QColor &color,
-                   const QColor &hover = QColor())
-      : mName(name), mColor(color), mHover(hover) {}
+  FluentIconEngine(const QString &name, const QColor &color)
+      : mName(name), mColor(color) {}
 
-  QColor colorFor(QIcon::Mode mode) const {
-    return (mode == QIcon::Active && mHover.isValid()) ? mHover
-                                                       : iconColor(mColor, mode);
-  }
+  QColor colorFor(QIcon::Mode mode) const { return iconColor(mColor, mode); }
 
   void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode,
              QIcon::State) override {
@@ -149,14 +145,13 @@ public:
   }
 
   QIconEngine *clone() const override {
-    return new FluentIconEngine(mName, mColor, mHover);
+    return new FluentIconEngine(mName, mColor);
   }
   QString key() const override { return "fluent"; }
 
 private:
   QString mName;
   QColor mColor;
-  QColor mHover;
 };
 
 // Renders an icon into a PNG for use in the style sheet (check marks,
@@ -905,10 +900,6 @@ QColor accent() { return gAccentText; }
 
 QIcon icon(const QString &name, const QColor &color) {
   return QIcon(new FluentIconEngine(name, color));
-}
-
-QIcon hoverIcon(const QString &name, const QColor &hover) {
-  return QIcon(new FluentIconEngine(name, QColor(), hover));
 }
 
 // ------------------------------------------------- file type icons ----

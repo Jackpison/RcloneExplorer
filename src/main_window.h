@@ -71,6 +71,7 @@ private:
   bool mQuitRequested = false;
   bool mConfirmingClose = false;
   int mListRemotesGen = 0;
+  QString mLastListError; // rclone's last "can't list remotes" reason, shown once
 
   QSystemTrayIcon mSystemTray;
   class Notifier *mNotifier = nullptr; // desktop notifications
@@ -123,7 +124,10 @@ private:
 
   bool canClose();
   void closeEvent(QCloseEvent *ev) override;
-  bool getConfigPassword(QProcess *p);
+  // Asks for the rclone.conf password when rclone needs it. Returns true when
+  // one was given; otherwise `why` gets rclone's own error, unless the user
+  // cancelled or was already told.
+  bool getConfigPassword(QProcess *p, QString *why = nullptr);
 
 
   JobWidget *runItem(JobOptionsListWidgetItem *item, bool dryrun = false);

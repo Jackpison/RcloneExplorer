@@ -55,7 +55,6 @@ public:
 
   // Show this page ("general", "transfers", "drives"...), e.g. from a
   // link elsewhere in the app.
-  void openPage(const QString &id);
 
 signals:
   // "Import from another copy…" on the Tasks & mirrors page
