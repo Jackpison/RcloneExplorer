@@ -7,10 +7,10 @@
 class TestLegacyIni : public QObject {
   Q_OBJECT
 
-  static void write(const QString &path, const QString &text) {
+  static bool write(const QString &path, const QString &text) {
     QFile f(path);
-    QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
-    f.write(text.toUtf8());
+    const QByteArray bytes = text.toUtf8();
+    return f.open(QIODevice::WriteOnly | QIODevice::Text) && f.write(bytes) == bytes.size();
   }
   static QString read(const QString &path) {
     QFile f(path);
@@ -85,11 +85,27 @@ private slots:
   }
   void migratedFileIsReadableAsSettings() {
     QTemporaryDir d;
-    write(d.filePath("RcloneBrowser.ini"), legacyText);
-    MigrateLegacyIni(d.filePath("RcloneExplorer.exe"));
+    QVERIFY(write(d.filePath("RcloneBrowser.ini"), legacyText));
+    QVERIFY(MigrateLegacyIni(d.filePath("RcloneExplorer.exe")));
     QSettings s(d.filePath("RcloneExplorer.ini"), QSettings::IniFormat);
     QCOMPARE(s.value("Settings/rclone").toString(), QString("C:/tools/rclone.exe"));
     QCOMPARE(s.value("Settings/theme").toInt(), 2);
+  }
+  void copyFailureKeepsCurrentIni() {
+#ifdef Q_OS_WIN
+    QSKIP("POSIX permissions used to fail legacy read");
+#else
+    QTemporaryDir d;
+    QVERIFY(d.isValid());
+    const QString cur = d.filePath("RcloneExplorer.ini");
+    const QString leg = d.filePath("RcloneBrowser.ini");
+    QVERIFY(write(cur, shippedText));
+    QVERIFY(write(leg, legacyText));
+    QFile::setPermissions(leg, QFileDevice::Permissions());
+    QVERIFY(!MigrateLegacyIni(d.filePath("RcloneExplorer.exe")));
+    QCOMPARE(read(cur), shippedText);
+    QFile::setPermissions(leg, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+#endif
   }
 };
 

@@ -94,17 +94,22 @@ private slots:
     const QVector<Run> runs = plan(many, 6000, fakeIsDir);
     QVERIFY(runs.size() > 1);
     int names = 0;
+    QSet<QString> seen;
     for (const Run &r : runs) {
       QCOMPARE(r.source, QString("/data"));
       QCOMPARE(rules(r).last(), QString("- **"));
-      int chars = 0;
-      for (const QString &a : r.filters) {
-        chars += a.size() + 3;
+      int cost = 0;
+      for (const QString &rule : rules(r)) {
+        if (rule != "- **") {
+          cost += rule.size() + 12;
+          seen.insert(rule);
+        }
       }
-      QVERIFY2(chars < 7000, qPrintable(QString::number(chars)));
+      QVERIFY2(cost <= 6000, qPrintable(QString::number(cost)));
       names += rules(r).size() - 1;
     }
     QCOMPARE(names, 500);
+    QCOMPARE(seen.size(), 500);
   }
 
   // A real rclone copies exactly what was dropped: odd names included, the

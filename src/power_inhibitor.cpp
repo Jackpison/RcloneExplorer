@@ -112,8 +112,19 @@ void PowerInhibitor::stop() {
     delete helper;
     return;
   }
+  QObject::connect(helper, &QProcess::errorOccurred, helper,
+                   [helper](QProcess::ProcessError e) {
+                     if (e == QProcess::FailedToStart) {
+                       helper->deleteLater();
+                     }
+                   });
   QObject::connect(helper, &QProcess::finished, helper, &QObject::deleteLater);
-  helper->closeWriteChannel();
+  if (helper->state() == QProcess::Starting) {
+    QObject::connect(helper, &QProcess::started, helper,
+                     &QProcess::closeWriteChannel);
+  } else {
+    helper->closeWriteChannel();
+  }
   QTimer::singleShot(3000, helper, [helper]() { helper->kill(); });
 }
 

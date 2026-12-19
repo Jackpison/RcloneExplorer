@@ -146,7 +146,7 @@ private slots:
     QVERIFY(validate(plan("g", "A", {{QString(), P("/data/Backups/A")}}), {}).isEmpty());
     QVERIFY(!validate(plan("g", "A", {{QString(), ""}}), {}).isEmpty());              // none chosen
     QVERIFY(!validate(plan("g", "A", {{QString(), "Backups/A"}}), {}).isEmpty());     // not a full path
-    QVERIFY(!validate(plan("g", "A", {{QString(), "/"}}), {}).isEmpty());             // a whole drive
+    QVERIFY(!validate(plan("g", "A", {{QString(), P("/")}}), {}).isEmpty());             // a whole drive
     QVERIFY(!validate(plan("g", "A", {{QString(), P("/x/_SyncTrash/A")}}), {}).isEmpty()); // into trash
     const Plan a = plan("g", "A", {{QString(), P("/data/Backups")}});
     QVERIFY(!validate(plan("g", "B", {{QString(), P("/data/Backups/B")}}), {a}).isEmpty()); // overlap
@@ -263,11 +263,19 @@ private slots:
   }
 
   void oldSnapshotsByAge() {
-    const QDateTime now = QDateTime::currentDateTime();
+    const QDateTime now(QDate(2026, 6, 15), QTime(12, 0, 0));
     auto stamp = [&](int days) { return now.addDays(-days).toString(stampFormat()); };
-    const QStringList names{stamp(40), stamp(10), stamp(0), "notes", "2026-13-99_000000x"};
+    const QStringList names{stamp(40), stamp(10), stamp(0), "notes", "2026-13-99_000000"};
     QCOMPARE(oldSnapshots(names, now.addDays(-30)), QStringList({stamp(40)}));
     QCOMPARE(oldSnapshots(names, now.addSecs(60)).size(), 3);
+  }
+
+  void fromJsonRejectsTraversal() {
+    const QJsonObject bad{
+        {"sourceRemote", "gdrive"},
+        {"sourcePath", "Photos/../Secrets"},
+        {"targets", QJsonArray{QJsonObject{{"remote", "pcloud"}, {"path", "Backups"}}}}};
+    QVERIFY(fromJson(QJsonArray{bad}).isEmpty());
   }
 
   void jsonRoundTrip() {
@@ -326,10 +334,12 @@ private slots:
       RunOptions o;
       o.dryRun = dry;
       o.stamp = stamp;
-      o.reportFile = root.filePath("report.txt");
+      o.reportFile = root.filePath(QString("report-%1-%2.txt").arg(dry ? "dry" : "sync", stamp));
+      QFile::remove(o.reportFile);
       QProcess proc;
       proc.start(rclone, QStringList{"--config", conf} + syncArgs(p, target, o));
-      if (!proc.waitForFinished(60000) || proc.exitCode() != 0) {
+      if (!proc.waitForFinished(60000) || proc.exitStatus() != QProcess::NormalExit ||
+          proc.exitCode() != 0) {
         qWarning() << proc.readAllStandardError();
         return Changes{};
       }

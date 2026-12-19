@@ -51,11 +51,12 @@ public slots:
     if (ok) {
       saveSetting(mOn);
     }
-    mDone(ok, ok ? QString()
-                 : QObject::tr("Your desktop did not allow Rclone Explorer to "
-                               "start when you log in. You can change this in "
-                               "your system's settings for apps."));
+    auto done = std::move(mDone);
     deleteLater();
+    done(ok, ok ? QString()
+                : QObject::tr("Your desktop did not allow Rclone Explorer to "
+                              "start when you log in. You can change this in "
+                              "your system's settings for apps."));
   }
 public:
   void failed(const QString &why) {
@@ -63,8 +64,9 @@ public:
       return;
     }
     mAnswered = true;
-    mDone(false, why);
+    auto done = std::move(mDone);
     deleteLater();
+    done(false, why);
   }
 
 private:

@@ -30,6 +30,7 @@ private:
   bool mDryRun = false;
   bool mIsFolder;
   bool mIsEditMode;
+  bool mOwnsJobOptions = false;
 
   JobOptions *mJobOptions;
 

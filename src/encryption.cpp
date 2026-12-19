@@ -1,5 +1,7 @@
 #include "encryption.h"
 
+#include <algorithm>
+#include <utility>
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -33,8 +35,9 @@ bool splitRemotePath(const QString &text, QString *remote, QString *path) {
   const QString name = text.left(colon);
   // rclone remote names: letters, digits, _ - . + @ and spaces (not first or
   // last); a comma would start connection-string options
-  static const QRegularExpression valid(QStringLiteral("^[\\w.+@-]([\\w.+@ -]*[\\w.+@-])?$"),
-                                        QRegularExpression::UseUnicodePropertiesOption);
+  static const QRegularExpression valid(
+      QRegularExpression::anchoredPattern(QStringLiteral("[\\w.+@]([\\w.+@ -]*[\\w.+@-])?")),
+      QRegularExpression::UseUnicodePropertiesOption);
   if (!valid.match(name).hasMatch()) {
     return false;
   }
@@ -154,12 +157,12 @@ QString suggestedName(const QString &remote, const QStringList &existing) {
 }
 
 bool folderTaken(const QList<Link> &links, const QString &remote, const QString &folder) {
-  const QString f = folder.toLower();
+  const QString f = trimSlashes(folder).toLower();
   for (const Link &l : links) {
     if (l.remote != remote) {
       continue;
     }
-    const QString p = l.path.toLower();
+    const QString p = trimSlashes(l.path).toLower();
     if (p.isEmpty() || f.isEmpty() || p == f || f.startsWith(p + '/') ||
         p.startsWith(f + '/')) {
       return true;

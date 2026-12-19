@@ -63,16 +63,18 @@ MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringL
   mSteps = new QLabel;
   v->addWidget(mSteps);
 
-  mPages = new QStackedWidget;
-  mPages->addWidget(buildFolderStep());
-  mPages->addWidget(buildDestinationStep());
-  v->addWidget(mPages, 1);
-
+  // Created before buildFolderStep(), which calls setSource().
   mError = new QLabel;
   mError->setTextFormat(Qt::PlainText); // messages quote folder names
   mError->setWordWrap(true);
   mError->setStyleSheet(QString("color: %1;").arg(Theme::color("critical").name()));
   mError->hide();
+
+  mPages = new QStackedWidget;
+  mPages->addWidget(buildFolderStep());
+  mPages->addWidget(buildDestinationStep());
+  v->addWidget(mPages, 1);
+
   v->addWidget(mError);
 
   auto *bar = new QHBoxLayout;
@@ -91,6 +93,13 @@ MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringL
   QObject::connect(mBack, &QPushButton::clicked, this, [this]() { showStep(0); });
   QObject::connect(mNext, &QPushButton::clicked, this, [this]() {
     if (mPages->currentIndex() == 0) {
+      if (mTyping && mTyping->isActive()) {
+        mTyping->stop();
+        folderSelected();
+        if (mNext && !mNext->isEnabled()) {
+          return;
+        }
+      }
       fillDestinations();
       showStep(1);
     } else {
@@ -102,6 +111,13 @@ MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringL
     const int i = mSource->findData(mPlan.sourceRemote);
     if (i >= 0) {
       mSource->setCurrentIndex(i);
+    } else {
+      mSource->addItem(tr("%1 (missing remote)").arg(mPlan.sourceRemote), mPlan.sourceRemote);
+      mSource->setCurrentIndex(mSource->count() - 1);
+      mSourcePath = mPlan.sourcePath;
+      mError->setText(tr("The source remote %1 is no longer configured. Choose a new source before saving.")
+                          .arg(mPlan.sourceRemote));
+      mError->show();
     }
     fillDestinations();
     showStep(1);
@@ -110,7 +126,7 @@ MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringL
   }
 }
 
-MirrorDialog::~MirrorDialog() { stopLoading(); }
+MirrorDialog::~MirrorDialog() { stopLoading(true); }
 
 void MirrorDialog::presetSource(const QString &remote, const QString &path) {
   const int i = mSource->findData(remote);
@@ -156,7 +172,10 @@ void MirrorDialog::showStep(int step) {
   mBack->setVisible(step == 1);
   mNext->setText(step == 0 ? tr("Next  →") : tr("Save mirror"));
   mNext->setIcon(step == 0 ? QIcon() : Theme::icon("checkmark", QColor("#1A1405")));
-  mError->hide();
+  const QString src = sourceRemote();
+  if (src.isEmpty() || mRemotes.contains(src)) {
+    mError->hide();
+  }
   if (step == 0) {
     folderSelected();
   }
@@ -206,13 +225,13 @@ QWidget *MirrorDialog::buildFolderStep() {
   v->addWidget(mLocalRow, 1);
   mLocalRow->hide();
   // checked while typing, once the typing pauses
-  auto *typing = new QTimer(this);
-  typing->setSingleShot(true);
-  typing->setInterval(350);
-  QObject::connect(typing, &QTimer::timeout, this, [this]() { folderSelected(); });
-  QObject::connect(mLocalPath, &QLineEdit::textEdited, typing, qOverload<>(&QTimer::start));
-  QObject::connect(mLocalPath, &QLineEdit::editingFinished, this, [this, typing]() {
-    typing->stop();
+  mTyping = new QTimer(this);
+  mTyping->setSingleShot(true);
+  mTyping->setInterval(350);
+  QObject::connect(mTyping, &QTimer::timeout, this, [this]() { folderSelected(); });
+  QObject::connect(mLocalPath, &QLineEdit::textEdited, mTyping, qOverload<>(&QTimer::start));
+  QObject::connect(mLocalPath, &QLineEdit::editingFinished, this, [this]() {
+    mTyping->stop();
     folderSelected();
   });
   QObject::connect(localBrowse, &QPushButton::clicked, this, [this]() {
@@ -255,14 +274,21 @@ QWidget *MirrorDialog::buildFolderStep() {
   return page;
 }
 
-void MirrorDialog::stopLoading() {
+void MirrorDialog::stopLoading(bool wait) {
   const auto running = mRunning;
+  mRunning.clear();
   for (QProcess *p : running) {
-    p->disconnect();
-    p->kill();
+    p->disconnect(this);
+    if (p->state() != QProcess::NotRunning) {
+      p->kill();
+      if (wait) {
+        p->waitForFinished(2000);
+        delete p;
+        continue;
+      }
+    }
     p->deleteLater();
   }
-  mRunning.clear();
 }
 
 void MirrorDialog::setSource() {
@@ -270,6 +296,14 @@ void MirrorDialog::setSource() {
   mTree->clear();
   const QString remote = sourceRemote();
   const bool local = remote.isEmpty();
+  const bool missing = !local && !mRemotes.contains(remote);
+  if (missing) {
+    mError->setText(tr("The source remote %1 is no longer configured. Choose a new source before saving.")
+                        .arg(remote));
+    mError->show();
+  } else {
+    mError->hide();
+  }
   mTree->setVisible(!local);
   mLocalRow->setVisible(local);
   if (local) {
@@ -285,6 +319,9 @@ void MirrorDialog::setSource() {
   root->setExpanded(true);
   // When editing, the tree opens down to the mirrored folder as it is listed
   // (see loadFolder); until then the saved folder stays chosen.
+  if (mTyping) {
+    mTyping->stop();
+  }
   if (mWalk && remote == mPlan.sourceRemote) {
     mSourcePath = mPlan.sourcePath;
   } else {
@@ -412,7 +449,7 @@ void MirrorDialog::folderSelected() {
   const QPersistentModelIndex where(mTree->indexFromItem(it));
   QProcess *p = MirrorUtil::runRclone(
       this, {"size", "--json", "--drive-skip-gdocs", key},
-      [this, key, where](int code, const QByteArray &out, const QString &) {
+      [this, key, where, shown, remote](int code, const QByteArray &out, const QString &) {
         QString text = tr("size unavailable");
         if (code == 0) {
           const QJsonObject o = QJsonDocument::fromJson(out).object();
@@ -423,7 +460,12 @@ void MirrorDialog::folderSelected() {
         if (QTreeWidgetItem *item = mTree->itemFromIndex(where)) {
           item->setText(1, text);
           if (item == mTree->currentItem()) {
-            folderSelected();
+            if (code == 0) {
+              folderSelected();
+            } else {
+              mSelected->setText(tr("Mirror %1 of %2 · %3")
+                                     .arg(shown, remote.toHtmlEscaped(), text));
+            }
           }
         }
       });
@@ -712,23 +754,26 @@ void MirrorDialog::checkDest(int i) {
   }
   d.state = Dest::Loading;
   showDestInfo(i);
-  MirrorUtil::runRclone(this, {"size", "--json", Mirror::remotePath(d.remote, path)},
-                        [this, i, gen](int code, const QByteArray &out, const QString &err) {
-                          if (i >= mDests.size() || mDests[i].generation != gen) {
-                            return;
-                          }
-                          Dest &dest = mDests[i];
-                          if (code == 0) {
-                            const QJsonObject o = QJsonDocument::fromJson(out).object();
-                            dest.files = o.value("count").toInteger();
-                            dest.bytes = o.value("bytes").toInteger();
-                            dest.state = dest.files == 0 ? Dest::Empty : Dest::Holds;
-                          } else {
-                            dest.state = err.contains("not found", Qt::CaseInsensitive) ? Dest::Missing
-                                                                                       : Dest::Failed;
-                          }
-                          showDestInfo(i);
-                        });
+  QProcess *p = MirrorUtil::runRclone(
+      this, {"size", "--json", Mirror::remotePath(d.remote, path)},
+      [this, i, gen](int code, const QByteArray &out, const QString &err) {
+        if (i >= mDests.size() || mDests[i].generation != gen) {
+          return;
+        }
+        Dest &dest = mDests[i];
+        if (code == 0) {
+          const QJsonObject o = QJsonDocument::fromJson(out).object();
+          dest.files = o.value("count").toInteger();
+          dest.bytes = o.value("bytes").toInteger();
+          dest.state = dest.files == 0 ? Dest::Empty : Dest::Holds;
+        } else {
+          dest.state = err.contains("not found", Qt::CaseInsensitive) ? Dest::Missing
+                                                                     : Dest::Failed;
+        }
+        showDestInfo(i);
+      });
+  mRunning << p;
+  QObject::connect(p, &QObject::destroyed, this, [this, p]() { mRunning.removeOne(p); });
 }
 
 void MirrorDialog::showDestInfo(int i) {
@@ -793,7 +838,13 @@ void MirrorDialog::save() {
     mError->show();
   };
   Mirror::Plan p = mPlan;
-  p.sourceRemote = sourceRemote();
+  const QString src = sourceRemote();
+  if (!src.isEmpty() && !mRemotes.contains(src)) {
+    fail(tr("The source remote %1 is no longer configured. Go back and choose another source.")
+             .arg(src));
+    return;
+  }
+  p.sourceRemote = src;
   p.sourcePath = selectedPath();
   p.targets.clear();
   for (const Dest &d : std::as_const(mDests)) {

@@ -101,11 +101,24 @@ void spinIcon(QToolButton *button, int ms) {
   if (!button || !animationsWanted()) {
     return;
   }
+  const auto existing = button->findChildren<QObject *>(
+      QStringLiteral("ThemeIconSpin"), Qt::FindDirectChildrenOnly);
+  for (QObject *old : existing) {
+    delete old;
+  }
+  if (!existing.isEmpty()) {
+    const QVariant saved = button->property("_themeOrigIcon");
+    if (saved.isValid()) {
+      button->setIcon(qvariant_cast<QIcon>(saved));
+    }
+  }
   const QIcon target = button->icon();
+  button->setProperty("_themeOrigIcon", QVariant::fromValue(target));
   const QSize size = button->iconSize();
   const qreal dpr = button->devicePixelRatioF();
   const QPixmap still = target.pixmap(size, dpr);
   auto *anim = new QVariantAnimation(button);
+  anim->setObjectName(QStringLiteral("ThemeIconSpin"));
   anim->setStartValue(0.0);
   anim->setEndValue(1.0);
   anim->setDuration(ms);
@@ -128,7 +141,10 @@ void spinIcon(QToolButton *button, int ms) {
                      button->setIcon(QIcon(frame));
                    });
   QObject::connect(anim, &QVariantAnimation::finished, button,
-                   [button, target]() { button->setIcon(target); });
+                   [button, target]() {
+                     button->setIcon(target);
+                     button->setProperty("_themeOrigIcon", QVariant());
+                   });
   anim->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
@@ -144,14 +160,20 @@ void run(QWidget *from, const std::function<void()> &change) {
     delete old;
   }
   const QPixmap before = window->grab();
+  if (before.isNull()) {
+    change();
+    return;
+  }
   const QPointF center = QRectF(from->mapTo(window, QPoint(0, 0)), from->size()).center();
-  auto *overlay = new RevealOverlay(window, before, center);
+  QPointer<RevealOverlay> overlay = new RevealOverlay(window, before, center);
   overlay->setObjectName(QStringLiteral("ThemeReveal"));
   overlay->show();
   overlay->raise();
   change(); // restyles everything underneath; the overlay still shows the old look
-  overlay->raise();
-  overlay->start(400);
+  if (overlay) {
+    overlay->raise();
+    overlay->start(400);
+  }
 }
 
 } // namespace ThemeReveal

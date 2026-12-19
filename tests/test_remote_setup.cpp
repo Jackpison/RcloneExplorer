@@ -194,17 +194,19 @@ private slots:
       QSKIP("rclone not installed");
     }
     QTemporaryDir dir;
+    QVERIFY(dir.isValid());
     const QString conf = dir.filePath("rclone.conf");
+    const QString aliasTarget = dir.filePath("alias");
     const QStringList names{"ok",      "two words", "a-b",  "a b-",  "x.y+z@w", "ünï",
                             "-bad",    " bad",      "bad ", "a:b",   "a/b",     "a\\b",
                             "a  b",    "a--b",      "a$b",  "a\"b",  "a'b",     "a;b",
                             "a,b",     "日本"};
     for (const QString &n : names) {
       QProcess p;
-      p.start(rclone(), {"config", "create", n, "alias", "remote=/tmp", "--non-interactive",
-                         "--config", conf});
+      p.start(rclone(), {"config", "create", n, "alias", "remote=" + aliasTarget,
+                         "--non-interactive", "--config", conf});
       QVERIFY(p.waitForFinished(30000));
-      const bool rcloneOk = p.exitCode() == 0;
+      const bool rcloneOk = p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
       const bool oursOk = checkName(n, {}).isEmpty();
       QVERIFY2(rcloneOk == oursOk, qPrintable(QString("name '%1': rclone %2, ours %3")
                                                   .arg(n)
@@ -337,7 +339,8 @@ private slots:
              QString("See <a href=\"https://rclone.org/drive/#x\">https://rclone.org/drive/#x</a>."
                      "<br>Next"));
     const QString evil = linkify("https://x.org/\"><script>alert(1)</script>");
-    QVERIFY(!evil.contains("<script>"));
+    QCOMPARE(evil.count("<a "), 1);
+    QVERIFY(evil.contains("&quot;&gt;&lt;script&gt;"));
   }
 
   void requests() {

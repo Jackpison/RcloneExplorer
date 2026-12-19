@@ -51,10 +51,17 @@ protected:
       p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius + 1, radius + 1);
     }
   }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
   void enterEvent(QEnterEvent *e) override {
     update();
     QAbstractButton::enterEvent(e);
   }
+#else
+  void enterEvent(QEvent *e) override {
+    update();
+    QAbstractButton::enterEvent(e);
+  }
+#endif
   void leaveEvent(QEvent *e) override {
     update();
     QAbstractButton::leaveEvent(e);
@@ -377,11 +384,11 @@ void PreferencesDialog::buildGeneral() {
   const bool tray = QSystemTrayIcon::isSystemTrayAvailable();
   mAlwaysTray = toggleRow(card, "pin", tr("Always show in the system tray"),
                           tr("The icon stays next to the clock while the window is open."),
-                          tray && settings->value("Settings/alwaysShowInTray", false).toBool(),
+                          settings->value("Settings/alwaysShowInTray", false).toBool(),
                           tr("tray icon notification area"));
   mCloseToTray = toggleRow(card, "minimize", tr("Close to the system tray"),
                            tr("The \u00d7 button hides the window instead of quitting."),
-                           tray && settings->value("Settings/closeToTray", false).toBool(),
+                           settings->value("Settings/closeToTray", false).toBool(),
                            tr("tray minimize hide quit"));
   if (!tray) {
     mAlwaysTray->setEnabled(false);
@@ -533,7 +540,7 @@ void PreferencesDialog::buildTransfers() {
   auto sync = [this] { speedFromControls(); };
   QObject::connect(mLimit, &QAbstractButton::toggled, this, sync);
   QObject::connect(mHours, &QAbstractButton::toggled, this, sync);
-  QObject::connect(mSpeed, &QDoubleSpinBox::valueChanged, this, sync);
+  QObject::connect(mSpeed, qOverload<double>(&QDoubleSpinBox::valueChanged), this, sync);
   QObject::connect(mFrom, &QTimeEdit::timeChanged, this, sync);
   QObject::connect(mTo, &QTimeEdit::timeChanged, this, sync);
 
@@ -888,7 +895,10 @@ void PreferencesDialog::speedFromText() {
 
 void PreferencesDialog::search(const QString &text) {
   while (QLayoutItem *item = mResultList->takeAt(0)) {
-    delete item->widget();
+    if (QWidget *w = item->widget()) {
+      w->hide();
+      w->deleteLater();
+    }
     delete item;
   }
   const QStringList words = text.simplified().split(' ', Qt::SkipEmptyParts);
@@ -1000,8 +1010,8 @@ void PreferencesDialog::fitScreen() {
   QPoint centre = p ? p->frameGeometry().center() : avail.center();
   QRect r(QPoint(0, 0), frameGeometry().size());
   r.moveCenter(centre);
-  r.moveLeft(qBound(avail.left(), r.left(), avail.right() - r.width()));
-  r.moveTop(qBound(avail.top(), r.top(), avail.bottom() - r.height()));
+  r.moveLeft(qBound(avail.left(), r.left(), qMax(avail.left(), avail.right() - r.width())));
+  r.moveTop(qBound(avail.top(), r.top(), qMax(avail.top(), avail.bottom() - r.height())));
   move(r.topLeft());
 }
 

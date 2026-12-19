@@ -11,6 +11,7 @@ class AppUpdater : public QObject {
 
 public:
   explicit AppUpdater(QObject *parent = nullptr);
+  ~AppUpdater() override;
 
   static AppUpdate::Kind kind();
   // Updates are checked at all (not in a Flatpak, where Flathub does it).
@@ -42,6 +43,7 @@ private:
   QNetworkAccessManager *mNet;
   QPointer<QNetworkReply> mReply;
   QPointer<QProcess> mUnpack;
+  QPointer<QThread> mWorker;
   std::function<bool()> mMayRestart;
   bool mInstalling = false;
   std::unique_ptr<QTemporaryDir> mWork;

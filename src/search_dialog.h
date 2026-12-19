@@ -35,6 +35,7 @@ private:
   QLabel *mStatus = nullptr;
   QProcess *mProcess = nullptr;
   QByteArray mPending; // the start of a line rclone has not finished yet
+  QByteArray mErrorBuf; // tail of stderr drained while searching
   QString mSearching;  // the name part being looked for
   int mFound = 0;
   bool mStopped = false;

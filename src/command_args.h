@@ -37,13 +37,34 @@ inline QString joinArguments(const QStringList &args) {
 // holds spaces or characters the shell would act on (for "Copy command").
 inline QString shellQuote(const QString &arg) {
 #ifdef Q_OS_WIN
-  // cmd.exe and PowerShell: double quotes, with inner quotes escaped
-  if (!arg.isEmpty() && !arg.contains(QRegularExpression(R"([\s"&|<>^%!])"))) {
+  // cmd.exe and PowerShell: double quotes with CommandLineToArgvW backslash rules
+  if (!arg.isEmpty() && !arg.contains(QRegularExpression(R"([\s"&|<>^%!$`';(){}])"))) {
     return arg;
   }
-  QString escaped = arg;
-  escaped.replace('"', "\\\"");
-  return '"' + escaped + '"';
+  QString out;
+  out.reserve(arg.size() + 2);
+  out.append('"');
+  int backslashes = 0;
+  for (const QChar ch : arg) {
+    if (ch == '\\') {
+      ++backslashes;
+    } else if (ch == '"') {
+      out.append(QString(backslashes * 2 + 1, '\\'));
+      out.append('"');
+      backslashes = 0;
+    } else {
+      if (backslashes > 0) {
+        out.append(QString(backslashes, '\\'));
+        backslashes = 0;
+      }
+      out.append(ch);
+    }
+  }
+  if (backslashes > 0) {
+    out.append(QString(backslashes * 2, '\\'));
+  }
+  out.append('"');
+  return out;
 #else
   // POSIX shells: single quotes, with inner single quotes closed and reopened
   if (!arg.isEmpty() && !arg.contains(QRegularExpression(R"([^A-Za-z0-9_@%+=:,./-])"))) {

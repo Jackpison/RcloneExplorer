@@ -238,7 +238,7 @@ jobs:
           cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all" \
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
-          cmake --build build-asan --target test_mirror test_app_update test_commands test_rclone_output test_natural_sort test_legacy_ini test_safe_file test_drop_upload test_open_file test_start_and_mounts test_remote_setup test_encryption test_transfer_history test_home_rules
+          cmake --build build-asan --target test_mirror test_app_update test_commands test_rclone_output test_natural_sort test_legacy_ini test_safe_file test_drop_upload test_open_file test_start_and_mounts test_remote_setup test_encryption test_transfer_history test_home_rules test_schedule test_job_options test_rclone_rc test_item_model
           QT_QPA_PLATFORM=offscreen ctest --test-dir build-asan --output-on-failure
 
       - name: Build AppImage

@@ -224,5 +224,53 @@ if(RB_BUILD_TESTS)
     target_link_libraries(test_transfer_history PRIVATE Qt::Core Qt::Test)
     set_target_properties(test_transfer_history PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME transfer_history COMMAND test_transfer_history)
+
+    add_executable(test_schedule ../tests/test_schedule.cpp schedule.cpp schedule.h)
+    target_include_directories(test_schedule PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_schedule PRIVATE Qt::Core Qt::Test)
+    set_target_properties(test_schedule PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME schedule COMMAND test_schedule)
+
+    add_executable(test_job_options ../tests/test_job_options.cpp
+      job_options.cpp job_options.h
+      list_of_job_options.cpp list_of_job_options.h
+      data_store.cpp data_store.h
+      safe_file.cpp safe_file.h
+      utils.cpp utils.h
+      legacy_ini.cpp legacy_ini.h
+      command_args.h)
+    target_include_directories(test_job_options PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_job_options PRIVATE Qt::Core Qt::Gui Qt::Widgets Qt::Network Qt::Test)
+    set_target_properties(test_job_options PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME job_options COMMAND test_job_options)
+
+    add_executable(test_rclone_rc ../tests/test_rclone_rc.cpp
+      rclone_rc.cpp rclone_rc.h
+      remote_setup.cpp remote_setup.h
+      utils.cpp utils.h
+      legacy_ini.cpp legacy_ini.h)
+    target_include_directories(test_rclone_rc PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_rclone_rc PRIVATE Qt::Core Qt::Gui Qt::Widgets Qt::Network Qt::Test)
+    set_target_properties(test_rclone_rc PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME rclone_rc COMMAND test_rclone_rc)
+
+    add_executable(test_item_model ../tests/test_item_model.cpp
+      item_model.cpp item_model.h
+      rclone_output.cpp rclone_output.h
+      theme.cpp theme.h
+      utils.cpp utils.h
+      legacy_ini.cpp legacy_ini.h
+      natural_sort.h command_args.h)
+    target_include_directories(test_item_model PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_item_model PRIVATE Qt::Core Qt::Gui Qt::Widgets Qt::Network Qt::Svg Qt::Test)
+    if(WIN32)
+      target_link_libraries(test_item_model PRIVATE dwmapi)
+    endif()
+    set_target_properties(test_item_model PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME item_model COMMAND test_item_model)
+    if(NOT WIN32)
+      set_tests_properties(job_options rclone_rc item_model PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    endif()
   endif()
 endif()

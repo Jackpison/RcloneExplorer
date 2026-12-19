@@ -43,9 +43,10 @@ private:
   QString mUser;
   QString mPass;
   int mPort = 0;
+  int mGeneration = 0;
   QByteArray mLog;          // stderr not yet read as lines
   QStringList mLastLines;   // for the error shown when rclone stops early
   QList<QPointer<QNetworkReply>> mReplies;
 
-  void readLog();
+  void readLog(bool flush = false);
 };

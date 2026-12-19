@@ -16,6 +16,9 @@ public:
 
   QString cryptName() const { return mMade; }
 
+public slots:
+  void reject() override;
+
 private:
   QString mRemote;
   QStringList mExisting;

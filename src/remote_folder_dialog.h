@@ -12,6 +12,7 @@ public:
   // `start` may be "remote:folder" to open that remote; anything else opens
   // the first remote.
   explicit RemoteFolderDialog(const QString &start, QWidget *parent = nullptr);
+  ~RemoteFolderDialog() override;
 
   // "remote:folder" (just "remote:" for the top level)
   QString selected() const;

@@ -108,8 +108,12 @@ QStringList JobOptions::getOptions() const {
     list << "--no-update-modtime";
   }
 
-  list << "--transfers" << transfers;
-  list << "--checkers" << checkers;
+  if (!transfers.isEmpty()) {
+    list << "--transfers" << transfers;
+  }
+  if (!checkers.isEmpty()) {
+    list << "--checkers" << checkers;
+  }
 
   if (!bandwidth.isEmpty()) {
     list << "--bwlimit" << bandwidth;
@@ -128,18 +132,29 @@ QStringList JobOptions::getOptions() const {
     list << "--max-depth" << QString::number(maxDepth);
   }
 
-  list << "--contimeout" << (connectTimeout + "s");
-  list << "--timeout" << (idleTimeout + "s");
-  list << "--retries" << retries;
-  list << "--low-level-retries" << lowLevelRetries;
+  if (!connectTimeout.isEmpty()) {
+    list << "--contimeout" << (connectTimeout + "s");
+  }
+  if (!idleTimeout.isEmpty()) {
+    list << "--timeout" << (idleTimeout + "s");
+  }
+  if (!retries.isEmpty()) {
+    list << "--retries" << retries;
+  }
+  if (!lowLevelRetries.isEmpty()) {
+    list << "--low-level-retries" << lowLevelRetries;
+  }
 
   if (deleteExcluded) {
     list << "--delete-excluded";
   }
 
   if (!excluded.isEmpty()) {
-    for (const QString &line : excluded.split('\n')) {
-      list << "--exclude" << line;
+    for (QString line : excluded.split('\n')) {
+      line.remove('\r');
+      if (!line.trimmed().isEmpty()) {
+        list << "--exclude" << line;
+      }
     }
   }
 

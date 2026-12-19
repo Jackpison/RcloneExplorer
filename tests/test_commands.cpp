@@ -211,7 +211,8 @@ private slots:
     o.readOnly = true;
     const QStringList a =
         mountArgs(o, "--vfs-cache-mode=minimal --read-only --dir-cache-time 5m");
-    QVERIFY(!a.contains("full"));
+    QVERIFY(!a.contains("--vfs-cache-mode"));
+    QVERIFY(a.contains("--vfs-cache-mode=minimal"));
     QCOMPARE(a.count("--read-only"), 1);
     QVERIFY(a.contains("--dir-cache-time"));
   }

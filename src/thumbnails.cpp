@@ -20,9 +20,25 @@ Thumbnails::Thumbnails(QObject *parent) : QObject(parent) {
   mMemory.setMaxCost(96 * 1024 * 1024); // bytes of decoded pictures
   // pictures still being decoded report back to this object: let them finish
   // before it goes away with the app
-  connect(qApp, &QCoreApplication::aboutToQuit, this, []() {
+  connect(qApp, &QCoreApplication::aboutToQuit, this, [this]() {
+    {
+      std::lock_guard<std::mutex> lock(mLifetime->mutex);
+      mLifetime->alive = false;
+    }
     QThreadPool::globalInstance()->waitForDone(3000);
   });
+}
+
+Thumbnails::~Thumbnails() {
+  std::lock_guard<std::mutex> lock(mLifetime->mutex);
+  mLifetime->alive = false;
+}
+
+void Thumbnails::clearQueue() {
+  for (const Job &j : std::as_const(mQueue)) {
+    mWaiting.remove(j.key);
+  }
+  mQueue.clear();
 }
 
 bool Thumbnails::canPreview(const QString &name) {
@@ -36,6 +52,9 @@ bool Thumbnails::enabled() {
 
 void Thumbnails::setEnabled(bool on) {
   GetSettings()->setValue("Settings/photoPreviews", on);
+  if (!on) {
+    instance()->clearQueue();
+  }
   emit instance()->enabledChanged(on);
 }
 
@@ -89,7 +108,7 @@ QImage Thumbnails::decode(const QByteArray &data, int maxSide) {
 
 QImage Thumbnails::get(const QString &spec, quint64 size, const QString &modified,
                        bool request, bool urgent) {
-  if (!enabled() || size == 0 || qint64(size) > kMaxBytes) {
+  if (!enabled() || size == 0 || size > quint64(kMaxBytes)) {
     return QImage();
   }
   const QString key = keyFor(spec, size, modified);
@@ -126,12 +145,17 @@ QImage Thumbnails::get(const QString &spec, quint64 size, const QString &modifie
 }
 
 void Thumbnails::startNext() {
+  if (!enabled()) {
+    clearQueue();
+    return;
+  }
   while (mRunning < kParallel && !mQueue.isEmpty()) {
     const Job job = mQueue.takeFirst();
     ++mRunning;
     const QString disk = diskPath(job.key);
+    const auto lifetime = mLifetime;
     // first the disk cache, read and decoded off the window's thread
-    QThreadPool::globalInstance()->start([this, job, disk]() {
+    QThreadPool::globalInstance()->start([this, lifetime, job, disk]() {
       QImage img;
       if (!disk.isEmpty()) {
         QFile f(disk);
@@ -139,7 +163,14 @@ void Thumbnails::startNext() {
           img = decode(f.readAll(), kSide);
         }
       }
-      QMetaObject::invokeMethod(this, [this, job, img]() {
+      std::lock_guard<std::mutex> lock(lifetime->mutex);
+      if (!lifetime->alive) {
+        return;
+      }
+      QMetaObject::invokeMethod(this, [this, lifetime, job, img]() {
+        if (!lifetime->alive) {
+          return;
+        }
         if (!img.isNull()) {
           finished(job, img);
           return;
@@ -154,7 +185,7 @@ void Thumbnails::startNext() {
             p->kill(); // bigger than it said
           }
         });
-        QObject::connect(p, &QProcess::finished, this, [this, p, job, data](int code, QProcess::ExitStatus st) {
+        QObject::connect(p, &QProcess::finished, this, [this, lifetime, p, job, data](int code, QProcess::ExitStatus st) {
           p->deleteLater();
           if (code != 0 || st != QProcess::NormalExit || data->size() > kMaxBytes) {
             finished(job, QImage());
@@ -162,17 +193,27 @@ void Thumbnails::startNext() {
           }
           const QByteArray bytes = *data;
           const QString disk = diskPath(job.key);
-          QThreadPool::globalInstance()->start([this, job, bytes, disk]() {
+          QThreadPool::globalInstance()->start([this, lifetime, job, bytes, disk]() {
             const QImage img = decode(bytes, kSide);
             const QString folder = QFileInfo(disk).path();
             if (!img.isNull() && !disk.isEmpty() && QDir().mkpath(folder)) {
               // previews of private photos: only this user may look inside
               QFile::setPermissions(folder, QFileDevice::ReadOwner | QFileDevice::WriteOwner |
                                                 QFileDevice::ExeOwner);
-              img.save(disk, "JPG", 85);
+              QSaveFile out(disk);
+              if (out.open(QIODevice::WriteOnly) && img.save(&out, "JPG", 85)) {
+                out.commit();
+              }
             }
-            QMetaObject::invokeMethod(this, [this, job, img]() { finished(job, img); },
-                                      Qt::QueuedConnection);
+            std::lock_guard<std::mutex> lock(lifetime->mutex);
+            if (!lifetime->alive) {
+              return;
+            }
+            QMetaObject::invokeMethod(this, [this, lifetime, job, img]() {
+              if (lifetime->alive) {
+                finished(job, img);
+              }
+            }, Qt::QueuedConnection);
           });
         });
         QObject::connect(p, &QProcess::errorOccurred, this, [this, p, job](QProcess::ProcessError e) {
