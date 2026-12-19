@@ -215,7 +215,17 @@ void EncryptionDialog::make() {
               Encryption::add(Encryption::Link{name, mRemote, folder});
               mPassword->clear();
               mRepeat->clear();
-              accept();
+              // make the folder on the cloud now, so the new remote opens
+              // empty instead of "directory not found"; if this fails, the
+              // first upload makes it anyway
+              QPointer<EncryptionDialog> self(this);
+              mRc->call("operations/mkdir", QJsonObject{{"fs", name + ':'}, {"remote", ""}},
+                        [self](const QJsonObject &, const QString &) {
+                          if (self) {
+                            self->accept();
+                          }
+                        },
+                        15000);
             });
 }
 

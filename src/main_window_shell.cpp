@@ -659,6 +659,9 @@ void MainWindow::buildShell() {
       auto add = [&](const QString &key, const QString &icon, const QString &title,
                      const QString &text, std::function<void()> f) {
         QPushButton *c = Home::actionCard(icon, title, text);
+        // owned by the box from the start: a card shown before it is in the
+        // grid would otherwise open as a window of its own
+        c->setParent(cardsBox);
         QObject::connect(c, &QPushButton::clicked, this, [f]() { f(); });
         mHomeStart.insert(key, c);
         all << c;

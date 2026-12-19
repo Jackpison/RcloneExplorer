@@ -825,7 +825,17 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
                      mLoadErrorFolder = folder;
                      // "Filen:" for the top folder reads oddly before a colon
                      const QString shown = folder.endsWith(':') ? folder.chopped(1) : folder;
-                     mLoadError->setText(tr("Could not open %1: %2").arg(shown, error));
+                     // a remote whose folder does not exist yet (a new
+                     // encrypted remote, say) is empty, not broken
+                     if (folder.endsWith(':') &&
+                         error.contains(QLatin1String("directory not found"), Qt::CaseInsensitive)) {
+                       Theme::setStatus(mLoadError, "info");
+                       mLoadError->setText(tr("Nothing here yet. The folder is made on the cloud "
+                                              "when you upload something or create a folder."));
+                     } else {
+                       Theme::setStatus(mLoadError, "error");
+                       mLoadError->setText(tr("Could not open %1: %2").arg(shown, error));
+                     }
                      mLoadError->show();
                    });
   // only a new listing of that same folder clears it (another folder's
