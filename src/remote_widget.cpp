@@ -21,6 +21,38 @@
 #include "thumbnails.h"
 
 namespace {
+// Items in one folder as runs of rows, so a selection of thousands is one
+// call with a few ranges: one range per item made Qt check every range and
+// took seconds on a big folder.
+QItemSelection rowRuns(const QAbstractItemModel *model, const QModelIndex &parent,
+                       QList<int> rows) {
+  std::sort(rows.begin(), rows.end());
+  const int lastColumn = model->columnCount(parent) - 1;
+  QItemSelection sel;
+  for (qsizetype k = 0; k < rows.size();) {
+    qsizetype end = k;
+    while (end + 1 < rows.size() && rows[end + 1] <= rows[end] + 1) {
+      ++end;
+    }
+    sel.append(QItemSelectionRange(model->index(rows[k], 0, parent),
+                                   model->index(rows[end], lastColumn, parent)));
+    k = end + 1;
+  }
+  return sel;
+}
+
+// A name typed for a new folder or a rename: one name, not a path. Spaces at
+// the ends are dropped (Windows can't keep them); "", ".", "..", and names
+// with a slash would land somewhere else, so they are refused.
+QString cleanItemName(const QString &typed) {
+  const QString name = typed.trimmed();
+  if (name.isEmpty() || name == "." || name == ".." || name.contains('/') ||
+      name.contains('\\')) {
+    return {};
+  }
+  return name;
+}
+
 // Icons view: photos show a small picture of themselves (when previews are
 // on). A preview is asked for only when an item is actually drawn.
 class ThumbDelegate : public QStyledItemDelegate {
@@ -181,9 +213,17 @@ QString root = isLocal ? "/" : QString();
     QDir path = model->path(index);
     QString pathMsg =
         isLocal ? QDir::toNativeSeparators(path.path()) : path.path();
-    QString name = QInputDialog::getText(
-        this, "New Folder", QString("Create folder in %1").arg(pathMsg));
-    if (!name.isEmpty()) {
+    bool ok = false;
+    const QString typed = QInputDialog::getText(this, tr("New folder"),
+                                                tr("Create folder in %1").arg(pathMsg),
+                                                QLineEdit::Normal, QString(), &ok);
+    const QString name = cleanItemName(typed);
+    if (ok && name.isEmpty() && !typed.trimmed().isEmpty()) {
+      Theme::warn(this, tr("New folder"), tr("That name can't be used."),
+                  tr("A name can't contain / or \\, or be . or .."));
+      return;
+    }
+    if (ok && !name.isEmpty()) {
       QString folder = path.filePath(name);
       QString folderMsg = isLocal ? QDir::toNativeSeparators(folder) : folder;
 
@@ -196,7 +236,7 @@ QString root = isLocal ? "/" : QString();
                                          << remote + ":" + folder);
       process.setProcessChannelMode(QProcess::MergedChannels);
 
-      ProgressDialog progress("New Folder", "Creating...", folderMsg, &process,
+      ProgressDialog progress(tr("New folder"), tr("Creating…"), folderMsg, &process,
                               this);
       if (progress.exec() == QDialog::Accepted && persistentIndex.isValid()) {
         model->refresh(persistentIndex);
@@ -220,12 +260,18 @@ QString root = isLocal ? "/" : QString();
     const QDir parentDir = model->path(index.parent());
     QString pathMsg = isLocal ? QDir::toNativeSeparators(path) : path;
 
-    QString name = model->data(index, Qt::DisplayRole).toString();
+    const QString oldName = model->data(index, Qt::DisplayRole).toString();
     bool ok = false;
-    name = QInputDialog::getText(this, "Rename",
-                                 QString("New name for %1").arg(pathMsg),
-                                 QLineEdit::Normal, name, &ok);
-    if (ok && !name.isEmpty()) {
+    const QString typed = QInputDialog::getText(this, tr("Rename"),
+                                                tr("New name for %1").arg(pathMsg),
+                                                QLineEdit::Normal, oldName, &ok);
+    const QString name = cleanItemName(typed);
+    if (ok && name.isEmpty() && !typed.trimmed().isEmpty()) {
+      Theme::warn(this, tr("Rename"), tr("That name can't be used."),
+                  tr("A name can't contain / or \\, or be . or .."));
+      return;
+    }
+    if (ok && !name.isEmpty() && name != oldName) {
       QProcess process;
       UseRclonePassword(&process);
       process.setProgram(GetRclone());
@@ -235,7 +281,7 @@ QString root = isLocal ? "/" : QString();
                         << remote + ":" + parentDir.filePath(name));
       process.setProcessChannelMode(QProcess::MergedChannels);
 
-      ProgressDialog progress("Rename", "Renaming...", pathMsg, &process, this);
+      ProgressDialog progress(tr("Rename"), tr("Renaming…"), pathMsg, &process, this);
       if (progress.exec() == QDialog::Accepted && index.isValid()) {
         model->rename(index, name);
       }
@@ -282,7 +328,18 @@ QString root = isLocal ? "/" : QString();
     while (dest.endsWith('/') && dest.size() > 1) {
       dest.chop(1);
     }
-    const QString fromClean = from == "." ? QString() : from;
+    while (dest.startsWith('/')) {
+      dest.remove(0, 1); // paths here are from the top of this remote
+    }
+    if (dest == ".." || dest.startsWith("../")) {
+      Theme::warn(this, tr("Move"), tr("That folder is outside this remote."),
+                  ForMessage(isLocal ? QDir::toNativeSeparators(dest) : dest));
+      return;
+    }
+    QString fromClean = from == "." ? QString() : from;
+    while (fromClean.startsWith('/')) {
+      fromClean.remove(0, 1);
+    }
     if (dest == fromClean) {
       return; // already there (or the box was left as it was)
     }
@@ -384,11 +441,12 @@ QString root = isLocal ? "/" : QString();
     QList<QPersistentModelIndex> items;
     for (int k = 0; k < persistentPicked.size(); ++k) {
       const QPersistentModelIndex &i = persistentPicked[k];
-      if (!i.isValid()) {
-        continue;
+      const QString p = i.isValid() ? model->path(i).path() : QString();
+      if (p.isEmpty() || p == "." || p == "/" || model->isTopLevel(i)) {
+        continue; // never the top of a remote, whatever the buttons said
       }
       steps.append({names[k], {model->isFolder(i) ? "purge" : "deletefile",
-                               remote + ":" + model->path(i).path()}});
+                               remote + ":" + p}});
       items << i;
     }
     if (steps.isEmpty()) {
@@ -1435,25 +1493,12 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
                      if (mSyncingFromGrid) {
                        return;
                      }
-                     // copied as runs of rows: one range per item made selecting
-                     // all of a big folder take a minute (Qt checks every range)
                      const QModelIndex parent = mGrid->rootIndex();
-                     const int lastColumn = model->columnCount(parent) - 1;
                      QList<int> rows;
                      for (const QModelIndex &i : mGrid->selectionModel()->selectedIndexes()) {
                        rows << i.row();
                      }
-                     std::sort(rows.begin(), rows.end());
-                     QItemSelection sel;
-                     for (qsizetype k = 0; k < rows.size();) {
-                       qsizetype end = k;
-                       while (end + 1 < rows.size() && rows[end + 1] <= rows[end] + 1) {
-                         ++end;
-                       }
-                       sel.append(QItemSelectionRange(model->index(rows[k], 0, parent),
-                                                      model->index(rows[end], lastColumn, parent)));
-                       k = end + 1;
-                     }
+                     const QItemSelection sel = rowRuns(model, parent, rows);
                      mSyncingFromGrid = true;
                      const QModelIndex cur = mGrid->currentIndex();
                      if (cur.isValid()) {
@@ -2497,10 +2542,14 @@ void RemoteWidget::setIconView(bool icons) {
     }
     // the selection carries over
     mSyncingFromGrid = true;
-    mGrid->selectionModel()->clearSelection();
+    QList<int> rows;
     for (const QModelIndex &i : sel) {
-      mGrid->selectionModel()->select(i, QItemSelectionModel::Select);
+      if (i.parent() == QModelIndex(mFolder)) {
+        rows << i.row();
+      }
     }
+    mGrid->selectionModel()->select(rowRuns(mModel, mFolder, rows),
+                                    QItemSelectionModel::ClearAndSelect);
     if (!sel.isEmpty()) {
       mGrid->selectionModel()->setCurrentIndex(sel.front(), QItemSelectionModel::NoUpdate);
       mGrid->scrollTo(sel.front());
@@ -2635,11 +2684,15 @@ void RemoteWidget::applyFilter() {
   ui.tree->setUpdatesEnabled(true);
   if (!text.isEmpty()) {
     // a hidden item stays out of the selection
+    QList<int> hidden;
     for (const QModelIndex &i : selectedItems()) {
-      if (ui.tree->isRowHidden(i.row(), i.parent())) {
-        ui.tree->selectionModel()->select(
-            i, QItemSelectionModel::Deselect | QItemSelectionModel::Rows);
+      if (i.parent() == folder && ui.tree->isRowHidden(i.row(), i.parent())) {
+        hidden << i.row();
       }
+    }
+    if (!hidden.isEmpty()) {
+      ui.tree->selectionModel()->select(rowRuns(mModel, folder, hidden),
+                                        QItemSelectionModel::Deselect);
     }
   }
   updateFooter();

@@ -128,6 +128,24 @@ Ideas from Reddit, to discuss before building:
   Checked: static analysis, all tests, the memory checker, both walkthroughs.
   Dependabot now offers updates to the pinned GitHub actions (weekly, one
   pull request against `dev`, a week after a release).
+- [x] **Audit, section by section** (normal use, bad input and cancelling for
+  each action):
+  - New folder and Rename refuse names with `/` or `\\`, `.` and `..`, and
+    drop spaces at the ends; before, `../x` made a folder outside the remote.
+  - Move refuses a folder outside the remote; Delete never takes the top of
+    a remote, whatever the buttons say.
+  - A real Sync run asks first, since files only at the destination are
+    deleted; empty source or destination is caught with a clear message.
+  - Cancel (and Stop on Mirror) lets rclone stop on its own first, so it
+    removes its half-written `.partial` file (Linux; Windows can't ask a
+    console program, so it is ended straight away as before).
+  - Switching Details/Icons with thousands selected took 2 s; now instant.
+    Same fix for the filter hiding selected items.
+  - Storage bars on Home came back blank after the list of remotes was read
+    again (refresh, coming back to the app); fixed.
+  - The theme switch now animates two ready-made pictures, so no frame
+    repaints the window.
+  - GitHub first in the Help menu.
 - [ ] **Retake the screenshots** in `docs/`: they still show 5.4.4.
 
 ## Shipped in 5.5.1

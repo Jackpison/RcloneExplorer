@@ -39,8 +39,8 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
   QPushButton *dryRun = nullptr;
   QPushButton *runButton = nullptr;
   if (!mIsEditMode) {
-    dryRun = ui.buttonBox->addButton("&Dry run", QDialogButtonBox::AcceptRole);
-    runButton = ui.buttonBox->addButton("&Run", QDialogButtonBox::AcceptRole);
+    dryRun = ui.buttonBox->addButton(tr("&Dry run"), QDialogButtonBox::AcceptRole);
+    runButton = ui.buttonBox->addButton(tr("&Run"), QDialogButtonBox::AcceptRole);
     runButton->setDefault(true); // Enter runs the transfer, not a dry run
     QObject::connect(ui.buttonBox, &QDialogButtonBox::clicked, this,
                      [this, dryRun, runButton](QAbstractButton *button) {
@@ -53,7 +53,7 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
   }
 
   QPushButton *saveTask = ui.buttonBox->addButton(
-      "&Save task", QDialogButtonBox::ButtonRole::ActionRole);
+      tr("&Save task"), QDialogButtonBox::ButtonRole::ActionRole);
 
   QObject::connect(
       ui.buttonBox->button(QDialogButtonBox::RestoreDefaults),
@@ -115,16 +115,16 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
   QObject::connect(saveTask, &QPushButton::clicked, this, [=, this]() {
     // validate before saving task...
     if (ui.textDescription->text().isEmpty()) {
-      QMessageBox::warning(this, "Warning",
-                           "Please enter task description to Save!");
+      Theme::warn(this, windowTitle(), tr("Give the task a name first."),
+                  tr("Type it under Task description."));
       ui.textDescription->setFocus(Qt::FocusReason::OtherFocusReason);
       return;
     }
     // even though the below does not match the condition on the Run buttons
     // it SEEMS like blanking either one would be a problem, right?
     if (ui.textDest->text().isEmpty() || ui.textSource->text().isEmpty()) {
-      QMessageBox::warning(this, "Error",
-                           "Invalid Task, source and destination required!");
+      Theme::warn(this, windowTitle(), tr("A task needs both a source and a destination."),
+                  QString());
       return;
     }
     JobOptions *jobo = getJobOptions();
@@ -632,23 +632,44 @@ void TransferDialog::putJobOptions() {
 
 void TransferDialog::done(int r) {
   if (r == QDialog::Accepted) {
-    if (mIsDownload) {
-      if (ui.textDest->text().isEmpty()) {
-        mDryRun = false;
-        QMessageBox::warning(this, "Warning", "Please enter destination!");
-        return;
-      }
-    } else {
-      if (ui.textSource->text().isEmpty()) {
-        mDryRun = false;
-        QMessageBox::warning(this, "Warning", "Please enter source!");
-        return;
-      }
-      if (mStoreAs && mStoreAs->currentIndex() == 1 && finalDest() == ui.textDest->text()) {
-        mDryRun = false;
-        QMessageBox::warning(this, tr("Upload"),
-                             tr("This destination can't be stored encrypted. Choose Normal, "
-                                "or a folder on a remote that has encryption set up."));
+    const bool noSource = ui.textSource->text().trimmed().isEmpty();
+    const bool noDest = ui.textDest->text().trimmed().isEmpty();
+    if (noSource || noDest) {
+      mDryRun = false;
+      Theme::warn(this, windowTitle(),
+                  noSource ? tr("Choose what to copy first.") : tr("Choose where it goes first."),
+                  QString());
+      (noSource ? ui.textSource : ui.textDest)->setFocus();
+      return;
+    }
+    if (!mIsDownload && mStoreAs && mStoreAs->currentIndex() == 1 &&
+        finalDest() == ui.textDest->text()) {
+      mDryRun = false;
+      QMessageBox::warning(this, tr("Upload"),
+                           tr("This destination can't be stored encrypted. Choose Normal, "
+                              "or a folder on a remote that has encryption set up."));
+      return;
+    }
+    // Sync makes the destination match the source: files that are only at
+    // the destination get deleted. Say so once before a real run.
+    if (ui.rbSync->isChecked() && !mDryRun) {
+      QMessageBox confirm(QMessageBox::Warning, tr("Sync"),
+                          tr("Make the destination match the source?"), QMessageBox::NoButton,
+                          this);
+      confirm.setObjectName("ConfirmBox");
+      confirm.setTextFormat(Qt::PlainText);
+      confirm.setInformativeText(
+          tr("Files in %1 that aren't in %2 will be deleted. Use Dry run to see what "
+             "would change first.")
+              .arg(ForMessage(ui.textDest->text()), ForMessage(ui.textSource->text())));
+      QPushButton *go = confirm.addButton(tr("Sync"), QMessageBox::DestructiveRole);
+      go->setProperty("destructive", true);
+      go->style()->unpolish(go);
+      go->style()->polish(go);
+      QPushButton *cancel = confirm.addButton(QMessageBox::Cancel);
+      confirm.setDefaultButton(cancel);
+      confirm.exec();
+      if (confirm.clickedButton() != go) {
         return;
       }
     }

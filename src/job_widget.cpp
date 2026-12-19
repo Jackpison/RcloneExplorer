@@ -305,9 +305,7 @@ void JobWidget::cancel() {
   // window waiting for it.
   mClosing = true;
   ui.cancel->setEnabled(false);
-  if (mProcess && mProcess->state() != QProcess::NotRunning) {
-    mProcess->kill();
-  }
+  StopRclone(mProcess);
 }
 
 // ---------------------------------------------------------------------------

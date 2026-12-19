@@ -757,7 +757,7 @@ void MirrorPage::stop() {
         p.job->cancel();
       }
       if (p.proc) {
-        p.proc->kill();
+        StopRclone(p.proc);
       }
     }
   }
