@@ -160,7 +160,8 @@ jobs:
           # Get started hidden, and a start in the tray (as at login): nothing
           # may show up then either
           Stop-Process -Id $script:p.Id -Force; Start-Sleep -Seconds 2
-          Add-Content "$app\Rclone Explorer.ini" "homeGetStarted=false"
+          (Get-Content "$app\Rclone Explorer.ini") -replace '^\[Settings\]$', "[Settings]`nhomeGetStarted=false" | Set-Content "$app\Rclone Explorer.ini"
+          Get-Content "$app\Rclone Explorer.ini" | Select-Object -First 6 | Write-Host
           $script:p = Start-Process "$app\Rclone Explorer.exe" -PassThru
           Start-Sleep -Seconds 12
           Check "15-get-started-hidden" 1
