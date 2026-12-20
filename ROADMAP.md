@@ -10,6 +10,10 @@ Collected until there is enough for a release.
 
 - [ ] A real expired Google Drive or OneDrive sign-in, to confirm *Sign-in
   expired* and *Reconnect* on Windows.
+- [x] **The update window showed raw HTML on Windows** (`<br>` and the
+  *What's new* link as text). The line under the heading now follows the
+  box's format, with working links; boxes with file names stay plain text.
+- [x] Dependabot's first update of the build actions (pull request #5).
 
 ## Shipped in 5.6.0
 
