@@ -76,14 +76,6 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; portable mode)
 Source: "{#Source}\*"; DestDir: "{app}"; Excludes: "Rclone Explorer.ini"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-[InstallDelete]
-; runtime DLLs earlier versions shipped although nothing loads them
-Type: files; Name: "{app}\concrt140.dll"
-Type: files; Name: "{app}\vccorlib140.dll"
-Type: files; Name: "{app}\vcruntime140_threads.dll"
-Type: files; Name: "{app}\msvcp140_atomic_wait.dll"
-Type: files; Name: "{app}\msvcp140_codecvt_ids.dll"
-
 [Icons]
 Name: "{autoprograms}\Rclone Explorer"; Filename: "{app}\Rclone Explorer.exe"
 Name: "{autodesktop}\Rclone Explorer"; Filename: "{app}\Rclone Explorer.exe"; Tasks: desktopicon
