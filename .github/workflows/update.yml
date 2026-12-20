@@ -89,6 +89,34 @@ jobs:
           $redist = Get-ChildItem "$vs\VC\Redist\MSVC" -Directory | Where-Object { $_.Name -match '^\d' } | Sort-Object Name -Descending | Select-Object -First 1
           $crt = Get-ChildItem "$($redist.FullName)\x64" -Directory -Filter "Microsoft.VC*.CRT" | Select-Object -First 1
           Copy-Item "$($crt.FullName)\*.dll" $dir
+          # Keep only the runtime DLLs something in the folder loads (directly
+          # or through another runtime DLL); the rest of Microsoft's set
+          # (concrt, vccorlib, ...) only cluttered the folder.
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe |
+            Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1
+          if (-not $dumpbin) { throw "dumpbin not found" }
+          $crtNames = @(Get-ChildItem "$($crt.FullName)\*.dll" | ForEach-Object { $_.Name.ToLower() })
+          $keep = [System.Collections.Generic.HashSet[string]]::new()
+          $queue = [System.Collections.Generic.Queue[string]]::new()
+          Get-ChildItem $dir -Recurse -File -Include *.exe, *.dll |
+            Where-Object { $crtNames -notcontains $_.Name.ToLower() } |
+            ForEach-Object { $queue.Enqueue($_.FullName) }
+          while ($queue.Count -gt 0) {
+            $f = $queue.Dequeue()
+            $deps = & $dumpbin.FullName /nologo /dependents $f
+            if ($LASTEXITCODE -ne 0) { throw "dumpbin failed on $f" }
+            foreach ($line in $deps) {
+              $d = $line.Trim().ToLower()
+              if ($crtNames -contains $d -and $keep.Add($d)) { $queue.Enqueue((Join-Path $dir $d)) }
+            }
+          }
+          if (-not $keep.Contains('vcruntime140.dll') -or -not $keep.Contains('msvcp140.dll')) {
+            throw "runtime check found too little: $($keep -join ', ')"
+          }
+          foreach ($n in $crtNames) {
+            if (-not $keep.Contains($n)) { Remove-Item (Join-Path $dir $n); Write-Host "Not shipped (nothing loads it): $n" }
+          }
+          Write-Host "Runtime DLLs shipped: $(($keep | Sort-Object) -join ', ')"
 
           # Bundle the latest official rclone, checksum-verified.
           $tag = (Invoke-WebRequest -Uri https://downloads.rclone.org/version.txt -UseBasicParsing).Content.Trim() -replace '^rclone\s+',''
