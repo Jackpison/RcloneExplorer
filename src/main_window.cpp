@@ -2148,6 +2148,7 @@ void MainWindow::offerRcloneDownload() {
   QMessageBox box(this);
   box.setIcon(QMessageBox::Question);
   box.setWindowTitle(tr("rclone not found"));
+  box.setTextFormat(Qt::RichText);
   box.setText(tr("<b>Rclone Explorer needs rclone to work.</b>"));
   box.setInformativeText(
       IsPortableMode()

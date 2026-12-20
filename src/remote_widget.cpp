@@ -422,6 +422,7 @@ QString root = isLocal ? "/" : QString();
     if (names.size() > shown) {
       listText += "<br>" + tr("… and %n more", nullptr, int(names.size() - shown)).toHtmlEscaped();
     }
+    confirm.setTextFormat(Qt::RichText); // names are escaped above
     confirm.setInformativeText(listText + "<br><br>" + why.toHtmlEscaped());
     QPushButton *del = confirm.addButton(tr("Delete"), QMessageBox::DestructiveRole);
     del->setProperty("destructive", true);

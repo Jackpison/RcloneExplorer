@@ -1210,9 +1210,17 @@ namespace {
 void polishText(QMessageBox &box) {
   for (QLabel *l : box.findChildren<QLabel *>()) {
     l->ensurePolished();
-    if (l->objectName() == "qt_msgbox_informativelabel" &&
-        box.textFormat() == Qt::PlainText) {
-      l->setTextFormat(Qt::PlainText); // whatever the Qt version does
+    if (l->objectName() == "qt_msgbox_informativelabel") {
+      // the informative line follows the box's format; Qt only guesses it
+      // (AutoText), and the guess shows <br> and links as raw text when the
+      // markup isn't at the start
+      if (box.textFormat() == Qt::PlainText) {
+        l->setTextFormat(Qt::PlainText);
+      } else if (box.textFormat() == Qt::RichText) {
+        l->setTextFormat(Qt::RichText);
+        l->setOpenExternalLinks(true);
+        l->setTextInteractionFlags(Qt::TextBrowserInteraction);
+      }
     }
     if (l->objectName() == "qt_msgbox_label" ||
         l->objectName() == "qt_msgbox_informativelabel") {
