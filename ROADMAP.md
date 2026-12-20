@@ -15,9 +15,11 @@ Collected until there is enough for a release.
   box's format, with working links; boxes with file names stay plain text.
 - [x] Dependabot's first update of the build actions (pull request #5).
 
-## Plan for 5.7.0
+## Plan for 5.7.0 (on hold)
 
-Agreed with the owner on 20 December 2026. Order of work: 5, then 4 along the
+**On hold** (owner, 20 December 2026): not to be built until users ask for
+these. The app is in a good place; keep this plan ready. Written with the
+owner on 20 December 2026. Order of work: 5, then 4 along the
 way, then 1, 2, 3, 6. Each item goes to `dev`, is tested here (build, tests,
 ASan, Linux walk, `windows-ui.yml`) and then by the owner on Windows before the
 next item starts. Mockups first for anything with new screens (1, 2, 3).
