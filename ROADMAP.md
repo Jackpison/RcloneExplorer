@@ -15,6 +15,130 @@ Collected until there is enough for a release.
   box's format, with working links; boxes with file names stay plain text.
 - [x] Dependabot's first update of the build actions (pull request #5).
 
+## Plan for 5.7.0
+
+Agreed with the owner on 20 December 2026. Order of work: 5, then 4 along the
+way, then 1, 2, 3, 6. Each item goes to `dev`, is tested here (build, tests,
+ASan, Linux walk, `windows-ui.yml`) and then by the owner on Windows before the
+next item starts. Mockups first for anything with new screens (1, 2, 3).
+
+### 1. Two-way sync (rclone bisync), in Mirror
+
+*What you'll see*: *New mirror* asks "How should they stay the same?" with two
+choices: **One way** (today's Mirror: the source wins) and **Both ways** (a
+change on either side is copied to the other). Both ways takes exactly two
+places (a folder on this PC or a remote, and one other). Its card shows
+"Both ways" and the same Check / Sync / schedule buttons; *Check* lists what
+would be copied in each direction. Files changed on both sides are kept
+twice, the loser renamed `name.conflict1` / `.conflict2`, and listed in a
+"Conflicts" line on the card.
+
+*How it works*: rclone's `bisync`, which the app already uses for the raw
+*Tools → Bisync* window. A new `Plan` kind (`direction = OneWay | TwoWay`,
+saved in `mirrors.json`; old files read as OneWay). The first run is a
+`--resync` (rclone's rule), shown as "First sync: makes both sides contain
+everything" with a preview first. Then `--resilient --recover`, the
+mirror's excludes as filters, `--conflict-resolve none` (keep both),
+`--max-delete 50` (rclone stops if half the files would go), and the
+existing trash folders through `--backup-dir1/2` where the remote allows it.
+bisync keeps its state in rclone's cache folder; "Forget this mirror" also
+removes that state.
+
+*Safety*: a preview before the first run; never two runs of the same pair at
+once (bisync's lock, plus the app's own); a run that rclone stops for safety
+says why in plain words and offers *Check* rather than a forced resync;
+nothing is deleted without the trash copy when the trash option is on.
+
+*Tests*: unit tests for the plan format and argument building; real rclone
+runs under Linux on local folders and the alias/crypt test remotes: edits on
+one side, both sides, deletes, renames, an interrupted run, the 50 % stop,
+excludes, a schedule. Owner: one real cloud pair on Windows.
+
+### 2. Back up and restore your setup
+
+*What you'll see*: *Settings → Tasks & mirrors → Back up…* saves one
+`.rcebackup` file (a zip) with saved tasks, mirrors and their schedules,
+transfer history, pinned folders and app settings. A tick, off by default,
+adds your rclone remotes; then a password is required and that part is
+encrypted. *Restore…* shows what's inside and asks before replacing
+anything; remotes with a name you already have are skipped, never
+overwritten.
+
+*How it works*: the same files the import already reads (`tasks.bin`,
+`mirrors.json`, the settings file, `transfer_history.json`). Remotes go in
+as a copy of `rclone.conf` encrypted by rclone itself (`rclone config
+encryption set` on that copy, the password passed through the environment,
+never the command line), so restoring needs only rclone and the password.
+No home-made encryption. Every file read back is
+validated as the import does today (size caps, JSON checks, no paths
+outside the data folder).
+
+*Safety*: secrets never in plain text inside the backup; restore never
+deletes; the backup's version is checked so a newer backup can't half-load
+into an older app.
+
+*Tests*: round trip (back up, wipe, restore, compare), a damaged file, a
+wrong password, a backup from 5.6.0 restored into 5.7.0.
+
+### 3. Translations
+
+*What you'll see*: *Settings → Appearance → Language* ("System default" plus
+the languages that exist); the app restarts in that language. The website
+and README say which languages exist and how to help.
+
+*How it works*: the text already goes through `tr()` (about 1 300 strings).
+Add `qt_add_translations` with `.ts` files in `translations/`, load
+`QTranslator` for the app and Qt's own (buttons such as Cancel), keep
+`EnglishPlurals` for English. A CI step fails if new text is missing from
+the `.ts` files. Number, date and size formats follow the chosen language.
+
+*Decision for the owner*: which first languages, and who checks them.
+Machine-made translations need a native speaker to check before shipping;
+start with one or two, marked "help wanted" for the rest. Also check that
+long words (German) don't cut off buttons: the walk takes screenshots in
+each language.
+
+### 4. Keyboard and screen-reader pass
+
+*What you'll see*: every page usable with Tab, arrows, Enter, Space and Esc
+alone, with a visible focus ring; screen readers (Narrator, NVDA, Orca)
+read every button by name. Today only 13 widgets have accessible names, and
+icon-only buttons (Refresh, Pause, Close, the ⋯ menus) read as nothing.
+
+*How it works*: `setAccessibleName` on icon-only buttons and custom cards,
+a sensible tab order on Home, Mirror, the remote page and Settings, focus
+styles in `theme.cpp`, keyboard access to the hover-only buttons on Home
+cards. A test walks every page's widgets and fails on a visible button
+without a name or text; the Windows walk gains a UI Automation check.
+
+### 5. Windows check for Cancel (do first, it's small)
+
+The last untested audit item: does a cancelled download leave a
+`.partial` file on Windows, where rclone is killed instead of asked to
+stop? Add it to `windows-ui.yml` (a slow local download through the bundled
+rclone, cancel, look for `*.partial`). If files are left, stop rclone
+gently on Windows too (a console control event to its own process group,
+then kill after a few seconds), or remove the `.partial` file after it ends.
+
+### 6. More Linux packages
+
+- **AUR** (Arch): a `PKGBUILD` that installs the release AppImage or builds
+  from source, kept in a separate AUR git repository the owner owns.
+- **`.deb`** for Ubuntu/Debian: built in CI from the existing Linux build
+  (`cpack` or `dpkg-deb`), attached to the release with its checksum,
+  `rclone` as a recommended package. An `.rpm` (Fedora) the same way if it's
+  easy.
+- Before each submission, read that place's rules on AI help (lesson from
+  Flathub). AUR's rules and the Debian package page get checked first.
+
+### Decisions needed from the owner
+- Two-way sync: OK that a conflict keeps both copies (renamed) rather than
+  "newest wins"?
+- Backup: include remotes as an option (password-protected), or never?
+- Translations: which languages first, and is there someone to check them?
+- Linux: AUR and `.deb` both, or `.deb` only?
+- Version: 5.7.0 for this set.
+
 ## Shipped in 5.6.0
 
 A new Settings window (sidebar, search, Transfers and Drives pages); a new Home
