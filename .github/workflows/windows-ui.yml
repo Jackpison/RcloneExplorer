@@ -6,6 +6,10 @@ name: Windows UI walk
 # Settings, closing to the tray and starting again. After every step the
 # app's visible windows are counted, so a stray window (a widget shown
 # without a parent) fails the run. Screenshots of each step are an artifact.
+#
+# A second job installs the latest release, updates it with this build's setup
+# the way the app's own "Update now" does, and checks the result: no old files
+# left, the user's files untouched, and the app starts.
 on:
   workflow_dispatch:
     inputs:
@@ -188,3 +192,78 @@ jobs:
           name: windows-ui-walk
           path: shots
           if-no-files-found: ignore
+
+  upgrade:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-windows
+          path: dist
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Update an installed copy of the latest release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $repo = "Jackpison/RcloneExplorer"
+          $tag = gh api "repos/$repo/releases/latest" --jq .tag_name
+          if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^v\d+\.\d+\.\d+$') { throw "no latest release" }
+          $name = "RcloneExplorer-$($tag.Substring(1))-windows-x64-setup.exe"
+          New-Item -ItemType Directory old | Out-Null
+          Invoke-WebRequest "https://github.com/$repo/releases/download/$tag/$name" -OutFile "old\$name"
+          Invoke-WebRequest "https://github.com/$repo/releases/download/$tag/SHA256SUMS.txt" -OutFile old\SUMS
+          $hash = (Get-FileHash "old\$name" -Algorithm SHA256).Hash.ToLower()
+          if (-not (Select-String -Path old\SUMS -SimpleMatch $hash)) { throw "setup checksum mismatch" }
+
+          function Setup($file, $what) {
+            # the flags "Update now" uses
+            $s = Start-Process $file -PassThru -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/LOG=$PWD\$what.log"
+            if (-not $s.WaitForExit(180000)) { throw "$what setup did not finish" }
+            if ($s.ExitCode -ne 0) { Get-Content "$what.log" -Tail 40; throw "$what setup failed ($($s.ExitCode))" }
+          }
+          function AppRuns($what) {
+            for ($i = 0; $i -lt 20 -and -not (Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
+            if (-not (Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue)) { throw "$what : the app did not start by itself" }
+            Start-Sleep -Seconds 12
+            $p = @(Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue)
+            if ($p.Count -ne 1 -or $p[0].MainWindowTitle -notmatch 'Rclone Explorer') { throw "$what : the app is not running normally ($($p.Count), '$($p.MainWindowTitle)')" }
+            Write-Host "$what : the app runs, window '$($p[0].MainWindowTitle)'"
+          }
+
+          Setup "old\$name" "old"
+          $key = Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall |
+            Get-ItemProperty | Where-Object { $_.DisplayName -eq "Rclone Explorer" } | Select-Object -First 1
+          $app = $key.InstallLocation.TrimEnd('\')
+          Write-Host "$tag installed in $app"
+          AppRuns "old"
+          $before = @(Get-ChildItem $app -File | ForEach-Object Name)
+          $data = "$env:LOCALAPPDATA\rclone-browser\rclone-browser"
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Stop-Process -Name "Rclone Explorer" -Force; Start-Sleep -Seconds 2
+          Set-Content "$data\mirrors.json" '[{"sourceRemote":"x","sourcePath":"docs","targets":[{"remote":"","path":"C:/mirrortest"}],"mode":"keep"}]'
+          $mine = (Get-FileHash "$data\mirrors.json").Hash
+          Set-Content "$app\my-own-file.txt" "keep me"
+          Start-Process "$app\Rclone Explorer.exe"; Start-Sleep -Seconds 8 # updated while it is open
+
+          Setup (Get-ChildItem dist\*-setup.exe).FullName "new"
+          AppRuns "new"
+          $after = @(Get-ChildItem $app -File | ForEach-Object Name)
+          Write-Host "Removed by the update: $(($before | Where-Object { $after -notcontains $_ }) -join ', ')"
+          Write-Host "Files at the top: $($before.Count) before, $($after.Count) after (with the test's own file and the uninstaller)"
+
+          # the installed folder is exactly the new release
+          Expand-Archive (Get-ChildItem dist\*-portable.zip).FullName -DestinationPath zip
+          $list = Get-Content "zip\Rclone Explorer\app-files.txt" | Where-Object { $_ -and $_ -ne "Rclone Explorer.ini" }
+          $missing = $list | Where-Object { -not (Test-Path (Join-Path $app $_)) }
+          if ($missing) { throw "missing after the update: $($missing -join ', ')" }
+          $extra = $after | Where-Object { $list -notcontains $_ -and $_ -notmatch '^unins\d+\.|^my-own-file\.txt$|^app-files\.txt$' }
+          if ($extra) { throw "left behind by the old version: $($extra -join ', ')" }
+          if ((Get-Content "$app\my-own-file.txt") -ne "keep me") { throw "the user's file is gone" }
+          if ((Get-FileHash "$data\mirrors.json").Hash -ne $mine) { throw "mirrors.json changed" }
+          Write-Host "UPGRADE OK: nothing missing, nothing left behind, the user's files are untouched."
+          Stop-Process -Name "Rclone Explorer" -Force -ErrorAction SilentlyContinue
