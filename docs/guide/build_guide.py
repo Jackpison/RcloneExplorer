@@ -562,7 +562,8 @@ shot("mirror-destinations.png", "New mirror: choosing the folder on pCloud and K
 p("If a destination folder already holds files, the dialog says what will happen to the ones "
   "that are not in the source. Your home, Desktop and Documents folders themselves are refused "
   "as a copy on this PC (a mirror removes whatever is not in the source); folders inside them "
-  "are fine.")
+  "are fine. The top level of a remote (type `/`) can only be used with *Leave the destination "
+  "alone*, which adds and replaces files but never removes any.")
 h2("Check, then sync")
 bullets("**Check** lists exactly what would be added, updated or removed on each copy, without "
         "changing anything. **Apply these changes** then makes them.",

@@ -5,6 +5,7 @@
 #include "mirror_dialog.h"
 #include "mirror_tools.h"
 #include "schedule_dialog.h"
+#include "stop_rclone.h"
 #include "theme.h"
 #include "utils.h"
 
@@ -191,6 +192,9 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
           continue; // a hand-edited or removed destination: nothing to look into
         }
         const bool buckets = !t.local() && Mirror::bucketStorage(mRemotes.value(t.remote));
+        if (buckets && t.path.isEmpty()) {
+          continue; // never had one
+        }
         const QString root = Mirror::trashRoot(t, buckets);
         if (seen.contains(root)) {
           continue;
@@ -1065,7 +1069,7 @@ QWidget *MirrorPage::destRow(const Mirror::Plan &p, int t, const Size &source) {
   } else {
     texts->addWidget(new QLabel(QString("<b>%1</b> <span style='color:%2'>:</span> %3")
                                     .arg(target.remote.toHtmlEscaped(), Theme::color("text3").name(),
-                                         crumbs(target.path, QString()))));
+                                         crumbs(target.path, tr("top level")))));
   }
   const Size dest = wantSize(target.remote, target.path, p);
   auto *meta = new QLabel(target.local() || mRemotes.contains(target.remote) ? sizeText(dest)

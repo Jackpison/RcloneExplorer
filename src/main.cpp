@@ -5,10 +5,14 @@
 #include "plurals.h"
 #include "open_file.h"
 #include "thumbnails.h"
+#include "stop_rclone.h"
 #include "theme.h"
 #include "utils.h"
 
 int main(int argc, char *argv[]) {
+  if (StopRcloneHelper(argc, argv)) {
+    return 0;
+  }
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
   // Qt 6 always enables per-monitor high-DPI scaling.

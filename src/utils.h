@@ -48,11 +48,6 @@ void SetRcloneConf(const QString &rcloneConf);
 
 void UseRclonePassword(QProcess *process);
 
-// Stops a running rclone without waiting for it. On Linux it is asked to
-// stop first, so it can remove its half-written ".partial" files, and is
-// killed if it is still running a few seconds later. Windows console
-// programs can't be asked, so there it is ended straight away.
-void StopRclone(QProcess *process);
 void SetRclonePassword(const QString &rclonePassword);
 
 QStringList GetDriveSharedWithMe();

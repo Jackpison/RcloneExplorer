@@ -25,6 +25,14 @@ QString cleanFor(const QString &remote, const QString &text, bool *ok = nullptr)
   return Mirror::cleanPath(text, ok);
 }
 
+// The top level of a remote is written "/": an empty box means that nothing
+// was chosen yet.
+QString boxText(const Mirror::Target &t) {
+  return t.local()          ? QDir::toNativeSeparators(t.path)
+         : t.path.isEmpty() ? QStringLiteral("/")
+                            : t.path;
+}
+
 QTreeWidgetItem *folderItem(const QString &name, const QString &path, const QIcon &icon) {
   auto *item = new QTreeWidgetItem;
   item->setText(0, name);
@@ -579,7 +587,11 @@ QWidget *MirrorDialog::buildDestinationStep() {
   v->addLayout(form);
   QObject::connect(mMode, &QComboBox::currentIndexChanged, this, [this]() {
     for (int i = 0; i < mDests.size(); ++i) {
-      showDestInfo(i);
+      if (atTopLevel(mDests[i])) {
+        checkDest(i); // allowed in one mode, refused in the others
+      } else {
+        showDestInfo(i);
+      }
     }
   });
 
@@ -613,7 +625,7 @@ void MirrorDialog::fillDestinations() {
   }
   if (previous.isEmpty()) {
     for (const Mirror::Target &t : std::as_const(mPlan.targets)) {
-      previous.insert(t.remote, {true, t.local() ? QDir::toNativeSeparators(t.path) : t.path});
+      previous.insert(t.remote, {true, boxText(t)});
     }
   }
   while (QLayoutItem *item = mDestLayout->takeAt(0)) {
@@ -715,8 +727,10 @@ void MirrorDialog::fillDestinations() {
         return;
       }
       RemoteFolderDialog pick(Mirror::remotePath(dest.remote, dest.path->text()), this,
-                              tr("Choose a folder, or type a new one. A mirror can't use the top "
-                                 "level: it could remove everything else there."));
+                              topLevelAllowed()
+                                  ? QString()
+                                  : tr("Choose a folder, or type a new one. At the top level, this "
+                                       "mirror could remove everything else there."));
       if (pick.exec() != QDialog::Accepted) {
         return;
       }
@@ -726,7 +740,7 @@ void MirrorDialog::fillDestinations() {
       for (int k = 0; k < mDests.size(); ++k) {
         if (mDests[k].remote == pickedRemote) {
           mDests[k].on->setChecked(true);
-          mDests[k].path->setText(folder);
+          mDests[k].path->setText(boxText({pickedRemote, folder}));
           checkDest(k);
         }
       }
@@ -743,13 +757,23 @@ void MirrorDialog::fillDestinations() {
   mDestLayout->addStretch(1);
 }
 
+bool MirrorDialog::topLevelAllowed() const {
+  return Mirror::DeleteMode(mMode->currentData().toInt()) == Mirror::DeleteMode::Keep;
+}
+
+bool MirrorDialog::atTopLevel(const Dest &d) const {
+  bool ok = false;
+  return !d.remote.isEmpty() && !d.path->text().trimmed().isEmpty() &&
+         cleanFor(d.remote, d.path->text(), &ok).isEmpty() && ok;
+}
+
 void MirrorDialog::checkDest(int i) {
   Dest &d = mDests[i];
   bool ok = true;
   const QString path = cleanFor(d.remote, d.path->text(), &ok);
   const int gen = ++mSerial;
   d.generation = gen;
-  if (!ok || path.isEmpty() || (d.remote.isEmpty() && !Mirror::isLocalPath(path))) {
+  if (!ok || (path.isEmpty() && !(atTopLevel(d) && topLevelAllowed())) || (d.remote.isEmpty() && !Mirror::isLocalPath(path))) {
     d.state = Dest::Unknown;
     showDestInfo(i);
     return;
@@ -784,7 +808,13 @@ void MirrorDialog::showDestInfo(int i) {
   QString text, color = Theme::color("text2").name();
   switch (d.state) {
   case Dest::Unknown:
-    text = tr("Choose a folder.");
+    text = atTopLevel(d) ? tr("At the top level, this mirror could remove everything else there. "
+                              "Choose a folder, or set \"Removed or changed files\" to \"Leave the "
+                              "destination alone\".")
+                         : tr("Choose a folder.");
+    if (atTopLevel(d)) {
+      color = Theme::color("critical").name();
+    }
     break;
   case Dest::Loading:
     text = tr("Looking inside…");
@@ -810,7 +840,8 @@ void MirrorDialog::showDestInfo(int i) {
     if (current) {
       text = tr("The current copy: %1.").arg(what);
     } else if (mode == Mirror::DeleteMode::Keep) {
-      text = tr("Already holds %1. Files that aren't in the source are left alone.").arg(what);
+      text = tr("Already holds %1. Files that aren't in the source are left alone; "
+                "changed ones are replaced.").arg(what);
     } else {
       text = mode == Mirror::DeleteMode::Trash
                  ? tr("Already holds %1. Files that aren't in the source will be moved to the "
@@ -857,6 +888,15 @@ void MirrorDialog::save() {
     const QString path = cleanFor(d.remote, d.path->text(), &ok);
     if (!ok) {
       return fail(tr("The folder on %1 is not valid.").arg(d.remote));
+    }
+    if (!d.remote.isEmpty() && path.isEmpty()) {
+      if (!atTopLevel(d)) {
+        return fail(tr("Choose a destination folder on %1.").arg(d.remote));
+      }
+      if (Mirror::bucketStorage(mRemotes.value(d.remote))) {
+        return fail(tr("The top level of %1 holds buckets, not files. Choose a bucket, or a "
+                       "folder in one.").arg(d.remote));
+      }
     }
     p.targets << Mirror::Target{d.remote, path};
   }

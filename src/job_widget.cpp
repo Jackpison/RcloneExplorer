@@ -1,6 +1,7 @@
 #include "job_widget.h"
 #include "elided_label.h"
 #include "rclone_output.h"
+#include "stop_rclone.h"
 #include "theme.h"
 #include "utils.h"
 
@@ -264,7 +265,14 @@ JobWidget::JobWidget(QProcess *process, const QString &info,
   ui.showDetails->setText("Running");
 }
 
-JobWidget::~JobWidget() {}
+JobWidget::~JobWidget() {
+  // Quitting: ~QProcess would end rclone at once, before it has removed the
+  // file it was half way through.
+  if (mClosing && mProcess && mProcess->state() != QProcess::NotRunning) {
+    mProcess->disconnect();
+    mProcess->waitForFinished(4000);
+  }
+}
 
 void JobWidget::showDetails() { ui.showDetails->setChecked(true); }
 

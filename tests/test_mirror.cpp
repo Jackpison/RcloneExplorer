@@ -75,6 +75,18 @@ private slots:
     QVERIFY(!validate(plan("g", "A", {}), {}).isEmpty());                          // no target
     QVERIFY(!validate(plan("g", "A", {{"p", ""}}), {}).isEmpty());                 // target root
     QVERIFY(!validate(plan("g", "A", {{"p", "_SyncTrash/x"}}), {}).isEmpty());     // into trash
+    Plan top = plan("g", "A", {{"p", ""}});
+    top.mode = DeleteMode::Delete;
+    QVERIFY(!validate(top, {}).isEmpty());
+    top.mode = DeleteMode::Keep; // removes nothing: the top level is fine
+    QVERIFY(validate(top, {}).isEmpty());
+    QCOMPARE(syncArgs(top, top.targets[0], {}).mid(0, 3), QStringList({"copy", "g:A", "p:"}));
+    QVERIFY(!syncArgs(top, top.targets[0], {}).contains("--backup-dir"));
+    QVERIFY(!validate(top, {plan("g", "B", {{"p", "B"}})}).isEmpty()); // another mirror inside it
+    top.targets[0].remote = "g";
+    QVERIFY(!validate(top, {}).isEmpty()); // into its own source
+    top.targets[0] = {QString(), QString()};
+    QVERIFY(!validate(top, {}).isEmpty()); // this PC: still a folder
     QVERIFY(!validate(plan("g", "_synctrash", {{"p", "X"}}), {}).isEmpty());       // from trash
     QVERIFY(!validate(plan("g", "Photos", {{"g", "Photos/Backup"}}), {}).isEmpty()); // into itself
     QVERIFY(validate(plan("g", "Photos", {{"g", "Backup/Photos"}}), {}).isEmpty());  // same remote, apart

@@ -133,6 +133,7 @@ QStringList cleanExcludes(const QStringList &in, QString *error) {
 namespace {
 
 QString firstSegment(const QString &path) { return path.section('/', 0, 0); }
+QString shown(const QString &path) { return path.isEmpty() ? QStringLiteral("/") : path; }
 
 // Same folder, or one inside the other. Remote names and paths are compared
 // without case: several cloud services treat names case-insensitively.
@@ -263,9 +264,9 @@ QString validate(const Plan &plan, const QList<Plan> &others) {
       }
     } else if (t.remote.startsWith('-')) {
       return QObject::tr("\"%1\" is not a valid remote name.").arg(t.remote);
-    } else if (t.path.isEmpty()) {
-      return QObject::tr("Choose a destination folder on %1. A mirror can't use the top level: "
-                         "it could remove everything else there.").arg(t.remote);
+    } else if (t.path.isEmpty() && plan.mode != DeleteMode::Keep) {
+      return QObject::tr("Choose a destination folder on %1. At the top level, this mirror could "
+                         "remove everything else there.").arg(t.remote);
     } else if (firstSegment(t.path).compare(trashDir(), Qt::CaseInsensitive) == 0) {
       return QObject::tr("The %1 folder cannot be a destination.").arg(trashDir());
     }
@@ -277,12 +278,13 @@ QString validate(const Plan &plan, const QList<Plan> &others) {
     };
     if (clash(plan.sourceRemote, plan.sourcePath)) {
       return QObject::tr("On %1, the destination \"%2\" overlaps the folder being mirrored.")
-          .arg(t.local() ? QObject::tr("this PC") : t.remote, QDir::toNativeSeparators(t.path));
+          .arg(t.local() ? QObject::tr("this PC") : t.remote,
+               shown(QDir::toNativeSeparators(t.path)));
     }
     for (const Target &o : seen) {
       if (clash(o.remote, o.path)) {
         return QObject::tr("On %1, \"%2\" and \"%3\" overlap. Use separate folders.")
-            .arg(t.local() ? QObject::tr("this PC") : t.remote, o.path, t.path);
+            .arg(t.local() ? QObject::tr("this PC") : t.remote, shown(o.path), shown(t.path));
       }
     }
     for (const Plan &other : others) {
@@ -293,7 +295,7 @@ QString validate(const Plan &plan, const QList<Plan> &others) {
         if (clash(o.remote, o.path)) {
           return QObject::tr("On %1, \"%2\" overlaps the mirror of %3, which uses \"%4\". "
                              "One would delete the other's files, so use separate folders.")
-              .arg(t.local() ? QObject::tr("this PC") : t.remote, t.path, other.title(), o.path);
+              .arg(t.local() ? QObject::tr("this PC") : t.remote, shown(t.path), other.title(), shown(o.path));
         }
       }
     }

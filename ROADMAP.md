@@ -26,6 +26,18 @@ Collected until there is enough for a release.
   nothing loads are no longer shipped (19 files at the top become 14). The
   build works out which ones are needed; updating removes the old ones.
 
+- [x] **Mirror to the top level of a remote**, only with *Leave the destination
+  alone (never remove)* (what issue #6 was after). Typed or shown as `/`; an
+  empty box still counts as "nothing chosen". The other two modes refuse it,
+  also when an existing mirror is switched. Not on bucket storage, where the
+  top level holds buckets.
+- [x] **Cancelling a transfer on Windows left a `.partial` file**: rclone was
+  killed there. It is now asked to stop (Ctrl+Break in its hidden console, sent
+  by a short second start of the app, `src/stop_rclone.cpp`) and killed only
+  after 4 seconds; quitting waits for that, with the window already closed.
+  `tests/test_stop_rclone.cpp` checks it with a real rclone; the Windows build
+  runs it with the rclone it ships.
+
 ## Plan for 5.7.0 (on hold)
 
 **On hold** (owner, 20 December 2026): not to be built until users ask for
@@ -124,14 +136,9 @@ styles in `theme.cpp`, keyboard access to the hover-only buttons on Home
 cards. A test walks every page's widgets and fails on a visible button
 without a name or text; the Windows walk gains a UI Automation check.
 
-### 5. Windows check for Cancel (do first, it's small)
+### 5. Windows check for Cancel
 
-The last untested audit item: does a cancelled download leave a
-`.partial` file on Windows, where rclone is killed instead of asked to
-stop? Add it to `windows-ui.yml` (a slow local download through the bundled
-rclone, cancel, look for `*.partial`). If files are left, stop rclone
-gently on Windows too (a console control event to its own process group,
-then kill after a few seconds), or remove the `.partial` file after it ends.
+Moved to 5.6.1.
 
 ### 6. More Linux packages
 

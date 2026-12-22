@@ -27,7 +27,8 @@ QString stampFormat(); // "yyyy-MM-dd_HHmmss"
 // "/home/me/Backups", always with forward slashes).
 struct Target {
   QString remote; // without the colon; empty = this computer
-  QString path;   // folder on that remote, never empty
+  // Folder on that remote. Empty is its top level, only for DeleteMode::Keep.
+  QString path;
   bool local() const { return remote.isEmpty(); }
 };
 

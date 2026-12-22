@@ -130,6 +130,15 @@ jobs:
           New-Item -ItemType Directory -Force "$dir\rclone" | Out-Null
           Copy-Item (Get-ChildItem rclone-x -Recurse -Filter rclone.exe).FullName "$dir\rclone\"
 
+          # ctest above had no rclone: cancelling a transfer must leave no
+          # half-written file behind.
+          $env:RCLONE_EXE = (Resolve-Path "$dir\rclone\rclone.exe").Path
+          & build\tests\test_stop_rclone.exe -o stop.txt,txt
+          $code = $LASTEXITCODE
+          Get-Content stop.txt | Write-Host
+          if ($code -ne 0) { throw "test_stop_rclone failed" }
+          if (Select-String -Path stop.txt -Pattern "^SKIP") { throw "test_stop_rclone was skipped" }
+
           # Presence of "Rclone Explorer.ini" switches on portable mode. Paths are
           # relative to the exe, so the folder can live anywhere (USB stick...).
           @(

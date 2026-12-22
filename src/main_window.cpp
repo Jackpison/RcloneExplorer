@@ -1016,6 +1016,7 @@ bool MainWindow::canClose() {
         stream->cancel();
       }
     }
+    hide(); // rclone may need a moment to clean up, see ~JobWidget
     return true;
   }
 

@@ -82,6 +82,8 @@ private:
   void folderSelected();
   void stopLoading(bool wait = false);
   void fillDestinations();
+  bool topLevelAllowed() const;          // only when nothing is ever removed
+  bool atTopLevel(const Dest &d) const; // "/" as the folder on a remote
   void checkDest(int i);
   void showDestInfo(int i);
   void save();
