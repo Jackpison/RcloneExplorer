@@ -27,6 +27,9 @@ private:
 
   void showRemotes(const QStringList &remotes, const QString &error, const QString &start);
   void setRemote();
+  QStringList mTopFolders; // of the remote shown, once listed
+  bool mTopListed = false;
+  void updateHint(); // says when the typed folder does not exist yet
   void load(QTreeWidgetItem *item);
   void stopLoading();
   QTreeWidgetItem *makeFolderItem(const QString &name, const QString &path);

@@ -60,7 +60,7 @@ QPair<QString, QString> MirrorPage::stopText(const Mirror::Plan &p, const Pair &
   const QString other = r.side ? sideName(p, 3 - r.side) : tr("the other side");
   switch (r.stop) {
   case TwoWay::Stop::ManyDeleted:
-    return {tr("Stopped for safety: %1 of %2 files are missing on %3")
+    return {tr("Stopped for safety: %1 of %2 files missing on %3")
                 .arg(QLocale().toString(r.missing), QLocale().toString(r.total), side),
             tr("Nothing was removed on %1. Is the folder's drive connected? If you did delete "
                "them, check the list first, then sync anyway.").arg(other)};
@@ -70,8 +70,9 @@ QPair<QString, QString> MirrorPage::stopText(const Mirror::Plan &p, const Pair &
                "sync anyway.")};
   case TwoWay::Stop::EmptySide:
     return {tr("Stopped for safety: the folder on %1 is empty").arg(side),
-            tr("Nothing was removed on %1. Is the folder's drive connected? To fill the empty "
-               "folder again, start over.").arg(other)};
+            tr("Nothing was removed on %1. Is the folder's drive connected? To get the files "
+               "back, start over. If you emptied it on purpose, empty the folder on %1 too, then "
+               "start over.").arg(other)};
   case TwoWay::Stop::Missing:
     return {r.side ? tr("The folder on %1 was not found").arg(side)
                    : tr("One of the two folders was not found"),
@@ -123,7 +124,7 @@ QLabel *MirrorPage::stateBadge(const Mirror::Plan &p, int t, const Size &source,
       return badge(tr("Stopped"), "new");
     }
   }
-  if (p.twoWay && TwoWay::needsFirstSync(TwoWay::stateDir(MirrorStore::dataDir(), p))) {
+  if (p.twoWay && TwoWay::neverSynced(TwoWay::stateDir(MirrorStore::dataDir(), p))) {
     return badge(tr("Not synced yet"), "new");
   }
   if (source.state != Size::Ready) {
@@ -168,7 +169,7 @@ QWidget *MirrorPage::planCard(const Mirror::Plan &p) {
 
   // ---- the sides
   // a folder that was there before is not "not created yet"
-  const bool synced = p.twoWay && !TwoWay::needsFirstSync(TwoWay::stateDir(MirrorStore::dataDir(), p));
+  const bool synced = p.twoWay && !TwoWay::neverSynced(TwoWay::stateDir(MirrorStore::dataDir(), p));
   const auto meta = [this](const QString &remote, const Size &s, bool expected) {
     return !remote.isEmpty() && !mRemotes.contains(remote) ? tr("remote not found")
            : expected && s.state == Size::Missing          ? tr("folder not found")
@@ -427,6 +428,12 @@ void MirrorPage::addResults(QVBoxLayout *v, const Mirror::Plan &p, int t, const 
     }
   } else if (pair.status == "done") {
     auto *note = secondary(!pair.note.isEmpty() ? pair.note : tr("Everything was already up to date."));
+    note->setWordWrap(true);
+    v->addWidget(note);
+  }
+  if (pair.status == "done" && pair.result.noDates) {
+    auto *note = secondary(tr("One of the two sides does not store when files were changed. An "
+                              "edit that leaves a file at exactly the same size is not noticed."));
     note->setWordWrap(true);
     v->addWidget(note);
   }

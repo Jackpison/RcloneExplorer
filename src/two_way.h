@@ -18,7 +18,10 @@ namespace TwoWay {
 // Changing the folders, the skipped files or the Google Docs choice gives
 // another folder, so an old memory is never used for other folders.
 QString stateDir(const QString &dataDir, const Mirror::Plan &plan);
-// Nothing is remembered yet: the next run combines both sides and removes nothing.
+// Never synced: nothing is remembered.
+bool neverSynced(const QString &stateDir);
+// The next run combines both sides and removes nothing: never synced, or both
+// sides were empty the last time (rclone refuses to go on from nothing).
 bool needsFirstSync(const QString &stateDir);
 // Files and folders remembered of the fuller side; -1 when unknown.
 int remembered(const QString &stateDir);
@@ -66,6 +69,7 @@ struct Result {
   int side = 0;               // the side a stop is about; 0 = unknown
   int missing = 0, total = 0; // for ManyDeleted
   int changed = 0, deleted = 0; // found on both sides together
+  bool noDates = false; // a side does not store when files were changed
   QStringList errors; // rclone's own words, at most 5
   int trashCount() const { return trash1Count + trash2Count; }
   int count() const { return sentCount + receivedCount + trashCount() + keptCount; }
@@ -84,9 +88,9 @@ private:
   QSet<QString> mCopies; // its renamed copies: not counted as sent or received
 };
 
-// Editing the only file of a small folder also counts as "all files changed":
-// true when it is safe to go on without asking (few files, none missing, and
-// old copies go to the trash).
+// Editing the only file of a small folder also counts as "all files changed",
+// and deleting or replacing it as "too many deletes": true when it is safe to
+// go on without asking (few files, and old copies go to the trash).
 bool harmless(const Result &r, const Mirror::Plan &plan);
 
 } // namespace TwoWay

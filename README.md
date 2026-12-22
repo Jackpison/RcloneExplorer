@@ -165,8 +165,9 @@ Links exactly two folders, and can use a whole cloud (choose *Top level*).
 
 - **The first sync** combines both folders and removes nothing. If a file differs, the newer one wins and the older one goes to the trash folder. A schedule starts after it.
 - **Changed on both sides:** both versions are kept. The newer keeps its name, the other becomes for example `Budget.conflict1.xlsx`.
-- **It stops instead of guessing** when more than half the files are missing on one side, or a folder is empty or gone (a drive that isn't connected?). It says why, and you decide.
+- **It stops instead of guessing** when more than half the files (and more than five) are missing on one side, or a folder is empty or gone (a drive that isn't connected?). It says why, and you decide.
 - **Google Docs, Sheets and Slides** are skipped unless you choose to copy them as Office files. Then a change to the Office file replaces the online document, which can lose formatting and comments.
+- **Clouds that don't store file dates** (some WebDAV and FTP servers): an edit that leaves a file at exactly the same size isn't noticed. The card tells you when this applies. Google Drive, OneDrive, Dropbox and pCloud do store them.
 - Don't let a second program, such as Syncthing or Google Drive for desktop, sync the same folder.
 - It uses rclone's `bisync` and needs rclone 1.66 or newer; the included rclone is.
 

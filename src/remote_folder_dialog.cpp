@@ -70,6 +70,14 @@ RemoteFolderDialog::RemoteFolderDialog(const QString &start, QWidget *parent) : 
                      }
                    });
 
+  QObject::connect(mPath, &QLineEdit::textChanged, this, [this]() { updateHint(); });
+  QObject::connect(mPath, &QLineEdit::textEdited, this, [this](const QString &typed) {
+    const auto *item = mTree->currentItem();
+    if (item && item->data(0, PathRole).toString() != typed) {
+      mTree->setCurrentItem(nullptr); // so a click on it counts again
+    }
+  });
+
   // filled once the remotes are known (at once, unless rclone must be asked)
   mRemote->setEnabled(false);
   mOk->setEnabled(false);
@@ -108,8 +116,18 @@ void RemoteFolderDialog::showRemotes(const QStringList &remotes, const QString &
     }
   }
   setRemote();
-  mPath->setText(startPath);
+  if (!startPath.isEmpty()) {
+    mTree->setCurrentItem(nullptr); // the folder is the typed one, not the top level
+    mPath->setText(startPath);
+  }
   mOk->setEnabled(true);
+}
+
+void RemoteFolderDialog::updateHint() {
+  const QString top = mPath->text().trimmed().section('/', 0, 0, QString::SectionSkipEmpty);
+  mHint->setText(mTopListed && !top.isEmpty() && !mTopFolders.contains(top)
+                     ? tr("There is no folder “%1” here yet.").arg(top)
+                     : QString());
 }
 
 QString RemoteFolderDialog::selected() const {
@@ -149,6 +167,8 @@ void RemoteFolderDialog::stopLoading() {
 void RemoteFolderDialog::setRemote() {
   stopLoading();
   mTree->clear();
+  mTopFolders.clear();
+  mTopListed = false;
   mPath->clear();
   mHint->clear();
   auto *root = makeFolderItem(tr("Top level"), QString());
@@ -211,8 +231,6 @@ void RemoteFolderDialog::load(QTreeWidgetItem *item) {
       node->setChildIndicatorPolicy(QTreeWidgetItem::DontShowIndicator);
       return;
     }
-    mHint->clear();
-
     QStringList names;
     for (const auto &e : entries) {
       if (e.isDir) {
@@ -226,6 +244,15 @@ void RemoteFolderDialog::load(QTreeWidgetItem *item) {
     for (const QString &name : names) {
       node->addChild(makeFolderItem(name, joinPath(path, name)));
     }
+    if (path.isEmpty()) {
+      mTopFolders = names;
+      mTopListed = true;
+      const qsizetype at = names.indexOf(mPath->text());
+      if (at >= 0) {
+        mTree->setCurrentItem(node->child(int(at)));
+      }
+    }
+    updateHint();
     if (names.isEmpty()) {
       node->setChildIndicatorPolicy(QTreeWidgetItem::DontShowIndicator);
     }

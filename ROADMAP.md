@@ -51,18 +51,23 @@ next item starts. Mockups first for anything with new screens (1, 2, 3).
 
 Asked for in issue #6; the owner approved it as the only new feature after
 5.6.1 (22 December 2026), with the side-by-side design. The other items here
-stay on hold.
+stay on hold. On `dev` since 22 December 2026, together with the fixes of
+5.6.1.
 
 - *New mirror* is one window: From, To, **One way** or **Both ways**. Existing
   mirrors are not changed. A two-way mirror is saved so that an older version
   sees no destination and never runs it one way.
 - Runs rclone's `bisync` (`two_way.cpp`): the newer file keeps its name, the
   other becomes `.conflict1`; trash on both sides; a stop when more than half the
-  files are missing, or a side is empty or gone; its memory is in
+  files (and more than five) are missing, or a side is empty or gone; its memory is in
   `two-way/` next to `mirrors.json`. The first sync only starts with a click.
-- Tested on Linux with real rclone runs on local folders, in the app and in
-  `tests/test_two_way.cpp`. Still to test: Windows, a real cloud pair, and
-  Google Docs copied as Office files (needs the owner's Google Drive).
+- Two folders that were empty at the last sync are combined again, because
+  rclone refuses to go on from nothing. A cloud without file dates (some WebDAV
+  and FTP) misses edits that keep the size; the card says so.
+- Tested with real rclone runs on local folders: in the app, in
+  `tests/test_two_way.cpp` (Linux and Windows) and with real clicks on Windows
+  (`windows-ui.yml`). The owner tried it with Google Drive. Still to test: Google
+  Docs copied as Office files.
 - For the release: new Mirror screenshots (README, guide, website).
 
 ### 2. Back up and restore your setup

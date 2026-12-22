@@ -60,13 +60,15 @@ QString stateDir(const QString &dataDir, const Mirror::Plan &plan) {
   return QDir(root(dataDir)).filePath(idText(plan.id) + "-" + QString::fromLatin1(hash.left(12)));
 }
 
-bool needsFirstSync(const QString &dir) {
+bool neverSynced(const QString &dir) {
   const auto both = [&dir](const QString &tail) {
     return !listings(dir, ".path1.lst" + tail).isEmpty() &&
            !listings(dir, ".path2.lst" + tail).isEmpty();
   };
   return !both(QString()) && !both("-old"); // rclone goes back to "-old" by itself
 }
+
+bool needsFirstSync(const QString &dir) { return neverSynced(dir) || remembered(dir) == 0; }
 
 int remembered(const QString &dir) {
   int most = -1;
@@ -191,8 +193,11 @@ QStringList args(const Mirror::Plan &plan, const RunOptions &o) {
 }
 
 bool harmless(const Result &r, const Mirror::Plan &plan) {
-  return r.stop == Stop::AllChanged && r.deleted == 0 && r.changed <= 20 &&
-         plan.mode == Mirror::DeleteMode::Trash;
+  if (plan.mode != Mirror::DeleteMode::Trash || r.changed > 20) {
+    return false;
+  }
+  return (r.stop == Stop::AllChanged && r.deleted == 0) ||
+         (r.stop == Stop::ManyDeleted && r.deleted <= 5); // both sides together
 }
 
 // --------------------------------------------------------------- log --
@@ -230,6 +235,12 @@ void LogReader::line(const QString &text) {
   const auto last = level == "NOTICE" ? end.match(body) : QRegularExpressionMatch();
   if (last.hasMatch()) {
     body = body.mid(last.capturedLength());
+  }
+
+  if (level == "NOTICE" && body.startsWith("WARNING: ") &&
+      body.endsWith("at least one remote does not support modtimes.")) {
+    r.noDates = true;
+    return;
   }
 
   if (level == "ERROR" || level == "CRITICAL" || last.hasMatch()) {

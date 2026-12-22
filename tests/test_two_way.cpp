@@ -278,6 +278,8 @@ private slots:
               "Safety abort: all files were changed on Path2 \"b\". Run with --force if desired."}, "ERROR ");
     QVERIFY(r.stop == Stop::AllChanged);
     QCOMPARE(r.side, 0);
+    r = read({"WARNING: ignoring --conflict-resolve newer as at least one remote does not support modtimes."}, "NOTICE");
+    QVERIFY(r.noDates && r.stop == Stop::None && r.errors.isEmpty());
     r = read({"2026/12/22 16:00:35 CRITICAL: Error: unknown flag: --resilient"});
     QVERIFY(r.stop == Stop::OldRclone);
     // a file name can't fake a stop: these come as errors only
@@ -367,6 +369,29 @@ private slots:
     QCOMPARE(run().count(), 0);
   }
 
+  // rclone alone never gets past two folders that were empty at the first sync
+  void bothEmptyAtFirst() {
+    if (mRclone.isEmpty()) QSKIP("no rclone here");
+    for (int i = 1; i <= 6; ++i) {
+      QVERIFY(QFile::remove(path(QString("pc/docs/pc%1.txt").arg(i))));
+    }
+    QVERIFY(QDir().mkpath(path("cloud")));
+    int code = -1;
+    for (int i = 0; i < 2; ++i) {
+      QCOMPARE(run(false, false, &code).count(), 0);
+      QCOMPARE(code, 0);
+      QVERIFY(!TwoWay::neverSynced(state())); // schedules may go on
+      QVERIFY(TwoWay::needsFirstSync(state()));
+    }
+    write("cloud/new.txt", "new");
+    QCOMPARE(run(false, false, &code).receivedCount, 1);
+    QCOMPARE(code, 0);
+    QVERIFY(!TwoWay::needsFirstSync(state()));
+    write("pc/docs/two.txt", "two");
+    QCOMPARE(run(false, false, &code).sentCount, 1);
+    QCOMPARE(code, 0);
+  }
+
   void changesTravelBothWays() {
     if (mRclone.isEmpty()) QSKIP("no rclone here");
     run();
@@ -411,25 +436,28 @@ private slots:
 
   void manyMissingFilesStopIt() {
     if (mRclone.isEmpty()) QSKIP("no rclone here");
+    for (int i = 7; i <= 9; ++i) {
+      write(QString("pc/docs/pc%1.txt").arg(i), "more");
+    }
     run();
-    for (int i = 1; i <= 4; ++i) {
+    for (int i = 1; i <= 6; ++i) {
       QVERIFY(QFile::remove(path(QString("pc/docs/pc%1.txt").arg(i))));
     }
     int code = 0;
     auto r = run(false, false, &code);
     QVERIFY(code != 0);
     QVERIFY(r.stop == Stop::ManyDeleted);
-    QCOMPARE(r.missing, 4);
-    QCOMPARE(r.total, 6);
+    QCOMPARE(r.missing, 6);
+    QCOMPARE(r.total, 9);
     QCOMPARE(r.side, 1);
     QVERIFY(!TwoWay::harmless(r, mPlan));
-    QCOMPARE(names("cloud").size(), 6); // nothing was removed
-    QCOMPARE(run(true, true).trash2Count, 4); // a check lists them
-    QCOMPARE(names("cloud").size(), 6);
+    QCOMPARE(names("cloud").size(), 9); // nothing was removed
+    QCOMPARE(run(true, true).trash2Count, 6); // a check lists them
+    QCOMPARE(names("cloud").size(), 9);
     r = run(false, true, &code); // the user has confirmed
     QCOMPARE(code, 0);
-    QCOMPARE(r.trash2Count, 4);
-    QCOMPARE(names("cloud/_SyncTrash/2026-12-22_160004").size(), 4);
+    QCOMPARE(r.trash2Count, 6);
+    QCOMPARE(names("cloud/_SyncTrash/2026-12-22_160004").size(), 6);
   }
 
   void unpluggedDriveChangesNothing() {
@@ -472,6 +500,17 @@ private slots:
     QVERIFY(!TwoWay::harmless(r, deletes));
     QCOMPARE(run(false, true).sentCount, 1);
     QCOMPARE(content("cloud/pc1.txt"), QByteArray("edited"));
+    // replaced by another file: "1 of 1 deleted"
+    QVERIFY(QFile::remove(path("cloud/pc1.txt")));
+    write("cloud/other.txt", "other");
+    const auto replaced = run();
+    QVERIFY(replaced.stop == Stop::ManyDeleted);
+    QVERIFY(TwoWay::harmless(replaced, mPlan));
+    QVERIFY(!TwoWay::harmless(replaced, deletes)); // gone for good: ask
+    const auto done = run(false, true);
+    QCOMPARE(done.trash1Count, 1);
+    QCOMPARE(done.receivedCount, 1);
+    QCOMPARE(names("pc/docs"), QStringList{"other.txt"});
   }
 
   // the computer crashed, or the app was closed by force

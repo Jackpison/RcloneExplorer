@@ -13,7 +13,7 @@ namespace {
 // The first sync of a mirror that works both ways combines two folders: it
 // starts with a click, never by itself.
 bool waitsForFirstSync(const Mirror::Plan &p) {
-  return p.twoWay && TwoWay::needsFirstSync(TwoWay::stateDir(MirrorStore::dataDir(), p));
+  return p.twoWay && TwoWay::neverSynced(TwoWay::stateDir(MirrorStore::dataDir(), p));
 }
 
 // A stop that kept files from being removed, not a failure.
@@ -769,7 +769,7 @@ void MirrorPage::startBoth(int i, const Mirror::Plan &plan) {
   if (source.local() && !QDir(source.path).exists()) {
     return stopped(TwoWay::Stop::Missing, 1);
   }
-  if (target.local() && !QDir(target.path).exists() && !(pair.first && mSync)) {
+  if (target.local() && !QDir(target.path).exists() && !(mSync && TwoWay::neverSynced(pair.state))) {
     return stopped(TwoWay::Stop::Missing, 2);
   }
 
@@ -788,8 +788,9 @@ void MirrorPage::startBoth(int i, const Mirror::Plan &plan) {
         });
     return;
   }
-  // rclone stops when every file of a side was changed. In a folder with a few
-  // files that is normal, so look first (nothing is changed by looking).
+  // rclone stops when every file of a side was changed, or most are gone. In a
+  // folder with a few files that is normal, so look first (nothing is changed by
+  // looking).
   const int files = TwoWay::remembered(pair.state);
   if (mSync && !pair.force && files >= 0 && files <= 20) {
     TwoWay::RunOptions o;
