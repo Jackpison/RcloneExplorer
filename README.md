@@ -152,7 +152,7 @@ Keep a folder identical on your other clouds, each copy in a folder you choose: 
 4. Click **Check** to list exactly what would be added, updated or removed, without changing anything, then **Apply these changes**. Or click **Sync** to go straight ahead; syncs run as normal transfers.
 5. Leave the mirror on **Manual**, or click the chip on its card to run it on a schedule.
 
-Files the source removed or replaced are kept in `_SyncTrash/<date>/` on each copy (for a copy on this PC, in a `_SyncTrash` folder next to it) unless you choose otherwise. **Clean up trash** deletes old snapshots, and **History** lists every check and sync with the files that changed.
+Files the source removed or replaced are kept in `_SyncTrash/<date>/` on each copy (for a copy on this PC, in a `_SyncTrash` folder next to it; on S3, B2 and similar storage, inside the same bucket) unless you choose otherwise. **Clean up trash** deletes old snapshots, and **History** lists every check and sync with the files that changed.
 
 <table>
   <tr>

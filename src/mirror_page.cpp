@@ -180,8 +180,8 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
     d.exec();
   });
   QObject::connect(mTrash, &QPushButton::clicked, this, [this]() {
-    // every _SyncTrash a mirror may have filled: one per destination remote,
-    // and one next to each mirrored folder on this PC
+    // every _SyncTrash a mirror may have filled: one per destination remote
+    // (per bucket on S3 and the like), and one next to each mirrored folder on this PC
     QList<MirrorTrashDialog::Place> places;
     QSet<QString> seen;
     for (const auto &p : std::as_const(mPlans)) {
@@ -190,13 +190,15 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
                       : !mRemotes.contains(t.remote)) {
           continue; // a hand-edited or removed destination: nothing to look into
         }
-        const QString root = Mirror::trashRoot(t);
+        const bool buckets = !t.local() && Mirror::bucketStorage(mRemotes.value(t.remote));
+        const QString root = Mirror::trashRoot(t, buckets);
         if (seen.contains(root)) {
           continue;
         }
         seen.insert(root);
         places << MirrorTrashDialog::Place{
             t.local() ? tr("This PC · %1").arg(QDir::toNativeSeparators(QFileInfo(t.path).path()))
+            : buckets ? t.remote + " · " + t.path.section('/', 0, 0)
                       : t.remote,
             t.local() ? QStringLiteral("local") : mRemotes.value(t.remote), root};
       }
@@ -290,7 +292,8 @@ int MirrorPage::importPlans(const QList<Mirror::Plan> &plans,
 
 MirrorPage::Size MirrorPage::wantSize(const QString &remote, const QString &path,
                                       const Mirror::Plan &plan) {
-  const QStringList filters = Mirror::filterArgs(plan);
+  const QStringList filters = Mirror::filterArgs(
+      plan, !plan.localSource() && Mirror::bucketStorage(mRemotes.value(plan.sourceRemote)));
   const QString target = Mirror::remotePath(remote, path);
   const QString key = target + "|" + filters.join(' ');
   auto it = mSizes.find(key);
@@ -667,10 +670,12 @@ void MirrorPage::startPair(int i) {
   Mirror::RunOptions o;
   o.dryRun = !mSync;
   o.stamp = mStamp;
+  o.sourceBuckets = !plan->localSource() && Mirror::bucketStorage(mRemotes.value(plan->sourceRemote));
+  o.targetBuckets = !target.local() && Mirror::bucketStorage(mRemotes.value(target.remote));
   o.reportFile = mTmp->filePath(QString("report-%1.txt").arg(i));
   pair.report = o.reportFile;
   if (mSync && plan->mode == Mirror::DeleteMode::Trash) {
-    pair.trash = Mirror::trashFor(target, mStamp);
+    pair.trash = Mirror::trashFor(target, mStamp, o.targetBuckets);
   }
   const QStringList args = Mirror::syncArgs(*plan, target, o);
 

@@ -572,7 +572,8 @@ bullets("**Check** lists exactly what would be added, updated or removed on each
         "the same choices as for saved tasks.")
 h2("Trash, history and problems")
 bullets("Removed or replaced files go to `_SyncTrash/<date>/` on each copy (for a copy on this "
-        "PC, to a `_SyncTrash` folder next to it). **Clean up trash** deletes snapshots older "
+        "PC, to a `_SyncTrash` folder next to it; on S3, B2 and similar storage, inside the "
+        "same bucket). **Clean up trash** deletes snapshots older "
         "than 7, 14, 30 or 90 days.",
         "**History** lists every check and sync with the files that changed.",
         "A sync into a folder that is another mirror's source asks first, so two mirrors cannot "

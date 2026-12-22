@@ -132,6 +132,32 @@ private slots:
     QCOMPARE(trashRoot(r), QString("pCloud:_SyncTrash"));
   }
 
+  void bucketTrash() {
+    QVERIFY(bucketStorage("s3"));
+    QVERIFY(bucketStorage("b2"));
+    QVERIFY(!bucketStorage("drive"));
+    QVERIFY(!bucketStorage("crypt")); // its names are encrypted
+    QVERIFY(!bucketStorage(QString()));
+    const Target deep{"s3", "my-bucket/Backups/Paris"}, whole{"s3", "my-bucket"};
+    QCOMPARE(trashRoot(deep, true), QString("s3:my-bucket/_SyncTrash"));
+    QCOMPARE(trashFor(deep, "2026-11-13_094600", true),
+             QString("s3:my-bucket/_SyncTrash/2026-11-13_094600/Backups/Paris"));
+    QCOMPARE(trashFor(whole, "2026-11-13_094600", true),
+             QString("s3:my-bucket/_SyncTrash/2026-11-13_094600"));
+
+    Plan p = plan("s3", "", {{"b2", "all-of-it"}});
+    RunOptions o;
+    o.stamp = "2026-11-13_094600";
+    o.sourceBuckets = o.targetBuckets = true;
+    const QStringList a = syncArgs(p, p.targets[0], o);
+    QCOMPARE(a.at(a.indexOf("--backup-dir") + 1),
+             QString("b2:all-of-it/_SyncTrash/2026-11-13_094600"));
+    QVERIFY(a.contains("--exclude=/_SyncTrash/**"));
+    QVERIFY(a.contains("--exclude=/*/_SyncTrash/**")); // the trash in each source bucket
+    p.sourcePath = "my-bucket";
+    QVERIFY(!filterArgs(p, true).contains("--exclude=/*/_SyncTrash/**"));
+  }
+
   void localFolderArgs() {
     Plan p = plan("gdrive", "Gallery", {{QString(), P("/data/Backups/Gallery")}});
     RunOptions o;

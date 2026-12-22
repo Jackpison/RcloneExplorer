@@ -17,11 +17,11 @@ Collected until there is enough for a release.
 - [x] **Mirror's folder picker offered the top level of a remote, which Mirror
   then refused** (issue #6 by S-P-4-C-3). The picker no longer lets you choose
   it there and says why; so does Mirror's own message. *Tools* still can.
-- [ ] **Mirror's trash folder on bucket storage** (S3, B2 and similar), found
-  while checking issue #6. The trash is `remote:_SyncTrash`, which on these is
-  a bucket of its own, and S3 and B2 refuse that name. Seen with
-  `rclone serve s3`: the file to remove stays and the run reports an error;
-  nothing is lost. With the trash inside the destination's bucket it worked.
+- [x] **Mirror's trash folder on bucket storage** (S3, B2, Google Cloud Storage,
+  Azure Blob, Storj, QingStor), found while checking issue #6. It was
+  `remote:_SyncTrash`, a bucket name these refuse, so removing or replacing a
+  file failed with an error (nothing was lost). It is now `_SyncTrash` inside
+  the destination's bucket. Checked with `rclone serve s3`, not a real cloud.
 
 ## Plan for 5.7.0 (on hold)
 

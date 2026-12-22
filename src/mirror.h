@@ -62,9 +62,13 @@ QString cleanLocalPath(const QString &path);
 // Where a sync keeps the old versions of files it removes or replaces:
 // remote:_SyncTrash/<stamp>/<path> on a remote, or <parent>/_SyncTrash/<stamp>/<folder>
 // next to a folder on this computer (a drive's top level is not ours to fill).
-QString trashFor(const Target &t, const QString &stamp);
+// With `buckets` it is remote:<bucket>/_SyncTrash/<stamp>/<rest of the path>.
+QString trashFor(const Target &t, const QString &stamp, bool buckets = false);
 // The _SyncTrash folder that holds those snapshots.
-QString trashRoot(const Target &t);
+QString trashRoot(const Target &t, bool buckets = false);
+// True for storage whose top level holds buckets that can't be called
+// "_SyncTrash" (`type` is the remote's rclone type, e.g. "s3").
+bool bucketStorage(const QString &type);
 
 // "\a//b/ " -> "a/b"; ".." segments make it invalid (empty + *ok = false).
 QString cleanPath(const QString &path, bool *ok = nullptr);
@@ -96,11 +100,13 @@ struct RunOptions {
   bool dryRun = false;
   QString stamp;      // trash snapshot name, see stampFormat()
   QString reportFile; // rclone --combined report, optional
+  bool sourceBuckets = false; // see bucketStorage()
+  bool targetBuckets = false;
 };
 // Full argument list for one destination (without config options).
 QStringList syncArgs(const Plan &plan, const Target &target, const RunOptions &o);
 // Options that make "rclone size" count what the plan would copy.
-QStringList filterArgs(const Plan &plan);
+QStringList filterArgs(const Plan &plan, bool sourceBuckets = false);
 
 struct Changes {
   QStringList added, updated, removed;

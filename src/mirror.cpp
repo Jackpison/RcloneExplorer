@@ -46,14 +46,27 @@ bool isLocalPath(const QString &path) {
 #endif
 }
 
-QString trashRoot(const Target &t) {
+bool bucketStorage(const QString &type) {
+  // Swift and Oracle accept the name, so their trash stays at the top level.
+  static const QStringList types{"s3",        "b2",    "google cloud storage",
+                                 "azureblob", "storj", "tardigrade",
+                                 "qingstor"};
+  return types.contains(type);
+}
+
+QString trashRoot(const Target &t, bool buckets) {
   if (!t.local()) {
-    return remotePath(t.remote, trashDir());
+    return remotePath(t.remote, buckets ? t.path.section('/', 0, 0) + "/" + trashDir()
+                                        : trashDir());
   }
   return QDir(QFileInfo(t.path).path()).filePath(trashDir());
 }
 
-QString trashFor(const Target &t, const QString &stamp) {
+QString trashFor(const Target &t, const QString &stamp, bool buckets) {
+  if (!t.local() && buckets) {
+    const QString rest = t.path.section('/', 1); // empty for a whole bucket
+    return trashRoot(t, true) + "/" + stamp + (rest.isEmpty() ? QString() : "/" + rest);
+  }
   if (!t.local()) {
     return remotePath(t.remote, trashDir() + "/" + stamp + "/" + t.path);
   }
@@ -311,13 +324,16 @@ QString feedsOtherMirror(const Plan &plan, const QList<Plan> &others) {
   return QString();
 }
 
-QStringList filterArgs(const Plan &plan) {
+QStringList filterArgs(const Plan &plan, bool sourceBuckets) {
   QStringList l;
   if (!plan.exportGoogleDocs) {
     l << "--drive-skip-gdocs"; // only affects Google Drive remotes
   }
   // never copy the trash of an earlier mirror when a whole remote is mirrored
   l << "--exclude=/" + trashDir() + "/**";
+  if (sourceBuckets && plan.sourcePath.isEmpty()) {
+    l << "--exclude=/*/" + trashDir() + "/**"; // there, every bucket has its own
+  }
   for (const QString &e : plan.exclude) {
     l << "--exclude=" + e;
   }
@@ -330,9 +346,9 @@ QStringList syncArgs(const Plan &plan, const Target &target, const RunOptions &o
   l << remotePath(plan.sourceRemote, plan.sourcePath) << targetPath(target);
   l << "--create-empty-src-dirs";
   if (plan.mode == DeleteMode::Trash) {
-    l << "--backup-dir" << trashFor(target, o.stamp);
+    l << "--backup-dir" << trashFor(target, o.stamp, o.targetBuckets);
   }
-  l << filterArgs(plan);
+  l << filterArgs(plan, o.sourceBuckets);
   if (!o.reportFile.isEmpty()) {
     l << "--combined" << o.reportFile;
   }
