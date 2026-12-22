@@ -236,8 +236,8 @@ void DetailsPane::setLink(QLabel *l, const QString &text) {
   l->setTextFormat(Qt::RichText);
   l->setTextInteractionFlags(Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
   l->setCursor(Qt::PointingHandCursor);
-  l->setText(QString("<a href=\"#\" style=\"color:%1; text-decoration:none;\">%2</a>")
-                 .arg(Theme::color("accentText").name(), text.toHtmlEscaped()));
+  l->setText(QString("<a href=\"#\" style=\"text-decoration:none;\">%1</a>")
+                 .arg(text.toHtmlEscaped()));
 }
 
 void DetailsPane::setNote(QLabel *l, const QString &text) {

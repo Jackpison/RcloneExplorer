@@ -854,6 +854,21 @@ static QHash<QLatin1StringView, QColor> &colorCache() {
   return cache;
 }
 
+// A label works out its link colour once, when it reads its text: read it again.
+static void recolorLinks() {
+  const auto widgets = QApplication::allWidgets();
+  for (QWidget *w : widgets) {
+    auto *label = qobject_cast<QLabel *>(w);
+    if (!label || label->textFormat() == Qt::PlainText) {
+      continue;
+    }
+    if (const QString text = label->text(); text.contains("<a href")) {
+      label->clear(); // the same text again would be ignored
+      label->setText(text);
+    }
+  }
+}
+
 static void applyMode(Mode mode) {
   colorCache().clear();
   gApplying = true;
@@ -875,6 +890,7 @@ static void applyMode(Mode mode) {
   pinClassFonts(fluentFont());
   qApp->setPalette(buildPalette());
   qApp->setStyleSheet(buildStyleSheet());
+  recolorLinks();
   applyChromeToAllWindows();
   gApplying = false;
   installGuards();
