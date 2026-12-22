@@ -270,7 +270,7 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 
 Windows releases are not code-signed yet, so Windows may warn the first time `Rclone Explorer.exe` runs (see [Windows](#windows)). To check that a download is genuine, compare its SHA-256 checksum with `SHA256SUMS.txt` on the release page (in PowerShell: `Get-FileHash <file>`).
 
-- Every release is built from this repository by the [Update workflow](.github/workflows/update.yml) on GitHub Actions.
+- Every release is built from this repository by the [Build and release workflow](.github/workflows/update.yml) on GitHub Actions.
 - Committers, reviewers and release approvers: [Jackpison](https://github.com/Jackpison)
 - The download also contains files from other projects (the Qt libraries and rclone), as published by those projects.
 
@@ -299,7 +299,7 @@ Each copy keeps its own, and a portable copy keeps them in its own folder. **Set
 
 ## Building from source
 
-Every push is built and tested by GitHub Actions ([`update.yml`](.github/workflows/update.yml)) for Windows, Linux and the Flatpak. Pushing a tag that matches `VERSION`, such as `v5.5.0`, publishes a release with the Windows installer and portable zip, the AppImage and their checksums.
+Every push is built and tested by GitHub Actions ([`update.yml`](.github/workflows/update.yml)) for Windows, Linux and the Flatpak. Builds of `dev` are then opened and used like a person would on real Windows machines ([`windows-tests.yml`](.github/workflows/windows-tests.yml)). Pushing a tag that matches `VERSION`, such as `v5.5.0`, publishes a release with the Windows installer and portable zip, the AppImage and their checksums, which is then installed and updated through Scoop and winget ([`packages.yml`](.github/workflows/packages.yml)).
 
 **Windows:** Visual Studio 2022 or newer (C++ desktop development), CMake 3.21+, Ninja and Qt 6.10+ for MSVC 64-bit, including Qt SVG. From an *x64 Native Tools Command Prompt*:
 

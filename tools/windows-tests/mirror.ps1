@@ -1,23 +1,13 @@
 # Uses the Mirror page of the Windows build like a person would: real clicks,
 # real files, the shipped app and rclone. The "clouds" are folders on this
 # machine. Every scenario starts with fresh folders and a fresh app; a failure
-# is noted and the next one still runs. Run by windows-ui.yml.
+# is noted and the next one still runs.
 param([Parameter(Mandatory)][ValidateSet("make", "run", "trouble", "large")][string]$Part)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/helpers.ps1"
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null } catch { Write-Host "screen size stays: $_" }
 
-Expand-Archive (Get-ChildItem dist\*-portable.zip).FullName -DestinationPath app
-$app = (Resolve-Path "app\Rclone Explorer").Path
-$v = "v1.76.1"
-Invoke-WebRequest "https://downloads.rclone.org/$v/rclone-$v-windows-amd64.zip" -OutFile rclone.zip
-Invoke-WebRequest "https://downloads.rclone.org/$v/SHA256SUMS" -OutFile SUMS
-$hash = (Get-FileHash rclone.zip -Algorithm SHA256).Hash.ToLower()
-if (-not (Select-String -Path SUMS -SimpleMatch "$hash  rclone-$v-windows-amd64.zip")) { throw "rclone checksum mismatch" }
-Expand-Archive rclone.zip -DestinationPath rc
-New-Item -ItemType Directory -Force "$app\rclone" | Out-Null
-Copy-Item "rc\rclone-$v-windows-amd64\rclone.exe" "$app\rclone\rclone.exe"
-Set-Content "$app\rclone\rclone.conf" "[Photos]`ntype = alias`nremote = C:/clouds/Photos`n`n[Docs]`ntype = alias`nremote = C:/clouds/Docs`n`n[Music]`ntype = alias`nremote = C:/clouds/Music`n"
+$app = New-App
 
 $id = "6f1d2f0e-6c0b-4d55-9f6e-0a1b2c3d4e5f"
 $pc = "C:\my\Work"; $cloud = "C:\clouds\Music\Work"

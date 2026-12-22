@@ -2,7 +2,7 @@
 # while a second thread asks the window every few milliseconds whether it still
 # answers. Prints, for every step, the processor time the app used, the longest
 # time the window did not answer, and how often it took longer than one frame
-# (16 ms). Run by windows-ui.yml, for the new build and for the latest release.
+# (16 ms). Run by speed.ps1, for the new build and for the latest release.
 param([Parameter(Mandatory)][string]$Zip, [string]$Scale = "1", [string]$Name = "app")
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/helpers.ps1"
@@ -23,14 +23,9 @@ public static class Meter {
 }
 "@
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null } catch { }
-Expand-Archive $Zip -DestinationPath $Name
-$app = (Resolve-Path "$Name\Rclone Explorer").Path
-New-Item -ItemType Directory -Force "$app\rclone" | Out-Null
-Copy-Item "rc\*\rclone.exe" "$app\rclone\rclone.exe"
+$app = New-App $Name $Zip
 foreach ($d in "Photos", "Docs", "Music") { New-Item -ItemType Directory -Force "C:\clouds\$d\Sub" | Out-Null }
 1..800 | ForEach-Object { [IO.File]::WriteAllText("C:\clouds\Photos\picture $_.txt", "p$_") }
-Set-Content "$app\rclone\rclone.conf" "[Photos]`ntype = alias`nremote = C:/clouds/Photos`n`n[Docs]`ntype = alias`nremote = C:/clouds/Docs`n`n[Music]`ntype = alias`nremote = C:/clouds/Music`n"
-Set-Content "$app\Rclone Explorer.ini" "[Settings]`nrclone=rclone/rclone.exe`nimportOffered=true`ncheckRcloneUpdates=false`ncheckAppUpdates=false`n"
 Set-Content "$app\mirrors.json" '[{"id":"{6f1d2f0e-6c0b-4d55-9f6e-0a1b2c3d4e5f}","sourceRemote":"Photos","sourcePath":"Sub","targets":[{"remote":"Docs","path":"A"},{"remote":"Music","path":"B"}],"exclude":[],"mode":"trash","exportGoogleDocs":false},{"id":"{6f1d2f0e-6c0b-4d55-9f6e-0a1b2c3d4e50}","sourceRemote":"Docs","sourcePath":"Sub","targets":[{"remote":"Music","path":"C"}],"exclude":[],"mode":"trash","exportGoogleDocs":false}]'
 
 $env:QT_SCALE_FACTOR = $Scale

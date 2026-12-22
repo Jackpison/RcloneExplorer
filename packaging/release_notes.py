@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Writes the text of a GitHub release: its section of CHANGELOG.md, then what
+to download.
+
+    python3 packaging/release_notes.py <version> <output file>
+"""
+import re
+import sys
+
+ver, out = sys.argv[1:3]
+log = open("CHANGELOG.md", encoding="utf-8").read()
+m = re.search(r"(?ms)^## \[" + re.escape(ver) + r"\][^\n]*\n(.*?)(?=^## |\Z)", log)
+notes = m.group(1).strip() if m else "See CHANGELOG.md for details."
+notes += (
+    "\n\n---\n**Downloads**\n\n"
+    f"- **Windows 10/11, installer:** `RcloneExplorer-{ver}-windows-x64-setup.exe`, installs for you only or for everyone on the PC, with a Start menu entry; updates keep your settings.\n"
+    f"- **Windows 10/11, portable:** `RcloneExplorer-{ver}-windows-x64-portable.zip`, extract anywhere and run `Rclone Explorer.exe`.\n"
+    f"- **Linux (x86_64):** `RcloneExplorer-{ver}-x86_64.AppImage`, make it executable (`chmod +x`) and run it.\n\n"
+    "SHA-256 checksums are in `SHA256SUMS.txt`."
+)
+open(out, "w", encoding="utf-8").write(notes)

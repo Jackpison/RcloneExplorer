@@ -1,5 +1,5 @@
 // Finds out what keeps the window busy on Windows. Not part of the app: the
-// "profile" job of windows-ui.yml puts this into a test build of its own.
+// "profile" job of windows-tests.yml puts this into a test build of its own.
 // It drives the window from inside, stops the window's thread every
 // millisecond to see which functions it is in, and writes the functions that
 // were seen most to RE_PROFILE_OUT.

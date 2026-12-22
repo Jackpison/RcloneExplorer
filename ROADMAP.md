@@ -38,7 +38,7 @@ Collected until there is enough for a release.
   `tests/test_stop_rclone.cpp` checks it with a real rclone; the Windows build
   runs it with the rclone it ships.
 - [x] **The app felt heavy**, found with a profiler on Windows
-  (`tools/windows-ui/profile.h`, `speed.ps1`): in the icon view every file read
+  (`tools/windows-tests/profile.h`, `measure.ps1`): in the icon view every file read
   the settings file again whenever the view was laid out or drawn, 800 times per
   step in a folder of 800 files, and the previews of the whole folder were asked
   for instead of only those on screen. Also: the Mirror page counted both sides
@@ -54,6 +54,13 @@ Collected until there is enough for a release.
   safety stop; clear messages for a file that is open in another program, and
   for a file here with the name of a folder there. Folder names that end in a
   space work everywhere.
+- [x] **GitHub workflows rebuilt**: nine names in the Actions list became six
+  (two of them GitHub's own). *Build and release* (`update.yml`; the file kept
+  its name for the README's badge), *Windows tests* (was: Windows UI walk,
+  Windows checks, Installer screenshots; now after every `dev` build by itself),
+  *Scoop and winget* (was: two; now after every release by itself), *Website*.
+  The long scripts are files now: `packaging/` makes things,
+  `tools/windows-tests/` tries them.
 
 ## Plan for 5.7.0 (on hold)
 
@@ -61,7 +68,7 @@ Collected until there is enough for a release.
 ask for these. The app is in a good place; keep this plan ready. Written with the
 owner on 20 December 2026. Order of work: 5, then 4 along the
 way, then 1, 2, 3, 6. Each item goes to `dev`, is tested here (build, tests,
-ASan, Linux walk, `windows-ui.yml`) and then by the owner on Windows before the
+ASan, Linux walk, `windows-tests.yml`) and then by the owner on Windows before the
 next item starts. Mockups first for anything with new screens (1, 2, 3).
 
 ### 1. Two-way sync, in Mirror: built, not released
@@ -83,7 +90,7 @@ stay on hold. On `dev` since 22 December 2026, together with the fixes of
   and FTP) misses edits that keep the size; the card says so.
 - Tested with real rclone runs on local folders: in the app, in
   `tests/test_two_way.cpp` (Linux and Windows) and with real clicks on Windows
-  (`windows-ui.yml`). The owner tried it with Google Drive. Still to test: Google
+  (`windows-tests.yml`). The owner tried it with Google Drive. Still to test: Google
   Docs copied as Office files.
 - For the release: new Mirror screenshots (README, guide, website).
 
@@ -236,7 +243,7 @@ which also hides the restyling pause; shadowed-name warnings tidied.
 
 - [ ] **winget** (`winget install Jackpison.RcloneExplorer`): the release
   workflow writes the files (manifest version 1.28.0), and the manual
-  *winget test* workflow checks them with the latest winget and installs and
+  *Scoop and winget* workflow checks them with the latest winget and installs and
   uninstalls through winget for both scopes on a real Windows machine (passed
   for 5.5.1). Submitted 17 December 2026 as microsoft/winget-pkgs#509122,
   waiting for Microsoft's checks. Later versions can be submitted with

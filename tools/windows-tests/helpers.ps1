@@ -1,5 +1,6 @@
-# Shared by .github/workflows/windows-ui.yml and mirror.ps1: finds and clicks
-# things in the running app ($script:p), and takes screenshots into shots\.
+# Shared by the Windows tests: sets up a copy of the app with three "clouds",
+# finds and clicks things in the running app ($script:p), and takes screenshots
+# into shots\.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type @"
 using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
@@ -8,6 +9,9 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr p);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
@@ -23,6 +27,19 @@ public static class W {
     return t.Elapsed.TotalMilliseconds;
   }
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  // the visible windows of every program: class and title
+  public static string All() {
+    var all = new StringBuilder();
+    EnumWindows((h, p) => {
+      if (IsWindowVisible(h)) {
+        var t = new StringBuilder(256); var c = new StringBuilder(256);
+        GetWindowText(h, t, 256); GetClassName(h, c, 256);
+        all.AppendLine(c + " | " + t);
+      }
+      return true;
+    }, IntPtr.Zero);
+    return all.ToString();
+  }
   public static List<string> Visible(uint pid) {
     var list = new List<string>();
     EnumWindows((h, p) => {
@@ -41,11 +58,32 @@ public static class W {
 "@
 New-Item -ItemType Directory -Force shots | Out-Null
 $script:problems = @()
-function Shot($name) {
+# the portable build with its own rclone, no question about importing, and three
+# remotes that are folders in C:\clouds; returns the app's folder
+$noQuestions = "[Settings]`nrclone=rclone/rclone.exe`nimportOffered=true`ncheckRcloneUpdates=false`ncheckAppUpdates=false`n"
+function New-App($folder = "app", $zip = (Get-ChildItem dist\*-portable.zip).FullName) {
+  Expand-Archive $zip -DestinationPath $folder
+  $dir = (Resolve-Path "$folder\Rclone Explorer").Path
+  if (-not (Test-Path "$dir\rclone\rclone.exe")) { throw "no rclone in $zip" }
+  $conf = foreach ($d in "Photos", "Docs", "Music") { "[$d]`ntype = alias`nremote = C:/clouds/$d`n" }
+  Set-Content "$dir\rclone\rclone.conf" ($conf -join "`n")
+  Set-Content "$dir\Rclone Explorer.ini" $noQuestions
+  return $dir
+}
+# a picture of the whole screen, or of one window
+function Shot($name, $window = [IntPtr]::Zero) {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-  $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  $x = 0; $y = 0; $w = $b.Width; $hh = $b.Height
+  if ($window -ne [IntPtr]::Zero) {
+    [W]::SetForegroundWindow($window) | Out-Null
+    Start-Sleep -Milliseconds 900
+    $r = New-Object W+RECT
+    [W]::GetWindowRect($window, [ref]$r) | Out-Null
+    $x = $r.L; $y = $r.T; $w = $r.R - $r.L; $hh = $r.B - $r.T
+  }
+  $bmp = New-Object System.Drawing.Bitmap $w, $hh
   $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+  $g.CopyFromScreen($x, $y, 0, 0, $bmp.Size)
   $bmp.Save("shots\$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
   $g.Dispose(); $bmp.Dispose()
 }
@@ -100,4 +138,3 @@ function Front() {
   [W]::SetForegroundWindow($script:p.MainWindowHandle) | Out-Null
   Start-Sleep -Milliseconds 400
 }
-
