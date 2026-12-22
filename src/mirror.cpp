@@ -251,7 +251,8 @@ QString validate(const Plan &plan, const QList<Plan> &others) {
     } else if (t.remote.startsWith('-')) {
       return QObject::tr("\"%1\" is not a valid remote name.").arg(t.remote);
     } else if (t.path.isEmpty()) {
-      return QObject::tr("Choose a destination folder on %1.").arg(t.remote);
+      return QObject::tr("Choose a destination folder on %1. A mirror can't use the top level: "
+                         "it could remove everything else there.").arg(t.remote);
     } else if (firstSegment(t.path).compare(trashDir(), Qt::CaseInsensitive) == 0) {
       return QObject::tr("The %1 folder cannot be a destination.").arg(trashDir());
     }

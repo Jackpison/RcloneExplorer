@@ -714,7 +714,9 @@ void MirrorDialog::fillDestinations() {
         }
         return;
       }
-      RemoteFolderDialog pick(Mirror::remotePath(dest.remote, dest.path->text()), this);
+      RemoteFolderDialog pick(Mirror::remotePath(dest.remote, dest.path->text()), this,
+                              tr("Choose a folder, or type a new one. A mirror can't use the top "
+                                 "level: it could remove everything else there."));
       if (pick.exec() != QDialog::Accepted) {
         return;
       }

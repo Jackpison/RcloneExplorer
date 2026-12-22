@@ -14,6 +14,14 @@ Collected until there is enough for a release.
   *What's new* link as text). The line under the heading now follows the
   box's format, with working links; boxes with file names stay plain text.
 - [x] Dependabot's first update of the build actions (pull request #5).
+- [x] **Mirror's folder picker offered the top level of a remote, which Mirror
+  then refused** (issue #6 by S-P-4-C-3). The picker no longer lets you choose
+  it there and says why; so does Mirror's own message. *Tools* still can.
+- [ ] **Mirror's trash folder on bucket storage** (S3, B2 and similar), found
+  while checking issue #6. The trash is `remote:_SyncTrash`, which on these is
+  a bucket of its own, and S3 and B2 refuse that name. Seen with
+  `rclone serve s3`: the file to remove stays and the run reports an error;
+  nothing is lost. With the trash inside the destination's bucket it worked.
 
 ## Plan for 5.7.0 (on hold)
 
