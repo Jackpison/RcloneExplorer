@@ -54,6 +54,11 @@ Collected until there is enough for a release.
   safety stop; clear messages for a file that is open in another program, and
   for a file here with the name of a folder there. Folder names that end in a
   space work everywhere.
+- [x] Found by the Windows tests and their pictures: a click on a mirror card
+  was lost when the folder counts arrived while the mouse button was down (Home
+  waits now too); Home said *Mirrors in sync* after a check that had found
+  changes (also in 5.6.0); links kept the light colour after a switch to dark;
+  a file and a folder of one name is explained in Windows' words as well.
 - [x] **GitHub workflows rebuilt**: nine names in the Actions list became six
   (two of them GitHub's own). *Build and release* (`update.yml`; the file kept
   its name for the README's badge), *Windows tests* (was: Windows UI walk,

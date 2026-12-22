@@ -192,6 +192,8 @@ private:
   // greeting, subtitle, storage bars and the activity bar; cheap, and only
   // asks rclone anything while Home is showing
   void updateHome();
+  bool homeWaitsForClick();
+  bool mHomeWaits = false;
   void updateHomeActivity();
   void fitHomeRemotes();
   void mountFromHome();

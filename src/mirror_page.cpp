@@ -182,7 +182,13 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
   QObject::connect(mSizes, &MirrorSizes::changed, this, [this]() { scheduleRebuild(); });
   mRebuild.setSingleShot(true);
   mRebuild.setInterval(60);
-  QObject::connect(&mRebuild, &QTimer::timeout, this, [this]() { rebuild(); });
+  QObject::connect(&mRebuild, &QTimer::timeout, this, [this]() {
+    if (QGuiApplication::mouseButtons() != Qt::NoButton) {
+      mRebuild.start(); // a click on a replaced button would be lost
+      return;
+    }
+    rebuild();
+  });
   mTimer.setInterval(30 * 1000);
   QObject::connect(&mTimer, &QTimer::timeout, this, [this]() { tick(); });
   mTimer.start();

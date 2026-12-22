@@ -1315,7 +1315,25 @@ QString clip(const QString &s, int n = 60) {
 }
 } // namespace
 
+// A click on a row that is replaced before the mouse button is up would be lost.
+bool MainWindow::homeWaitsForClick() {
+  if (QGuiApplication::mouseButtons() == Qt::NoButton) {
+    return false;
+  }
+  if (!mHomeWaits) {
+    mHomeWaits = true;
+    QTimer::singleShot(80, this, [this]() {
+      mHomeWaits = false;
+      updateHome();
+    });
+  }
+  return true;
+}
+
 void MainWindow::updateHome() {
+  if (homeWaitsForClick()) {
+    return;
+  }
   if (!mHomeTitle) {
     return;
   }
@@ -1367,6 +1385,9 @@ void MainWindow::updateHome() {
 }
 
 void MainWindow::updateHomeActivity() {
+  if (homeWaitsForClick()) {
+    return;
+  }
   if (!mHomeActivity) {
     return;
   }
@@ -1510,6 +1531,10 @@ void MainWindow::updateHomeLower(const QStringList &runningTitles) {
     items << it;
   }
   const auto mirrors = MirrorStore::loadHistory();
+  // what a check found is still to be done
+  const auto waiting = [](int changes) {
+    return MirrorUtil::plural(changes, tr("%1 change waiting"), tr("%1 changes waiting"));
+  };
   for (int i = 0; i < mirrors.size() && i < 3; ++i) {
     const auto &e = mirrors.at(i);
     if (e.pairs.isEmpty()) {
@@ -1527,7 +1552,8 @@ void MainWindow::updateHomeLower(const QStringList &runningTitles) {
     it.title = clip(tr("Mirror · %1").arg(e.pairs.front().source), 70);
     it.text = problem ? tr("Had a problem, see Mirror › History")
               : e.sync ? MirrorUtil::plural(changes, tr("%1 change"), tr("%1 changes"))
-                       : tr("Checked, nothing changed yet");
+              : changes ? tr("Checked, %1").arg(waiting(changes))
+                        : tr("Checked, nothing changed yet");
     items << it;
   }
   std::sort(items.begin(), items.end(),
@@ -1606,11 +1632,18 @@ void MainWindow::updateHomeLower(const QStringList &runningTitles) {
   if (!mirrors.isEmpty() && !mirrors.front().pairs.isEmpty()) {
     const auto &e = mirrors.front();
     bool problem = false;
+    int changes = 0;
     for (const auto &pair : e.pairs) {
       problem = problem || pair.status != "done";
+      changes += e.sync ? 0 : pair.added + pair.updated + pair.removed;
     }
     mHomeNext->layout()->addWidget(homeRow(
-        problem ? "failed" : "done", problem ? tr("A mirror needs a look") : tr("Mirrors in sync"),
+        problem   ? "failed"
+        : changes ? "idle"
+                  : "done",
+        problem   ? tr("A mirror needs a look")
+        : changes ? tr("Mirror: %1").arg(waiting(changes))
+                  : tr("Mirrors in sync"),
         clip(tr("%1, %2").arg(e.pairs.front().source, Home::ago(e.started)), 80), QString(), nullptr,
         first));
     first = false;

@@ -123,13 +123,15 @@ function Find($text) {
   throw "nothing called '$text' on screen"
 }
 # a real mouse click in the middle of the element
-function Click($text, [switch]$Double) {
+function Click($text, [switch]$Double, $hold = 0) { # hold: ms until the button is let go
   $r = (Find $text).Current.BoundingRectangle
   [W]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
   Start-Sleep -Milliseconds 200
   $n = 1; if ($Double) { $n = 2 }
   for ($i = 0; $i -lt $n; $i++) {
-    [W]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero); [W]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)
+    [W]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero)
+    if ($hold) { Start-Sleep -Milliseconds $hold }
+    [W]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)
     Start-Sleep -Milliseconds 80
   }
 }

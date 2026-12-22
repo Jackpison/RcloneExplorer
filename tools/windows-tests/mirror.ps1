@@ -19,12 +19,12 @@ function Stop-App {
   Get-Process rclone, "Rclone Explorer" -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep -Seconds 1
 }
-function Start-App($settings = "") {
+function Start-App($settings = "", $settle = 1000) {
   Stop-App
   Set-Content "$app\Rclone Explorer.ini" "[Settings]`nrclone=rclone/rclone.exe`nimportOffered=true`ncheckRcloneUpdates=false`ncheckAppUpdates=false`nhomeGetStarted=false`n$settings"
   $script:p = Start-Process "$app\Rclone Explorer.exe" -PassThru
   Start-Sleep -Seconds 8
-  Front; Click "Mirror"; Start-Sleep -Seconds 1
+  Front; Click "Mirror"; Start-Sleep -Milliseconds $settle
 }
 function Fresh($mirrors) {
   Stop-App
@@ -199,6 +199,10 @@ if ($Part -eq "trouble") {
       if ((Get-Content "$side\Plans.conflict1") -ne "a file") { throw "the file was lost in $side" }
       if ((Get-Content "$side\Plans\in.txt") -ne "in a folder") { throw "the folder was lost in $side" }
     }
+  }
+  Scenario "a click while the counts of the folders arrive" {
+    Fresh $both; Files $pc 1 4 "pc"
+    Start-App -settle 0; Click "Sync" -hold 4000; Says 'In sync'
   }
   Scenario "stop halfway, then go on" {
     Fresh $both; Files $pc 1 6 "pc"
