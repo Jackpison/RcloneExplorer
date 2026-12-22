@@ -64,7 +64,7 @@ Step "scroll files (60)" { [W]::SetCursorPos($r.L + [int]($w * 0.5), $r.T + [int
 Step "select files (12)" { 0..11 | ForEach-Object { Tap @(($r.L + [int]($w * 0.4)), ($r.T + [int]($hh * 0.35) + $_ * 25)); Start-Sleep -Milliseconds 90 } }
 Step "resize on files (40)" { 1..40 | ForEach-Object { $k = if ($_ -le 20) { $_ } else { 40 - $_ }; [Meter]::MoveWindow($h, $r.L, $r.T, $w - 12 * $k, $hh, $true) | Out-Null; Start-Sleep -Milliseconds 16 } }
 $sw = $null; foreach ($n in "Switch to dark mode", "Switch to light mode", "Dark mode", "Light mode") { try { if (-not $sw) { $sw = Spot $n } } catch { } }
-if (-not $sw) { $sw = @(($r.L + [int](236 * [double]$Scale)), ($r.T + [int](62 * [double]$Scale))) }
+if (-not $sw) { $sw = @(($r.L + [int](261 * [double]$Scale)), ($r.T + [int](68 * [double]$Scale))) }
 Step "light or dark" { Tap $sw } 1200
 Shot "speed-$Name-dark"
 Step "and back" { Tap $sw } 1200
