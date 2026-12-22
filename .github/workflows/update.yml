@@ -135,7 +135,15 @@ jobs:
           $env:RCLONE_EXE = (Resolve-Path "$dir\rclone\rclone.exe").Path
           & build\tests\test_stop_rclone.exe -o "stop.txt,txt"
           $code = $LASTEXITCODE
+          # its helpers end within a moment; nothing may stay behind
+          $left = { Get-Process rclone, test_stop_rclone -ErrorAction SilentlyContinue }
+          Write-Host "exit code $code; right after: $((& $left | ForEach-Object { "$($_.Name) $($_.Id)" }) -join ', ')"
+          for ($i = 0; $i -lt 20 -and (& $left); $i++) { Start-Sleep -Milliseconds 250 }
+          $stuck = & $left
+          $stuck | Stop-Process -Force
+          if ($stuck) { Start-Sleep 1 }
           Get-Content stop.txt | Write-Host
+          if ($stuck) { throw "still running after the test: $($stuck.Name -join ', ')" }
           if ($code -ne 0) { throw "test_stop_rclone failed" }
           if (Select-String -Path stop.txt -Pattern "^SKIP") { throw "test_stop_rclone was skipped" }
 
