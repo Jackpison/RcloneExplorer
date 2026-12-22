@@ -384,9 +384,15 @@ QLabel[status="error"] { color: @critical; background: @criticalTint; border-rad
 QLabel[status="info"] { color: @text2; background: @tile; border-radius: 6px; padding: 6px 10px; }
 
 /* ---------- Mirror page ---------- */
-QWidget#MirrorDests { background: @headerBg; border: none; border-top: 1px solid @divider;
-  border-bottom-left-radius: 11px; border-bottom-right-radius: 11px; }
-QLabel#MirrorTitle { font-size: 13pt; }
+QWidget#MirrorBox { background: @layer; border: 1px solid @divider; border-radius: 10px; }
+QLabel#MirrorPlace { font-weight: 700; background: transparent; }
+QPushButton#SegmentLeft { border-top-right-radius: 0; border-bottom-right-radius: 0; padding: 6px 22px; font-weight: 600; }
+QPushButton#SegmentRight { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; padding: 6px 22px; font-weight: 600; }
+QPushButton#SegmentLeft:checked, QPushButton#SegmentRight:checked { background: @accentBtn; color: @onAccent;
+  border-color: @accentBtn; }
+QScrollArea > QWidget > QWidget#MirrorForm { background: transparent; }
+QLabel#MirrorArrow { background: @tile; border-radius: 18px; }
+QLabel#MirrorArrow[both="true"] { background: @accentBtn; }
 QLabel[badge] { border-radius: 9px; padding: 2px 10px; font-weight: 600; font-size: 10.5pt; }
 QLabel[badge="ok"] { color: @success; background: @successTint; }
 QLabel[badge="warn"] { color: @accentText; background: @accentTint; }

@@ -1,5 +1,4 @@
 #include "remote_folder_dialog.h"
-#include "mirror.h"
 #include "natural_sort.h"
 #include "rclone_output.h"
 #include "theme.h"
@@ -17,9 +16,7 @@ QString joinPath(const QString &parent, const QString &name) {
 }
 } // namespace
 
-RemoteFolderDialog::RemoteFolderDialog(const QString &start, QWidget *parent,
-                                       const QString &folderNote)
-    : QDialog(parent), mNeedsFolder(!folderNote.isEmpty()) {
+RemoteFolderDialog::RemoteFolderDialog(const QString &start, QWidget *parent) : QDialog(parent) {
   setWindowTitle(tr("Choose a folder on a remote"));
   resize(480, 520);
 
@@ -42,19 +39,11 @@ RemoteFolderDialog::RemoteFolderDialog(const QString &start, QWidget *parent,
   layout->addWidget(mHint);
 
   mPath = new QLineEdit;
-  mPath->setPlaceholderText(mNeedsFolder ? tr("for example: Backups/Photos")
-                                         : tr("Folder (empty for the top level)"));
+  mPath->setPlaceholderText(tr("Folder (empty for the top level)"));
   mPath->setClearButtonEnabled(true);
   auto *pathForm = new QFormLayout;
   pathForm->addRow(tr("Folder"), mPath);
   layout->addLayout(pathForm);
-  if (mNeedsFolder) {
-    auto *note = new QLabel(folderNote);
-    note->setTextFormat(Qt::PlainText);
-    note->setWordWrap(true);
-    note->setProperty("secondary", true);
-    layout->addWidget(note);
-  }
 
   auto *buttons =
       new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
@@ -80,8 +69,6 @@ RemoteFolderDialog::RemoteFolderDialog(const QString &start, QWidget *parent,
                        mPath->setText(item->data(0, PathRole).toString());
                      }
                    });
-
-  QObject::connect(mPath, &QLineEdit::textChanged, this, [this]() { updateOk(); });
 
   // filled once the remotes are known (at once, unless rclone must be asked)
   mRemote->setEnabled(false);
@@ -122,13 +109,7 @@ void RemoteFolderDialog::showRemotes(const QStringList &remotes, const QString &
   }
   setRemote();
   mPath->setText(startPath);
-  updateOk();
-}
-
-void RemoteFolderDialog::updateOk() {
-  // cleaned first: "/" is the top level too
-  mOk->setEnabled(mRemote->count() > 0 &&
-                  (!mNeedsFolder || !Mirror::cleanPath(mPath->text()).isEmpty()));
+  mOk->setEnabled(true);
 }
 
 QString RemoteFolderDialog::selected() const {
@@ -170,13 +151,9 @@ void RemoteFolderDialog::setRemote() {
   mTree->clear();
   mPath->clear();
   mHint->clear();
-  auto *root = makeFolderItem(mNeedsFolder ? mRemote->currentText() : tr("Top level"), QString());
+  auto *root = makeFolderItem(tr("Top level"), QString());
   mTree->addTopLevelItem(root);
-  if (mNeedsFolder) {
-    root->setFlags(Qt::ItemIsEnabled); // opens and closes, but isn't a choice
-  } else {
-    mTree->setCurrentItem(root);
-  }
+  mTree->setCurrentItem(root);
   root->setExpanded(true); // lists it
 }
 

@@ -118,6 +118,7 @@ JobWidget::JobWidget(QProcess *process, const QString &info,
     while (mProcess->canReadLine()) {
       QString line = QString::fromUtf8(mProcess->readLine()).trimmed();
       ui.output->appendPlainText(line);
+      emit outputLine(line);
 
       if (line.isEmpty()) {
         // end of a stats block: drop progress bars of files that finished
@@ -192,6 +193,9 @@ JobWidget::JobWidget(QProcess *process, const QString &info,
         const QString tail = QString::fromUtf8(mProcess->readAll()).trimmed();
         if (!tail.isEmpty()) {
           ui.output->appendPlainText(tail);
+          for (const QString &line : tail.split('\n')) {
+            emit outputLine(line.trimmed());
+          }
         }
       }
       mProcess->deleteLater();
@@ -313,7 +317,7 @@ void JobWidget::cancel() {
   // window waiting for it.
   mClosing = true;
   ui.cancel->setEnabled(false);
-  StopRclone(mProcess);
+  StopRclone(mProcess, mStopGrace);
 }
 
 // ---------------------------------------------------------------------------

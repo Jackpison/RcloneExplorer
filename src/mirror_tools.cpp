@@ -96,6 +96,9 @@ QList<HistEntry> loadHistory() {
       h.changes.removed = strings(p.value("removedFiles"));
       h.errors = strings(p.value("errors"));
       h.trash = p.value("trash").toString();
+      h.twoWay = p.value("twoWay").toBool();
+      h.kept = p.value("kept").toInt();
+      h.keptFiles = strings(p.value("keptFiles"));
       e.pairs << h;
     }
     list << e;
@@ -107,17 +110,23 @@ void addHistory(const HistEntry &entry) {
   QJsonArray all = readJson(historyFile()).array();
   QJsonArray pairs;
   for (const HistPair &h : entry.pairs) {
-    pairs.append(QJsonObject{{"source", h.source},
-                             {"dest", h.dest},
-                             {"status", h.status},
-                             {"added", h.added},
-                             {"updated", h.updated},
-                             {"removed", h.removed},
-                             {"addedFiles", capped(h.changes.added)},
-                             {"updatedFiles", capped(h.changes.updated)},
-                             {"removedFiles", capped(h.changes.removed)},
-                             {"errors", capped(h.errors.mid(0, 5))},
-                             {"trash", h.trash}});
+    QJsonObject o{{"source", h.source},
+                  {"dest", h.dest},
+                  {"status", h.status},
+                  {"added", h.added},
+                  {"updated", h.updated},
+                  {"removed", h.removed},
+                  {"addedFiles", capped(h.changes.added)},
+                  {"updatedFiles", capped(h.changes.updated)},
+                  {"removedFiles", capped(h.changes.removed)},
+                  {"errors", capped(h.errors.mid(0, 5))},
+                  {"trash", h.trash}};
+    if (h.twoWay) {
+      o.insert("twoWay", true);
+      o.insert("kept", h.kept);
+      o.insert("keptFiles", capped(h.keptFiles));
+    }
+    pairs.append(o);
   }
   all.prepend(QJsonObject{{"kind", entry.sync ? "sync" : "check"},
                           {"started", entry.started.toString(Qt::ISODate)},
@@ -252,7 +261,7 @@ void MirrorHistoryDialog::fill() {
   for (const auto &e : list) {
     int total = 0, problems = 0;
     for (const auto &p : e.pairs) {
-      total += p.added + p.updated + p.removed;
+      total += p.added + p.updated + p.removed + p.kept;
       problems += p.status == "error" ? 1 : 0;
     }
     const QString when = QLocale().toString(e.started, QLocale::ShortFormat);
@@ -269,20 +278,26 @@ void MirrorHistoryDialog::fill() {
       top->setForeground(1, Theme::color("critical"));
     }
     for (const auto &p : e.pairs) {
-      const QString counts = tr("%1 added · %2 updated · %3 removed")
-                                 .arg(p.added).arg(p.updated).arg(p.removed);
-      auto *pi = new QTreeWidgetItem(top, {p.source + "  →  " + p.dest, counts});
+      QString counts = (p.twoWay ? tr("%1 sent · %2 received · %3 to trash")
+                                 : tr("%1 added · %2 updated · %3 removed"))
+                           .arg(p.added).arg(p.updated).arg(p.removed);
+      if (p.kept > 0) {
+        counts += " · " + tr("%1 kept twice").arg(p.kept);
+      }
+      auto *pi = new QTreeWidgetItem(
+          top, {p.source + (p.twoWay ? "  ⇄  " : "  →  ") + p.dest, counts});
       pi->setIcon(0, Theme::icon(p.status == "error" ? "close" : "checkmark"));
       auto addFiles = [&](const QStringList &files, const QString &mark) {
         for (const QString &f : files) {
           new QTreeWidgetItem(pi, {mark + " " + f});
         }
       };
-      addFiles(p.changes.added, "+");
-      addFiles(p.changes.updated, "~");
+      addFiles(p.changes.added, p.twoWay ? "→" : "+");
+      addFiles(p.changes.updated, p.twoWay ? "←" : "~");
       addFiles(p.changes.removed, "−");
-      const int listed = int(p.changes.total());
-      const int all = p.added + p.updated + p.removed;
+      addFiles(p.keptFiles, "=");
+      const int listed = int(p.changes.total() + p.keptFiles.size());
+      const int all = p.added + p.updated + p.removed + p.kept;
       if (all > listed) {
         new QTreeWidgetItem(pi, {tr("… and %1 more").arg(all - listed)});
       }

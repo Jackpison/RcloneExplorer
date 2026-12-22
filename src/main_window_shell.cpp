@@ -1288,24 +1288,6 @@ void MainWindow::setJobsTabText(const QString &text) {
 // ---------------------------------------------------------------- Home --
 
 namespace {
-// "just now", "10 min ago", "3 h ago", "yesterday", or the date
-QString ago(const QDateTime &when) {
-  const qint64 s = when.secsTo(QDateTime::currentDateTime());
-  if (s < 90) {
-    return QObject::tr("just now");
-  }
-  if (s < 3600) {
-    return QObject::tr("%1 min ago").arg(s / 60);
-  }
-  if (s < 24 * 3600 && when.date() == QDate::currentDate()) {
-    return QObject::tr("%1 h ago").arg(s / 3600);
-  }
-  if (when.date() == QDate::currentDate().addDays(-1)) {
-    return QObject::tr("yesterday");
-  }
-  return QLocale().toString(when.date(), QLocale::ShortFormat);
-}
-
 // "today 02:00", "tomorrow 02:00", "Mon 02:00", or the date
 QString when(const QDateTime &at) {
   const QString time = QLocale().toString(at.time(), QLocale::ShortFormat);
@@ -1581,7 +1563,7 @@ void MainWindow::updateHomeLower(const QStringList &runningTitles) {
         }
       });
     }
-    mHomeRecent->layout()->addWidget(homeRow(it.mark, it.title, it.text, ago(it.at), retry, i == 0));
+    mHomeRecent->layout()->addWidget(homeRow(it.mark, it.title, it.text, Home::ago(it.at), retry, i == 0));
   }
 
   // Next up: the next scheduled run, and how the mirrors are
@@ -1623,7 +1605,7 @@ void MainWindow::updateHomeLower(const QStringList &runningTitles) {
     }
     mHomeNext->layout()->addWidget(homeRow(
         problem ? "failed" : "done", problem ? tr("A mirror needs a look") : tr("Mirrors in sync"),
-        clip(tr("%1, %2").arg(e.pairs.front().source, ago(e.started)), 80), QString(), nullptr,
+        clip(tr("%1, %2").arg(e.pairs.front().source, Home::ago(e.started)), 80), QString(), nullptr,
         first));
     first = false;
   } else if (mMirror && mMirror->planCount() > 0) {

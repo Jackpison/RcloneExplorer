@@ -381,6 +381,23 @@ void Activity::relayout() {
   setVisible(any);
 }
 
+QString ago(const QDateTime &when) {
+  const qint64 s = when.secsTo(QDateTime::currentDateTime());
+  if (s < 90) {
+    return QObject::tr("just now");
+  }
+  if (s < 3600) {
+    return QObject::tr("%1 min ago").arg(s / 60);
+  }
+  if (s < 24 * 3600 && when.date() == QDate::currentDate()) {
+    return QObject::tr("%1 h ago").arg(s / 3600);
+  }
+  if (when.date() == QDate::currentDate().addDays(-1)) {
+    return QObject::tr("yesterday");
+  }
+  return QLocale().toString(when.date(), QLocale::ShortFormat);
+}
+
 void onResize(QWidget *watched, std::function<void()> f) {
   class Filter : public QObject {
   public:

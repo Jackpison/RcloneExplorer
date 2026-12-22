@@ -10,10 +10,8 @@ class RemoteFolderDialog : public QDialog {
 
 public:
   // `start` may be "remote:folder" to open that remote; anything else opens
-  // the first remote. With `folderNote`, the top level can't be chosen and
-  // the note says why.
-  explicit RemoteFolderDialog(const QString &start, QWidget *parent = nullptr,
-                              const QString &folderNote = QString());
+  // the first remote.
+  explicit RemoteFolderDialog(const QString &start, QWidget *parent = nullptr);
   ~RemoteFolderDialog() override;
 
   // "remote:folder" (just "remote:" for the top level)
@@ -25,12 +23,10 @@ private:
   QLineEdit *mPath = nullptr;
   QLabel *mHint = nullptr;
   QPushButton *mOk = nullptr;
-  const bool mNeedsFolder; // the top level can't be chosen
   QList<QProcess *> mRunning;
 
   void showRemotes(const QStringList &remotes, const QString &error, const QString &start);
   void setRemote();
-  void updateOk();
   void load(QTreeWidgetItem *item);
   void stopLoading();
   QTreeWidgetItem *makeFolderItem(const QString &name, const QString &path);

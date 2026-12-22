@@ -57,7 +57,8 @@ set(SOURCES
   shortcuts_dialog.cpp shortcuts_dialog.h
   transfer_history.cpp transfer_history.h transfer_history_dialog.cpp transfer_history_dialog.h
   mirror_dialog.cpp mirror_dialog.h
-  mirror_page.cpp mirror_page.h
+  mirror_place.cpp mirror_place.h
+  mirror_page.cpp mirror_cards.cpp mirror_page.h
   schedule.cpp schedule.h
   job_options.cpp job_options.h
   list_of_job_options.cpp list_of_job_options.h

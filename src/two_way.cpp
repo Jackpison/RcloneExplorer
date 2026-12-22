@@ -68,6 +68,25 @@ bool needsFirstSync(const QString &dir) {
   return !both(QString()) && !both("-old"); // rclone goes back to "-old" by itself
 }
 
+int remembered(const QString &dir) {
+  int most = -1;
+  for (const QString &side : {QStringLiteral(".path1.lst"), QStringLiteral(".path2.lst")}) {
+    for (const QFileInfo &info : listings(dir, side)) {
+      QFile f(info.absoluteFilePath());
+      if (!f.open(QIODevice::ReadOnly)) {
+        return -1;
+      }
+      int n = 0;
+      while (!f.atEnd()) {
+        const QByteArray l = f.readLine().trimmed();
+        n += !l.isEmpty() && !l.startsWith('#');
+      }
+      most = qMax(most, n);
+    }
+  }
+  return most;
+}
+
 QDateTime lastSync(const QString &dir) {
   QDateTime newest;
   for (const QFileInfo &f : listings(dir, ".path1.lst")) {

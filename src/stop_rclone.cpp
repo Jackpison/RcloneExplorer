@@ -13,10 +13,9 @@
 
 namespace {
 constexpr const char *kHelperArg = "--stop-rclone";
-constexpr int kGraceMs = 4000;
 } // namespace
 
-void StopRclone(QProcess *process) {
+void StopRclone(QProcess *process, int graceMs) {
   if (!process || process->state() == QProcess::NotRunning) {
     return;
   }
@@ -51,7 +50,7 @@ void StopRclone(QProcess *process) {
   process->terminate();
 #endif
   QPointer<QProcess> p(process);
-  QTimer::singleShot(kGraceMs, process, [p]() {
+  QTimer::singleShot(graceMs, process, [p]() {
     if (p && p->state() != QProcess::NotRunning) {
       p->kill();
     }

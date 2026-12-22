@@ -1,5 +1,4 @@
 #include "mirror_page.h"
-#include "elided_label.h"
 #include "home_page.h"
 #include "job_widget.h"
 #include "mirror_dialog.h"
@@ -11,43 +10,21 @@
 
 namespace {
 
-QLabel *badge(const QString &text, const char *kind) {
-  auto *l = new QLabel(text);
-  l->setProperty("badge", kind);
-  return l;
+// The first sync of a mirror that works both ways combines two folders: it
+// starts with a click, never by itself.
+bool waitsForFirstSync(const Mirror::Plan &p) {
+  return p.twoWay && TwoWay::needsFirstSync(TwoWay::stateDir(MirrorStore::dataDir(), p));
 }
 
-// "Gallery › Trips › Paris" with the last part bold, for rich-text labels.
-QString crumbs(const QString &path, const QString &emptyText) {
-  if (path.isEmpty()) {
-    return "<b>" + emptyText.toHtmlEscaped() + "</b>";
-  }
-  const QStringList parts = path.split('/');
-  const QString dim = Theme::color("text2").name();
-  QString out;
-  for (int i = 0; i < parts.size(); ++i) {
-    if (i == parts.size() - 1) {
-      out += "<b>" + parts[i].toHtmlEscaped() + "</b>";
-    } else {
-      out += QString("<span style='color:%1'>%2 › </span>").arg(dim, parts[i].toHtmlEscaped());
-    }
-  }
-  return out;
+// A stop that kept files from being removed, not a failure.
+bool isSafetyStop(TwoWay::Stop s) {
+  return s == TwoWay::Stop::ManyDeleted || s == TwoWay::Stop::AllChanged ||
+         s == TwoWay::Stop::EmptySide;
 }
 
-qsizetype lines_shown(const Mirror::Changes &c) {
-  return qMin<qsizetype>(c.added.size() + c.updated.size() + c.removed.size(), 1001);
-}
-
-QToolButton *cardButton(const QString &icon, const QString &tip) {
-  auto *b = new QToolButton;
-  b->setIcon(Theme::icon(icon));
-  b->setIconSize(QSize(18, 18));
-  b->setToolTip(tip);
-  b->setAutoRaise(true);
-  b->setCursor(Qt::PointingHandCursor);
-  return b;
-}
+// Both ways: rclone finishes the file it is copying (up to 30 seconds) and
+// writes down where it stopped.
+constexpr int kBothWaysGraceMs = 45 * 1000;
 
 QString scheduleKey(const QUuid &id) {
   return "MirrorSchedules/" + id.toString(QUuid::WithoutBraces);
@@ -69,8 +46,8 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
 
   auto *title = new QLabel(tr("Mirror"));
   title->setObjectName("PageTitle");
-  auto *subtitle = new QLabel(tr("Keep a folder on this PC or a remote identical on your other "
-                                 "remotes. Drag a folder here to start."));
+  auto *subtitle = new QLabel(tr("Keep folders identical on this PC and your clouds. Drag a "
+                                 "folder here to start."));
   subtitle->setObjectName("PageSubtitle");
   subtitle->setWordWrap(true);
   v->addWidget(title);
@@ -80,35 +57,37 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
   bar->setSpacing(8);
   mNew = new QPushButton(Theme::icon("add", QColor("#1A1405")), tr("New mirror"));
   mNew->setProperty("accent", true);
-  auto *fromPc = new QPushButton(Theme::icon("folder"), tr("From this PC…"));
-  fromPc->setToolTip(tr("Mirror a folder on this PC to your remotes"));
-  QObject::connect(fromPc, &QPushButton::clicked, this, [this]() { newLocalMirror(); });
   mCheckAll = new QPushButton(Theme::icon("dryrun"), tr("Check all"));
   mCheckAll->setToolTip(tr("List what a sync would change, without changing anything"));
   mSyncAll = new QPushButton(Theme::icon("update"), tr("Sync all"));
   mHistory = new QPushButton(Theme::icon("history"), tr("History"));
-  mTrash = new QPushButton(Theme::icon("delete"), tr("Clean up trash…"));
-  auto *refresh = new QPushButton(Theme::icon("refresh"), QString());
-  refresh->setToolTip(tr("Count sizes and files again"));
-  QObject::connect(refresh, &QPushButton::clicked, this, [this]() {
+  auto *more = new QPushButton(Theme::icon("more"), QString());
+  more->setToolTip(tr("More"));
+  more->setAccessibleName(tr("More"));
+  auto *menu = new QMenu(more);
+  QAction *refresh = menu->addAction(Theme::icon("refresh"), tr("Count sizes and files again"));
+  mTrash = menu->addAction(Theme::icon("delete"), tr("Clean up trash…"));
+  QObject::connect(more, &QPushButton::clicked, this, [more, menu]() {
+    menu->popup(more->mapToGlobal(QPoint(more->width() - menu->sizeHint().width(),
+                                         more->height() + 4)));
+  });
+  QObject::connect(refresh, &QAction::triggered, this, [this]() {
     for (auto it = mSizes.begin(); it != mSizes.end();) {
       it = it.value().state == Size::Loading ? std::next(it) : mSizes.erase(it);
     }
     rebuild();
   });
   bar->addWidget(mNew);
-  bar->addWidget(fromPc);
   bar->addWidget(mCheckAll);
   bar->addWidget(mSyncAll);
   bar->addStretch(1);
-  bar->addWidget(refresh);
   bar->addWidget(mHistory);
-  bar->addWidget(mTrash);
+  bar->addWidget(more);
   v->addSpacing(6);
   v->addLayout(bar);
   // on a narrow window the less used buttons show only their icon (the
   // name stays as a tooltip), the rarest first, so nothing is cut off
-  const QList<QPushButton *> squeeze = {mTrash, mHistory, mSyncAll, mCheckAll, fromPc};
+  const QList<QPushButton *> squeeze = {mHistory, mSyncAll, mCheckAll};
   QHash<QPushButton *, QString> full;
   for (QPushButton *b : squeeze) {
     full.insert(b, b->text());
@@ -116,11 +95,11 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
       b->setToolTip(b->text());
     }
   }
-  Home::onResize(this, [this, squeeze, full, bar, refresh]() {
+  Home::onResize(this, [this, squeeze, full, bar, more]() {
     const QMargins m = layout()->contentsMargins();
     const int room = width() - m.left() - m.right();
     auto needed = [&]() {
-      int w = mNew->sizeHint().width() + refresh->sizeHint().width();
+      int w = mNew->sizeHint().width() + more->sizeHint().width();
       for (QPushButton *b : squeeze) {
         w += b->sizeHint().width();
       }
@@ -180,36 +159,7 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
     MirrorHistoryDialog d(this);
     d.exec();
   });
-  QObject::connect(mTrash, &QPushButton::clicked, this, [this]() {
-    // every _SyncTrash a mirror may have filled: one per destination remote
-    // (per bucket on S3 and the like), and one next to each mirrored folder on this PC
-    QList<MirrorTrashDialog::Place> places;
-    QSet<QString> seen;
-    for (const auto &p : std::as_const(mPlans)) {
-      for (const auto &t : p.targets) {
-        if (t.local() ? !Mirror::isLocalPath(t.path) || QDir(t.path).isRoot()
-                      : !mRemotes.contains(t.remote)) {
-          continue; // a hand-edited or removed destination: nothing to look into
-        }
-        const bool buckets = !t.local() && Mirror::bucketStorage(mRemotes.value(t.remote));
-        if (buckets && t.path.isEmpty()) {
-          continue; // never had one
-        }
-        const QString root = Mirror::trashRoot(t, buckets);
-        if (seen.contains(root)) {
-          continue;
-        }
-        seen.insert(root);
-        places << MirrorTrashDialog::Place{
-            t.local() ? tr("This PC · %1").arg(QDir::toNativeSeparators(QFileInfo(t.path).path()))
-            : buckets ? t.remote + " · " + t.path.section('/', 0, 0)
-                      : t.remote,
-            t.local() ? QStringLiteral("local") : mRemotes.value(t.remote), root};
-      }
-    }
-    MirrorTrashDialog d(places, this);
-    d.exec();
-  });
+  QObject::connect(mTrash, &QAction::triggered, this, [this]() { cleanUpTrash(); });
   QObject::connect(mGoTransfers, &QPushButton::clicked, this, [this]() { mShowTransfers(); });
   QObject::connect(mStop, &QPushButton::clicked, this, [this]() { stop(); });
   QObject::connect(mApply, &QPushButton::clicked, this, [this]() {
@@ -235,6 +185,41 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
   mTimer.start();
   QObject::connect(Theme::notifier(), &Theme::Notifier::changed, this, [this]() { rebuild(); });
   rebuild();
+}
+
+void MirrorPage::cleanUpTrash() {
+  // every _SyncTrash a mirror may have filled: one per destination remote
+  // (per bucket on S3 and the like), and one next to each folder on this PC
+  QList<MirrorTrashDialog::Place> places;
+  QSet<QString> seen;
+  for (const auto &p : std::as_const(mPlans)) {
+    QList<Mirror::Target> sides = p.targets;
+    if (p.twoWay) {
+      sides.prepend({p.sourceRemote, p.sourcePath});
+    }
+    for (const auto &t : std::as_const(sides)) {
+      if (t.local() ? !Mirror::isLocalPath(t.path) || QDir(t.path).isRoot()
+                    : !mRemotes.contains(t.remote)) {
+        continue; // a hand-edited or removed destination: nothing to look into
+      }
+      const bool buckets = !t.local() && Mirror::bucketStorage(mRemotes.value(t.remote));
+      if (buckets && t.path.isEmpty()) {
+        continue; // never had one
+      }
+      const QString root = Mirror::trashRoot(t, buckets);
+      if (seen.contains(root)) {
+        continue;
+      }
+      seen.insert(root);
+      places << MirrorTrashDialog::Place{
+          t.local() ? tr("This PC · %1").arg(QDir::toNativeSeparators(QFileInfo(t.path).path()))
+          : buckets ? t.remote + " · " + t.path.section('/', 0, 0)
+                    : t.remote,
+          t.local() ? QStringLiteral("local") : mRemotes.value(t.remote), root};
+    }
+  }
+  MirrorTrashDialog d(places, this);
+  d.exec();
 }
 
 MirrorPage::~MirrorPage() {
@@ -444,6 +429,9 @@ void MirrorPage::editPlan(const QUuid &id, const QString &presetRemote,
   if (!replaced) {
     mPlans << p;
   }
+  // other folders or other skipped files: what both sides looked like is no use
+  const QString data = MirrorStore::dataDir();
+  TwoWay::forget(data, p.id, p.twoWay ? TwoWay::stateDir(data, p) : QString());
   save();
   scheduleRebuild();
 }
@@ -462,6 +450,7 @@ void MirrorPage::removePlan(const QUuid &id) {
     return;
   }
   mPlans.removeIf([&](const Mirror::Plan &x) { return x.id == id; });
+  TwoWay::forget(MirrorStore::dataDir(), id);
   GetSettings()->remove(scheduleKey(id));
   mSchedules.remove(id);
   mNextRun.remove(id);
@@ -511,7 +500,7 @@ QDateTime MirrorPage::nextScheduled(QString *title) const {
   QDateTime best;
   for (const auto &p : std::as_const(mPlans)) {
     const auto s = mSchedules.constFind(p.id);
-    if (s == mSchedules.constEnd()) {
+    if (s == mSchedules.constEnd() || waitsForFirstSync(p)) {
       continue;
     }
     const QDateTime at = mNextRun.value(p.id, s->next(now));
@@ -526,6 +515,7 @@ QDateTime MirrorPage::nextScheduled(QString *title) const {
 }
 
 void MirrorPage::tick() {
+  updateAgo();
   if (mConfirming) {
     return;
   }
@@ -547,6 +537,9 @@ void MirrorPage::tick() {
       continue; // not due, or wait for the run in progress
     }
     mNextRun[p.id] = s->next(now);
+    if (waitsForFirstSync(p)) {
+      continue;
+    }
     start(true, {p.id}, false);
     return; // one at a time; the others follow on the next ticks
   }
@@ -554,7 +547,7 @@ void MirrorPage::tick() {
 
 // ---------------------------------------------------------------- runs --
 
-void MirrorPage::start(bool sync, QList<QUuid> ids, bool interactive) {
+void MirrorPage::start(bool sync, QList<QUuid> ids, bool interactive, bool force) {
   if (mActive) {
     return;
   }
@@ -580,18 +573,20 @@ void MirrorPage::start(bool sync, QList<QUuid> ids, bool interactive) {
       pair.sourceRemote = p->sourceRemote;
       pair.destRemote = p->targets[t].remote;
       pair.status = "waiting";
+      pair.twoWay = p->twoWay;
+      pair.force = force && p->twoWay;
       pairs << pair;
     }
   }
   if (pairs.isEmpty()) {
     return;
   }
-  if (sync && deletes && interactive) {
+  if (sync && deletes && interactive && !force) {
     mConfirming = true;
     const auto answer = QMessageBox::warning(
         this, tr("Sync"),
-        tr("Files removed from the source will be permanently deleted from "
-           "the destinations of at least one of these mirrors. Continue?"),
+        tr("With at least one of these mirrors, a file removed on one side is permanently "
+           "deleted on the other. Continue?"),
         QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
     mConfirming = false;
     if (answer != QMessageBox::Yes || mActive) {
@@ -629,12 +624,14 @@ void MirrorPage::pump() {
     if (mBusy.contains(cand.destRemote)) {
       return true;
     }
-    if (!cand.sourceRemote.isEmpty() && mBusy.contains(cand.sourceRemote)) {
+    // both ways writes to its source too
+    if ((cand.twoWay || !cand.sourceRemote.isEmpty()) && mBusy.contains(cand.sourceRemote)) {
       return true;
     }
     for (const Pair &r : std::as_const(mPairs)) {
       if (r.status == "running" && !r.sourceRemote.isEmpty() &&
-          r.sourceRemote == cand.destRemote) {
+          (r.sourceRemote == cand.destRemote ||
+           (cand.twoWay && r.sourceRemote == cand.sourceRemote))) {
         return true;
       }
     }
@@ -664,11 +661,22 @@ void MirrorPage::startPair(int i) {
   const Mirror::Target target = plan->targets[pair.target];
   pair.status = "running";
   mBusy.insert(pair.destRemote);
+  if (pair.twoWay) {
+    mBusy.insert(pair.sourceRemote);
+  }
   // Checked again on every run: the mirrors file may have been edited by hand,
   // or a folder turned into a link since the mirror was saved.
   const QString problem = Mirror::validate(*plan, mPlans);
   if (!problem.isEmpty()) {
     pairDone(i, -1, problem);
+    return;
+  }
+  if (plan->twoWay != pair.twoWay) {
+    pairDone(i, -1, tr("This mirror was changed or removed."));
+    return;
+  }
+  if (pair.twoWay) {
+    startBoth(i, Mirror::Plan(*plan));
     return;
   }
   Mirror::RunOptions o;
@@ -684,34 +692,7 @@ void MirrorPage::startPair(int i) {
   const QStringList args = Mirror::syncArgs(*plan, target, o);
 
   if (mSync) {
-    JobWidget *job = mAddTransfer(tr("Mirror %1 → %2").arg(pair.source, pair.dest), pair.source,
-                                  pair.dest, GetDefaultRcloneOptionsList() + args);
-    pair.job = job;
-    if (job) {
-      job->setProperty("partOfMirror", true); // one notification for the run
-    }
-    if (!job) {
-      pairDone(i, -1, tr("The transfer could not be started."));
-      return;
-    }
-    // The card stays on the Transfers page after this run: a later run must
-    // not hear about it (closing an old card would end a copy of a new run).
-    const int run = mRun;
-    QObject::connect(job, &JobWidget::finished, this, [this, i, run](const QString &, bool ok) {
-      if (run == mRun) {
-        pairDone(i, ok ? 0 : 1, ok ? QString() : tr("See the transfer card on the Transfers page for details."));
-      }
-    });
-    QObject::connect(job, &QObject::destroyed, this, [this, i, run]() {
-      if (run == mRun) {
-        pairDone(i, -2, tr("The transfer was closed."));
-      }
-    });
-    // On Windows FailedToStart emits finished synchronously inside addTransfer().
-    if (!job->isRunning()) {
-      pairDone(i, 1, tr("The transfer could not be started."));
-      return;
-    }
+    startJob(i, tr("Mirror %1 → %2").arg(pair.source, pair.dest), args);
   } else {
     const int run = mRun;
     pair.proc = MirrorUtil::runRclone(this, args, [this, i, run](int code, const QByteArray &, const QString &err) {
@@ -722,24 +703,206 @@ void MirrorPage::startPair(int i) {
   }
 }
 
+// Runs the sync as a normal transfer, on the Transfers page.
+bool MirrorPage::startJob(int i, const QString &title, const QStringList &args) {
+  Pair &pair = mPairs[i];
+  JobWidget *job = mAddTransfer(title, pair.source, pair.dest, GetDefaultRcloneOptionsList() + args);
+  pair.job = job;
+  if (!job) {
+    pairDone(i, -1, tr("The transfer could not be started."));
+    return false;
+  }
+  job->setProperty("partOfMirror", true); // one notification for the run
+  if (pair.log) {
+    job->setStopGrace(kBothWaysGraceMs);
+    QObject::connect(job, &JobWidget::outputLine, this,
+                     [log = pair.log](const QString &line) { log->line(line); });
+  }
+  // The card stays on the Transfers page after this run: a later run must
+  // not hear about it (closing an old card would end a copy of a new run).
+  const int run = mRun;
+  QObject::connect(job, &JobWidget::finished, this, [this, i, run](const QString &, bool ok) {
+    if (run == mRun) {
+      pairDone(i, ok ? 0 : 1, ok ? QString() : tr("See the transfer card on the Transfers page for details."));
+    }
+  });
+  QObject::connect(job, &QObject::destroyed, this, [this, i, run]() {
+    if (run == mRun) {
+      pairDone(i, -2, tr("The transfer was closed."));
+    }
+  });
+  // On Windows FailedToStart emits finished synchronously inside addTransfer().
+  if (!job->isRunning()) {
+    pairDone(i, 1, tr("The transfer could not be started."));
+    return false;
+  }
+  return true;
+}
+
+// ---------------------------------------------------------- both ways --
+
+void MirrorPage::startBoth(int i, const Mirror::Plan &plan) {
+  Pair &pair = mPairs[i];
+  const Mirror::Target source{plan.sourceRemote, plan.sourcePath};
+  const Mirror::Target target = plan.targets.first();
+  for (const Mirror::Target &t : {source, target}) {
+    if (!t.local() && t.path.isEmpty() && Mirror::bucketStorage(mRemotes.value(t.remote))) {
+      pairDone(i, -1, tr("The top level of %1 holds buckets, not files. Choose a bucket, or a "
+                         "folder in one.").arg(t.remote));
+      return;
+    }
+  }
+  const auto stopped = [this, i](TwoWay::Stop why, int side) {
+    mPairs[i].result.stop = why;
+    mPairs[i].result.side = side;
+    pairDone(i, -1, QString());
+  };
+  pair.state = TwoWay::stateDir(MirrorStore::dataDir(), plan);
+  if (!TwoWay::releaseLock(pair.state)) {
+    return stopped(TwoWay::Stop::Busy, 0);
+  }
+  pair.first = TwoWay::needsFirstSync(pair.state);
+  // A folder on this PC that is gone (a drive that is not connected?) is never
+  // created again: that would look as if every file in it had been deleted.
+  if (source.local() && !QDir(source.path).exists()) {
+    return stopped(TwoWay::Stop::Missing, 1);
+  }
+  if (target.local() && !QDir(target.path).exists() && !(pair.first && mSync)) {
+    return stopped(TwoWay::Stop::Missing, 2);
+  }
+
+  const int run = mRun;
+  if (pair.first && mSync) { // rclone wants both folders to exist
+    pair.proc = MirrorUtil::runRclone(
+        this, {"mkdir", pair.dest}, [this, i, run](int code, const QByteArray &, const QString &err) {
+          if (run != mRun) {
+            return;
+          }
+          if (code != 0 || mStopping) {
+            pairDone(i, code ? code : -1, MirrorUtil::lastError(err));
+            return;
+          }
+          runBoth(i, false);
+        });
+    return;
+  }
+  // rclone stops when every file of a side was changed. In a folder with a few
+  // files that is normal, so look first (nothing is changed by looking).
+  const int files = TwoWay::remembered(pair.state);
+  if (mSync && !pair.force && files >= 0 && files <= 20) {
+    TwoWay::RunOptions o;
+    o.dryRun = true;
+    o.stamp = mStamp;
+    o.stateDir = pair.state;
+    pair.proc = MirrorUtil::runRclone(
+        this, TwoWay::args(plan, o), [this, i, run, plan](int, const QByteArray &, const QString &err) {
+          if (run != mRun) {
+            return;
+          }
+          if (mStopping) {
+            pairDone(i, -1, QString());
+            return;
+          }
+          TwoWay::LogReader log;
+          for (const QString &line : err.split('\n')) {
+            log.line(line.trimmed());
+          }
+          runBoth(i, TwoWay::harmless(log.result(), plan));
+        });
+    return;
+  }
+  runBoth(i, pair.force);
+}
+
+void MirrorPage::runBoth(int i, bool force) {
+  Pair &pair = mPairs[i];
+  const Mirror::Plan *plan = find(pair.plan);
+  if (!plan || !plan->twoWay || TwoWay::stateDir(MirrorStore::dataDir(), *plan) != pair.state) {
+    pairDone(i, -1, tr("This mirror was changed or removed."));
+    return;
+  }
+  TwoWay::RunOptions o;
+  o.dryRun = !mSync;
+  o.first = pair.first;
+  o.force = force || (!mSync && !pair.first); // a check lists what a safety stop is about
+  o.stamp = mStamp;
+  o.stateDir = pair.state;
+  o.buckets1 = !plan->localSource() && Mirror::bucketStorage(mRemotes.value(plan->sourceRemote));
+  o.buckets2 = !plan->targets.first().local() &&
+               Mirror::bucketStorage(mRemotes.value(plan->targets.first().remote));
+  const QStringList args = TwoWay::args(*plan, o);
+  pair.log = std::make_shared<TwoWay::LogReader>();
+  if (mSync) {
+    startJob(i, tr("Mirror %1 ⇄ %2").arg(pair.source, pair.dest), args);
+    return;
+  }
+  const int run = mRun;
+  // read while it runs: the list of a large folder is long
+  auto rest = std::make_shared<QByteArray>();
+  const auto feed = [log = pair.log, rest](const QByteArray &more) {
+    rest->append(more);
+    qsizetype from = 0;
+    for (qsizetype nl; (nl = rest->indexOf('\n', from)) >= 0; from = nl + 1) {
+      log->line(QString::fromUtf8(QByteArrayView(*rest).sliced(from, nl - from)).trimmed());
+    }
+    rest->remove(0, from);
+  };
+  QProcess *proc = MirrorUtil::runRclone(
+      this, args, [this, i, run, feed](int code, const QByteArray &, const QString &err) {
+        feed(err.toUtf8() + '\n');
+        if (run == mRun) {
+          pairDone(i, code, code == 0 ? QString() : MirrorUtil::lastError(err));
+        }
+      });
+  pair.proc = proc;
+  QObject::connect(proc, &QProcess::readyReadStandardError, this,
+                   [proc, feed]() { feed(proc->readAllStandardError()); });
+}
+
 void MirrorPage::pairDone(int i, int code, const QString &error) {
   if (i >= mPairs.size() || mPairs[i].status != "running") {
     return;
   }
   Pair &pair = mPairs[i];
-  if (const Mirror::Plan *plan = find(pair.plan)) {
+  const Mirror::Plan *plan = find(pair.plan);
+  if (plan && !pair.twoWay) {
     QFile report(pair.report);
     if (report.open(QIODevice::ReadOnly)) {
       pair.changes = Mirror::parseReport(report.readAll(), plan->mode);
     }
   }
-  pair.status = code == 0 ? "done" : mStopping ? "cancelled" : "error";
-  if (code != 0 && !mStopping && !error.isEmpty()) {
-    pair.errors << error;
+  const bool cancelled = mStopping || (pair.job && pair.job->wasCancelled());
+  if (pair.log) {
+    pair.result = pair.log->result();
+    pair.log.reset();
+  }
+  const bool newFolder = pair.twoWay && !mSync && pair.first &&
+                         pair.result.stop == TwoWay::Stop::Missing && pair.result.side != 1;
+  if (newFolder && plan) { // a check before the first sync
+    pair.result = {};
+    pair.note = tr("The folder on %1 does not exist yet. The first sync creates it and copies "
+                   "everything to it.").arg(sideName(*plan, 2));
+    code = 0;
+  }
+  pair.status = code == 0 ? "done" : cancelled ? "cancelled" : "error";
+  if (pair.status == "error") {
+    if (pair.twoWay && pair.result.stop != TwoWay::Stop::None && plan) {
+      pair.errors << stopText(*plan, pair).first;
+    } else if (pair.twoWay && !pair.result.errors.isEmpty()) {
+      pair.errors << pair.result.errors;
+    } else if (!error.isEmpty()) {
+      pair.errors << error;
+    }
   }
   mBusy.remove(pair.destRemote);
+  if (pair.twoWay) {
+    mBusy.remove(pair.sourceRemote);
+  }
   if (mSync) {
     dropSizes(pair.dest);
+    if (pair.twoWay) {
+      dropSizes(pair.source);
+    }
   }
   if (!mStopping) {
     pump();
@@ -776,7 +939,37 @@ void MirrorPage::stop() {
   }
   if (!open) {
     finishRun();
+  } else {
+    updateBanner();
   }
+}
+
+// When this mirror last finished; for several destinations the oldest.
+QDateTime MirrorPage::lastSync(const Mirror::Plan &p) {
+  if (!mHistoryRead) {
+    mHistoryRead = true;
+    const auto all = MirrorStore::loadHistory(); // newest first
+    for (const auto &e : all) {
+      for (const auto &h : e.pairs) {
+        const QString key = h.source + "|" + h.dest;
+        if (e.sync && h.status == "done" && !mLastSync.contains(key)) {
+          mLastSync.insert(key, e.started);
+        }
+      }
+    }
+  }
+  QDateTime oldest;
+  for (const Mirror::Target &t : p.targets) {
+    const QDateTime at = mLastSync.value(Mirror::remotePath(p.sourceRemote, p.sourcePath) + "|" +
+                                         Mirror::targetPath(t));
+    if (!at.isValid()) {
+      return QDateTime();
+    }
+    if (!oldest.isValid() || at < oldest) {
+      oldest = at;
+    }
+  }
+  return oldest;
 }
 
 void MirrorPage::finishRun() {
@@ -796,12 +989,25 @@ void MirrorPage::finishRun() {
     h.source = p.source;
     h.dest = p.dest;
     h.status = p.status;
-    h.changes = p.changes;
-    h.added = int(p.changes.added.size());
-    h.updated = int(p.changes.updated.size());
-    h.removed = int(p.changes.removed.size());
     h.errors = p.errors;
-    h.trash = p.trash;
+    h.twoWay = p.twoWay;
+    if (p.twoWay) {
+      h.changes = {p.result.sent, p.result.received, p.result.trash1 + p.result.trash2};
+      h.added = p.result.sentCount;
+      h.updated = p.result.receivedCount;
+      h.removed = p.result.trashCount();
+      h.kept = p.result.keptCount;
+      h.keptFiles = p.result.kept;
+    } else {
+      h.changes = p.changes;
+      h.added = int(p.changes.added.size());
+      h.updated = int(p.changes.updated.size());
+      h.removed = int(p.changes.removed.size());
+      h.trash = p.trash;
+    }
+    if (mSync && p.status == "done") {
+      mLastSync.insert(p.source + "|" + p.dest, mStarted);
+    }
     e.pairs << h;
   }
   MirrorStore::addHistory(e);
@@ -824,16 +1030,20 @@ void MirrorPage::updateBanner() {
   if (!show) {
     return;
   }
-  int total = 0, problems = 0, stopped = 0;
+  int total = 0, problems = 0, stopped = 0, safety = 0;
   for (const Pair &p : std::as_const(mPairs)) {
-    total += p.changes.total();
+    total += p.total();
+    safety += p.status == "error" && isSafetyStop(p.result.stop);
     problems += p.status == "error";
     stopped += p.status == "cancelled";
   }
   QString title, sub;
   if (mActive) {
-    title = mSync ? tr("Syncing…") : tr("Checking for changes…");
-    sub = mSync ? tr("Progress is shown on the Transfers page.") : tr("Nothing is changed by a check.");
+    title = mStopping ? tr("Stopping…") : mSync ? tr("Syncing…") : tr("Checking for changes…");
+    sub = mStopping ? tr("The file being copied may be finished first.") : mSync ? tr("Progress is shown on the Transfers page.") : tr("Nothing is changed by a check.");
+  } else if (safety && safety == problems) {
+    title = tr("Stopped for safety");
+    sub = tr("Nothing was removed. See below.");
   } else if (problems) {
     title = MirrorUtil::plural(problems, tr("Finished with problems in %1 copy"), tr("Finished with problems in %1 copies"));
   } else if (stopped) {
@@ -849,7 +1059,7 @@ void MirrorPage::updateBanner() {
   mBannerSub->setText(sub);
   mBannerSub->setVisible(!sub.isEmpty());
   mGoTransfers->setVisible(mSync);
-  mStop->setVisible(mActive);
+  mStop->setVisible(mActive && !mStopping);
   mApply->setVisible(!mActive && !mSync && total > 0 && !problems && !stopped);
   mDismiss->setVisible(!mActive);
 }
@@ -891,6 +1101,7 @@ QWidget *MirrorPage::emptyState() {
 
 void MirrorPage::showEvent(QShowEvent *e) {
   QWidget::showEvent(e);
+  updateAgo();
   if (mStale) {
     rebuild();
   }
@@ -909,6 +1120,7 @@ void MirrorPage::rebuild() {
   }
   mRebuild.stop();
 
+  mAgo.clear();
   // Swap the list without a flash: no painting until the new cards are laid
   // out and scrolled to where the old ones were.
   QScrollBar *bar = mScroll->verticalScrollBar();
@@ -941,250 +1153,4 @@ void MirrorPage::rebuild() {
   bar->setRange(0, qMax(0, host->height() - mScroll->viewport()->height()));
   bar->setValue(scroll);
   mScroll->setUpdatesEnabled(true);
-}
-
-QWidget *MirrorPage::planCard(const Mirror::Plan &p) {
-  auto *card = new QWidget;
-  card->setProperty("card", true);
-  card->setAttribute(Qt::WA_StyledBackground);
-  auto *v = new QVBoxLayout(card);
-  v->setContentsMargins(0, 0, 0, 0);
-  v->setSpacing(0);
-
-  auto *head = new QWidget;
-  auto *h = new QHBoxLayout(head);
-  h->setContentsMargins(16, 12, 12, 12);
-  h->setSpacing(12);
-  auto *icon = new QLabel;
-  icon->setPixmap(Theme::remoteIcon(p.localSource() ? QStringLiteral("local")
-                                                    : mRemotes.value(p.sourceRemote))
-                      .pixmap(40, 40));
-  h->addWidget(icon);
-  auto *texts = new QVBoxLayout;
-  texts->setSpacing(1);
-  QLabel *title;
-  if (p.localSource()) { // a folder on this PC: shortened in the middle when long
-    auto *elided = new ElidedLabel(QDir::toNativeSeparators(p.sourcePath));
-    elided->setAutoToolTip(true);
-    elided->setStyleSheet("font-weight: 700;");
-    title = elided;
-  } else {
-    title = new QLabel(crumbs(p.sourcePath, tr("%1 (whole remote)").arg(p.sourceRemote)));
-  }
-  title->setObjectName("MirrorTitle");
-  texts->addWidget(title);
-  const Size src = wantSize(p.sourceRemote, p.sourcePath, p);
-  QString meta = (p.localSource() ? tr("This PC") : p.sourceRemote) + " · " +
-                 (p.localSource() || mRemotes.contains(p.sourceRemote) ? sizeText(src)
-                                                                       : tr("remote not found"));
-  if (!p.exclude.isEmpty()) {
-    meta += " · " + MirrorUtil::plural(p.exclude.size(), tr("skipping %1 pattern"), tr("skipping %1 patterns"));
-  }
-  auto *metaLabel = new QLabel(meta);
-  metaLabel->setTextFormat(Qt::PlainText); // remote names are shown as typed
-  metaLabel->setProperty("secondary", true);
-  if (!p.exclude.isEmpty()) {
-    metaLabel->setToolTip(p.exclude.join(", "));
-  }
-  texts->addWidget(metaLabel);
-  h->addLayout(texts, 1);
-
-  // Manual, or when it runs by itself
-  const auto sched = mSchedules.constFind(p.id);
-  const bool scheduled = sched != mSchedules.constEnd();
-  auto *chip = new QPushButton(scheduled ? sched->describe() : tr("Manual"));
-  chip->setObjectName("ScheduleChip");
-  chip->setProperty("scheduled", scheduled);
-  chip->setCursor(Qt::PointingHandCursor);
-  QString tip = tr("Runs only when you press Sync. Click to schedule it.");
-  if (scheduled) {
-    const QDateTime next = mNextRun.value(p.id);
-    tip = next.isValid() ? tr("Next run: %1. Click to change.").arg(QLocale().toString(next, QLocale::ShortFormat))
-                         : tr("Click to change the schedule.");
-  }
-  chip->setToolTip(tip);
-  QObject::connect(chip, &QPushButton::clicked, this, [this, id = p.id]() { editSchedule(id); });
-  h->addWidget(chip);
-
-  auto *check = cardButton("dryrun", tr("Check this mirror for changes"));
-  auto *sync = cardButton("update", tr("Sync this mirror now"));
-  auto *edit = cardButton("edit", tr("Edit"));
-  auto *remove = cardButton("delete", tr("Remove"));
-  for (QToolButton *b : {check, sync, edit, remove}) {
-    b->setEnabled(!mActive);
-    h->addWidget(b);
-  }
-  QObject::connect(check, &QToolButton::clicked, this, [this, id = p.id]() { start(false, {id}); });
-  QObject::connect(sync, &QToolButton::clicked, this, [this, id = p.id]() { start(true, {id}); });
-  QObject::connect(edit, &QToolButton::clicked, this, [this, id = p.id]() { editPlan(id); });
-  QObject::connect(remove, &QToolButton::clicked, this, [this, id = p.id]() { removePlan(id); });
-  v->addWidget(head);
-
-  auto *dests = new QWidget;
-  dests->setObjectName("MirrorDests");
-  dests->setAttribute(Qt::WA_StyledBackground);
-  auto *dv = new QVBoxLayout(dests);
-  dv->setContentsMargins(0, 0, 0, 0);
-  dv->setSpacing(0);
-  for (int t = 0; t < p.targets.size(); ++t) {
-    if (t > 0) {
-      auto *line = new QFrame;
-      line->setObjectName("NavDivider");
-      dv->addWidget(line);
-    }
-    dv->addWidget(destRow(p, t, src));
-  }
-  v->addWidget(dests);
-  return card;
-}
-
-QWidget *MirrorPage::destRow(const Mirror::Plan &p, int t, const Size &source) {
-  const Mirror::Target &target = p.targets[t];
-  auto *row = new QWidget;
-  auto *v = new QVBoxLayout(row);
-  v->setContentsMargins(16, 10, 16, 10);
-  v->setSpacing(6);
-  auto *h = new QHBoxLayout;
-  h->setSpacing(12);
-  auto *arrow = new QLabel;
-  arrow->setPixmap(Theme::icon("update", Theme::color("text3")).pixmap(16, 16));
-  h->addWidget(arrow);
-  auto *icon = new QLabel;
-  icon->setPixmap(Theme::remoteIcon(target.local() ? QStringLiteral("local")
-                                                   : mRemotes.value(target.remote))
-                      .pixmap(30, 30));
-  h->addWidget(icon);
-  auto *texts = new QVBoxLayout;
-  texts->setSpacing(1);
-  if (target.local()) {
-    // "This PC : C:\\Backups\\…\\Taxes-2025": long paths are shortened in the middle
-    auto *line = new QHBoxLayout;
-    line->setSpacing(6);
-    line->addWidget(new QLabel(QString("<b>%1</b> <span style='color:%2'>:</span>")
-                                   .arg(tr("This PC"), Theme::color("text3").name())));
-    auto *pathLabel = new ElidedLabel(QDir::toNativeSeparators(target.path));
-    pathLabel->setAutoToolTip(true);
-    line->addWidget(pathLabel, 1);
-    texts->addLayout(line);
-  } else {
-    texts->addWidget(new QLabel(QString("<b>%1</b> <span style='color:%2'>:</span> %3")
-                                    .arg(target.remote.toHtmlEscaped(), Theme::color("text3").name(),
-                                         crumbs(target.path, tr("top level")))));
-  }
-  const Size dest = wantSize(target.remote, target.path, p);
-  auto *meta = new QLabel(target.local() || mRemotes.contains(target.remote) ? sizeText(dest)
-                                                                              : tr("remote not found"));
-  meta->setProperty("secondary", true);
-  texts->addWidget(meta);
-  h->addLayout(texts, 1);
-
-  if (source.state == Size::Ready && dest.state == Size::Missing) {
-    h->addWidget(badge(tr("New"), "new"));
-  } else if (source.state == Size::Ready && dest.state == Size::Ready) {
-    const bool same = source.files == dest.files && source.bytes == dest.bytes;
-    h->addWidget(same ? badge(tr("✓ Matches"), "ok") : badge(tr("Differs"), "warn"));
-  }
-
-  // results of the current / last run for this destination
-  const Pair *pair = nullptr;
-  if (!mDismissed || mActive) {
-    for (const Pair &x : std::as_const(mPairs)) {
-      if (x.plan == p.id && x.target == t) {
-        pair = &x;
-      }
-    }
-  }
-  if (pair) {
-    if (pair->status == "waiting") {
-      h->addWidget(badge(tr("Waiting"), "new"));
-    } else if (pair->status == "running") {
-      h->addWidget(badge(mSync ? tr("Syncing…") : tr("Checking…"), "warn"));
-    } else if (pair->status == "done") {
-      h->addWidget(badge(mSync ? tr("Done") : tr("Checked"), "ok"));
-    } else if (pair->status == "error") {
-      h->addWidget(badge(tr("Problem"), "bad"));
-    } else {
-      h->addWidget(badge(tr("Stopped"), "new"));
-    }
-  }
-  v->addLayout(h);
-
-  if (pair && pair->status != "waiting" && pair->status != "running") {
-    const Mirror::Changes &c = pair->changes;
-    const bool dry = !mSync;
-    if (c.total() > 0) {
-      auto *counts = new QHBoxLayout;
-      counts->setContentsMargins(70, 0, 0, 0);
-      counts->addWidget(badge(dry ? tr("%1 to add").arg(c.added.size()) : tr("%1 added").arg(c.added.size()), "ok"));
-      counts->addWidget(badge(dry ? tr("%1 to update").arg(c.updated.size()) : tr("%1 updated").arg(c.updated.size()), "warn"));
-      if (p.mode != Mirror::DeleteMode::Keep) {
-        const QString what = p.mode == Mirror::DeleteMode::Trash
-                                 ? (dry ? tr("%1 to move to trash") : tr("%1 moved to trash"))
-                                 : (dry ? tr("%1 to delete") : tr("%1 deleted"));
-        counts->addWidget(badge(what.arg(c.removed.size()), c.removed.isEmpty() ? "new" : "bad"));
-      }
-      counts->addStretch(1);
-      v->addLayout(counts);
-
-      const QString key = p.id.toString() + "/" + QString::number(t);
-      auto *toggle = new QToolButton;
-      toggle->setText(tr("Show files"));
-      toggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-      toggle->setAutoRaise(true);
-      toggle->setCheckable(true);
-      toggle->setChecked(mOpenFiles.contains(key));
-      toggle->setArrowType(toggle->isChecked() ? Qt::DownArrow : Qt::RightArrow);
-      auto *th = new QHBoxLayout;
-      th->setContentsMargins(64, 0, 0, 0);
-      th->addWidget(toggle);
-      th->addStretch(1);
-      v->addLayout(th);
-      auto *files = new QPlainTextEdit;
-      files->setObjectName("MirrorFiles");
-      files->setReadOnly(true);
-      // room for up to 10 lines, so a short list is not squeezed
-      files->setFixedHeight(qBound(2, int(lines_shown(c)), 10) * QFontMetrics(Theme::monoFont()).lineSpacing() + 18);
-      QStringList lines;
-      for (const QString &f : c.added) lines << "+ " + f;
-      for (const QString &f : c.updated) lines << "~ " + f;
-      for (const QString &f : c.removed) lines << "− " + f;
-      files->setPlainText(lines.mid(0, 1000).join('\n') +
-                          (lines.size() > 1000 ? tr("\n… and %1 more").arg(lines.size() - 1000) : QString()));
-      files->setVisible(toggle->isChecked());
-      auto *fh = new QHBoxLayout;
-      fh->setContentsMargins(70, 0, 0, 0);
-      fh->addWidget(files);
-      v->addLayout(fh);
-      QObject::connect(toggle, &QToolButton::toggled, this, [this, toggle, files, key](bool on) {
-        files->setVisible(on);
-        toggle->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
-        if (on) {
-          mOpenFiles.insert(key);
-        } else {
-          mOpenFiles.remove(key);
-        }
-      });
-      if (!dry && !pair->trash.isEmpty() && (c.updated.size() || c.removed.size())) {
-        auto *note = new QLabel(tr("Old versions kept in %1").arg(pair->trash));
-        note->setTextFormat(Qt::PlainText);
-        note->setProperty("secondary", true);
-        note->setContentsMargins(70, 0, 0, 0);
-        note->setWordWrap(true);
-        v->addWidget(note);
-      }
-    } else if (pair->status == "done") {
-      auto *ok = new QLabel(tr("Up to date"));
-      ok->setProperty("secondary", true);
-      ok->setContentsMargins(70, 0, 0, 0);
-      v->addWidget(ok);
-    }
-    for (const QString &err : pair->errors) {
-      auto *e = new QLabel(err);
-      e->setTextFormat(Qt::PlainText); // rclone errors quote file names
-      e->setWordWrap(true);
-      e->setProperty("badge", "bad");
-      v->addWidget(e);
-    }
-  }
-  return row;
 }

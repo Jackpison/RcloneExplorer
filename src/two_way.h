@@ -20,6 +20,8 @@ namespace TwoWay {
 QString stateDir(const QString &dataDir, const Mirror::Plan &plan);
 // Nothing is remembered yet: the next run combines both sides and removes nothing.
 bool needsFirstSync(const QString &stateDir);
+// Files and folders remembered of the fuller side; -1 when unknown.
+int remembered(const QString &stateDir);
 // When both sides were last in step; invalid when never.
 QDateTime lastSync(const QString &stateDir);
 // Removes the memory of a mirror, except the folder `keep` ("" = all of it).
