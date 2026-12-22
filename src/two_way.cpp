@@ -237,7 +237,10 @@ QString baseName(const QString &path) {
 QString clash(const QString &error) {
   static const QRegularExpression overFolder(
       "^(.*?)(?:\\.[0-9a-f]{8}\\.partial)?: .*can't move object - incompatible remotes$");
-  static const QRegularExpression inFile("^(.*)/[^/]*: Failed to copy: .*mkdir (.*): not a directory$");
+  // the last text is how Windows says that a folder on the way is a file
+  static const QRegularExpression inFile(
+      "^(.*)/[^/]*: Failed to copy: .*mkdir (.*): "
+      "(?:not a directory|The system cannot find the path specified\\.)$");
   static const QRegularExpression rename("rename failed for (.*): is a directory not a file$");
   if (const auto m = overFolder.match(error); m.hasMatch()) {
     return m.captured(1);
@@ -249,7 +252,7 @@ QString clash(const QString &error) {
     while (!at.endsWith('/' + name) && name.contains('/')) {
       name.truncate(name.lastIndexOf('/'));
     }
-    return name;
+    return at.endsWith('/' + name) ? name : QString();
   }
   const auto m = rename.match(error);
   return m.hasMatch() ? baseName(m.captured(1)) : QString();

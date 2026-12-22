@@ -556,6 +556,15 @@ private slots:
   }
 
   // a file here, a folder of that name there: rclone can't settle it
+  void clashOnWindows() {
+    TwoWay::LogReader reader;
+    reader.line("2026/12/22 19:56:41 ERROR : sub/x/deep/in.txt: Failed to copy: mkdir "
+               "\\\\?\\C:\\cloud\\sub\\x: The system cannot find the path specified.");
+    reader.line("2026/12/22 19:56:41 ERROR : other/in.txt: Failed to copy: mkdir "
+               "\\\\?\\Z:\\: The system cannot find the path specified.");
+    QCOMPARE(reader.result().clashes, QStringList{"sub/x"});
+  }
+
   void fileAndFolderOfOneName() {
     if (mRclone.isEmpty()) QSKIP("no rclone here");
     write("pc/docs/sub/x", "a file");
