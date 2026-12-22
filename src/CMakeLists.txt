@@ -51,6 +51,7 @@ set(SOURCES
   search_dialog.cpp search_dialog.h
   rclone_commands.cpp rclone_commands.h
   mirror.cpp mirror.h
+  two_way.cpp two_way.h
   mirror_tools.cpp mirror_tools.h
   quick_look.cpp quick_look.h
   shortcuts_dialog.cpp shortcuts_dialog.h
@@ -171,6 +172,12 @@ if(RB_BUILD_TESTS)
     target_link_libraries(test_mirror PRIVATE Qt::Core Qt::Test)
     set_target_properties(test_mirror PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
     add_test(NAME mirror COMMAND test_mirror)
+
+    add_executable(test_two_way ../tests/test_two_way.cpp two_way.cpp two_way.h mirror.cpp mirror.h rclone_commands.cpp rclone_commands.h command_args.h)
+    target_include_directories(test_two_way PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(test_two_way PRIVATE Qt::Core Qt::Test)
+    set_target_properties(test_two_way PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+    add_test(NAME two_way COMMAND test_two_way)
 
     add_executable(test_stop_rclone ../tests/test_stop_rclone.cpp stop_rclone.cpp stop_rclone.h)
     target_include_directories(test_stop_rclone PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

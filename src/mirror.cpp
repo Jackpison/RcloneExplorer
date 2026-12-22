@@ -68,7 +68,7 @@ QString trashFor(const Target &t, const QString &stamp, bool buckets) {
     return trashRoot(t, true) + "/" + stamp + (rest.isEmpty() ? QString() : "/" + rest);
   }
   if (!t.local()) {
-    return remotePath(t.remote, trashDir() + "/" + stamp + "/" + t.path);
+    return remotePath(t.remote, trashDir() + "/" + stamp + (t.path.isEmpty() ? QString() : "/" + t.path));
   }
   return QDir(trashRoot(t)).filePath(stamp + "/" + QFileInfo(t.path).fileName());
 }
@@ -177,16 +177,18 @@ bool sameFolder(const QString &a, const QString &b) {
 
 } // namespace
 
-QString protectedFolder(const QString &localPath) {
+QString protectedFolder(const QString &localPath, bool twoWay) {
   if (localPath.isEmpty()) {
     return QString();
   }
   QStringList guarded; // never a destination themselves; folders inside are fine
-  for (auto l : {QStandardPaths::HomeLocation, QStandardPaths::DesktopLocation,
-                 QStandardPaths::DocumentsLocation, QStandardPaths::DownloadLocation,
-                 QStandardPaths::PicturesLocation, QStandardPaths::MusicLocation,
-                 QStandardPaths::MoviesLocation}) {
-    guarded << QStandardPaths::standardLocations(l);
+  guarded << QStandardPaths::standardLocations(QStandardPaths::HomeLocation);
+  if (!twoWay) {
+    for (auto l : {QStandardPaths::DesktopLocation, QStandardPaths::DocumentsLocation,
+                   QStandardPaths::DownloadLocation, QStandardPaths::PicturesLocation,
+                   QStandardPaths::MusicLocation, QStandardPaths::MoviesLocation}) {
+      guarded << QStandardPaths::standardLocations(l);
+    }
   }
 #ifdef Q_OS_WIN
   for (const char *env : {"SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData",
@@ -220,6 +222,59 @@ QString protectedFolder(const QString &localPath) {
   return QString();
 }
 
+namespace {
+
+// Every folder a mirror changes: its destinations, and its source when it
+// works both ways.
+QList<Target> written(const Plan &plan) {
+  QList<Target> l = plan.targets;
+  if (plan.twoWay) {
+    l.prepend({plan.sourceRemote, plan.sourcePath});
+  }
+  return l;
+}
+
+bool samePlace(const Target &a, const Target &b) { // or one inside the other
+  if (a.remote.compare(b.remote, Qt::CaseInsensitive) != 0) {
+    return false;
+  }
+  return a.local() ? localOverlaps(a.path, b.path) : overlaps(a.path, b.path);
+}
+
+QString placeName(const Target &t) { return t.local() ? QObject::tr("this PC") : t.remote; }
+
+// What only a mirror that works both ways must meet.
+QString validateTwoWay(const Plan &plan) {
+  if (plan.targets.size() != 1) {
+    return QObject::tr("Both ways links exactly two folders. Choose one other folder.");
+  }
+  if (plan.mode == DeleteMode::Keep) {
+    return QObject::tr("Both ways needs a trash folder, or deletes files on the other side.");
+  }
+  if (plan.localSource()) { // it is changed too, like a destination
+    if (QDir(plan.sourcePath).isRoot() || QFileInfo(plan.sourcePath).fileName().isEmpty()) {
+      return QObject::tr("Choose a folder on this PC, not a whole drive.");
+    }
+    const QString guarded = protectedFolder(plan.sourcePath, true);
+    if (!guarded.isEmpty()) {
+      return QObject::tr("%1 cannot be kept the same both ways. Choose or create a folder "
+                         "inside it.").arg(guarded);
+    }
+  }
+  // rclone names its memory after both paths, and a file name has a limit
+  const auto length = [](const QString &p) {
+    return qMax(p.size(), p.toUtf8().size());
+  };
+  if (length(remotePath(plan.sourceRemote, plan.sourcePath)) +
+          length(targetPath(plan.targets.first())) > 220) {
+    return QObject::tr("The two folder paths are too long together. Choose folders with "
+                       "shorter paths.");
+  }
+  return QString();
+}
+
+} // namespace
+
 QString validate(const Plan &plan, const QList<Plan> &others) {
   if (plan.localSource()) {
     if (!isLocalPath(plan.sourcePath)) {
@@ -236,6 +291,12 @@ QString validate(const Plan &plan, const QList<Plan> &others) {
   }
   if (plan.targets.isEmpty()) {
     return QObject::tr("Switch on at least one destination.");
+  }
+  if (plan.twoWay) {
+    const QString problem = validateTwoWay(plan);
+    if (!problem.isEmpty()) {
+      return problem;
+    }
   }
   QList<Target> seen;
   for (const Target &t : plan.targets) {
@@ -254,7 +315,7 @@ QString validate(const Plan &plan, const QList<Plan> &others) {
           resolved(t.path).split('/').contains(trashDir(), Qt::CaseInsensitive)) {
         return QObject::tr("The %1 folder cannot be a destination.").arg(trashDir());
       }
-      const QString guarded = protectedFolder(t.path);
+      const QString guarded = protectedFolder(t.path, plan.twoWay);
       if (!guarded.isEmpty()) {
         return QObject::tr("%1 cannot be a destination: a mirror removes everything in it that "
                            "is not in the mirrored folder. Choose or create a folder inside it, "
@@ -264,55 +325,45 @@ QString validate(const Plan &plan, const QList<Plan> &others) {
       }
     } else if (t.remote.startsWith('-')) {
       return QObject::tr("\"%1\" is not a valid remote name.").arg(t.remote);
-    } else if (t.path.isEmpty() && plan.mode != DeleteMode::Keep) {
+    } else if (t.path.isEmpty() && plan.mode != DeleteMode::Keep && !plan.twoWay) {
       return QObject::tr("Choose a destination folder on %1. At the top level, this mirror could "
                          "remove everything else there.").arg(t.remote);
     } else if (firstSegment(t.path).compare(trashDir(), Qt::CaseInsensitive) == 0) {
       return QObject::tr("The %1 folder cannot be a destination.").arg(trashDir());
     }
-    const auto clash = [&t](const QString &remote, const QString &path) {
-      if (remote.compare(t.remote, Qt::CaseInsensitive) != 0) {
-        return false;
-      }
-      return t.local() ? localOverlaps(path, t.path) : overlaps(path, t.path);
-    };
-    if (clash(plan.sourceRemote, plan.sourcePath)) {
+    if (samePlace(t, {plan.sourceRemote, plan.sourcePath})) {
       return QObject::tr("On %1, the destination \"%2\" overlaps the folder being mirrored.")
-          .arg(t.local() ? QObject::tr("this PC") : t.remote,
-               shown(QDir::toNativeSeparators(t.path)));
+          .arg(placeName(t), shown(QDir::toNativeSeparators(t.path)));
     }
     for (const Target &o : seen) {
-      if (clash(o.remote, o.path)) {
+      if (samePlace(o, t)) {
         return QObject::tr("On %1, \"%2\" and \"%3\" overlap. Use separate folders.")
-            .arg(t.local() ? QObject::tr("this PC") : t.remote, shown(o.path), shown(t.path));
-      }
-    }
-    for (const Plan &other : others) {
-      if (other.id == plan.id) {
-        continue;
-      }
-      for (const Target &o : other.targets) {
-        if (clash(o.remote, o.path)) {
-          return QObject::tr("On %1, \"%2\" overlaps the mirror of %3, which uses \"%4\". "
-                             "One would delete the other's files, so use separate folders.")
-              .arg(t.local() ? QObject::tr("this PC") : t.remote, shown(t.path), other.title(), shown(o.path));
-        }
+            .arg(placeName(t), shown(o.path), shown(t.path));
       }
     }
     seen << t;
+  }
+  for (const Plan &other : others) {
+    if (other.id == plan.id) {
+      continue;
+    }
+    for (const Target &t : written(plan)) {
+      for (const Target &o : written(other)) {
+        if (samePlace(o, t)) {
+          return QObject::tr("On %1, \"%2\" overlaps the mirror of %3, which uses \"%4\". "
+                             "One would delete the other's files, so use separate folders.")
+              .arg(placeName(t), shown(t.path), other.title(), shown(o.path));
+        }
+      }
+    }
   }
   return QString();
 }
 
 QString feedsOtherMirror(const Plan &plan, const QList<Plan> &others) {
-  for (const Target &t : plan.targets) {
+  for (const Target &t : written(plan)) {
     for (const Plan &other : others) {
-      if (other.id == plan.id ||
-          other.sourceRemote.compare(t.remote, Qt::CaseInsensitive) != 0) {
-        continue;
-      }
-      const bool hit = t.local() ? localOverlaps(other.sourcePath, t.path)
-                                 : overlaps(other.sourcePath, t.path);
+      const bool hit = other.id != plan.id && samePlace({other.sourceRemote, other.sourcePath}, t);
       if (hit) {
         const QString where = t.local() ? QDir::toNativeSeparators(t.path)
                                         : remotePath(t.remote, t.path);
@@ -423,13 +474,21 @@ QJsonArray toJson(const QList<Plan> &plans) {
     for (const Target &t : p.targets) {
       targets.append(QJsonObject{{"remote", t.remote}, {"path", t.path}});
     }
-    a.append(QJsonObject{{"id", p.id.toString(QUuid::WithoutBraces)},
-                         {"sourceRemote", p.sourceRemote},
-                         {"sourcePath", p.sourcePath},
-                         {"targets", targets},
-                         {"exclude", QJsonArray::fromStringList(p.exclude)},
-                         {"mode", modeName(p.mode)},
-                         {"exportGoogleDocs", p.exportGoogleDocs}});
+    QJsonObject o{{"id", p.id.toString(QUuid::WithoutBraces)},
+                  {"sourceRemote", p.sourceRemote},
+                  {"sourcePath", p.sourcePath},
+                  {"targets", targets},
+                  {"exclude", QJsonArray::fromStringList(p.exclude)},
+                  {"mode", modeName(p.mode)},
+                  {"exportGoogleDocs", p.exportGoogleDocs}};
+    if (p.twoWay) {
+      // Not under "targets": versions before 5.7 would run it one way and
+      // remove what is only on the other side. They see a mirror without a
+      // destination and leave it alone.
+      o.insert("bothWaysWith", targets);
+      o.insert("targets", QJsonArray());
+    }
+    a.append(o);
   }
   return a;
 }
@@ -456,8 +515,9 @@ QList<Plan> fromJson(const QJsonArray &array) {
     if (!sourceOk) {
       continue;
     }
+    p.twoWay = o.contains("bothWaysWith");
     bool targetsBad = false;
-    for (const QJsonValue &tv : o.value("targets").toArray()) {
+    for (const QJsonValue &tv : o.value(p.twoWay ? "bothWaysWith" : "targets").toArray()) {
       const QJsonObject t = tv.toObject();
       const QString remote = t.value("remote").toString();
       const QString path = t.value("path").toString();
@@ -477,6 +537,9 @@ QList<Plan> fromJson(const QJsonArray &array) {
       p.exclude << e.toString();
     }
     p.mode = modeFrom(o.value("mode").toString());
+    if (p.twoWay && p.mode == DeleteMode::Keep) {
+      p.mode = DeleteMode::Trash;
+    }
     p.exportGoogleDocs = o.value("exportGoogleDocs").toBool();
     if (!p.sourceRemote.isEmpty() || !p.sourcePath.isEmpty()) {
       plans << p;

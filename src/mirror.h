@@ -46,6 +46,9 @@ struct Plan {
   QStringList exclude;  // rclone filter patterns, e.g. "*.tmp"
   DeleteMode mode = DeleteMode::Trash;
   bool exportGoogleDocs = false; // false: skip Docs/Sheets/Slides
+  // Changes on either side go to the other (two_way.h): exactly one target,
+  // and "keep" does not exist.
+  bool twoWay = false;
 
   // "Gallery/Trips/Paris", the remote name for a whole remote, or the full
   // path of a folder on this computer
@@ -84,7 +87,9 @@ QStringList cleanExcludes(const QStringList &in, QString *error);
 // A full path on a disk of this PC (C:/..., //server/share, or /...).
 bool isLocalPath(const QString &path);
 
-QString protectedFolder(const QString &localPath);
+// With `twoWay` Documents, Pictures and the like are allowed: both sides are
+// combined there, nothing is replaced as a whole.
+QString protectedFolder(const QString &localPath, bool twoWay = false);
 
 // Checks `plan` (already cleaned) against the other plans. Destinations that
 // overlap would delete each other's files, so they are refused. Returns an
