@@ -183,9 +183,22 @@ if ($Part -eq "trouble") {
     Fresh $both; Files $pc 1 4 "pc"
     Start-App; Click "Sync"; Says 'In sync'
     Set-Content "$pc\Plans" "a file"; New-Item -ItemType Directory "$cloud\Plans" | Out-Null; Set-Content "$cloud\Plans\in.txt" "in a folder"
+    # the file is the newer one: rclone can't settle that, the app says what to do
+    (Get-Item "$cloud\Plans").LastWriteTime = (Get-Date).AddHours(-1)
     Click "Sync"; Says 'Plans is a file on one side and a folder on the other'; Snap "clash"
     Rename-Item "$pc\Plans" "Plans.txt"; Click "Sync"
     Until "both are on both sides" { (Test-Path "$pc\Plans\in.txt") -and (Test-Path "$cloud\Plans.txt") }
+  }
+  Scenario "a file here, a newer folder of that name there" {
+    Fresh $both; Files $pc 1 4 "pc"
+    Start-App; Click "Sync"; Says 'In sync'
+    Set-Content "$pc\Plans" "a file"; (Get-Item "$pc\Plans").LastWriteTime = (Get-Date).AddHours(-1)
+    New-Item -ItemType Directory "$cloud\Plans" | Out-Null; Set-Content "$cloud\Plans\in.txt" "in a folder"
+    Click "Sync"; Says 'Sync complete'
+    foreach ($side in $pc, $cloud) {
+      if ((Get-Content "$side\Plans.conflict1") -ne "a file") { throw "the file was lost in $side" }
+      if ((Get-Content "$side\Plans\in.txt") -ne "in a folder") { throw "the folder was lost in $side" }
+    }
   }
   Scenario "stop halfway, then go on" {
     Fresh $both; Files $pc 1 6 "pc"

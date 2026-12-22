@@ -595,6 +595,38 @@ private slots:
     QCOMPARE(content("pc/docs/sub/x old"), QByteArray("a file"));
   }
 
+  void newFileAndFolderOfOneName() {
+    if (mRclone.isEmpty()) QSKIP("no rclone here");
+    const auto age = [this](const QString &file) {
+      QFile f(path(file));
+      QVERIFY(f.open(QIODevice::ReadWrite));
+      QVERIFY(f.setFileTime(QDateTime::currentDateTime().addSecs(-3600),
+                            QFileDevice::FileModificationTime));
+    };
+    write("pc/docs/other.txt", "x");
+    run();
+    // the folder is newer: both are kept
+    write("pc/docs/Plans", "a file");
+    age("pc/docs/Plans");
+    write("cloud/Plans/in.txt", "a folder");
+    int code = 0;
+    run(false, false, &code);
+    QCOMPARE(code, 0);
+    for (const QString side : {"pc/docs", "cloud"}) {
+      QCOMPARE(content(side + "/Plans.conflict1"), QByteArray("a file"));
+      QCOMPARE(content(side + "/Plans/in.txt"), QByteArray("a folder"));
+    }
+    // the file is newer: rclone gives up, the reader says which name it is
+    write("cloud/Trip/in.txt", "a folder");
+    QTest::qWait(50);
+    write("pc/docs/Trip", "a file");
+    const auto r = run(false, false, &code);
+    QVERIFY(code != 0);
+    QCOMPARE(r.clashes, QStringList{"Trip"});
+    QCOMPARE(content("pc/docs/Trip"), QByteArray("a file"));
+    QCOMPARE(content("cloud/Trip/in.txt"), QByteArray("a folder"));
+  }
+
   void onlyFileOfASmallFolder() {
     if (mRclone.isEmpty()) QSKIP("no rclone here");
     for (int i = 2; i <= 6; ++i) {
