@@ -11,6 +11,7 @@ public static class W {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
@@ -58,16 +59,27 @@ function Check($step, $expected) {
   if ($wins.Count -ne $expected) { $script:problems += "$step : $($wins.Count) windows, expected $expected : $($wins -join ' ; ')" }
 }
 function Find($text) {
-  $root = [System.Windows.Automation.AutomationElement]::RootElement
   for ($i = 0; $i -lt 20; $i++) {
     $cond = New-Object System.Windows.Automation.AndCondition(
       (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $script:p.Id)),
       (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $text)))
-    # what can be seen and used now; a page in the background may hold the same name
-    foreach ($el in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)) {
-      $c = $el.Current
-      if ($c.IsEnabled -and -not $c.IsOffscreen -and $c.BoundingRectangle.Width -gt 0) { return $el }
-    }
+    # What can be seen and used now, as a page in the background may hold the
+    # same name: first in the window in front (a question may have a button
+    # named like one behind it), and a button before a text. Windows sometimes
+    # answers with an error while the window changes: asked again.
+    try {
+      $any = $null
+      $front = [System.Windows.Automation.AutomationElement]::FromHandle([W]::GetForegroundWindow())
+      foreach ($root in $front, [System.Windows.Automation.AutomationElement]::RootElement) {
+        foreach ($el in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)) {
+          $c = $el.Current
+          if (-not $c.IsEnabled -or $c.IsOffscreen -or $c.BoundingRectangle.Width -le 0) { continue }
+          if ($c.ControlType -eq [System.Windows.Automation.ControlType]::Button) { return $el }
+          if (-not $any) { $any = $el }
+        }
+        if ($any) { return $any }
+      }
+    } catch { Write-Host "  (asking Windows again: $($_.Exception.Message))" }
     Start-Sleep -Milliseconds 500
   }
   throw "nothing called '$text' on screen"

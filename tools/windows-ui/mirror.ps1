@@ -54,7 +54,9 @@ function Says($pattern, $seconds = 40) {
   $root = [System.Windows.Automation.AutomationElement]::RootElement
   $mine = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $script:p.Id)
   for ($i = 0; $i -lt $seconds * 2; $i++) {
-    $names = @($root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $mine) | ForEach-Object { try { $_.Current.Name } catch { } })
+    # Windows sometimes answers with an error while the window changes: asked again
+    try { $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $mine) } catch { Start-Sleep -Milliseconds 500; continue }
+    $names = @($all | ForEach-Object { try { $_.Current.Name } catch { } })
     $hit = @($names | Where-Object { $_ -match $pattern })
     if ($hit) { Write-Host "  says: $($hit[0])"; return $hit[0] | Out-Null }
     Start-Sleep -Milliseconds 500
@@ -163,7 +165,7 @@ if ($Part -eq "trouble") {
     Start-App; Click "Sync"; Says 'In sync'
     Set-Content "$cloud\file1.txt" "edited in the cloud"; Set-Content "$cloud\file2.txt" "edited too"; Set-Content "$pc\file3.txt" "edited on the pc"
     $open = [IO.File]::Open("$pc\file1.txt", "Open", "ReadWrite", "Read") # as Office opens a document
-    try { Click "Sync"; Start-Sleep -Seconds 3; Says 'Finished with problems|Sync complete|Stopped'; Snap "while-open"; Write-Host "  PC file1: $([IO.File]::ReadAllText("$cloud\file1.txt").Trim())" }
+    try { Click "Sync"; Start-Sleep -Seconds 3; Says 'file1.txt is open in another program'; Snap "while-open"; Write-Host "  PC file1: $([IO.File]::ReadAllText("$cloud\file1.txt").Trim())" }
     finally { $open.Close() }
     Click "Sync"; Start-Sleep -Seconds 3; Says 'Sync complete|Finished with problems|Stopped'; Snap "after-closing"
     Until "all edits arrive once it is closed" { (Get-Content "$pc\file1.txt") -eq "edited in the cloud" -and (Get-Content "$pc\file2.txt") -eq "edited too" -and (Get-Content "$cloud\file3.txt") -eq "edited on the pc" } 10
@@ -178,6 +180,22 @@ if ($Part -eq "trouble") {
     if (@(Get-ChildItem $cloud -File).Count -ne 8) { throw "files were removed" }
     Remove-Item $pc; Rename-Item "C:\my\Away" "Work"; Set-Content "$pc\file1.txt" "back, and edited"
     Click "Sync"; Until "it carries on" { (Get-Content "$cloud\file1.txt") -eq "back, and edited" }
+  }
+  Scenario "a big folder renamed" {
+    Fresh $both; New-Item -ItemType Directory "$pc\Old name" | Out-Null; Files "$pc\Old name" 1 30 "pc"
+    Start-App; Click "Sync"; Says 'In sync'
+    Rename-Item "$pc\Old name" "New name"; Click "Sync"
+    Until "the new name in the cloud" { (Test-Path "$cloud\New name\file30.txt") -and -not (Test-Path "$cloud\Old name\file30.txt") }
+    Says 'Sync complete'; Says 'In sync'
+    if (@(Get-ChildItem "$cloud\New name" -File).Count -ne 30) { throw "files are missing: $(Tree $cloud)" }
+  }
+  Scenario "a file here, a folder of that name there" {
+    Fresh $both; Files $pc 1 4 "pc"
+    Start-App; Click "Sync"; Says 'In sync'
+    Set-Content "$pc\Plans" "a file"; New-Item -ItemType Directory "$cloud\Plans" | Out-Null; Set-Content "$cloud\Plans\in.txt" "in a folder"
+    Click "Sync"; Says 'Plans is a file on one side and a folder on the other'; Snap "clash"
+    Rename-Item "$pc\Plans" "Plans.txt"; Click "Sync"
+    Until "both are on both sides" { (Test-Path "$pc\Plans\in.txt") -and (Test-Path "$cloud\Plans.txt") }
   }
   Scenario "stop halfway, then go on" {
     Fresh $both; Files $pc 1 6 "pc"

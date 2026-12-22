@@ -72,16 +72,16 @@ public:
     if (const auto it = known.constFind(pc); it != known.cend()) {
       return it.value();
     }
-    alignas(SYMBOL_INFO) char room[sizeof(SYMBOL_INFO) + 600] = {};
-    auto *s = reinterpret_cast<SYMBOL_INFO *>(room);
-    s->SizeOfStruct = sizeof(SYMBOL_INFO);
+    alignas(SYMBOL_INFOW) char room[sizeof(SYMBOL_INFOW) + 1200] = {};
+    auto *s = reinterpret_cast<SYMBOL_INFOW *>(room);
+    s->SizeOfStruct = sizeof(SYMBOL_INFOW);
     s->MaxNameLen = 599;
     DWORD64 off = 0;
-    IMAGEHLP_MODULE64 m = {};
+    IMAGEHLP_MODULEW64 m = {};
     m.SizeOfStruct = sizeof(m);
-    SymGetModuleInfo64(GetCurrentProcess(), pc, &m);
-    QString n = QString::fromLatin1(m.ModuleName) + "!";
-    n += SymFromAddr(GetCurrentProcess(), pc, &off, s) ? QString::fromLatin1(s->Name) : "?";
+    SymGetModuleInfoW64(GetCurrentProcess(), pc, &m);
+    QString n = QString::fromWCharArray(m.ModuleName) + "!";
+    n += SymFromAddrW(GetCurrentProcess(), pc, &off, s) ? QString::fromWCharArray(s->Name) : "?";
     return known[pc] = n.left(150);
   }
 
@@ -202,6 +202,15 @@ inline void run(QWidget *w) {
   }
   wait(1000);
   measure("resize files, one selected", 40, resizes);
+  // the same again while another program reads the window, as screen readers,
+  // password managers and the touch keyboard do
+  QFile(f.fileName() + ".ready").open(QIODevice::WriteOnly);
+  for (int i = 0; i < 300 && !QFile::exists(f.fileName() + ".go"); ++i) {
+    wait(100);
+  }
+  measure("resize files, window being read", 40, resizes);
+  measure("resize Home, window being read", 40, [&]() { nav(0, 0); wait(300); resizes(); });
+  measure("open a remote, window being read", 1, [&]() { nav(1, 0); wait(1500); });
   auto *theme = w->findChild<QAbstractButton *>("ThemeSwitch");
   measure("light and dark", 4, [&]() {
     for (int i = 0; i < 4; ++i) {
