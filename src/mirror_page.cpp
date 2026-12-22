@@ -126,8 +126,10 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
   bt->setSpacing(2);
   mBannerTitle = new QLabel;
   mBannerTitle->setObjectName("MirrorBannerTitle");
+  mBannerTitle->setWordWrap(true);
   mBannerSub = new QLabel;
   mBannerSub->setProperty("secondary", true);
+  mBannerSub->setWordWrap(true);
   bt->addWidget(mBannerTitle);
   bt->addWidget(mBannerSub);
   bh->addLayout(bt, 1);

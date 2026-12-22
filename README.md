@@ -56,7 +56,8 @@ Rclone Explorer gives rclone a complete graphical interface (a desktop rclone cl
 - **Tools** on every remote: compare folders, copy to another remote, two-way sync (bisync), remove duplicates, empty the trash.
 
 **Mirror**
-- Keep a folder from this PC or a cloud identical on your other clouds or on this PC: click **From this PC…**, or just drag a folder onto the Mirror page. **Check** what would change first, then **sync** with one click or on a **schedule**. Removed files are kept in a trash folder on each copy. [More below](#mirror).
+- Keep a folder from this PC or a cloud identical on your other clouds or on this PC: click **New mirror**, or just drag a folder onto the Mirror page. **Check** what would change first, then **sync** with one click or on a **schedule**. Removed files are kept in a trash folder. [More below](#mirror).
+- **One way or both ways:** one folder follows the other, or a change on either side goes to the other.
 
 **Remotes**
 - **Add a remote** without the command line: pick the service, give it a name and sign in with your browser, or fill in a short form for servers such as SFTP, S3 or WebDAV. rclone's own `rclone config` is still one click away.
@@ -147,12 +148,27 @@ Coming from 5.4.2 portable? It can't update itself to 5.4.4 or later because the
 Keep a folder identical on your other clouds, each copy in a folder you choose: for example `Google Drive:Photos/Trips` → `pCloud:Backups/Trips` and `Koofr:Photos/Trips`. A folder on this PC works too, as the source (back up `D:\Photos` to your clouds) or as a copy (an offline copy of a cloud folder).
 
 1. Open **Mirror** in the sidebar and click **New mirror**.
-2. Pick the folder to mirror, on a remote or, with **This PC**, on your computer. Its size and file count show as you select it.
-3. Switch on the remotes that get a copy and choose the folder on each, typed or picked with **Remote…**. Switch on **This PC** for a copy on your computer. Your home, Desktop and Documents folders themselves are refused, because a mirror removes whatever is not in the source; folders inside them are fine.
-4. Click **Check** to list exactly what would be added, updated or removed, without changing anything, then **Apply these changes**. Or click **Sync** to go straight ahead; syncs run as normal transfers.
+2. Choose the folder under **From** and the folder under **To**, each on this PC or on a cloud. Their sizes and file counts are shown.
+3. Choose how they stay the same:
+   - **One way:** the second folder follows the first. A file you delete in the first is removed from the second, and so is a file that exists only in the second. You can add more destinations.
+   - **Both ways:** a change on either side goes to the other. See [below](#both-ways).
+4. Save it, then click **Check** to list exactly what would be added, updated or removed, without changing anything, then **Apply these changes**. Or click **Sync** to go straight ahead; syncs run as normal transfers.
 5. Leave the mirror on **Manual**, or click the chip on its card to run it on a schedule.
 
-Files the source removed or replaced are kept in `_SyncTrash/<date>/` on each copy (for a copy on this PC, in a `_SyncTrash` folder next to it; on S3, B2 and similar storage, inside the same bucket) unless you choose otherwise. With *Leave the destination alone (never remove)*, a mirror only adds and replaces files; only then can it use the top level of a remote (type `/`). **Clean up trash** deletes old snapshots, and **History** lists every check and sync with the files that changed.
+With one way, your home, Desktop and Documents folders themselves are refused as a destination, because a mirror removes whatever is not in the first folder; folders inside them are fine.
+
+Removed and replaced files are kept in `_SyncTrash/<date>/` on the side they were on (for a folder on this PC, in a `_SyncTrash` folder next to it; on S3, B2 and similar storage, inside the same bucket) unless you choose otherwise. With *Leave the destination alone (never remove)*, a mirror only adds and replaces files; only then can one way use the top level of a remote as its destination. **⋯ → Clean up trash** deletes old snapshots, and **History** lists every check and sync with the files that changed.
+
+### Both ways
+
+Links exactly two folders, and can use a whole cloud (choose *Top level*).
+
+- **The first sync** combines both folders and removes nothing. If a file differs, the newer one wins and the older one goes to the trash folder. A schedule starts after it.
+- **Changed on both sides:** both versions are kept. The newer keeps its name, the other becomes for example `Budget.conflict1.xlsx`.
+- **It stops instead of guessing** when more than half the files are missing on one side, or a folder is empty or gone (a drive that isn't connected?). It says why, and you decide.
+- **Google Docs, Sheets and Slides** are skipped unless you choose to copy them as Office files. Then a change to the Office file replaces the online document, which can lose formatting and comments.
+- Don't let a second program, such as Syncthing or Google Drive for desktop, sync the same folder.
+- It uses rclone's `bisync` and needs rclone 1.66 or newer; the included rclone is.
 
 <table>
   <tr>

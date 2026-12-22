@@ -40,44 +40,30 @@ Collected until there is enough for a release.
 
 ## Plan for 5.7.0 (on hold)
 
-**On hold** (owner, 20 December 2026): not to be built until users ask for
-these. The app is in a good place; keep this plan ready. Written with the
+**On hold, except item 1** (owner, 20 December 2026): not to be built until users
+ask for these. The app is in a good place; keep this plan ready. Written with the
 owner on 20 December 2026. Order of work: 5, then 4 along the
 way, then 1, 2, 3, 6. Each item goes to `dev`, is tested here (build, tests,
 ASan, Linux walk, `windows-ui.yml`) and then by the owner on Windows before the
 next item starts. Mockups first for anything with new screens (1, 2, 3).
 
-### 1. Two-way sync (rclone bisync), in Mirror
+### 1. Two-way sync, in Mirror: built, not released
 
-*What you'll see*: *New mirror* asks "How should they stay the same?" with two
-choices: **One way** (today's Mirror: the source wins) and **Both ways** (a
-change on either side is copied to the other). Both ways takes exactly two
-places (a folder on this PC or a remote, and one other). Its card shows
-"Both ways" and the same Check / Sync / schedule buttons; *Check* lists what
-would be copied in each direction. Files changed on both sides are kept
-twice, the loser renamed `name.conflict1` / `.conflict2`, and listed in a
-"Conflicts" line on the card.
+Asked for in issue #6; the owner approved it as the only new feature after
+5.6.1 (22 December 2026), with the side-by-side design. The other items here
+stay on hold.
 
-*How it works*: rclone's `bisync`, which the app already uses for the raw
-*Tools → Bisync* window. A new `Plan` kind (`direction = OneWay | TwoWay`,
-saved in `mirrors.json`; old files read as OneWay). The first run is a
-`--resync` (rclone's rule), shown as "First sync: makes both sides contain
-everything" with a preview first. Then `--resilient --recover`, the
-mirror's excludes as filters, `--conflict-resolve none` (keep both),
-`--max-delete 50` (rclone stops if half the files would go), and the
-existing trash folders through `--backup-dir1/2` where the remote allows it.
-bisync keeps its state in rclone's cache folder; "Forget this mirror" also
-removes that state.
-
-*Safety*: a preview before the first run; never two runs of the same pair at
-once (bisync's lock, plus the app's own); a run that rclone stops for safety
-says why in plain words and offers *Check* rather than a forced resync;
-nothing is deleted without the trash copy when the trash option is on.
-
-*Tests*: unit tests for the plan format and argument building; real rclone
-runs under Linux on local folders and the alias/crypt test remotes: edits on
-one side, both sides, deletes, renames, an interrupted run, the 50 % stop,
-excludes, a schedule. Owner: one real cloud pair on Windows.
+- *New mirror* is one window: From, To, **One way** or **Both ways**. Existing
+  mirrors are not changed. A two-way mirror is saved so that an older version
+  sees no destination and never runs it one way.
+- Runs rclone's `bisync` (`two_way.cpp`): the newer file keeps its name, the
+  other becomes `.conflict1`; trash on both sides; a stop when more than half the
+  files are missing, or a side is empty or gone; its memory is in
+  `two-way/` next to `mirrors.json`. The first sync only starts with a click.
+- Tested on Linux with real rclone runs on local folders, in the app and in
+  `tests/test_two_way.cpp`. Still to test: Windows, a real cloud pair, and
+  Google Docs copied as Office files (needs the owner's Google Drive).
+- For the release: new Mirror screenshots (README, guide, website).
 
 ### 2. Back up and restore your setup
 

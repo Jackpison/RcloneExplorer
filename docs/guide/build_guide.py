@@ -546,35 +546,48 @@ shot("mirror.png", "The Mirror page: a check found 41 changes. Each copy shows i
      "count and a Matches or Differs badge.")
 h2("Making a mirror")
 steps("Open **Mirror** in the sidebar and click **New mirror**. For a folder on your computer, "
-      "click **From this PC…** instead, or drag the folder from your file manager onto the "
-      "Mirror page; the *Sync a folder* card on Home does the same.",
-      "Pick the folder to mirror, on a remote or, with **This PC**, on your computer. Its size "
-      "and file count show as you select it.",
-      "Switch on the remotes that get a copy and choose the folder on each, typed or picked with "
-      "**Remote…**. Switch on **This PC** for a copy on your computer.",
-      "Choose what happens to files that the source removed or replaced: *Keep the old copy in a "
-      "trash folder (safest)*, *Delete it from the destination*, or *Leave the destination alone "
-      "(never remove)*.",
+      "you can also drag the folder from your file manager onto the Mirror page; the *Sync a "
+      "folder* card on Home does the same.",
+      "Choose the folder under **From** and the folder under **To**, each on this PC or on a "
+      "cloud. Their sizes and file counts are shown.",
+      "Choose **One way** (the second folder follows the first; you can add more destinations) or "
+      "**Both ways** (a change on either side goes to the other).",
+      "Choose what happens to removed and changed files: *Keep the old copy in a trash folder "
+      "(safest)*, delete them, or, one way only, *Leave the destination alone (never remove)*.",
       "Optionally skip files by pattern (`*.tmp`, `Thumbs.db`…). Google Docs, Sheets and Slides "
       "are skipped unless you choose to copy them as Office files.",
       "Click **Save mirror**.")
 shot("mirror-destinations.png", "New mirror: choosing the folder on pCloud and Koofr.", 0.82)
-p("If a destination folder already holds files, the dialog says what will happen to the ones "
-  "that are not in the source. Your home, Desktop and Documents folders themselves are refused "
-  "as a copy on this PC (a mirror removes whatever is not in the source); folders inside them "
-  "are fine. The top level of a remote (type `/`) can only be used with *Leave the destination "
-  "alone*, which adds and replaces files but never removes any.")
+p("One way, a file you delete in the first folder is removed from the second, and so is a file "
+  "that exists only in the second. If a destination already holds files, the window says what "
+  "will happen to them. Your home, Desktop and Documents folders themselves are refused as a "
+  "destination; folders inside them are fine. One way can use the top level of a remote as its "
+  "destination only with *Leave the destination alone*.")
+h2("Both ways")
+bullets("**Both ways** links exactly two folders, and can use a whole cloud (choose *Top level*).",
+        "**The first sync** combines both folders and removes nothing. If a file differs, the "
+        "newer one wins and the older one goes to the trash folder. A schedule starts after it.",
+        "**Changed on both sides:** both versions are kept. The newer keeps its name, the other "
+        "becomes for example `Budget.conflict1.xlsx`.",
+        "**It stops instead of guessing** when more than half the files are missing on one side, "
+        "or a folder is empty or gone (a drive that is not connected?). It says why; **Check** "
+        "lists the files, and **Sync anyway…** goes ahead.",
+        "**Google Docs, Sheets and Slides** are skipped unless you choose to copy them as Office "
+        "files. Then a change to the Office file replaces the online document, which can lose "
+        "formatting and comments.",
+        "Don't let a second program, such as Syncthing or Google Drive for desktop, sync the same "
+        "folder.")
 h2("Check, then sync")
-bullets("**Check** lists exactly what would be added, updated or removed on each copy, without "
+bullets("**Check** lists exactly what would be added, updated or removed on each side, without "
         "changing anything. **Apply these changes** then makes them.",
         "**Sync** goes straight ahead. **Sync all** syncs every mirror. Syncs run as normal "
         "transfers on the Transfers page.",
         "The chip on a mirror's card says *Manual*; click it to run the mirror on a schedule, with "
         "the same choices as for saved tasks.")
 h2("Trash, history and problems")
-bullets("Removed or replaced files go to `_SyncTrash/<date>/` on each copy (for a copy on this "
+bullets("Removed or replaced files go to `_SyncTrash/<date>/` on their side (for a folder on this "
         "PC, to a `_SyncTrash` folder next to it; on S3, B2 and similar storage, inside the "
-        "same bucket). **Clean up trash** deletes snapshots older "
+        "same bucket). **⋯ → Clean up trash** deletes snapshots older "
         "than 7, 14, 30 or 90 days.",
         "**History** lists every check and sync with the files that changed.",
         "A sync into a folder that is another mirror's source asks first, so two mirrors cannot "

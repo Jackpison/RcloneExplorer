@@ -203,21 +203,24 @@ QWidget *MirrorPage::planCard(const Mirror::Plan &p) {
   }
   sides->addLayout(right, 1);
   v->addLayout(sides);
-  const auto arrange = [sides, arrow](int width) {
+  // how it stands, and what can be done: on two lines when narrow
+  auto *foot = new QBoxLayout(QBoxLayout::LeftToRight);
+  foot->setSpacing(8);
+  const auto arrange = [sides, arrow, foot](int width) {
     const auto want = width < kStackBelow ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
     if (sides->direction() != want) {
       sides->setDirection(want);
+      foot->setDirection(want);
       arrow->setDown(want == QBoxLayout::TopToBottom);
     }
   };
   arrange(mScroll->viewport()->width() - 40);
   Home::onResize(card, [card, arrange]() { arrange(card->width() - 34); });
 
-  // ---- how it stands, and what can be done
-  auto *bar = new QHBoxLayout;
-  bar->setSpacing(8);
+  auto *stand = new QHBoxLayout;
+  stand->setSpacing(8);
   if (bothState) {
-    bar->addWidget(bothState);
+    stand->addWidget(bothState);
   }
   const QDateTime last = lastSync(p);
   auto *when = new ElidedLabel;
@@ -227,7 +230,13 @@ QWidget *MirrorPage::planCard(const Mirror::Plan &p) {
     when->setText(tr("Synced %1").arg(Home::ago(last)));
     mAgo.append({when, last});
   }
-  bar->addWidget(when, 1);
+  stand->addWidget(when, 1);
+  when->setVisible(bothState || last.isValid()); // else an empty line
+  foot->addLayout(stand, 1);
+  auto *bar = new QHBoxLayout;
+  bar->setSpacing(8);
+  bar->addStretch(1);
+  foot->addLayout(bar);
 
   const auto sched = mSchedules.constFind(p.id);
   const bool scheduled = sched != mSchedules.constEnd();
@@ -243,6 +252,8 @@ QWidget *MirrorPage::planCard(const Mirror::Plan &p) {
               : tr("Click to change the schedule.");
   }
   chip->setToolTip(tip);
+  chip->setMinimumWidth(80); // a long schedule may be cut off, not the card
+  chip->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
   QObject::connect(chip, &QPushButton::clicked, this, [this, id = p.id]() { editSchedule(id); });
   bar->addWidget(chip);
   auto *check = new QPushButton(tr("Check"));
@@ -264,7 +275,7 @@ QWidget *MirrorPage::planCard(const Mirror::Plan &p) {
   QObject::connect(sync, &QPushButton::clicked, this, [this, id = p.id]() { start(true, {id}); });
   QObject::connect(edit, &QToolButton::clicked, this, [this, id = p.id]() { editPlan(id); });
   QObject::connect(remove, &QToolButton::clicked, this, [this, id = p.id]() { removePlan(id); });
-  v->addLayout(bar);
+  v->addLayout(foot);
 
   // ---- what the current / last run did
   for (int t = 0; t < p.targets.size(); ++t) {

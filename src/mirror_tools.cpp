@@ -323,7 +323,7 @@ MirrorTrashDialog::MirrorTrashDialog(const QList<Place> &places, QWidget *parent
   auto *v = new QVBoxLayout(this);
   auto *hint = new QLabel(
       tr("When a mirror removes or replaces a file, the old version is kept in a "
-         "<b>%1</b> folder on the destination. Delete the old ones to free space. "
+         "<b>%1</b> folder on the same side. Delete the old ones to free space. "
          "Your copies are not touched.").arg(Mirror::trashDir()));
   hint->setWordWrap(true);
   hint->setProperty("secondary", true);
