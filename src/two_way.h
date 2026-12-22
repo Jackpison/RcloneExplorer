@@ -25,6 +25,11 @@ bool neverSynced(const QString &stateDir);
 bool needsFirstSync(const QString &stateDir);
 // Files and folders remembered of the fuller side; -1 when unknown.
 int remembered(const QString &stateDir);
+// What side 1 or 2 held after the last sync; nothing when unknown.
+struct Totals {
+  qint64 files = 0, folders = 0, bytes = 0;
+};
+std::optional<Totals> totals(const QString &stateDir, int side);
 // When both sides were last in step; invalid when never.
 QDateTime lastSync(const QString &stateDir);
 // Removes the memory of a mirror, except the folder `keep` ("" = all of it).
@@ -69,7 +74,10 @@ struct Result {
   int side = 0;               // the side a stop is about; 0 = unknown
   int missing = 0, total = 0; // for ManyDeleted
   int changed = 0, deleted = 0; // found on both sides together
+  int moved = 0; // of those deleted: a new file of that name is elsewhere on that side
   bool noDates = false; // a side does not store when files were changed
+  QStringList openFiles; // could not be replaced: open in another program (at most 5)
+  QStringList clashes; // a file on one side, a folder on the other (at most 5)
   QStringList errors; // rclone's own words, at most 5
   int trashCount() const { return trash1Count + trash2Count; }
   int count() const { return sentCount + receivedCount + trashCount() + keptCount; }
@@ -83,14 +91,18 @@ public:
 
 private:
   Result mResult;
+  void add(QStringList &names, int &count, const QString &name);
+  QHash<QString, int> mGone[2], mNew[2]; // names per side, to notice moved files
   int mTo = 0;       // the side being copied to
+  bool mRetries = false; // after a problem rclone tries again and repeats names
   QString mConflict; // the file changed on both sides that is being settled
   QSet<QString> mCopies; // its renamed copies: not counted as sent or received
 };
 
 // Editing the only file of a small folder also counts as "all files changed",
-// and deleting or replacing it as "too many deletes": true when it is safe to
-// go on without asking (few files, and old copies go to the trash).
+// deleting or replacing it as "too many deletes", and so does a large folder
+// with a new name. True when it is safe to go on without asking (few files are
+// really gone or changed, and old copies go to the trash).
 bool harmless(const Result &r, const Mirror::Plan &plan);
 
 } // namespace TwoWay

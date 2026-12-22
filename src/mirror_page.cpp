@@ -72,9 +72,8 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
                                          more->height() + 4)));
   });
   QObject::connect(refresh, &QAction::triggered, this, [this]() {
-    for (auto it = mSizes.begin(); it != mSizes.end();) {
-      it = it.value().state == Size::Loading ? std::next(it) : mSizes.erase(it);
-    }
+    mCountAll = true;
+    mSizes->forgetAll();
     rebuild();
   });
   bar->addWidget(mNew);
@@ -179,6 +178,8 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
     rebuild();
   });
 
+  mSizes = new MirrorSizes(this);
+  QObject::connect(mSizes, &MirrorSizes::changed, this, [this]() { scheduleRebuild(); });
   mRebuild.setSingleShot(true);
   mRebuild.setInterval(60);
   QObject::connect(&mRebuild, &QTimer::timeout, this, [this]() { rebuild(); });
@@ -281,79 +282,21 @@ int MirrorPage::importPlans(const QList<Mirror::Plan> &plans,
 
 // ------------------------------------------------------------- sizes --
 
-MirrorPage::Size MirrorPage::wantSize(const QString &remote, const QString &path,
-                                      const Mirror::Plan &plan) {
-  const QStringList filters = Mirror::filterArgs(
-      plan, !plan.localSource() && Mirror::bucketStorage(mRemotes.value(plan.sourceRemote)));
-  const QString target = Mirror::remotePath(remote, path);
-  const QString key = target + "|" + filters.join(' ');
-  auto it = mSizes.find(key);
-  if (it != mSizes.end()) {
-    return it.value();
-  }
+MirrorSizes::Size MirrorPage::sizeOf(const Mirror::Plan &plan, const Mirror::Target &side) {
   // a missing remote, or a hand-edited path that is not a folder on this PC
-  if (remote.isEmpty() ? !Mirror::isLocalPath(path) : !mRemotes.contains(remote)) {
-    Size s;
-    s.state = Size::Failed;
-    return s;
+  if (side.local() ? !Mirror::isLocalPath(side.path) : !mRemotes.contains(side.remote)) {
+    return {MirrorSizes::Size::Failed};
   }
-  Size s;
-  s.state = Size::Loading;
-  mSizes.insert(key, s);
-  mSizeQueue.append({key, QStringList{"size", "--json", target} + filters});
-  pumpSizes();
-  return s;
-}
-
-void MirrorPage::pumpSizes() {
-  while (mSizeRunning < 3 && !mSizeQueue.isEmpty()) {
-    const auto job = mSizeQueue.takeFirst();
-    ++mSizeRunning;
-    MirrorUtil::runRclone(this, job.second,
-                          [this, key = job.first](int code, const QByteArray &out, const QString &err) {
-                            --mSizeRunning;
-                            Size s;
-                            if (code == 0) {
-                              const QJsonObject o = QJsonDocument::fromJson(out).object();
-                              s.state = Size::Ready;
-                              s.files = o.value("count").toInteger();
-                              s.bytes = o.value("bytes").toInteger();
-                            } else {
-                              s.state = err.contains("not found", Qt::CaseInsensitive) ? Size::Missing
-                                                                                         : Size::Failed;
-                            }
-                            if (mSizes.contains(key)) {
-                              mSizes.insert(key, s);
-                            }
-                            pumpSizes();
-                            scheduleRebuild();
-                          });
-  }
-}
-
-void MirrorPage::dropSizes(const QString &remotePath) {
-  for (auto it = mSizes.begin(); it != mSizes.end();) {
-    if (it.key().startsWith(remotePath + "|") && it.value().state != Size::Loading) {
-      it = mSizes.erase(it);
-    } else {
-      ++it;
+  if (plan.twoWay && !side.local() && !mCountAll) {
+    // rclone remembers what the last sync left there: a cloud need not be read again
+    const bool first = side.remote == plan.sourceRemote && side.path == plan.sourcePath;
+    if (const auto t = TwoWay::totals(TwoWay::stateDir(MirrorStore::dataDir(), plan), first ? 1 : 2)) {
+      return {MirrorSizes::Size::Ready, t->files, t->bytes};
     }
   }
-}
-
-QString MirrorPage::sizeText(const Size &s) const {
-  switch (s.state) {
-  case Size::Loading:
-  case Size::Unknown:
-    return tr("counting…");
-  case Size::Missing:
-    return tr("not created yet");
-  case Size::Failed:
-    return tr("size unavailable");
-  case Size::Ready:
-    break;
-  }
-  return MirrorUtil::niceSize(s.bytes) + " · " + MirrorUtil::countText(s.files);
+  const bool fromBuckets =
+      !plan.localSource() && Mirror::bucketStorage(mRemotes.value(plan.sourceRemote));
+  return mSizes->want(Mirror::targetPath(side), Mirror::filterArgs(plan, fromBuckets));
 }
 
 // ------------------------------------------------------------ editing --
@@ -604,7 +547,9 @@ void MirrorPage::start(bool sync, QList<QUuid> ids, bool interactive, bool force
   mPairs = pairs;
   ++mRun;
   mSync = sync;
+  mByHand = interactive;
   mActive = true;
+  mSizes->pause(true);
   mStopping = false;
   mDismissed = false;
   mOpenFiles.clear();
@@ -879,6 +824,24 @@ void MirrorPage::pairDone(int i, int code, const QString &error) {
     pair.result = pair.log->result();
     pair.log.reset();
   }
+  if (code != 0 && mSync && plan && pair.twoWay && !cancelled && !pair.first && !pair.force &&
+      TwoWay::harmless(pair.result, *plan)) {
+    // e.g. a large folder has a new name: go on, in a new card
+    pair.force = true;
+    const QPointer<JobWidget> old = std::exchange(pair.job, nullptr);
+    if (old) {
+      QObject::disconnect(old, nullptr, this, nullptr);
+    }
+    QTimer::singleShot(0, this, [this, i, old, run = mRun]() {
+      if (old) {
+        old->emitClosedOnce();
+      }
+      if (run == mRun) {
+        mStopping ? pairDone(i, -1, QString()) : runBoth(i, true);
+      }
+    });
+    return;
+  }
   const bool newFolder = pair.twoWay && !mSync && pair.first &&
                          pair.result.stop == TwoWay::Stop::Missing && pair.result.side != 1;
   if (newFolder && plan) { // a check before the first sync
@@ -891,8 +854,17 @@ void MirrorPage::pairDone(int i, int code, const QString &error) {
   if (pair.status == "error") {
     if (pair.twoWay && pair.result.stop != TwoWay::Stop::None && plan) {
       pair.errors << stopText(*plan, pair).first;
-    } else if (pair.twoWay && !pair.result.errors.isEmpty()) {
-      pair.errors << pair.result.errors;
+    } else if (pair.twoWay && !(pair.result.errors + pair.result.openFiles + pair.result.clashes).isEmpty()) {
+      for (const QString &name : std::as_const(pair.result.clashes)) {
+        pair.errors << tr("%1 is a file on one side and a folder on the other. Rename one of "
+                          "them, then sync again.").arg(name);
+      }
+      for (const QString &name : std::as_const(pair.result.openFiles)) {
+        pair.errors << tr("%1 is open in another program. Close it, then sync again.").arg(name);
+      }
+      if (pair.result.clashes.isEmpty()) { // else they come from that
+        pair.errors << pair.result.errors;
+      }
     } else if (!error.isEmpty()) {
       pair.errors << error;
     }
@@ -901,11 +873,10 @@ void MirrorPage::pairDone(int i, int code, const QString &error) {
   if (pair.twoWay) {
     mBusy.remove(pair.sourceRemote);
   }
-  if (mSync) {
-    dropSizes(pair.dest);
-    if (pair.twoWay) {
-      dropSizes(pair.source);
-    }
+  // counted again only when something was changed, or may have been
+  if (pair.status != "done" || pair.total() > 0) {
+    mSizes->forget(pair.dest);
+    mSizes->forget(pair.source);
   }
   if (!mStopping) {
     pump();
@@ -980,10 +951,8 @@ void MirrorPage::finishRun() {
     return;
   }
   mActive = false;
-  for (const Pair &p : std::as_const(mPairs)) {
-    dropSizes(p.source);
-    dropSizes(p.dest);
-  }
+  mCountAll = false;
+  mSizes->pause(false);
   MirrorStore::HistEntry e;
   e.sync = mSync;
   e.started = mStarted;
@@ -1014,14 +983,28 @@ void MirrorPage::finishRun() {
     e.pairs << h;
   }
   MirrorStore::addHistory(e);
+  if (mByHand) { // the only mirror, or the first one with a problem
+    const bool one = std::all_of(mPairs.cbegin(), mPairs.cend(), [this](const Pair &p) {
+      return p.plan == mPairs.first().plan;
+    });
+    for (const Pair &p : std::as_const(mPairs)) {
+      if (one || p.status == "error") {
+        mReveal = p.plan;
+        break;
+      }
+    }
+  }
   updateBanner();
   if (!mStopping) {
-    bool problem = false;
+    bool problem = false, changes = false;
     for (const Pair &p : std::as_const(mPairs)) {
       problem = problem || p.status == "error";
+      changes = changes || p.total() > 0;
     }
-    emit runFinished(mSync ? tr("Mirror sync finished") : tr("Mirror check finished"),
-                     mBannerTitle->text(), problem);
+    if (mByHand || problem || changes) { // a schedule that finds nothing to do says nothing
+      emit runFinished(mSync ? tr("Mirror sync finished") : tr("Mirror check finished"),
+                       mBannerTitle->text(), problem, mSync);
+    }
   }
   scheduleRebuild();
   QTimer::singleShot(0, this, [this]() { tick(); }); // a schedule may have waited for us
@@ -1052,7 +1035,11 @@ void MirrorPage::updateBanner() {
   } else if (stopped) {
     title = tr("Stopped");
   } else if (!mSync) {
-    title = total ? MirrorUtil::plural(total, tr("%1 change waiting"), tr("%1 changes waiting")) : tr("Everything is already up to date");
+    const bool newFolder = std::any_of(mPairs.cbegin(), mPairs.cend(),
+                                       [](const Pair &p) { return !p.note.isEmpty(); });
+    title = total ? MirrorUtil::plural(total, tr("%1 change waiting"), tr("%1 changes waiting"))
+            : newFolder ? tr("Ready for the first sync")
+                        : tr("Everything is already up to date");
     sub = total ? tr("Nothing has been changed yet.") : QString();
   } else {
     title = total ? MirrorUtil::plural(total, tr("Sync complete: %1 change applied"), tr("Sync complete: %1 changes applied"))
@@ -1155,5 +1142,9 @@ void MirrorPage::rebuild() {
   layout->activate();
   bar->setRange(0, qMax(0, host->height() - mScroll->viewport()->height()));
   bar->setValue(scroll);
+  if (!mReveal.isNull()) {
+    reveal(mReveal);
+    mReveal = QUuid();
+  }
   mScroll->setUpdatesEnabled(true);
 }

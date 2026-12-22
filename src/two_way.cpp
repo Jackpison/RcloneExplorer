@@ -72,21 +72,49 @@ bool needsFirstSync(const QString &dir) { return neverSynced(dir) || remembered(
 
 int remembered(const QString &dir) {
   int most = -1;
-  for (const QString &side : {QStringLiteral(".path1.lst"), QStringLiteral(".path2.lst")}) {
-    for (const QFileInfo &info : listings(dir, side)) {
-      QFile f(info.absoluteFilePath());
-      if (!f.open(QIODevice::ReadOnly)) {
-        return -1;
-      }
-      int n = 0;
-      while (!f.atEnd()) {
-        const QByteArray l = f.readLine().trimmed();
-        n += !l.isEmpty() && !l.startsWith('#');
-      }
-      most = qMax(most, n);
+  for (int side : {1, 2}) {
+    if (const auto t = totals(dir, side)) {
+      most = qMax(most, int(t->files + t->folders));
     }
   }
   return most;
+}
+
+std::optional<Totals> totals(const QString &dir, int side) {
+  // read once per sync: the list of a large folder is long
+  struct Known {
+    QDateTime at;
+    qint64 size = -1;
+    Totals totals;
+  };
+  static QHash<QString, Known> cache;
+  const auto found = listings(dir, side == 1 ? ".path1.lst" : ".path2.lst");
+  if (found.size() != 1) {
+    return {};
+  }
+  const QFileInfo &info = found.first();
+  Known &known = cache[info.absoluteFilePath()];
+  if (known.size == info.size() && known.at == info.lastModified()) {
+    return known.totals;
+  }
+  QFile f(info.absoluteFilePath());
+  if (!f.open(QIODevice::ReadOnly)) {
+    return {};
+  }
+  Totals t;
+  while (!f.atEnd()) {
+    // "-   7 - - 2026-12-22T19:06:29.48+0000 "Budget.xlsx"", and "d" for a folder
+    const QByteArray l = f.readLine();
+    if (l.startsWith("- ")) {
+      ++t.files;
+      const QByteArray rest = l.mid(1, 24).trimmed();
+      t.bytes += qMax(0LL, rest.left(rest.indexOf(' ')).toLongLong()); // -1: no size (Google Docs)
+    } else if (l.startsWith("d ")) {
+      ++t.folders;
+    }
+  }
+  known = {info.lastModified(), info.size(), t};
+  return t;
 }
 
 QDateTime lastSync(const QString &dir) {
@@ -193,26 +221,50 @@ QStringList args(const Mirror::Plan &plan, const RunOptions &o) {
 }
 
 bool harmless(const Result &r, const Mirror::Plan &plan) {
-  if (plan.mode != Mirror::DeleteMode::Trash || r.changed > 20) {
-    return false;
-  }
-  return (r.stop == Stop::AllChanged && r.deleted == 0) ||
-         (r.stop == Stop::ManyDeleted && r.deleted <= 5); // both sides together
+  return plan.mode == Mirror::DeleteMode::Trash &&
+         (r.stop == Stop::AllChanged || r.stop == Stop::ManyDeleted) &&
+         r.changed - r.moved <= 20 && r.deleted - r.moved <= 5; // both sides together
 }
 
 // --------------------------------------------------------------- log --
 
 namespace {
-void add(QStringList &names, int &count, const QString &name) {
+QString baseName(const QString &path) {
+  return path.mid(qMax(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
+}
+
+// The name that is a file on one side and a folder on the other, or "".
+QString clash(const QString &error) {
+  static const QRegularExpression overFolder(
+      "^(.*?)(?:\\.[0-9a-f]{8}\\.partial)?: .*can't move object - incompatible remotes$");
+  static const QRegularExpression inFile("^(.*)/[^/]*: Failed to copy: .*mkdir (.*): not a directory$");
+  static const QRegularExpression rename("rename failed for (.*): is a directory not a file$");
+  if (const auto m = overFolder.match(error); m.hasMatch()) {
+    return m.captured(1);
+  }
+  if (const auto m = inFile.match(error); m.hasMatch()) {
+    // "x/deep/in.txt" and "/cloud/Work/x": the file is x
+    const QString at = QString(m.captured(2)).replace('\\', '/');
+    QString name = m.captured(1);
+    while (!at.endsWith('/' + name) && name.contains('/')) {
+      name.truncate(name.lastIndexOf('/'));
+    }
+    return name;
+  }
+  const auto m = rename.match(error);
+  return m.hasMatch() ? baseName(m.captured(1)) : QString();
+}
+} // namespace
+
+void LogReader::add(QStringList &names, int &count, const QString &name) {
+  if (mRetries && names.contains(name)) {
+    return;
+  }
   ++count;
   if (names.size() < Result::kNames) {
     names << name;
   }
 }
-QString baseName(const QString &path) {
-  return path.mid(qMax(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
-}
-} // namespace
 
 void LogReader::line(const QString &text) {
   // "2026/12/22 16:00:35 INFO  : gd1.txt: Copied (new)"
@@ -250,6 +302,7 @@ void LogReader::line(const QString &text) {
     static const QRegularExpression empty(
         R"(^(?:Empty current|Bisync critical error: empty current) Path([12]) listing)");
     QRegularExpressionMatch m;
+    mRetries = true;
     if ((m = many.match(body)).hasMatch()) {
       if (r.stop != Stop::ManyDeleted) { // both sides: the first is shown
         r.stop = Stop::ManyDeleted;
@@ -270,10 +323,22 @@ void LogReader::line(const QString &text) {
     } else if (r.stop == Stop::None && body.contains("error reading source root directory") &&
                body.contains("directory not found")) {
       r.stop = Stop::Missing;
+    } else if (static const QRegularExpression open(
+                   "^(.*?): .*(being used by another process|has locked a portion of the file)");
+               (m = open.match(body)).hasMatch()) {
+      if (r.openFiles.size() < 5 && !r.openFiles.contains(m.captured(1))) {
+        r.openFiles << m.captured(1);
+      }
+    } else if (const QString name = clash(body); !name.isEmpty()) {
+      if (r.clashes.size() < 5 && !r.clashes.contains(name)) {
+        r.clashes << name;
+      }
     } else {
       static const QRegularExpression saidAlready(
           "^(Bisync (critical error|aborted)|bisync aborted|too many deletes|all files were "
-          "changed|There were errors while building listings)");
+          "changed|There were errors while building listings)|"
+          ": not deleting (files|directories) as there were IO errors$|"
+          ": file not in ");
       if (r.errors.size() < 5 && !r.errors.contains(body) && !saidAlready.match(body).hasMatch()) {
         r.errors << body;
       }
@@ -287,8 +352,20 @@ void LogReader::line(const QString &text) {
         R"(^- Path[12]\s+(?:Do queued copies to|Resync is copying files to)\s+- Path([12])$)");
     static const QRegularExpression both(R"(^- WARNING\s+New or changed in both paths\s+- (.*)$)");
     static const QRegularExpression renamed(R"(^- Path[12]\s+Renaming Path[12] copy\s+- (.*)$)");
+    static const QRegularExpression found(
+        R"(^- Path([12])\s+File (is new|was deleted)\s+- (.*)$)");
     QRegularExpressionMatch m;
-    if ((m = copying.match(body)).hasMatch()) {
+    if ((m = found.match(body)).hasMatch()) {
+      const int side = m.captured(1).toInt() - 1;
+      const bool isNew = m.captured(2) == "is new";
+      const QString name = baseName(m.captured(3));
+      if (int &match = (isNew ? mGone : mNew)[side][name]; match > 0) {
+        --match;
+        ++r.moved;
+      } else {
+        ++(isNew ? mNew : mGone)[side][name];
+      }
+    } else if ((m = copying.match(body)).hasMatch()) {
       mTo = m.captured(1).toInt();
     } else if ((m = both.match(body)).hasMatch()) {
       mConflict = m.captured(1);

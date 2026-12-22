@@ -5,6 +5,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -287,6 +288,25 @@ private slots:
     QVERIFY(r.stop == Stop::None);
   }
 
+  // Word or Excel has the file open: said once, in words anyone knows
+  void readsOpenFiles() {
+    TwoWay::LogReader reader;
+    const auto feed = [&reader](const char *level, const QString &l) {
+      reader.line(QString("2026/12/22 16:00:35 %1: %2").arg(QString(level).leftJustified(6), l));
+    };
+    feed("INFO", "- Path2             Do queued copies to                         - Path1");
+    for (int i = 0; i < 3; ++i) {
+      feed("INFO", "other.txt: Copied (replaced existing)");
+      feed("ERROR", "a: b.docx: Couldn't delete: remove \\\\?\\C:\\x\\a.docx: The process cannot access "
+                    "the file because it is being used by another process.");
+      feed("ERROR", "Local file system at //?/C:/x: not deleting files as there were IO errors");
+      feed("ERROR", "Local file system at //?/C:/x: not deleting directories as there were IO errors");
+    }
+    QCOMPARE(reader.result().openFiles, QStringList{"a"});
+    QVERIFY(reader.result().errors.isEmpty());
+    QCOMPARE(reader.result().receivedCount, 1);
+  }
+
   void longListsAreCut() {
     TwoWay::LogReader reader;
     reader.line("2026/12/22 16:00:35 INFO  : - Path1             Do queued copies to                         - Path2");
@@ -483,6 +503,77 @@ private slots:
     r = run(false, false, &code);
     QCOMPARE(code, 0);
     QCOMPARE(content("cloud/pc1.txt"), QByteArray("back again"));
+  }
+
+  void knowsTheSizesOfTheLastSync() {
+    if (mRclone.isEmpty()) QSKIP("no rclone here");
+    write("pc/docs/sub/big.bin", QByteArray(12345, 'x'));
+    run();
+    qint64 files = 0, bytes = 0;
+    QDirIterator it(path("cloud"), QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+      it.next();
+      ++files;
+      bytes += it.fileInfo().size();
+    }
+    for (int side : {1, 2}) {
+      const auto t = TwoWay::totals(state(), side);
+      QVERIFY(t.has_value());
+      QCOMPARE(t->files, files);
+      QCOMPARE(t->bytes, bytes);
+    }
+    write("pc/docs/another.txt", "1234"); // the new list is read
+    run();
+    QCOMPARE(TwoWay::totals(state(), 2)->files, files + 1);
+    QVERIFY(!TwoWay::totals(path("nowhere"), 1));
+  }
+
+  void renamedFolderIsNotALoss() {
+    if (mRclone.isEmpty()) QSKIP("no rclone here");
+    for (int i = 0; i < 40; ++i) {
+      write(QString("pc/docs/Photos/%1/p%2.jpg").arg(i % 3).arg(i), QByteArray::number(i));
+    }
+    run();
+    QVERIFY(QDir().rename(path("pc/docs/Photos"), path("pc/docs/Holiday")));
+    const auto r = run();
+    QVERIFY(r.stop == Stop::ManyDeleted);
+    QVERIFY(r.moved >= 40);
+    QVERIFY(TwoWay::harmless(r, mPlan));
+    int code = 1;
+    QCOMPARE(run(false, true, &code).sentCount, 40);
+    QCOMPARE(code, 0);
+    QCOMPARE(content("cloud/Holiday/1/p1.jpg"), QByteArray("1"));
+    QVERIFY(!QFile::exists(path("cloud/Photos/1/p1.jpg")));
+    // ... but files with other names are not the ones that are gone
+    for (int i = 0; i < 40; ++i) {
+      const QString name = path(QString("pc/docs/Holiday/%1/p%2.jpg").arg(i % 3).arg(i));
+      QVERIFY(QFile::rename(name, name + ".locked"));
+    }
+    const auto locked = run();
+    QVERIFY(locked.stop == Stop::ManyDeleted);
+    QCOMPARE(locked.moved, 0);
+    QVERIFY(!TwoWay::harmless(locked, mPlan));
+  }
+
+  // a file here, a folder of that name there: rclone can't settle it
+  void fileAndFolderOfOneName() {
+    if (mRclone.isEmpty()) QSKIP("no rclone here");
+    write("pc/docs/sub/x", "a file");
+    run();
+    QVERIFY(QFile::remove(path("pc/docs/sub/x")));
+    write("pc/docs/sub/x/deep/in.txt", "a folder");
+    int code = 0;
+    auto r = run(false, false, &code);
+    QVERIFY(code != 0);
+    QCOMPARE(r.clashes, QStringList{"sub/x"});
+    r = run(false, false, &code);
+    QVERIFY(code != 0);
+    QVERIFY(!r.clashes.isEmpty());
+    QVERIFY(QFile::rename(path("cloud/sub/x"), path("cloud/sub/x old")));
+    r = run(false, false, &code);
+    QCOMPARE(code, 0);
+    QCOMPARE(content("cloud/sub/x/deep/in.txt"), QByteArray("a folder"));
+    QCOMPARE(content("pc/docs/sub/x old"), QByteArray("a file"));
   }
 
   void onlyFileOfASmallFolder() {

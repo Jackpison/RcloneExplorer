@@ -166,7 +166,7 @@ jobs:
           Copy-Item icons\remotes\*.png "$dir\icons\remotes\"
           Copy-Item docs\remote-icons.md "$dir\icons\remotes\README.md"
           New-Item -ItemType Directory -Force "$dir\docs" | Out-Null
-          Copy-Item README.md, LICENSE, CHANGELOG.md, docs\Rclone-Explorer-Guide.pdf "$dir\docs\"
+          Copy-Item README.md, LICENSE, CHANGELOG.md, docs\Rclone-Explorer-Guide.pdf, docs\Icon-licenses.txt "$dir\docs\"
 
           # Smoke test of the packaged folder: the app must start with this
           # layout (platform plugin via qt.conf, image formats, TLS).

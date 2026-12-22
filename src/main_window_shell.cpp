@@ -23,6 +23,8 @@
 #include "elided_label.h"
 #include "search_dialog.h"
 #include "remote_setup.h"
+#include "sound_player.h"
+#include "motion.h"
 
 namespace {
 
@@ -396,12 +398,16 @@ void MainWindow::buildShell() {
       [this]() { showPage(TransfersPage); });
   mPages->addWidget(mMirror);
   QObject::connect(mMirror, &MirrorPage::runFinished, this,
-                   [this](const QString &title, const QString &text, bool problem) {
+                   [this](const QString &title, const QString &text, bool problem, bool sync) {
                      if (mNotifier && mNotifyFinishedTransfers) {
                        mNotifier->notify(title, text, problem);
                      }
+                     if (mPlaySounds && sync) {
+                       SoundPlayer::play(problem ? SoundPlayer::Failed : SoundPlayer::Finished);
+                     }
                    });
   cl->addWidget(mPages);
+  Motion::animate(mPages, "layer");
 
   ui.tabs->setAttribute(Qt::WA_StyledBackground);
   ui.tabs->setDocumentMode(true);

@@ -131,7 +131,9 @@ void RemoteFolderDialog::updateHint() {
 }
 
 QString RemoteFolderDialog::selected() const {
-  QString path = mPath->text().trimmed();
+  const QTreeWidgetItem *item = mTree->currentItem();
+  const bool picked = item && item->data(0, PathRole).toString() == mPath->text();
+  QString path = picked ? mPath->text() : mPath->text().trimmed(); // a real name may end in a space
   while (path.startsWith('/')) {
     path.remove(0, 1);
   }

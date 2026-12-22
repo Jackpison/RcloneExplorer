@@ -32,6 +32,7 @@ private slots:
     QCOMPARE(cleanPath(" /Gallery\\Trips//Paris/ "), QString("Gallery/Trips/Paris"));
     QCOMPARE(cleanPath(""), QString());
     QCOMPARE(cleanPath("./a/./b"), QString("a/b"));
+    QCOMPARE(cleanPath("Work /in"), QString("Work /in")); // another folder than "Work"
     bool ok = true;
     QCOMPARE(cleanPath("a/../b", &ok), QString());
     QVERIFY(!ok);
@@ -135,6 +136,8 @@ private slots:
 #endif
     QCOMPARE(cleanLocalPath("/home/me//Backups/"), QString("/home/me/Backups"));
     QCOMPARE(cleanLocalPath(""), QString());
+    QCOMPARE(cleanLocalPath("  "), QString());
+    QCOMPARE(cleanLocalPath("/home/me/Work "), QString("/home/me/Work "));
     const Target t{QString(), P("/data/Backups/Paris")};
     QVERIFY(t.local());
     QCOMPARE(targetPath(t), P("/data/Backups/Paris"));

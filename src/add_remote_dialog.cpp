@@ -1,4 +1,5 @@
 #include "add_remote_dialog.h"
+#include "motion.h"
 #include "rclone_rc.h"
 #include "theme.h"
 #include "utils.h"
@@ -102,6 +103,7 @@ void AddRemoteDialog::build() {
   auto *v = new QVBoxLayout(this);
   v->setContentsMargins(20, 18, 20, 16);
   mPages = new QStackedWidget;
+  Motion::animate(mPages, "bg");
   mPages->addWidget(buildChoose());
   mPages->addWidget(buildForm());
   mPages->addWidget(buildQuestion());
@@ -125,39 +127,29 @@ QPushButton *AddRemoteDialog::rcloneConfigButton(bool large) {
     removeHalfMade([this]() { done(UseRcloneConfig); });
   });
   if (!large) {
-    b->setText(tr(">_  Set up in rclone config"));
+    b->setIcon(Theme::icon("console"));
+    b->setText(tr("Set up in rclone config"));
     return b;
   }
   b->setObjectName("RcloneConfigRow");
+  b->setAccessibleName(tr("Set up in rclone config"));
   b->setCursor(Qt::PointingHandCursor);
-  b->setStyleSheet(
-      QString("QPushButton#RcloneConfigRow { text-align: left; border: 1px dashed %1; "
-              "border-radius: 10px; background: transparent; padding: 0; "
-              "min-height: 60px; max-height: 60px; }"
-              "QPushButton#RcloneConfigRow:hover { background: %2; }")
-          .arg(Theme::color("text3").name(), Theme::color("subtleHover").name(QColor::HexArgb)));
   auto *h = new QHBoxLayout(b);
-  h->setContentsMargins(14, 8, 14, 8);
+  h->setContentsMargins(12, 8, 16, 8);
   h->setSpacing(12);
-  auto *term = new QLabel(">_");
-  term->setAlignment(Qt::AlignCenter);
-  term->setFixedSize(36, 36);
-  term->setStyleSheet("background: #1E1E1E; color: #E8E6E3; border-radius: 8px; "
-                      "font-family: monospace; font-weight: 700;");
-  h->addWidget(term);
+  h->addWidget(Theme::iconTile("console", 38));
   auto *texts = new QVBoxLayout;
   texts->setSpacing(1);
-  auto *t = plainLabel(tr("Set up in rclone config"));
-  t->setStyleSheet("font-weight: 600;");
-  texts->addWidget(t);
-  texts->addWidget(plainLabel(tr("Answer rclone's own questions in a terminal, with every option"),
-                              true));
+  texts->addStretch();
+  auto *name = plainLabel(tr("Set up in rclone config"));
+  name->setObjectName("RcloneConfigTitle");
+  texts->addWidget(name);
+  texts->addWidget(plainLabel(tr("Every option, one question at a time, in a terminal window"), true));
+  texts->addStretch();
   h->addLayout(texts, 1);
-  auto *open = plainLabel(tr("Open ›"), true);
+  auto *open = new QLabel; // it opens another window
+  open->setPixmap(Theme::icon("open").pixmap(16, 16));
   h->addWidget(open);
-  for (QLabel *l : {term, t, open}) {
-    l->setAttribute(Qt::WA_TransparentForMouseEvents);
-  }
   for (QLabel *l : b->findChildren<QLabel *>()) {
     l->setAttribute(Qt::WA_TransparentForMouseEvents);
   }

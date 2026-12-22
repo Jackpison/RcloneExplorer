@@ -29,7 +29,9 @@ QString remotePath(const QString &remote, const QString &path) {
 QString targetPath(const Target &t) { return remotePath(t.remote, t.path); }
 
 QString cleanLocalPath(const QString &path) {
-  const QString p = QDir::fromNativeSeparators(path.trimmed());
+  // a full path never starts with a space, but a folder's name may end in one
+  static const QRegularExpression outside("^\\s+|(?<=/)\\s+$");
+  const QString p = QDir::fromNativeSeparators(path).remove(outside);
   return p.isEmpty() ? QString() : QDir::cleanPath(p);
 }
 
@@ -87,7 +89,7 @@ QString cleanPath(const QString &path, bool *ok) {
       }
       return QString();
     }
-    parts << s;
+    parts << segment; // clouds allow spaces at the ends: "Work " is not "Work"
   }
   if (ok) {
     *ok = true;

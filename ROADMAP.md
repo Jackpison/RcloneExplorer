@@ -37,6 +37,23 @@ Collected until there is enough for a release.
   after 4 seconds; quitting waits for that, with the window already closed.
   `tests/test_stop_rclone.cpp` checks it with a real rclone; the Windows build
   runs it with the rclone it ships.
+- [x] **The app felt heavy**, found with a profiler on Windows
+  (`tools/windows-ui/profile.h`, `speed.ps1`): in the icon view every file read
+  the settings file again whenever the view was laid out or drawn, 800 times per
+  step in a folder of 800 files, and the previews of the whole folder were asked
+  for instead of only those on screen. Also: the Mirror page counted both sides
+  of every mirror again after each check; it now remembers the counts
+  (`mirror_sizes.cpp`) and uses bisync's own list for clouds of two-way mirrors.
+- [x] **Lucide icons** for buttons and menus (owner's choice, 22 December 2026);
+  file types and remotes keep their filled Fluent icons. More room between the
+  icon and the text of buttons.
+- [x] **Pages fade in** when changed (`motion.cpp`, 150 ms, a picture that moves,
+  off when Windows is set to no animations or over Remote Desktop).
+- [x] *Set up in rclone config* in *Add a remote* is a card like the others.
+- [x] Two-way mirrors: a big folder that was only renamed no longer triggers the
+  safety stop; clear messages for a file that is open in another program, and
+  for a file here with the name of a folder there. Folder names that end in a
+  space work everywhere.
 
 ## Plan for 5.7.0 (on hold)
 

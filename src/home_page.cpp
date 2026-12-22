@@ -156,21 +156,6 @@ void Storage::pump() {
 // --------------------------------------------------------------- cards --
 
 namespace {
-QLabel *iconTile(const QString &icon, int side) {
-  auto *tile = new QLabel;
-  tile->setObjectName("HomeIconTile");
-  tile->setFixedSize(side, side);
-  tile->setAlignment(Qt::AlignCenter);
-  const int s = side * 11 / 20;
-  auto paint = [tile, icon, s]() {
-    tile->setPixmap(Theme::icon(icon, Theme::color("accentText")).pixmap(s, s));
-  };
-  paint();
-  // drawn again in the new colour after a light/dark switch
-  QObject::connect(Theme::notifier(), &Theme::Notifier::changed, tile, paint);
-  return tile;
-}
-
 QLabel *text(const QString &s, const char *name, bool wrap = true) {
   auto *l = new QLabel(s);
   l->setObjectName(name);
@@ -199,7 +184,7 @@ QPushButton *actionCard(const QString &icon, const QString &title, const QString
   v->setSpacing(8);
   auto *top = new QHBoxLayout;
   top->setSpacing(10);
-  top->addWidget(iconTile(icon, 32));
+  top->addWidget(Theme::iconTile(icon, 32));
   top->addWidget(text(title, "HomeCardTitle"), 1);
   v->addLayout(top);
   v->addWidget(text(body, "HomeCardText"));
@@ -270,7 +255,7 @@ QWidget *makeWelcome(const std::function<void()> &addCloud,
     auto *h = new QHBoxLayout(c);
     h->setContentsMargins(16, 14, 16, 14);
     h->setSpacing(14);
-    h->addWidget(iconTile("info", 40), 0, Qt::AlignVCenter);
+    h->addWidget(Theme::iconTile("info", 40), 0, Qt::AlignVCenter);
     auto *tv = new QVBoxLayout;
     tv->setSpacing(2);
     tv->addWidget(text(QObject::tr("Already use rclone?"), "HomeCardTitle", false));
@@ -304,7 +289,7 @@ QWidget *makeWelcome(const std::function<void()> &addCloud,
     auto *h = new QHBoxLayout(c);
     h->setContentsMargins(14, 12, 14, 12);
     h->setSpacing(10);
-    h->addWidget(iconTile(f.first, 32), 0, Qt::AlignVCenter);
+    h->addWidget(Theme::iconTile(f.first, 32), 0, Qt::AlignVCenter);
     h->addWidget(text(f.second, "HomeCardText"), 1);
     feats->addWidget(c, 1);
   }

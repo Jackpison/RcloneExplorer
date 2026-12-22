@@ -57,7 +57,7 @@ QByteArray svgSource(const QString &name) {
   if (it != cache.end()) {
     return it.value();
   }
-  QFile f(":/fluent/" + name + ".svg");
+  QFile f(":/glyphs/" + name + ".svg");
   QByteArray data = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
   cache.insert(name, data);
   return data;
@@ -139,9 +139,19 @@ public:
 
   QPixmap scaledPixmap(const QSize &size, QIcon::Mode mode, QIcon::State,
                        qreal scale) override {
-    QPixmap pm = glyphPixmap(mName, colorFor(mode), size * scale);
+    const int side = qMin(size.width(), size.height());
+    QPixmap pm = glyphPixmap(mName, colorFor(mode), QSize(side, side) * scale);
     pm.setDevicePixelRatio(scale);
-    return pm;
+    if (size.width() <= size.height()) {
+      return pm;
+    }
+    // room between the icon and the text of a button (see iconGap)
+    QPixmap wide(size * scale);
+    wide.setDevicePixelRatio(scale);
+    wide.fill(Qt::transparent);
+    QPainter p(&wide);
+    p.drawPixmap(0, 0, pm);
+    return wide;
   }
 
   QIconEngine *clone() const override {
@@ -305,11 +315,13 @@ QLabel#HomeMarkIdle { background: @track; border-radius: 12px; }
 QPushButton#HomePin { background: @card; border: 1px solid @cardStroke; border-radius: 9px; padding: 7px 12px; text-align: left; }
 QPushButton#HomePin:hover { background: @cardHover; border-color: @accentText; }
 QFrame#HomeCard { background: @card; border: 1px solid @cardStroke; border-radius: 12px; }
-QPushButton#HomeAction { background: @card; border: 1px solid @cardStroke; border-radius: 12px; padding: 0; text-align: left; }
-QPushButton#HomeAction:hover { background: @cardHover; }
-QPushButton#HomeAction:focus { border-color: @accentText; }
+QPushButton#HomeAction, QPushButton#RcloneConfigRow { background: @card; border: 1px solid @cardStroke; border-radius: 12px; padding: 0; text-align: left; }
+QPushButton#HomeAction:hover, QPushButton#RcloneConfigRow:hover { background: @cardHover; }
+QPushButton#HomeAction:focus, QPushButton#RcloneConfigRow:focus { border-color: @accentText; }
 QLabel#HomeCardTitle { font-weight: 700; background: transparent; }
 QLabel#HomeCardText { color: @text2; background: transparent; }
+QPushButton#RcloneConfigRow { min-height: 62px; max-height: 62px; }
+QLabel#RcloneConfigTitle { font-weight: 600; }
 QLabel#HomeIconTile { background: @accentTint; border-radius: 10px; }
 QLabel#HomeStep { background: @accentBtn; color: @onAccent; border-radius: 14px; font-weight: 700; }
 QLabel#HomeStepLater { background: @tile; color: @text2; border-radius: 14px; font-weight: 700; }
@@ -713,10 +725,18 @@ bool gApplying = false;
 
 // Re-pins the fonts if something outside this file resets them: a Windows
 // theme or accessibility change makes Qt rebuild its per-class font table.
-class FontGuard : public QObject {
+class WidgetGuard : public QObject {
 public:
   using QObject::QObject;
   bool eventFilter(QObject *o, QEvent *e) override {
+    if (e->type() == QEvent::Polish) {
+      auto *b = qobject_cast<QAbstractButton *>(o);
+      auto *t = qobject_cast<QToolButton *>(o);
+      if (b && !b->text().isEmpty() && !b->icon().isNull() &&
+          (t ? t->toolButtonStyle() == Qt::ToolButtonTextBesideIcon : qobject_cast<QPushButton *>(o) != nullptr)) {
+        iconGap(b, true);
+      }
+    }
     if (o == qApp && !gApplying && !mPending &&
         (e->type() == QEvent::ApplicationFontChange || e->type() == QEvent::ThemeChange)) {
       mPending = true;
@@ -742,7 +762,7 @@ void installGuards() {
   static bool done = false;
   if (!done) {
     done = true;
-    qApp->installEventFilter(new FontGuard(qApp));
+    qApp->installEventFilter(new WidgetGuard(qApp));
     installMessageBoxFix();
   }
 }
@@ -882,6 +902,24 @@ Notifier *notifier() {
 }
 
 bool isDark() { return gDark; }
+
+void iconGap(QAbstractButton *button, bool on) {
+  const int side = button->iconSize().height();
+  button->setIconSize(QSize(on ? side + 4 : side, side));
+}
+
+QLabel *iconTile(const QString &name, int side) {
+  auto *tile = new QLabel;
+  tile->setObjectName("HomeIconTile");
+  tile->setFixedSize(side, side);
+  tile->setAlignment(Qt::AlignCenter);
+  const int s = side * 11 / 20;
+  auto paint = [tile, name, s]() { tile->setPixmap(icon(name, color("accentText")).pixmap(s, s)); };
+  paint();
+  // drawn again in the new colour after a light/dark switch
+  QObject::connect(notifier(), &Notifier::changed, tile, paint);
+  return tile;
+}
 
 QFont uiFont(qreal scale) {
   QFont f = fluentFont();

@@ -9,7 +9,9 @@
 
 namespace {
 
-constexpr int kStackBelow = 640; // narrower: one side above the other
+constexpr int kFootBelow = 640;  // narrower: the buttons under "In sync"
+constexpr int kStackBelow = 500; // narrower: one side above the other
+constexpr int kStackBadge = 680; // the same, with a badge in the boxes (one way)
 constexpr int kNamesInRow = 8;   // more: a list that scrolls
 
 QLabel *badge(const QString &text, const char *kind) {
@@ -105,7 +107,7 @@ const MirrorPage::Pair *MirrorPage::shownPair(const Mirror::Plan &p, int t) cons
 }
 
 // How a destination stands: the run in progress, or whether both sides match.
-QLabel *MirrorPage::stateBadge(const Mirror::Plan &p, int t, const Size &source, const Size &dest) {
+QLabel *MirrorPage::stateBadge(const Mirror::Plan &p, int t, const MirrorSizes::Size &source, const MirrorSizes::Size &dest) {
   const Pair *pair = shownPair(p, t);
   if (pair) {
     if (pair->status == "waiting") {
@@ -127,13 +129,13 @@ QLabel *MirrorPage::stateBadge(const Mirror::Plan &p, int t, const Size &source,
   if (p.twoWay && TwoWay::neverSynced(TwoWay::stateDir(MirrorStore::dataDir(), p))) {
     return badge(tr("Not synced yet"), "new");
   }
-  if (source.state != Size::Ready) {
+  if (source.state != MirrorSizes::Size::Ready) {
     return nullptr;
   }
-  if (dest.state == Size::Missing) {
+  if (dest.state == MirrorSizes::Size::Missing) {
     return badge(tr("New"), "new");
   }
-  if (dest.state != Size::Ready) {
+  if (dest.state != MirrorSizes::Size::Ready) {
     return nullptr;
   }
   // Google Docs have no size until they are copied
@@ -162,6 +164,7 @@ QWidget *MirrorPage::placeBox(const QString &remote, const QString &path, const 
 QWidget *MirrorPage::planCard(const Mirror::Plan &p) {
   auto *card = new QWidget;
   card->setProperty("card", true);
+  card->setProperty("plan", p.id);
   card->setAttribute(Qt::WA_StyledBackground);
   auto *v = new QVBoxLayout(card);
   v->setContentsMargins(16, 16, 16, 14);
@@ -170,12 +173,12 @@ QWidget *MirrorPage::planCard(const Mirror::Plan &p) {
   // ---- the sides
   // a folder that was there before is not "not created yet"
   const bool synced = p.twoWay && !TwoWay::neverSynced(TwoWay::stateDir(MirrorStore::dataDir(), p));
-  const auto meta = [this](const QString &remote, const Size &s, bool expected) {
+  const auto meta = [this](const QString &remote, const MirrorSizes::Size &s, bool expected) {
     return !remote.isEmpty() && !mRemotes.contains(remote) ? tr("remote not found")
-           : expected && s.state == Size::Missing          ? tr("folder not found")
-                                                           : sizeText(s);
+           : expected && s.state == MirrorSizes::Size::Missing          ? tr("folder not found")
+                                                           : MirrorSizes::text(s);
   };
-  const Size source = wantSize(p.sourceRemote, p.sourcePath, p);
+  const MirrorSizes::Size source = sizeOf(p, {p.sourceRemote, p.sourcePath});
   QString sourceMeta = meta(p.sourceRemote, source, true);
   if (!p.exclude.isEmpty()) {
     sourceMeta += " · " + MirrorUtil::plural(p.exclude.size(), tr("skipping %1 pattern"),
@@ -191,7 +194,7 @@ QWidget *MirrorPage::planCard(const Mirror::Plan &p) {
   QLabel *bothState = nullptr;
   for (int t = 0; t < p.targets.size(); ++t) {
     const Mirror::Target &target = p.targets[t];
-    const Size dest = wantSize(target.remote, target.path, p);
+    const MirrorSizes::Size dest = sizeOf(p, target);
     QLabel *state = stateBadge(p, t, source, dest);
     if (p.twoWay) { // it is about both sides: shown below them
       bothState = state;
@@ -207,12 +210,17 @@ QWidget *MirrorPage::planCard(const Mirror::Plan &p) {
   // how it stands, and what can be done: on two lines when narrow
   auto *foot = new QBoxLayout(QBoxLayout::LeftToRight);
   foot->setSpacing(8);
-  const auto arrange = [sides, arrow, foot](int width) {
-    const auto want = width < kStackBelow ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
-    if (sides->direction() != want) {
-      sides->setDirection(want);
-      foot->setDirection(want);
-      arrow->setDown(want == QBoxLayout::TopToBottom);
+  const int stackBelow = p.twoWay ? kStackBelow : kStackBadge;
+  const auto arrange = [sides, arrow, foot, stackBelow](int width) {
+    const auto want = [width](int below) {
+      return width < below ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
+    };
+    if (sides->direction() != want(stackBelow)) {
+      sides->setDirection(want(stackBelow));
+      arrow->setDown(width < stackBelow);
+    }
+    if (foot->direction() != want(kFootBelow)) {
+      foot->setDirection(want(kFootBelow));
     }
   };
   arrange(mScroll->viewport()->width() - 40);
@@ -288,6 +296,26 @@ QWidget *MirrorPage::planCard(const Mirror::Plan &p) {
   return card;
 }
 
+// Scrolls down until the results of a mirror are in view.
+void MirrorPage::reveal(const QUuid &id) {
+  const auto cards = mListHost ? mListHost->findChildren<QWidget *>(Qt::FindDirectChildrenOnly)
+                               : QList<QWidget *>();
+  for (QWidget *card : cards) {
+    if (card->property("plan").toUuid() != id) {
+      continue;
+    }
+    const auto *results = card->findChild<QFrame *>("NavDivider", Qt::FindDirectChildrenOnly);
+    if (!results) {
+      return;
+    }
+    const int bottom = card->geometry().bottom() + 6 - mScroll->viewport()->height();
+    const int top = card->y() + results->y() - 6; // long results: from their first line
+    QScrollBar *bar = mScroll->verticalScrollBar();
+    bar->setValue(qMax(bar->value(), qMin(bottom, top)));
+    return;
+  }
+}
+
 void MirrorPage::updateAgo() {
   mAgo.removeIf([](const auto &l) { return l.first.isNull(); });
   for (const auto &l : std::as_const(mAgo)) {
@@ -298,7 +326,7 @@ void MirrorPage::updateAgo() {
 // "3 sent  5 received  ▸ Show files", then the names, problems and hints.
 void MirrorPage::addResults(QVBoxLayout *v, const Mirror::Plan &p, int t, const Pair &pair) {
   auto *line = new QFrame;
-  line->setObjectName("NavDivider");
+  line->setObjectName("NavDivider"); // reveal() looks for it
   v->addWidget(line);
 
   const bool dry = !mSync;
@@ -411,12 +439,13 @@ void MirrorPage::addResults(QVBoxLayout *v, const Mirror::Plan &p, int t, const 
     }
     files->setVisible(toggle->isChecked());
     v->addWidget(files);
-    QObject::connect(toggle, &QToolButton::toggled, this, [this, toggle, files, key, caption](bool on) {
+    QObject::connect(toggle, &QToolButton::toggled, this, [this, toggle, files, key, caption, id = p.id](bool on) {
       files->setVisible(on);
       toggle->setText(caption(on));
       toggle->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
       if (on) {
         mOpenFiles.insert(key);
+        QTimer::singleShot(0, this, [this, id]() { reveal(id); }); // once it has its place
       } else {
         mOpenFiles.remove(key);
       }

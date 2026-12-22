@@ -1286,12 +1286,13 @@ JobWidget *MainWindow::addTransfer(const QString &message,
       widget, &JobWidget::finished, this,
       [=, this](const QString &info, bool success) {
         releasePower();
-        if (mPlaySounds) {
+        // a mirror says it once for the whole run (MirrorPage::runFinished)
+        const bool ofMirror = widget->property("partOfMirror").toBool();
+        if (mPlaySounds && !ofMirror) {
           SoundPlayer::play(success ? SoundPlayer::Finished
                                     : SoundPlayer::Failed);
         }
-        // a mirror says it once for the whole run (MirrorPage::runFinished)
-        if (mNotifyFinishedTransfers && !widget->property("partOfMirror").toBool()) {
+        if (mNotifyFinishedTransfers && !ofMirror) {
           qApp->alert(this);
           mLastFinished = widget;
           mNotifier->notify(success ? tr("Transfer finished") : tr("Transfer failed"), info,
@@ -1300,7 +1301,7 @@ JobWidget *MainWindow::addTransfer(const QString &message,
 
         widget->setProperty("finishedCard", true);
         // a mirror keeps its own history (Mirror → History)
-        if (!widget->property("partOfMirror").toBool()) {
+        if (!ofMirror) {
           TransferHistory::Entry e;
           e.finished = QDateTime::currentDateTime();
           e.title = info;

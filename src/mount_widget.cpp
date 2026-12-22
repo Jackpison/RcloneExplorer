@@ -16,7 +16,7 @@ MountWidget::MountWidget(QProcess *process, const QString &remote,
   // so the close button stays on the card
   ui.info->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
   ui.info->setAutoToolTip(true);
-  ui.info->setText(QString("%1 on %2").arg(remote).arg(folder));
+  ui.info->setText(QString("%1 on %2").arg(remote, folder));
 
   ui.details->setVisible(false);
 

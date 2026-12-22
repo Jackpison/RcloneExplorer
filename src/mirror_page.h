@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mirror_sizes.h"
 #include "mirror.h"
 #include "pch.h"
 #include "schedule.h"
@@ -33,7 +34,7 @@ public:
 
 signals:
   // a check or sync has ended (not when it was stopped): for a notification
-  void runFinished(const QString &title, const QString &text, bool problem);
+  void runFinished(const QString &title, const QString &text, bool problem, bool sync);
 
 protected:
   void showEvent(QShowEvent *e) override;
@@ -51,18 +52,9 @@ private:
   QStringList mOrder;
   QList<Mirror::Plan> mPlans;
 
-  // ---- sizes ("rclone size", cached; at most 3 at a time)
-  struct Size {
-    enum State { Unknown, Loading, Ready, Missing, Failed } state = Unknown;
-    qint64 files = 0, bytes = 0;
-  };
-  QHash<QString, Size> mSizes; // key: "remote:path|<filter options>"
-  QList<QPair<QString, QStringList>> mSizeQueue;
-  int mSizeRunning = 0;
-  Size wantSize(const QString &remote, const QString &path, const Mirror::Plan &plan);
-  void pumpSizes();
-  void dropSizes(const QString &remotePath);
-  QString sizeText(const Size &s) const;
+  MirrorSizes *mSizes = nullptr;
+  bool mCountAll = false; // asked for: also what is known from the last sync
+  MirrorSizes::Size sizeOf(const Mirror::Plan &plan, const Mirror::Target &side);
 
   // ---- runs
   struct Pair {
@@ -94,6 +86,8 @@ private:
   bool mStopping = false;
   bool mDismissed = false;
   QDateTime mStarted;
+  bool mByHand = false; // not started by a schedule
+  QUuid mReveal;        // scroll to the results of this mirror once they are shown
   QString mStamp;
   std::unique_ptr<QTemporaryDir> mTmp;
   QSet<QString> mBusy;      // remotes with a copy/check writing to them
@@ -137,7 +131,7 @@ private:
   QWidget *planCard(const Mirror::Plan &p);
   QWidget *placeBox(const QString &remote, const QString &path, const QString &meta,
                     QLabel *badge = nullptr);
-  QLabel *stateBadge(const Mirror::Plan &p, int t, const Size &source, const Size &dest);
+  QLabel *stateBadge(const Mirror::Plan &p, int t, const MirrorSizes::Size &source, const MirrorSizes::Size &dest);
   const Pair *shownPair(const Mirror::Plan &p, int t) const;
   void addResults(QVBoxLayout *v, const Mirror::Plan &p, int t, const Pair &pair);
   QWidget *stopBox(const Mirror::Plan &p, const Pair &pair);
@@ -147,6 +141,7 @@ private:
   QPair<QString, QString> stopText(const Mirror::Plan &p, const Pair &pair) const;
   QList<QPair<QPointer<QLabel>, QDateTime>> mAgo; // "5 min ago" labels to keep current
   void updateAgo();
+  void reveal(const QUuid &id);
   QWidget *emptyState();
   const Mirror::Plan *find(const QUuid &id) const;
   void editPlan(const QUuid &id, const QString &presetRemote = QString(),

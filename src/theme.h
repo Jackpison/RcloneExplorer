@@ -38,6 +38,11 @@ void apply();
 
 // True when the dark variant is active right now.
 bool isDark();
+// Qt puts the icon of a button right against its text: a little room between
+// them. Buttons get it by themselves when they are first shown.
+void iconGap(QAbstractButton *button, bool on);
+// An icon in the accent colour on a soft square, for cards.
+QLabel *iconTile(const QString &name, int side);
 
 
 QString displayName(Mode mode);
@@ -53,7 +58,7 @@ QFont monoFont();
 // Accent colour as used for text/indicators in the current mode.
 QColor accent();
 
-// A Fluent UI System icon from :/fluent (see src/icons/fluent). The icon is
+// An icon from src/icons/lucide or src/icons/fluent, by file name. The icon is
 // re-tinted automatically for light/dark and disabled state. Pass a colour to
 // force one (e.g. on accent-coloured buttons).
 QIcon icon(const QString &name, const QColor &color = QColor());

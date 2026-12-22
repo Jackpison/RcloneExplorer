@@ -1,4 +1,5 @@
 #include "preferences_dialog.h"
+#include "motion.h"
 #include "autostart.h"
 #include "data_store.h"
 #include "elided_label.h"
@@ -150,6 +151,7 @@ PreferencesDialog::PreferencesDialog(QWidget *parent) : QDialog(parent) {
   mPages = new QStackedWidget;
   mPages->setObjectName("Pages");
   body->addWidget(mPages, 1);
+  Motion::animate(mPages, "layer");
 
   buildGeneral();
   buildAppearance();
@@ -221,7 +223,7 @@ PreferencesDialog::~PreferencesDialog() {}
 QWidget *PreferencesDialog::addPage(const QString &id, const QString &icon,
                                     const QString &title, const QString &subtitle) {
   auto *item = new QListWidgetItem(Theme::icon(icon), title, mNav);
-  if (QFile::exists(":/fluent/" + icon + "_filled.svg")) {
+  if (QFile::exists(":/glyphs/" + icon + "_filled.svg")) {
     item->setData(FilledIconRole, Theme::icon(icon + "_filled"));
   }
   mPageIds << id;
@@ -377,7 +379,7 @@ void PreferencesDialog::buildGeneral() {
   QWidget *card = section(page);
   if (Autostart::available()) {
     mStartAtLogin = toggleRow(
-        card, "home", tr("Start when I log in"),
+        card, "login", tr("Start when I log in"),
         tr("Quietly in the system tray, so scheduled tasks, mirrors and drives run."),
         Autostart::isOn(), tr("startup login boot autostart"));
   }
@@ -394,7 +396,7 @@ void PreferencesDialog::buildGeneral() {
     mAlwaysTray->setEnabled(false);
     mCloseToTray->setEnabled(false);
   }
-  mKeepAwake = toggleRow(card, "info", tr("Keep the computer awake"),
+  mKeepAwake = toggleRow(card, "awake", tr("Keep the computer awake"),
                          tr("While transfers and mirrors are running."),
                          settings->value("Settings/keepAwake", true).toBool(),
                          tr("sleep power standby"));
@@ -487,12 +489,12 @@ void PreferencesDialog::buildTransfers() {
   mTransfers->setRange(1, 64);
   mTransfers->setValue(qBound(1, settings->value("Settings/transfers", 4).toInt(), 64));
   mTransfers->setMinimumWidth(100);
-  row(card, "transfers", tr("Files at once"),
+  row(card, "copy", tr("Files at once"),
       tr("How many files are copied at the same time. More can be faster on a fast "
          "connection."),
       mTransfers, tr("parallel transfers simultaneous speed"));
 
-  mLimit = toggleRow(card, "download", tr("Limit the speed"),
+  mLimit = toggleRow(card, "limit", tr("Limit the speed"),
                      tr("Leave bandwidth for other apps while transfers run."), false,
                      tr("speed bandwidth bwlimit throttle"));
 
@@ -503,7 +505,7 @@ void PreferencesDialog::buildTransfers() {
   mSpeed->setValue(10);
   mSpeed->setSuffix(tr(" MB/s"));
   mSpeed->setMinimumWidth(130);
-  mSpeedRow = row(card, "download", tr("Maximum speed"),
+  mSpeedRow = row(card, "limit", tr("Maximum speed"),
                   tr("Used while Limit the speed is on."), mSpeed,
                   tr("speed bandwidth bwlimit"));
 
@@ -524,7 +526,7 @@ void PreferencesDialog::buildTransfers() {
   hl->addWidget(mTo);
   hl->addSpacing(8);
   hl->addWidget(mHours);
-  mHoursRow = row(card, "pause", tr("Only during these hours"),
+  mHoursRow = row(card, "clock", tr("Only during these hours"),
                   tr("Outside them, transfers run at full speed."), hours,
                   tr("speed schedule timetable night day"));
 
@@ -594,7 +596,7 @@ void PreferencesDialog::buildDrives() {
   const int ci = mCache->findData(mode);
   mCache->setCurrentIndex(ci >= 0 ? ci : 0);
   mCache->setMinimumWidth(240);
-  row(card, "download", tr("Cache"),
+  row(card, "mount", tr("Cache"),
       tr("Pre-selected in the mount window. Many programs can only save files on a "
          "drive with a cache."),
       mCache, tr("vfs cache mode writes full"));
@@ -627,13 +629,13 @@ void PreferencesDialog::buildDrives() {
 
 void PreferencesDialog::buildNotifications() {
   auto settings = GetSettings();
-  QWidget *page = addPage("notifications", "info", tr("Notifications"), QString());
+  QWidget *page = addPage("notifications", "bell", tr("Notifications"), QString());
   QWidget *card = section(page);
-  mNotify = toggleRow(card, "info", tr("Tell me when transfers finish"),
+  mNotify = toggleRow(card, "bell", tr("Tell me when transfers finish"),
                       tr("A message in the corner of the screen."),
                       settings->value("Settings/notifyFinishedTransfers", true).toBool(),
                       tr("notifications popup toast"));
-  mSounds = toggleRow(card, "info", tr("Play a sound"),
+  mSounds = toggleRow(card, "sound", tr("Play a sound"),
                       tr("When a transfer finishes or fails."),
                       settings->value("Settings/playSounds", true).toBool(),
                       tr("sounds audio beep"));
@@ -662,10 +664,10 @@ void PreferencesDialog::buildUpdates() {
 
 void PreferencesDialog::buildNetwork() {
   auto settings = GetSettings();
-  QWidget *page = addPage("network", "cloud", tr("Network"),
+  QWidget *page = addPage("network", "proxy", tr("Network"),
                           tr("Most people don't need a proxy."));
   QWidget *card = section(page);
-  mUseProxy = toggleRow(card, "cloud", tr("Use a proxy"),
+  mUseProxy = toggleRow(card, "proxy", tr("Use a proxy"),
                         tr("Off: rclone uses the system's settings."),
                         settings->value("Settings/useProxy").toBool(),
                         tr("proxy http https"));

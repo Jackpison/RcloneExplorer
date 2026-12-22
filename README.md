@@ -330,4 +330,4 @@ Rclone Explorer is free and open source, with no ads, accounts or paid features.
 
 ## Credits
 
-Based on Rclone Browser by [mmozeiko](https://github.com/mmozeiko/RcloneBrowser), [DinCahill](https://github.com/DinCahill/RcloneBrowser) and [kapitainsky](https://github.com/kapitainsky/RcloneBrowser). Interface icons from [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft (MIT); the GitHub logo from GitHub's [Octicons](https://github.com/primer/octicons) (MIT). Licensed under the [MIT license](LICENSE).
+Based on Rclone Browser by [mmozeiko](https://github.com/mmozeiko/RcloneBrowser), [DinCahill](https://github.com/DinCahill/RcloneBrowser) and [kapitainsky](https://github.com/kapitainsky/RcloneBrowser). Interface icons from [Lucide](https://lucide.dev) and [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft (MIT); the GitHub logo from GitHub's [Octicons](https://github.com/primer/octicons) (MIT). Licensed under the [MIT license](LICENSE).

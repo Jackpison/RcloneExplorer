@@ -58,6 +58,8 @@ set(SOURCES
   transfer_history.cpp transfer_history.h transfer_history_dialog.cpp transfer_history_dialog.h
   mirror_dialog.cpp mirror_dialog.h
   mirror_place.cpp mirror_place.h
+  motion.cpp motion.h
+  mirror_sizes.cpp mirror_sizes.h
   mirror_page.cpp mirror_cards.cpp mirror_page.h
   schedule.cpp schedule.h
   job_options.cpp job_options.h
@@ -89,12 +91,15 @@ endif()
 
 target_precompile_headers(${TARGET_NAME} PRIVATE pch.h)
 
-# Every SVG in icons/fluent is compiled in automatically as :/fluent/<name>.svg
-file(GLOB FLUENT_ICONS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/fluent/*.svg")
-qt_add_resources(${TARGET_NAME} "fluent_icons"
-  PREFIX "/fluent"
-  BASE "${CMAKE_CURRENT_SOURCE_DIR}/icons/fluent"
-  FILES ${FLUENT_ICONS})
+# Every SVG in these folders is compiled in automatically as :/glyphs/<name>.svg:
+# Lucide for the buttons and menus, Fluent for file types and remotes.
+foreach(set lucide fluent)
+  file(GLOB GLYPHS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/${set}/*.svg")
+  qt_add_resources(${TARGET_NAME} "${set}_icons"
+    PREFIX "/glyphs"
+    BASE "${CMAKE_CURRENT_SOURCE_DIR}/icons/${set}"
+    FILES ${GLYPHS})
+endforeach()
 
 # Folder icon, pre-rendered at each size the app uses (crisp outline)
 file(GLOB FOLDER_ICONS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/folder/*.png")
