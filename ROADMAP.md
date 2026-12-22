@@ -22,6 +22,9 @@ Collected until there is enough for a release.
   `remote:_SyncTrash`, a bucket name these refuse, so removing or replacing a
   file failed with an error (nothing was lost). It is now `_SyncTrash` inside
   the destination's bucket. Checked with `rclone serve s3`, not a real cloud.
+- [x] **Fewer files in the Windows folder**: five Microsoft runtime DLLs that
+  nothing loads are no longer shipped (19 files at the top become 14). The
+  build works out which ones are needed; updating removes the old ones.
 
 ## Plan for 5.7.0 (on hold)
 
