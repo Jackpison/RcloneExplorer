@@ -211,7 +211,9 @@ if ($Part -eq "trouble") {
     Click "Sync"; Start-Sleep -Seconds 5; Snap "running"
     $t = [Diagnostics.Stopwatch]::StartNew(); Click "Stop"; Snap "stopping"; Says 'The next sync carries on' 70
     Write-Host "  stopped after $([int]$t.Elapsed.TotalSeconds) s"
-    if (Get-Process rclone -ErrorAction SilentlyContinue) { throw "rclone still runs" }
+    # the app counts the folders again after a stop: that rclone ("size") may run
+    $left = Get-CimInstance Win32_Process -Filter "Name='rclone.exe'" | Where-Object { $_.CommandLine -notmatch ' size ' }
+    if ($left) { throw "rclone still runs: $($left.CommandLine -join ' ; ')" }
     if (Get-ChildItem $cloud -Filter *.partial) { throw "half a file was left: $(Tree $cloud)" }
     Start-App; Click "Sync"; Says 'Sync complete'
     1..6 | ForEach-Object { if (-not (Same "big$_.bin")) { throw "big$_.bin is not the same" } }
