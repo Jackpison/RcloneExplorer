@@ -1,0 +1,91 @@
+# Shared by .github/workflows/windows-ui.yml and mirror.ps1: finds and clicks
+# things in the running app ($script:p), and takes screenshots into shots\.
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type @"
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class W {
+  public delegate bool EnumProc(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr p);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+  // how long the window takes to answer, in milliseconds (at most 5000)
+  public static double Answers(IntPtr h) {
+    var t = System.Diagnostics.Stopwatch.StartNew(); IntPtr r;
+    SendMessageTimeout(h, 0, IntPtr.Zero, IntPtr.Zero, 0, 5000, out r);
+    return t.Elapsed.TotalMilliseconds;
+  }
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  public static List<string> Visible(uint pid) {
+    var list = new List<string>();
+    EnumWindows((h, p) => {
+      uint wp; GetWindowThreadProcessId(h, out wp);
+      if (wp == pid && IsWindowVisible(h)) {
+        var sb = new StringBuilder(256); GetWindowText(h, sb, 256);
+        RECT r; GetWindowRect(h, out r);
+        // tooltips and menus are tiny or untitled popups; count real windows
+        list.Add(sb.ToString() + " [" + (r.R - r.L) + "x" + (r.B - r.T) + " at " + r.L + "," + r.T + "]");
+      }
+      return true;
+    }, IntPtr.Zero);
+    return list;
+  }
+}
+"@
+New-Item -ItemType Directory -Force shots | Out-Null
+$script:problems = @()
+function Shot($name) {
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+  $bmp.Save("shots\$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
+  $g.Dispose(); $bmp.Dispose()
+}
+# after each step: exactly the windows expected, nothing more
+function Check($step, $expected) {
+  Start-Sleep -Seconds 2
+  Shot $step
+  $wins = [W]::Visible([uint32]$script:p.Id)
+  Write-Host "$step : $($wins.Count) window(s)"
+  $wins | ForEach-Object { Write-Host "    $_" }
+  if ($wins.Count -ne $expected) { $script:problems += "$step : $($wins.Count) windows, expected $expected : $($wins -join ' ; ')" }
+}
+function Find($text) {
+  $root = [System.Windows.Automation.AutomationElement]::RootElement
+  for ($i = 0; $i -lt 20; $i++) {
+    $cond = New-Object System.Windows.Automation.AndCondition(
+      (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $script:p.Id)),
+      (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $text)))
+    # what can be seen and used now; a page in the background may hold the same name
+    foreach ($el in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)) {
+      $c = $el.Current
+      if ($c.IsEnabled -and -not $c.IsOffscreen -and $c.BoundingRectangle.Width -gt 0) { return $el }
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  throw "nothing called '$text' on screen"
+}
+# a real mouse click in the middle of the element
+function Click($text, [switch]$Double) {
+  $r = (Find $text).Current.BoundingRectangle
+  [W]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
+  Start-Sleep -Milliseconds 200
+  $n = 1; if ($Double) { $n = 2 }
+  for ($i = 0; $i -lt $n; $i++) {
+    [W]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero); [W]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 80
+  }
+}
+function Front() {
+  $script:p.Refresh()
+  [W]::SetForegroundWindow($script:p.MainWindowHandle) | Out-Null
+  Start-Sleep -Milliseconds 400
+}
+

@@ -10,6 +10,9 @@ name: Windows UI walk
 # A second job installs the latest release, updates it with this build's setup
 # the way the app's own "Update now" does, and checks the result: no old files
 # left, the user's files untouched, and the app starts.
+#
+# The "mirror" jobs use the Mirror page like a person would, one way and both
+# ways, also when things go wrong (tools/windows-ui/mirror.ps1).
 on:
   workflow_dispatch:
     inputs:
@@ -26,6 +29,10 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 25
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: repo
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-windows
@@ -37,84 +44,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
-          Add-Type @"
-          using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
-          public static class W {
-            public delegate bool EnumProc(IntPtr h, IntPtr p);
-            [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr p);
-            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-            [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
-            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-            [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
-            [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
-            public static List<string> Visible(uint pid) {
-              var list = new List<string>();
-              EnumWindows((h, p) => {
-                uint wp; GetWindowThreadProcessId(h, out wp);
-                if (wp == pid && IsWindowVisible(h)) {
-                  var sb = new StringBuilder(256); GetWindowText(h, sb, 256);
-                  RECT r; GetWindowRect(h, out r);
-                  // tooltips and menus are tiny or untitled popups; count real windows
-                  list.Add(sb.ToString() + " [" + (r.R - r.L) + "x" + (r.B - r.T) + " at " + r.L + "," + r.T + "]");
-                }
-                return true;
-              }, IntPtr.Zero);
-              return list;
-            }
-          }
-          "@
-          New-Item -ItemType Directory -Force shots | Out-Null
-          $script:problems = @()
-          function Shot($name) {
-            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-            $g = [System.Drawing.Graphics]::FromImage($bmp)
-            $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size)
-            $bmp.Save("shots\$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
-            $g.Dispose(); $bmp.Dispose()
-          }
-          # after each step: exactly the windows expected, nothing more
-          function Check($step, $expected) {
-            Start-Sleep -Seconds 2
-            Shot $step
-            $wins = [W]::Visible([uint32]$script:p.Id)
-            Write-Host "$step : $($wins.Count) window(s)"
-            $wins | ForEach-Object { Write-Host "    $_" }
-            if ($wins.Count -ne $expected) { $script:problems += "$step : $($wins.Count) windows, expected $expected : $($wins -join ' ; ')" }
-          }
-          function Find($text) {
-            $root = [System.Windows.Automation.AutomationElement]::RootElement
-            for ($i = 0; $i -lt 20; $i++) {
-              $cond = New-Object System.Windows.Automation.AndCondition(
-                (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $script:p.Id)),
-                (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $text)))
-              $el = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
-              if ($el) { return $el }
-              Start-Sleep -Milliseconds 500
-            }
-            throw "nothing called '$text' on screen"
-          }
-          # a real mouse click in the middle of the element
-          function Click($text, [switch]$Double) {
-            $r = (Find $text).Current.BoundingRectangle
-            [W]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
-            Start-Sleep -Milliseconds 200
-            $n = 1; if ($Double) { $n = 2 }
-            for ($i = 0; $i -lt $n; $i++) {
-              [W]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero); [W]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)
-              Start-Sleep -Milliseconds 80
-            }
-          }
-          function Front() {
-            $script:p.Refresh()
-            [W]::SetForegroundWindow($script:p.MainWindowHandle) | Out-Null
-            Start-Sleep -Milliseconds 400
-          }
+          . ./repo/tools/windows-ui/helpers.ps1
 
           # the portable build, with rclone and three local "clouds"
           Expand-Archive (Get-ChildItem dist\*-portable.zip).FullName -DestinationPath app
@@ -225,6 +155,38 @@ jobs:
         if: always()
         with:
           name: windows-ui-walk
+          path: shots
+          if-no-files-found: ignore
+
+  mirror:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [make, run, trouble, large]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: repo
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-windows
+          path: dist
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Mirror, with real clicks and real files
+        shell: pwsh
+        env:
+          PART: ${{ matrix.part }}
+        run: ./repo/tools/windows-ui/mirror.ps1 -Part $env:PART
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-ui-mirror-${{ matrix.part }}
           path: shots
           if-no-files-found: ignore
 
