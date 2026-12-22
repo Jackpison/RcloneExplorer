@@ -29,13 +29,13 @@ private slots:
       const QImage i = link.grab().toImage();
       const QColor back = i.pixelColor(199, 29);
       QColor best = back;
-      int far = 0;
+      int most = 0;
       for (int y = 0; y < i.height(); ++y) {
         for (int x = 0; x < i.width(); ++x) {
           const QColor c = i.pixelColor(x, y);
           const int d = qAbs(c.lightness() - back.lightness());
-          if (d > far) {
-            far = d;
+          if (d > most) {
+            most = d;
             best = c;
           }
         }
