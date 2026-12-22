@@ -233,6 +233,14 @@ jobs:
             $p = @(Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue)
             if ($p.Count -ne 1 -or $p[0].MainWindowTitle -notmatch 'Rclone Explorer') { throw "$what : the app is not running normally ($($p.Count), '$($p.MainWindowTitle)')" }
             Write-Host "$what : the app runs, window '$($p[0].MainWindowTitle)'"
+            # This machine has Microsoft's runtime installed, which would hide a
+            # DLL missing from our folder: all of it must come from the folder.
+            $crt = @($p[0].Modules | Where-Object { $_.ModuleName -match '^(msvcp|vcruntime|concrt|vccorlib)\d+' })
+            $crt | ForEach-Object { Write-Host "    runtime: $($_.FileName)" }
+            $dir = Split-Path $p[0].Path
+            if ($crt.Count -lt 2) { throw "$what : could not read the loaded DLLs" }
+            $outside = @($crt | Where-Object { (Split-Path $_.FileName) -ne $dir })
+            if ($outside) { throw "$what : loaded from outside the app folder: $($outside.FileName -join ', ')" }
           }
 
           Setup "old\$name" "old"
