@@ -19,6 +19,10 @@ on:
       run_id:
         description: "Update run whose Windows build to test (the number in its URL)"
         required: true
+      profile:
+        description: "Instead of the checks: find out what keeps the window busy (builds this branch)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,6 +30,7 @@ permissions:
 
 jobs:
   walk:
+    if: ${{ !inputs.profile }}
     runs-on: windows-2025
     timeout-minutes: 25
     steps:
@@ -159,6 +164,7 @@ jobs:
           if-no-files-found: ignore
 
   mirror:
+    if: ${{ !inputs.profile }}
     runs-on: windows-2025
     timeout-minutes: 25
     strategy:
@@ -192,6 +198,7 @@ jobs:
 
   # The new build next to the latest release, on the same machine
   speed:
+    if: ${{ !inputs.profile }}
     runs-on: windows-2025
     timeout-minutes: 25
     strategy:
@@ -240,6 +247,7 @@ jobs:
           if-no-files-found: ignore
 
   upgrade:
+    if: ${{ !inputs.profile }}
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -321,3 +329,64 @@ jobs:
           if ((Get-FileHash "$data\mirrors.json").Hash -ne $mine) { throw "mirrors.json changed" }
           Write-Host "UPGRADE OK: nothing missing, nothing left behind, the user's files are untouched."
           Stop-Process -Name "Rclone Explorer" -Force -ErrorAction SilentlyContinue
+
+  # A build of this branch with tools/windows-ui/profile.h in it, and debug
+  # information, so the names of the app's own functions are known.
+  profile:
+    if: ${{ inputs.profile }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # aqtinstall (used to install Qt) needs compression libraries that may not
+      # have packages for the very newest Python yet, so pin a known-good one.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          # Exact version for reproducible builds. 6.10.3 is the newest Qt the
+          # installer (aqtinstall 3.3) can read; 6.11+ metadata is not
+          # supported by it yet.
+          version: "6.10.3"
+          arch: win64_msvc2022_64
+          setup-python: false
+          cache: true
+
+      - name: Build
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
+          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          powershell -Command "$m = Get-Content -Raw src/main.cpp; $n = $m.Replace('w.show();', 'w.show(); Profile::start(&w);'); if ($n -eq $m) { throw 'main.cpp has changed' }; Set-Content src/main.cpp ($n.Replace('#include \"main_window.h\"', '#include \"main_window.h\"' + [Environment]::NewLine + '#include \"../tools/windows-ui/profile.h\"'))" || exit /b 1
+          set "CXXFLAGS=/Z7"
+          set "LDFLAGS=/DEBUG"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRB_BUILD_TESTS=OFF || exit /b 1
+          cmake --build build || exit /b 1
+
+      - name: Measure
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $v = "v1.76.1"
+          Invoke-WebRequest "https://downloads.rclone.org/$v/rclone-$v-windows-amd64.zip" -OutFile rclone.zip
+          Invoke-WebRequest "https://downloads.rclone.org/$v/SHA256SUMS" -OutFile SUMS
+          $hash = (Get-FileHash rclone.zip -Algorithm SHA256).Hash.ToLower()
+          if (-not (Select-String -Path SUMS -SimpleMatch "$hash  rclone-$v-windows-amd64.zip")) { throw "rclone checksum mismatch" }
+          Expand-Archive rclone.zip -DestinationPath rc
+          $app = "$PWD\build\build"
+          New-Item -ItemType Directory -Force "$app\rclone", "C:\clouds\Photos\Sub" | Out-Null
+          Copy-Item rc\*\rclone.exe "$app\rclone\rclone.exe"
+          1..800 | ForEach-Object { [IO.File]::WriteAllText("C:\clouds\Photos\picture $_.txt", "p$_") }
+          Set-Content "$app\rclone\rclone.conf" "[Photos]`ntype = alias`nremote = C:/clouds/Photos`n"
+          Set-Content "$app\RcloneExplorer.ini" "[Settings]`nrclone=rclone/rclone.exe`nimportOffered=true`ncheckRcloneUpdates=false`ncheckAppUpdates=false`nremoteView=details`n"
+          windeployqt --release --no-translations "$app\RcloneExplorer.exe" | Out-Null
+          $env:RE_PROFILE_OUT = "$PWD\profile.txt"
+          $p = Start-Process "$app\RcloneExplorer.exe" -PassThru
+          if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; Write-Host "did not finish" }
+          Get-Content profile.txt
