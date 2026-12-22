@@ -563,6 +563,16 @@ private slots:
     reader.line("2026/12/22 19:56:41 ERROR : other/in.txt: Failed to copy: mkdir "
                "\\\\?\\Z:\\: The system cannot find the path specified.");
     QCOMPARE(reader.result().clashes, QStringList{"sub/x"});
+    // a file over a folder is only "denied", like a file that may not be touched
+    const QString line = "2026/12/22 20:04:46 ERROR : docs/%1.b4a1437b.partial: partial file rename "
+                         "failed: rename C:\\docs\\%1.b4a1437b.partial %2: Access is denied.";
+    TwoWay::LogReader denied;
+    write("folder/in.txt", "");
+    write("file", "");
+    denied.line(line.arg("a", path("folder")));
+    denied.line(line.arg("b", path("file")));
+    QCOMPARE(denied.result().clashes, QStringList{"docs/a"});
+    QCOMPARE(denied.result().errors.size(), 1);
   }
 
   void fileAndFolderOfOneName() {

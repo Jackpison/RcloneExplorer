@@ -254,6 +254,18 @@ QString clash(const QString &error) {
     }
     return at.endsWith('/' + name) ? name : QString();
   }
+  // Windows only says "denied" for a file that should replace a folder, as for
+  // a file it may not touch: look what is there
+  static const QRegularExpression denied(
+      "^(.*?)\\.[0-9a-f]{8}\\.partial: partial file rename failed: rename .*\\.partial (.*): "
+      "Access is denied\\.$");
+  if (const auto m = denied.match(error); m.hasMatch()) {
+    QString target = QString(m.captured(2)).replace('\\', '/');
+    if (target.startsWith("//?/")) {
+      target.remove(0, 4);
+    }
+    return QFileInfo(target).isDir() ? m.captured(1) : QString();
+  }
   const auto m = rename.match(error);
   return m.hasMatch() ? baseName(m.captured(1)) : QString();
 }
