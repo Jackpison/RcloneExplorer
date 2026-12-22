@@ -190,6 +190,55 @@ jobs:
           path: shots
           if-no-files-found: ignore
 
+  # The new build next to the latest release, on the same machine
+  speed:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scale: ["1", "1.5"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: repo
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-windows
+          path: dist
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Measure
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCALE: ${{ matrix.scale }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          gh release download -R $env:GITHUB_REPOSITORY -p "*-portable.zip" -p SHA256SUMS.txt -D old
+          $zip = Get-ChildItem old\*-portable.zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if (-not (Select-String -Path old\SHA256SUMS.txt -SimpleMatch $hash)) { throw "checksum mismatch" }
+          $v = "v1.76.1"
+          Invoke-WebRequest "https://downloads.rclone.org/$v/rclone-$v-windows-amd64.zip" -OutFile rclone.zip
+          Invoke-WebRequest "https://downloads.rclone.org/$v/SHA256SUMS" -OutFile SUMS
+          $hash = (Get-FileHash rclone.zip -Algorithm SHA256).Hash.ToLower()
+          if (-not (Select-String -Path SUMS -SimpleMatch "$hash  rclone-$v-windows-amd64.zip")) { throw "rclone checksum mismatch" }
+          Expand-Archive rclone.zip -DestinationPath rc
+          foreach ($i in 1, 2) {
+            ./repo/tools/windows-ui/speed.ps1 -Zip $zip.FullName -Scale $env:SCALE -Name "release$i"
+            ./repo/tools/windows-ui/speed.ps1 -Zip (Get-ChildItem dist\*-portable.zip).FullName -Scale $env:SCALE -Name "new$i"
+          }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-ui-speed-${{ matrix.scale }}
+          path: shots
+          if-no-files-found: ignore
+
   upgrade:
     runs-on: windows-2025
     timeout-minutes: 15
