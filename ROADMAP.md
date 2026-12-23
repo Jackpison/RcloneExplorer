@@ -19,6 +19,14 @@ command-line tool opens the vault.
 - Later: *Store as: Cryptomator vault* when uploading.
 - The tool cannot make vaults: that stays in the Cryptomator app.
 - Update the privacy statement in the README first (a new download).
+- The owner chose the design on 23 December 2026 (notice, get, unlock, card in
+  Transfers, lock waits).
+- Tried on Linux with tool 0.7.0 and a made-up vault on an rclone mount: the
+  password works over stdin, a wrong one is recognised (exit code 1,
+  `InvalidPassphraseException`), the vault opens in 2 s and SIGINT locks it. rclone's
+  `vfs/stats` still showed 5 files waiting after the lock: that is what to wait for.
+  To find out: the unmount error it logs, stopping it on Windows, no checksum file in
+  its releases (only `.asc` signatures), and clear `JAVA_TOOL_OPTIONS` for it.
 
 ## Planned for the next release
 
