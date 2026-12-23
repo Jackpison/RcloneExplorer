@@ -31,6 +31,8 @@ public:
   int importPlans(const QList<Mirror::Plan> &plans, const QHash<QUuid, Schedule> &schedules);
   bool hasPlan(const QUuid &id) const { return find(id) != nullptr; }
   int planCount() const { return int(mPlans.size()); }
+  // whether a copy named in the history still belongs to a mirror
+  bool hasCopy(const QString &source, const QString &dest) const;
 
 signals:
   // a check or sync has ended (not when it was stopped): for a notification
@@ -128,6 +130,7 @@ private:
   void rebuild();
   void scheduleRebuild() { mRebuild.start(); }
   void updateBanner();
+  void forgetResult(const QUuid &id); // of a mirror that was removed or changed
   QWidget *planCard(const Mirror::Plan &p);
   QWidget *placeBox(const QString &remote, const QString &path, const QString &meta,
                     QLabel *badge = nullptr);

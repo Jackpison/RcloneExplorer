@@ -144,7 +144,7 @@ void clearHistory() { writeJson(historyFile(), QJsonDocument(QJsonArray())); }
 namespace MirrorUtil {
 
 QString niceSize(qint64 bytes) {
-  return QLocale().formattedDataSize(bytes, 1, QLocale::DataSizeTraditionalFormat);
+  return NiceSize(bytes);
 }
 
 QString countText(qint64 files) {

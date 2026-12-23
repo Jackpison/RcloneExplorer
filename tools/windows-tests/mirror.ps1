@@ -53,6 +53,12 @@ function Says($pattern, $seconds = 40) {
   }
   throw "nothing on screen says '$pattern'. On screen: $(($names | Where-Object { $_ } | Select-Object -Unique -First 60) -join ' ; ')"
 }
+function Gone($pattern) {
+  Start-Sleep -Seconds 1
+  $said = $true; try { Says $pattern 2 } catch { if ("$_" -notmatch 'nothing on screen says') { throw }; $said = $false }
+  if ($said) { throw "still on screen: '$pattern'" }
+  Write-Host "  gone: $pattern"
+}
 function Keys($k) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds 500 }
 function Same($file) { (Get-FileHash -LiteralPath "$pc\$file").Hash -eq (Get-FileHash -LiteralPath "$cloud\$file").Hash }
 function Scenario($name, [scriptblock]$body) {
@@ -90,6 +96,11 @@ if ($Part -eq "make") {
     Click "Manual"; Start-Sleep -Seconds 1; Snap "light-schedule"; Keys "{ESC}"
     Click "History"; Start-Sleep -Seconds 1; Snap "light-history"; Keys "{ESC}"
     if (@([W]::Visible([uint32]$script:p.Id)).Count -ne 1) { throw "windows left open: $([W]::Visible([uint32]$script:p.Id) -join ' ; ')" }
+    # a removed mirror takes its last result with it, also on Home
+    Says 'Sync complete'; Click "Remove"; Start-Sleep -Seconds 1; Snap "remove"; Click "Remove"
+    Says 'No mirrors yet'; Gone 'Sync complete'
+    Click "Home"; Says 'Nothing scheduled'; Gone 'Mirrors in sync'
+    if ((Tree $pc) -ne (Tree $cloud) -or -not (Tree $pc)) { throw "removing the mirror touched the files" }
   }
   Scenario "one way mirror as before" {
     Fresh '[{"id":"{22222222-2222-4222-8222-222222222222}","sourceRemote":"Photos","sourcePath":"Trip","targets":[{"remote":"Docs","path":"Trip"},{"remote":"","path":"C:/my/Trip"}],"exclude":["*.tmp"],"mode":"trash","exportGoogleDocs":false}]'

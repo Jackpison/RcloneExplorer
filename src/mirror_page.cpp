@@ -255,6 +255,22 @@ const Mirror::Plan *MirrorPage::find(const QUuid &id) const {
   return nullptr;
 }
 
+bool MirrorPage::hasCopy(const QString &source, const QString &dest) const {
+  return std::any_of(mPlans.cbegin(), mPlans.cend(), [&](const Mirror::Plan &p) {
+    return Mirror::remotePath(p.sourceRemote, p.sourcePath) == source &&
+           std::any_of(p.targets.cbegin(), p.targets.cend(),
+                       [&](const Mirror::Target &t) { return Mirror::targetPath(t) == dest; });
+  });
+}
+
+void MirrorPage::forgetResult(const QUuid &id) {
+  if (mActive) {
+    return; // a run needs its list as it is
+  }
+  mPairs.removeIf([&](const Pair &p) { return p.plan == id; });
+  updateBanner();
+}
+
 void MirrorPage::save() {
   if (!MirrorStore::savePlans(mPlans)) {
     Theme::warn(this, tr("Mirrors not saved"), tr("Your mirrors could not be saved."),
@@ -383,6 +399,7 @@ void MirrorPage::editPlan(const QUuid &id, const QString &presetRemote,
   // other folders or other skipped files: what both sides looked like is no use
   const QString data = MirrorStore::dataDir();
   TwoWay::forget(data, p.id, p.twoWay ? TwoWay::stateDir(data, p) : QString());
+  forgetResult(p.id);
   save();
   scheduleRebuild();
 }
@@ -405,6 +422,7 @@ void MirrorPage::removePlan(const QUuid &id) {
   GetSettings()->remove(scheduleKey(id));
   mSchedules.remove(id);
   mNextRun.remove(id);
+  forgetResult(id);
   save();
   scheduleRebuild();
 }

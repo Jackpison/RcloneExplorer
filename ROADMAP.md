@@ -59,6 +59,9 @@ Collected until there is enough for a release.
   waits now too); Home said *Mirrors in sync* after a check that had found
   changes (also in 5.6.0); links kept the light colour after a switch to dark;
   a file and a folder of one name is explained in Windows' words as well.
+- [x] Found by the owner: the result of the last sync stayed on the Mirror page
+  after its mirror was removed or changed, and Home's *Next up* went on about a
+  removed mirror; "1 bytes" is now "1 byte" (Mirror and *Search*).
 - [x] **GitHub workflows rebuilt**: nine names in the Actions list became six
   (two of them GitHub's own). *Build and release* (`update.yml`; the file kept
   its name for the README's badge), *Windows tests* (was: Windows UI walk,
@@ -95,8 +98,8 @@ stay on hold. On `dev` since 22 December 2026, together with the fixes of
   and FTP) misses edits that keep the size; the card says so.
 - Tested with real rclone runs on local folders: in the app, in
   `tests/test_two_way.cpp` (Linux and Windows) and with real clicks on Windows
-  (`windows-tests.yml`). The owner tried it with Google Drive. Still to test: Google
-  Docs copied as Office files.
+  (`windows-tests.yml`). The owner tried it with Google Drive, also with a Google Sheet,
+  and with the top level of Dropbox (issue #6), on Windows.
 - For the release: new Mirror screenshots (README, guide, website).
 
 ### 2. Back up and restore your setup

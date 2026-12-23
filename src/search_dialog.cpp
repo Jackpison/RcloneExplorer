@@ -266,8 +266,7 @@ void SearchDialog::readLines(bool all) {
     item->setText(Folder, folder);
     item->setToolTip(Folder, plainToolTip(folder));
     if (!e.isDir) {
-      item->setText(Size, QLocale().formattedDataSize(
-                              qint64(e.size), 1, QLocale::DataSizeTraditionalFormat));
+      item->setText(Size, NiceSize(qint64(e.size)));
     }
     item->setData(Size, kSizeRole, e.size);
     item->setTextAlignment(Size, Qt::AlignRight | Qt::AlignVCenter);

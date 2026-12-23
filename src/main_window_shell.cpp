@@ -1629,11 +1629,23 @@ void MainWindow::updateHomeLower(const QStringList &runningTitles) {
         homeRow(QString(), clip(nextTitle, 70), when(next), QString(), nullptr, first));
     first = false;
   }
-  if (!mirrors.isEmpty() && !mirrors.front().pairs.isEmpty()) {
-    const auto &e = mirrors.front();
+  // the newest run of a mirror that is still there
+  const auto current = [this](const MirrorStore::HistPair &p) {
+    return mMirror && mMirror->hasCopy(p.source, p.dest);
+  };
+  const auto last = std::find_if(mirrors.cbegin(), mirrors.cend(), [&](const MirrorStore::HistEntry &e) {
+    return std::any_of(e.pairs.cbegin(), e.pairs.cend(), current);
+  });
+  if (last != mirrors.cend()) {
+    const auto &e = *last;
     bool problem = false;
     int changes = 0;
+    QString source;
     for (const auto &pair : e.pairs) {
+      if (!current(pair)) {
+        continue;
+      }
+      source = source.isEmpty() ? pair.source : source;
       problem = problem || pair.status != "done";
       changes += e.sync ? 0 : pair.added + pair.updated + pair.removed;
     }
@@ -1644,7 +1656,7 @@ void MainWindow::updateHomeLower(const QStringList &runningTitles) {
         problem   ? tr("A mirror needs a look")
         : changes ? tr("Mirror: %1").arg(waiting(changes))
                   : tr("Mirrors in sync"),
-        clip(tr("%1, %2").arg(e.pairs.front().source, Home::ago(e.started)), 80), QString(), nullptr,
+        clip(tr("%1, %2").arg(source, Home::ago(e.started)), 80), QString(), nullptr,
         first));
     first = false;
   } else if (mMirror && mMirror->planCount() > 0) {
