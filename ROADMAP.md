@@ -4,6 +4,22 @@ Ideas for future updates. They are collected here and shipped together in one
 release rather than one at a time. Tick an item off (or remove it) once it is
 in a release, and mention it in `CHANGELOG.md`.
 
+## Next: Cryptomator vaults (decided 23 December 2026, after the Mac version)
+
+Rclone Explorer is only the front end, as it is for rclone: Cryptomator's own
+command-line tool opens the vault.
+
+- One click downloads the official tool (about 41 MB, checksum verified), or the
+  user chooses a copy they have. Not shipped inside the app: its licence is AGPL.
+- First step: notice a vault, unlock it as a drive, lock it. The password goes to
+  the tool over stdin, is never saved, logged or put on a command line.
+- Locking and quitting wait until every file has been uploaded.
+- A notice with a box to tick before the first unlock: keep the password and the
+  recovery key safe, nobody can get the files back without them.
+- Later: *Store as: Cryptomator vault* when uploading.
+- The tool cannot make vaults: that stays in the Cryptomator app.
+- Update the privacy statement in the README first (a new download).
+
 ## Planned for the next release
 
 Collected until there is enough for a release.
