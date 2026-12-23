@@ -31,28 +31,13 @@ jobs:
       - name: Qt
         uses: ./.github/actions/qt
 
-      # Compiling for two processors takes long: keep what did not change
-      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: ~/ccache
-          key: mac-ccache-${{ github.run_id }}
-          restore-keys: mac-ccache-
-
       - name: Build
-        env:
-          CCACHE_DIR: /Users/runner/ccache
-          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
-          CCACHE_MAXSIZE: 500M
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        timeout-minutes: 25
         run: |
-          brew install -q ccache
           # one app for Apple and Intel Macs
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRB_WERROR=ON \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_FLAGS="-Xclang -fno-pch-timestamp" \
             -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
           cmake --build build
-          ccache -s
 
       - name: Disk image
         id: image

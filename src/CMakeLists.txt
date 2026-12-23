@@ -167,6 +167,11 @@ if(RB_BUILD_TESTS)
     function(rb_test name)
       list(TRANSFORM ARGN APPEND ".cpp" OUTPUT_VARIABLE sources)
       add_executable(test_${name} ../tests/test_${name}.cpp ${sources})
+      if(APPLE AND CMAKE_OSX_ARCHITECTURES)
+        # the tests run here only: no need to compile them for the other Macs
+        set_target_properties(test_${name} PROPERTIES
+                              OSX_ARCHITECTURES "${CMAKE_HOST_SYSTEM_PROCESSOR}")
+      endif()
       target_include_directories(test_${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
       target_link_libraries(test_${name} PRIVATE Qt::Core Qt::Test)
       set_target_properties(test_${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
