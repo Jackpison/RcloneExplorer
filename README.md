@@ -2,32 +2,59 @@
 
 <h1 align="center">Rclone Explorer</h1>
 
-<p align="center"><b>A modern rclone GUI for Windows and Linux.</b><br>Browse, transfer, mirror and mount all your cloud storage from one window, powered by <a href="https://rclone.org/">rclone</a>.<br><i>An improved fork of <b>Rclone Browser</b>.</i></p>
+<p align="center"><b>All your clouds in one window.</b><br>A modern rclone GUI for Windows and Linux: browse, transfer, mirror, mount and schedule,<br>with the full power of <a href="https://rclone.org/">rclone</a> and no command line.</p>
 
 <p align="center">
-  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Jackpison/RcloneExplorer?label=release&color=F5B70A&labelColor=1C1C1C"></a>
-  <a href="../../actions/workflows/update.yml"><img alt="Build and tests" src="https://img.shields.io/github/actions/workflow/status/Jackpison/RcloneExplorer/update.yml?branch=main&label=build%20%26%20tests&labelColor=1C1C1C"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-F5B70A?labelColor=1C1C1C"></a>
-  <img alt="Windows 10/11 and Linux" src="https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20Linux-F5B70A?labelColor=1C1C1C">
-  <img alt="rclone included" src="https://img.shields.io/badge/rclone-included-F5B70A?labelColor=1C1C1C">
-  <a href="../../releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Jackpison/RcloneExplorer/total?label=downloads&color=F5B70A&labelColor=1C1C1C"></a>
+  <a href="../../releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/DOWNLOAD-WINDOWS-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
+  <a href="../../releases/latest"><img alt="Download for Linux" src="https://img.shields.io/badge/DOWNLOAD-LINUX-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
+  <a href="https://jackpison.github.io/RcloneExplorer/"><img alt="Website" src="https://img.shields.io/badge/WEBSITE-1C1C1C?style=for-the-badge"></a>
+  <a href="docs/Rclone-Explorer-Guide.pdf"><img alt="User guide (PDF)" src="https://img.shields.io/badge/USER_GUIDE-1C1C1C?style=for-the-badge"></a>
+  <a href="https://github.com/sponsors/Jackpison"><img alt="Sponsor" src="https://img.shields.io/badge/SPONSOR-1C1C1C?style=for-the-badge&logo=githubsponsors&logoColor=EA4AAA"></a>
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img alt="Download the latest release" src="https://img.shields.io/badge/DOWNLOAD-LATEST_RELEASE-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
-  <a href="https://jackpison.github.io/RcloneExplorer/"><img alt="Website" src="https://img.shields.io/badge/WEBSITE-TAKE_A_LOOK-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
-  <a href="docs/Rclone-Explorer-Guide.pdf"><img alt="User guide (PDF)" src="https://img.shields.io/badge/USER_GUIDE-PDF-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
-  <a href="CHANGELOG.md"><img alt="Changelog" src="https://img.shields.io/badge/CHANGELOG-WHAT'S_NEW-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
-  <a href="https://github.com/sponsors/Jackpison"><img alt="Sponsor" src="https://img.shields.io/badge/SPONSOR-SUPPORT_THE_PROJECT-F5B70A?style=for-the-badge&labelColor=1C1C1C&logo=githubsponsors&logoColor=EA4AAA"></a>
+  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Jackpison/RcloneExplorer?label=release&color=F5B70A&labelColor=1C1C1C"></a>
+  <a href="../../releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Jackpison/RcloneExplorer/total?label=downloads&color=F5B70A&labelColor=1C1C1C"></a>
+  <a href="../../actions/workflows/update.yml"><img alt="Build and tests" src="https://img.shields.io/github/actions/workflow/status/Jackpison/RcloneExplorer/update.yml?branch=main&label=build%20%26%20tests&labelColor=1C1C1C"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-F5B70A?labelColor=1C1C1C"></a>
 </p>
 
 ![Rclone Explorer: all your clouds in one window. Browse, transfer, mirror and mount on Windows and Linux](docs/promo.png)
 
-**Contents:** [Features](#features) · [Download and install](#download-and-install) · [First steps](#first-steps) · [Updating](#updating) · [Mirror](#mirror) · [Keyboard shortcuts](#keyboard-shortcuts) · [Where things are stored](#where-things-are-stored) · [Removing](#removing-rclone-explorer) · [Upgrading from Rclone Browser](#upgrading-from-rclone-browser) · [Privacy](#privacy) · [Security](#security) · [FAQ](#faq) · [Building from source](#building-from-source) · [Support the project](#support-the-project)
+<p align="center">Free and open source · No account, no ads, no telemetry · rclone included<br><i>An improved fork of <b>Rclone Browser</b>.</i></p>
+
+**Contents:** [Features](#features) · [Download and install](#download-and-install) · [First steps](#first-steps) · [Mirror](#mirror) · [Updating](#updating) · [FAQ](#faq) · [Privacy](#privacy) · [Security](#security) · [Upgrading from Rclone Browser](#upgrading-from-rclone-browser) · [Keyboard shortcuts](#keyboard-shortcuts) · [Where things are stored](#where-things-are-stored) · [Removing](#removing-rclone-explorer) · [Building](#building-from-source)
 
 ## Features
 
-Rclone Explorer gives rclone a complete graphical interface (a desktop rclone client, or rclone frontend), so you can manage cloud files without the command line. It works with every storage type rclone supports (Google Drive, OneDrive, Dropbox, pCloud, S3, SFTP, WebDAV, encrypted remotes and more than 70 others) and uses your existing rclone remotes.
+Rclone Explorer is a desktop client for rclone (an rclone frontend). It works with Google Drive, OneDrive, Dropbox, pCloud, S3, SFTP, WebDAV, encrypted remotes and [more than 70 others](https://rclone.org/overview/). Remotes you already set up in rclone appear by themselves.
+
+| Feature | What you get |
+|---|---|
+| **Browse** | Tabs, an address bar, icons or a detailed list, photo previews and folder sizes. Drag files in to upload them. |
+| **Search** | One cloud, or all of them at once. |
+| **Transfer** | Live progress, pause and resume, a speed limit, and **Retry** when something fails. |
+| **[Mirror](#mirror)** | Keep folders the same on this PC and your clouds, one way or both ways. See what would change first. |
+| **Schedule** | Run saved tasks and mirrors every few minutes, daily or on chosen weekdays. |
+| **Mount and stream** | Use a cloud as a drive, or play media straight from it. |
+| **Add a cloud** | Pick the service and sign in with your browser. No terminal. |
+| **Encrypt** | Scramble files before they leave your computer. |
+| **Dark and light** | Black and gold, with five styles of file icons. |
+| **Updates itself** | The app and rclone, every download checked first. |
+
+<table>
+  <tr>
+    <td><img src="docs/home.png" alt="The Home page: storage of every remote, pinned folders and recent activity"></td>
+    <td><img src="docs/browser.png" alt="Browsing a Google Drive folder, with coloured file icons and the details pane"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/transfers-light.png" alt="Two running transfers in light mode, with progress, speed and time left"></td>
+    <td><img src="docs/details-light.png" alt="Details view in light mode, with folder sizes"></td>
+  </tr>
+</table>
+
+<details>
+<summary><b>All features in detail</b></summary>
 
 **Home**
 - **Your remotes** as cards with how full each one is. A remote over 90% full says **Almost full**, and one whose sign-in has run out says **Sign-in expired**, with a **Reconnect** button.
@@ -38,8 +65,6 @@ Rclone Explorer gives rclone a complete graphical interface (a desktop rclone cl
 - **Get started** shows the features you haven't used yet, and **Hide** removes it.
 
 **Browse**
-
-![Browsing a remote in dark mode, with the address bar and the details pane](docs/browser.png)
 
 - File Explorer–style **tabs** (Ctrl+T): several remotes, or the same one twice.
 - **Back, Forward and Up** (Alt + arrow keys or the mouse's side buttons), an **address bar** you can type or paste a path into (Ctrl+L), and a **filter** for the current folder (Ctrl+F).
@@ -76,16 +101,7 @@ Rclone Explorer gives rclone a complete graphical interface (a desktop rclone cl
 - **Notifications** when transfers and mirrors finish, an optional sound, and the computer is kept awake while transfers run.
 - **Updates itself**: Rclone Explorer and the included rclone, every download checksum-verified, with your settings, tasks and mirrors kept.
 
-<table>
-  <tr>
-    <td><img src="docs/home.png" alt="The Home page with remotes"></td>
-    <td><img src="docs/transfers-dark.png" alt="A running transfer"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/details-light.png" alt="Details view in light mode, with folder sizes"></td>
-    <td><img src="docs/search-light.png" alt="Search in a remote"></td>
-  </tr>
-</table>
+</details>
 
 ## Download and install
 
@@ -138,41 +154,27 @@ Works on most distributions, such as Ubuntu, Fedora, Debian, Mint, Arch and open
 
 The **[user guide (PDF)](docs/Rclone-Explorer-Guide.pdf)** explains every feature, with screenshots.
 
-## Updating
-
-Rclone Explorer checks for a new version of itself and of rclone about once a day. A gold dot on **Help** in the sidebar means an update is ready; **Help → Check for updates…** checks both at once. **Update now** downloads the update, checks it against the published checksum, installs it and restarts. Your settings, saved tasks, mirrors, rclone and remotes are kept. Turn the automatic checks off in **Settings → Updates**.
-
-**Portable copies keep their data in their own folder.** To update one by hand, don't delete the old folder: extract the new zip elsewhere and copy `Rclone Explorer.ini`, `tasks.bin`, `mirrors.json`, `mirror_history.json`, `transfer_history.json` and the `rclone` folder into it. A new portable folder that starts empty offers to bring saved tasks and mirrors over from the installed copy or a portable folder next to it, and **Settings → Tasks & mirrors** shows where this copy keeps them and imports them from any other copy, with their schedules.
-
-Coming from 5.4.2 portable? It can't update itself to 5.4.4 or later because the download was renamed: download the portable zip once by hand, as above.
-
 ## Mirror
 
-Keep a folder identical on your other clouds, each copy in a folder you choose: for example `Google Drive:Photos/Trips` → `pCloud:Backups/Trips` and `Koofr:Photos/Trips`. A folder on this PC works too, as the source (back up `D:\Photos` to your clouds) or as a copy (an offline copy of a cloud folder).
+Keep a folder the same in two or more places: for example `D:\Photos` backed up to your clouds, `Google Drive:Photos/Trips` copied to `pCloud:Backups/Trips`, or a work folder shared between this PC and OneDrive.
+
+| | One way | Both ways |
+|---|---|---|
+| Good for | Backups and extra copies | A folder you work on in two places |
+| Folders | One original, one or more copies | Exactly two |
+| New or changed in the first | Copied to the second | Copied to the second |
+| New in the second | Removed from it | Copied to the first |
+| Deleted in the first | Removed from the second | Removed from the second |
+| Deleted in the second | Copied there again | Removed from the first |
+| Changed in both | The first wins | Both versions are kept |
+
+Whatever a mirror removes or replaces goes to a trash folder first, unless you choose otherwise.
 
 1. Open **Mirror** in the sidebar and click **New mirror**.
 2. Choose the folder under **From** and the folder under **To**, each on this PC or on a cloud. Their sizes and file counts are shown.
-3. Choose how they stay the same:
-   - **One way:** the second folder follows the first. A file you delete in the first is removed from the second, and so is a file that exists only in the second. You can add more destinations.
-   - **Both ways:** a change on either side goes to the other. See [below](#both-ways).
+3. Choose **One way** or **Both ways** (see the table above).
 4. Save it, then click **Check** to list exactly what would be added, updated or removed, without changing anything, then **Apply these changes**. Or click **Sync** to go straight ahead; syncs run as normal transfers.
 5. Leave the mirror on **Manual**, or click the chip on its card to run it on a schedule.
-
-With one way, your home, Desktop and Documents folders themselves are refused as a destination, because a mirror removes whatever is not in the first folder; folders inside them are fine.
-
-Removed and replaced files are kept in `_SyncTrash/<date>/` on the side they were on (for a folder on this PC, in a `_SyncTrash` folder next to it; on S3, B2 and similar storage, inside the same bucket; on a remote that joins others, inside the same one of them) unless you choose otherwise. With *Leave the destination alone (never remove)*, a mirror only adds and replaces files; only then can one way use the top level of a remote as its destination. **⋯ → Clean up trash** deletes old snapshots, and **History** lists every check and sync with the files that changed.
-
-### Both ways
-
-Links exactly two folders, and can use a whole cloud (choose *Top level*).
-
-- **The first sync** combines both folders and removes nothing. If a file differs, the newer one wins and the older one goes to the trash folder. A schedule starts after it.
-- **Changed on both sides:** both versions are kept. The newer keeps its name, the other becomes for example `Budget.conflict1.xlsx`.
-- **It stops instead of guessing** when more than half the files (and more than five) are missing on one side, or a folder is empty or gone (a drive that isn't connected?). It says why, and you decide.
-- **Google Docs, Sheets and Slides** are skipped unless you choose to copy them as Office files. Then a change to the Office file replaces the online document, which can lose formatting and comments.
-- **Clouds that don't store file dates** (some WebDAV and FTP servers): an edit that leaves a file at exactly the same size isn't noticed. The card tells you when this applies. Google Drive, OneDrive, Dropbox and pCloud do store them.
-- Don't let a second program, such as Syncthing or Google Drive for desktop, sync the same folder.
-- It uses rclone's `bisync` and needs rclone 1.66 or newer; the included rclone is.
 
 <table>
   <tr>
@@ -184,64 +186,65 @@ Links exactly two folders, and can use a whole cloud (choose *Top level*).
   </tr>
 </table>
 
-## Keyboard shortcuts
+<details>
+<summary><b>More about one way and the trash folder</b></summary>
 
-**Help → Keyboard shortcuts** shows this list in the app too.
+With one way, your home, Desktop and Documents folders themselves are refused as a destination, because a mirror removes whatever is not in the first folder; folders inside them are fine.
 
-| Shortcut | Action |
-|---|---|
-| Ctrl+T / Ctrl+W | New tab / close tab (or middle-click the tab) |
-| Alt+Left / Alt+Right | Back / Forward (or the mouse's side buttons) |
-| Alt+Up, Backspace | Parent folder |
-| Ctrl+L, Alt+D | Type a path in the address bar |
-| Ctrl+F | Filter the current folder |
-| Ctrl+Shift+F | Search this folder and its subfolders |
-| Ctrl+Shift+1 / Ctrl+Shift+2 | Icons view / Details view |
-| Ctrl + mouse wheel | Bigger / smaller icons |
-| Alt+P | Show or hide the details pane |
-| Enter, double-click | Open a folder or file |
-| Space | Preview a photo or text file (Space again closes it) |
-| Esc | Clear the selection |
-| F5 · F7 · F2 · Del | Refresh · New folder · Rename · Delete |
-| Ctrl+U / Ctrl+D | Upload / Download |
-| Ctrl+Q | Quit (asks first if transfers, mounts or streams are running) |
+Removed and replaced files are kept in `_SyncTrash/<date>/` on the side they were on (for a folder on this PC, in a `_SyncTrash` folder next to it; on S3, B2 and similar storage, inside the same bucket; on a remote that joins others, inside the same one of them) unless you choose otherwise. With *Leave the destination alone (never remove)*, a mirror only adds and replaces files; only then can one way use the top level of a remote as its destination. **⋯ → Clean up trash** deletes old snapshots, and **History** lists every check and sync with the files that changed.
 
-## Where things are stored
+</details>
 
-**Settings → Tasks & mirrors** shows the folder this copy uses, with an **Open** button.
+### Both ways
 
-| | Windows, installed | Windows, portable | Linux |
-|---|---|---|---|
-| Program | `%LOCALAPPDATA%\Programs\Rclone Explorer` (only for me) or `C:\Program Files\Rclone Explorer` (everyone) | the folder you unzipped | the `.AppImage` file |
-| Settings | the registry | `Rclone Explorer.ini` in the app folder | `~/.config/rclone-browser/` |
-| Saved tasks, mirrors, history | `%LOCALAPPDATA%\rclone-browser\rclone-browser` | the app folder | `~/.local/share/rclone-browser/rclone-browser/` |
-| rclone | included, updates in `%LOCALAPPDATA%\rclone-browser\rclone-browser` | `rclone\rclone.exe` in the app folder | included, updates in `~/.local/share/rclone-browser/rclone-browser/` |
-| Your remotes (`rclone.conf`) | `%APPDATA%\rclone\rclone.conf` | the same, or `rclone\rclone.conf` in the app folder to take your remotes with you | `~/.config/rclone/rclone.conf` |
-| Your own remote logos | `icons\remotes\` in the program folder | `icons\remotes\` in the app folder | `~/.local/share/rclone-browser/rclone-browser/icons/remotes/` |
+Can use a whole cloud too (choose *Top level*). **The first sync only adds and updates**, and a schedule starts after it.
 
-- **Portable mode** is switched on by `Rclone Explorer.ini` next to the exe on Windows. On Linux, create a folder named like the AppImage plus `.config` next to it (for example `RcloneExplorer-<version>-x86_64.AppImage.config`); settings, tasks, mirrors and an updated rclone then stay in it.
-- **Photo previews** are cached in `%LOCALAPPDATA%\rclone-browser\rclone-browser\cache\thumbnails` on Windows and `~/.cache/rclone-browser/rclone-browser/thumbnails` on Linux.
-- **Files you open** are downloaded to `%TEMP%\RcloneExplorer-open` on Windows and `~/.cache/rclone-browser/rclone-browser/RcloneExplorer-open` on Linux. Both cache folders are private to your user account and can be deleted at any time.
-- **Start when I log in** adds `RcloneExplorer` under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` on Windows and `~/.config/autostart/rclone-explorer.desktop` on Linux. The Flatpak asks your desktop instead.
-- Settings, saved tasks and mirrors are saved with a complete copy kept beside them until done, so a crash or a full disk can't lose them. If saving fails, for example in a read-only folder, the app tells you.
+<details>
+<summary><b>More about both ways</b></summary>
 
-## Removing Rclone Explorer
+- **The first sync** combines both folders and removes nothing. If a file differs, the newer one wins and the older one goes to the trash folder. A schedule starts after it.
+- **Changed on both sides:** both versions are kept. The newer keeps its name, the other becomes for example `Budget.conflict1.xlsx`.
+- **It stops instead of guessing** when more than half the files (and more than five) are missing on one side, or a folder is empty or gone (a drive that isn't connected?). It says why, and you decide.
+- **Google Docs, Sheets and Slides** are skipped unless you choose to copy them as Office files. Then a change to the Office file replaces the online document, which can lose formatting and comments.
+- **Clouds that don't store file dates** (some WebDAV and FTP servers): an edit that leaves a file at exactly the same size isn't noticed. The card tells you when this applies. Google Drive, OneDrive, Dropbox and pCloud do store them.
+- Don't let a second program, such as Syncthing or Google Drive for desktop, sync the same folder.
+- It uses rclone's `bisync` and needs rclone 1.66 or newer; the included rclone is.
 
-None of these delete your rclone remotes (`rclone.conf`). To remove a remote too, right-click it on the Home page → **Remove…** first. If *Start when I log in* is on, turn it off in *Settings → General* first (the Windows uninstaller does this by itself).
+</details>
 
-- **Windows, installed:** *Settings → Apps → Installed apps → Rclone Explorer → Uninstall*. It asks whether to also delete your settings, saved tasks and mirrors.
-- **Windows, portable:** delete the folder. Everything the app wrote is in it.
-- **Scoop:** `scoop uninstall rclone-explorer` keeps your settings for a later install; `scoop uninstall --purge rclone-explorer` deletes them too.
-- **Linux, AppImage:** delete the `.AppImage` file. To also delete your settings, saved tasks and mirrors, delete `~/.config/rclone-browser/` and `~/.local/share/rclone-browser/`, or the `.config` folder next to a portable AppImage.
-- **Linux, Flatpak:** `flatpak uninstall io.github.jackpison.RcloneExplorer` keeps your settings; add `--delete-data` to delete them too.
+## Updating
 
-## Upgrading from Rclone Browser
+Rclone Explorer checks for a new version of itself and of rclone about once a day. A gold dot on **Help** in the sidebar means an update is ready; **Help → Check for updates…** checks both at once. **Update now** downloads the update, checks it against the published checksum, installs it and restarts. Your settings, saved tasks, mirrors, rclone and remotes are kept. Turn the automatic checks off in **Settings → Updates**.
 
-Rclone Explorer is an improved fork of Rclone Browser (4.x and older), so your settings and saved tasks carry over. See [Rclone Explorer, an improved Rclone Browser](https://jackpison.github.io/RcloneExplorer/rclone-browser.html) for what's new.
+**Portable copies keep their data in their own folder.** To update one by hand, don't delete the old folder: extract the new zip elsewhere and copy `Rclone Explorer.ini`, `tasks.bin`, `mirrors.json`, `mirror_history.json`, `transfer_history.json` and the `rclone` folder into it. A new portable folder that starts empty offers to bring saved tasks and mirrors over from the installed copy or a portable folder next to it, and **Settings → Tasks & mirrors** shows where this copy keeps them and imports them from any other copy, with their schedules.
 
-- **Windows, portable:** extract the new zip to a new folder, then copy your old `RcloneBrowser.ini` (4.x) or `RcloneExplorer.ini` (5.0), and `tasks.bin`, next to `Rclone Explorer.exe`. The settings are picked up on the first start; the old file stays untouched as a backup.
-- **Windows, not portable:** nothing to do, your settings are kept.
-- **Linux:** nothing to do. Settings stay in `~/.config/rclone-browser/` on purpose.
+Coming from 5.4.2 portable? It can't update itself to 5.4.4 or later because the download was renamed: download the portable zip once by hand, as above.
+
+## FAQ
+
+**How is it related to Rclone Browser?**
+It's an improved fork of [Rclone Browser](https://github.com/mmozeiko/RcloneBrowser) (by mmozeiko, DinCahill and kapitainsky), with a new design, current rclone, regular releases and new features such as mirrors, schedules, tabs and *Add a remote*. If you were looking for a *Rclone Browser download* or an *Rclone Browser alternative*, this is it, and your settings and saved tasks carry over.
+
+**Is it free?**
+Yes. Free and open source under the [MIT license](LICENSE), with no account, telemetry or ads.
+
+**Do I need to install rclone?**
+No. Every download includes rclone and keeps it up to date. Remotes you already set up appear by themselves.
+
+**Which cloud services work?**
+Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen, Proton Drive, MEGA, Amazon S3, Backblaze B2, SFTP, WebDAV, encrypted remotes and more than 70 others.
+
+**How is it different from rclone's built-in web GUI?**
+`rclone gui` runs in your web browser. Rclone Explorer is a desktop app with tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and self-updates, and it comes with rclone included.
+
+**Is there a Mac version?**
+No, only Windows 10/11 and 64-bit Linux.
+
+**Why does Windows warn about an unknown app?**
+Releases are not code-signed yet. Click **More info**, then **Run anyway**. See [Code signing policy](#code-signing-policy) for how to check a download.
+
+**Where are my saved tasks and mirrors?**
+Each copy keeps its own, and a portable copy keeps them in its own folder. **Settings → Tasks & mirrors** shows where, and imports them from another copy. See [Where things are stored](#where-things-are-stored).
 
 ## Privacy
 
@@ -277,32 +280,81 @@ Windows releases are not code-signed yet, so Windows may warn the first time `Rc
 - Committers, reviewers and release approvers: [Jackpison](https://github.com/Jackpison)
 - The download also contains files from other projects (the Qt libraries and rclone), as published by those projects.
 
-## FAQ
+## Upgrading from Rclone Browser
 
-**How is it related to Rclone Browser?**
-It's an improved fork of [Rclone Browser](https://github.com/mmozeiko/RcloneBrowser) (by mmozeiko, DinCahill and kapitainsky), with a new design, current rclone, regular releases and new features such as mirrors, schedules, tabs and *Add a remote*. If you were looking for a *Rclone Browser download* or an *Rclone Browser alternative*, this is it, and your settings and saved tasks carry over.
+Rclone Explorer is an improved fork of Rclone Browser (4.x and older), so your settings and saved tasks carry over. See [Rclone Explorer, an improved Rclone Browser](https://jackpison.github.io/RcloneExplorer/rclone-browser.html) for what's new.
 
-**Is it free?**
-Yes. Free and open source under the [MIT license](LICENSE), with no account, telemetry or ads.
+- **Windows, portable:** extract the new zip to a new folder, then copy your old `RcloneBrowser.ini` (4.x) or `RcloneExplorer.ini` (5.0), and `tasks.bin`, next to `Rclone Explorer.exe`. The settings are picked up on the first start; the old file stays untouched as a backup.
+- **Windows, not portable:** nothing to do, your settings are kept.
+- **Linux:** nothing to do. Settings stay in `~/.config/rclone-browser/` on purpose.
 
-**Do I need to install rclone?**
-No. Every download includes rclone and keeps it up to date. Remotes you already set up appear by themselves.
+## Keyboard shortcuts
 
-**Which cloud services work?**
-Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen, Proton Drive, MEGA, Amazon S3, Backblaze B2, SFTP, WebDAV, encrypted remotes and more than 70 others.
+**Help → Keyboard shortcuts** shows this list in the app too.
 
-**How is it different from rclone's built-in web GUI?**
-`rclone gui` runs in your web browser. Rclone Explorer is a desktop app with tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and self-updates, and it comes with rclone included.
+<details>
+<summary><b>Show the list</b></summary>
 
-**Is there a Mac version?**
-No, only Windows 10/11 and 64-bit Linux.
+| Shortcut | Action |
+|---|---|
+| Ctrl+T / Ctrl+W | New tab / close tab (or middle-click the tab) |
+| Alt+Left / Alt+Right | Back / Forward (or the mouse's side buttons) |
+| Alt+Up, Backspace | Parent folder |
+| Ctrl+L, Alt+D | Type a path in the address bar |
+| Ctrl+F | Filter the current folder |
+| Ctrl+Shift+F | Search this folder and its subfolders |
+| Ctrl+Shift+1 / Ctrl+Shift+2 | Icons view / Details view |
+| Ctrl + mouse wheel | Bigger / smaller icons |
+| Alt+P | Show or hide the details pane |
+| Enter, double-click | Open a folder or file |
+| Space | Preview a photo or text file (Space again closes it) |
+| Esc | Clear the selection |
+| F5 · F7 · F2 · Del | Refresh · New folder · Rename · Delete |
+| Ctrl+U / Ctrl+D | Upload / Download |
+| Ctrl+Q | Quit (asks first if transfers, mounts or streams are running) |
 
-**Where are my saved tasks and mirrors?**
-Each copy keeps its own, and a portable copy keeps them in its own folder. **Settings → Tasks & mirrors** shows where, and imports them from another copy. See [Where things are stored](#where-things-are-stored).
+</details>
+
+## Where things are stored
+
+**Settings → Tasks & mirrors** shows the folder this copy uses, with an **Open** button.
+
+<details>
+<summary><b>Folders on Windows and Linux</b></summary>
+
+| | Windows, installed | Windows, portable | Linux |
+|---|---|---|---|
+| Program | `%LOCALAPPDATA%\Programs\Rclone Explorer` (only for me) or `C:\Program Files\Rclone Explorer` (everyone) | the folder you unzipped | the `.AppImage` file |
+| Settings | the registry | `Rclone Explorer.ini` in the app folder | `~/.config/rclone-browser/` |
+| Saved tasks, mirrors, history | `%LOCALAPPDATA%\rclone-browser\rclone-browser` | the app folder | `~/.local/share/rclone-browser/rclone-browser/` |
+| rclone | included, updates in `%LOCALAPPDATA%\rclone-browser\rclone-browser` | `rclone\rclone.exe` in the app folder | included, updates in `~/.local/share/rclone-browser/rclone-browser/` |
+| Your remotes (`rclone.conf`) | `%APPDATA%\rclone\rclone.conf` | the same, or `rclone\rclone.conf` in the app folder to take your remotes with you | `~/.config/rclone/rclone.conf` |
+| Your own remote logos | `icons\remotes\` in the program folder | `icons\remotes\` in the app folder | `~/.local/share/rclone-browser/rclone-browser/icons/remotes/` |
+
+- **Portable mode** is switched on by `Rclone Explorer.ini` next to the exe on Windows. On Linux, create a folder named like the AppImage plus `.config` next to it (for example `RcloneExplorer-<version>-x86_64.AppImage.config`); settings, tasks, mirrors and an updated rclone then stay in it.
+- **Photo previews** are cached in `%LOCALAPPDATA%\rclone-browser\rclone-browser\cache\thumbnails` on Windows and `~/.cache/rclone-browser/rclone-browser/thumbnails` on Linux.
+- **Files you open** are downloaded to `%TEMP%\RcloneExplorer-open` on Windows and `~/.cache/rclone-browser/rclone-browser/RcloneExplorer-open` on Linux. Both cache folders are private to your user account and can be deleted at any time.
+- **Start when I log in** adds `RcloneExplorer` under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` on Windows and `~/.config/autostart/rclone-explorer.desktop` on Linux. The Flatpak asks your desktop instead.
+- Settings, saved tasks and mirrors are saved with a complete copy kept beside them until done, so a crash or a full disk can't lose them. If saving fails, for example in a read-only folder, the app tells you.
+
+</details>
+
+## Removing Rclone Explorer
+
+None of these delete your rclone remotes (`rclone.conf`). To remove a remote too, right-click it on the Home page → **Remove…** first. If *Start when I log in* is on, turn it off in *Settings → General* first (the Windows uninstaller does this by itself).
+
+- **Windows, installed:** *Settings → Apps → Installed apps → Rclone Explorer → Uninstall*. It asks whether to also delete your settings, saved tasks and mirrors.
+- **Windows, portable:** delete the folder. Everything the app wrote is in it.
+- **Scoop:** `scoop uninstall rclone-explorer` keeps your settings for a later install; `scoop uninstall --purge rclone-explorer` deletes them too.
+- **Linux, AppImage:** delete the `.AppImage` file. To also delete your settings, saved tasks and mirrors, delete `~/.config/rclone-browser/` and `~/.local/share/rclone-browser/`, or the `.config` folder next to a portable AppImage.
+- **Linux, Flatpak:** `flatpak uninstall io.github.jackpison.RcloneExplorer` keeps your settings; add `--delete-data` to delete them too.
 
 ## Building from source
 
 Every push is built and tested by GitHub Actions ([`update.yml`](.github/workflows/update.yml)) for Windows, Linux and the Flatpak. Builds of `dev` are then opened and used like a person would on real Windows machines ([`windows-tests.yml`](.github/workflows/windows-tests.yml)). Pushing a tag that matches `VERSION`, such as `v5.5.0`, publishes a release with the Windows installer and portable zip, the AppImage and their checksums, which is then installed and updated through Scoop and winget ([`packages.yml`](.github/workflows/packages.yml)).
+
+<details>
+<summary><b>Build it on Windows or Linux</b></summary>
 
 **Windows:** Visual Studio 2022 or newer (C++ desktop development), CMake 3.21+, Ninja and Qt 6.10+ for MSVC 64-bit, including Qt SVG. From an *x64 Native Tools Command Prompt*:
 
@@ -322,6 +374,8 @@ ctest --test-dir build
 ```
 
 **User guide:** `python docs/guide/build_guide.py` (needs `pip install reportlab pillow` and the DejaVu fonts: `fonts-dejavu-core` and `fonts-dejavu-extra` on Ubuntu). The screenshots come from a demo set-up in `tools/screenshots/`. The website lives in `site/` and is published to GitHub Pages by [`pages.yml`](.github/workflows/pages.yml).
+
+</details>
 
 ## Feedback
 

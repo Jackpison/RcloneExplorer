@@ -1,6 +1,6 @@
 #!/bin/bash
 # Demo set-up for the README and website screenshots: see README.md here.
-#   demo.sh setup | run <1 light, 2 dark> | mirrors <1|2> | capture | capture-mirrors
+#   demo.sh setup | run <1 light, 2 dark> | mirrors <1|2> | capture | capture-activity | capture-mirrors
 set -e
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 D=${SHOTS:-/tmp/rclone-explorer-shots}
@@ -19,6 +19,12 @@ for y in Paris Rome Lisbon; do for i in $(seq -w 1 24); do mk "$G/Photos/Trips/$
 for i in $(seq -w 1 12); do mk "$G/Videos/Holiday_$i.mp4" $((400000000+RANDOM*9000)) "2026-07-0$((RANDOM%9+1)) 18:00"; done
 mk "$G/Documents/Budget 2026.xlsx" 48213 "2026-11-02 09:12"; mk "$G/Documents/Lease agreement.pdf" 1843210 "2026-03-14 16:40"
 mk "$G/Documents/Notes.txt" 3120 "2026-11-20 08:01"; mk "$G/Documents/Presentation.pptx" 8421337 "2026-10-28 14:22"
+# one file of each kind, to show the file icons
+mk "$G/Documents/Contracts/Office.pdf" 91200 "2026-05-12 09:12"; mk "$G/Documents/Invoices/October.pdf" 91200 "2026-11-03 09:12"
+mk "$G/Documents/Projects/Plan.txt" 912 "2026-09-21 09:12"; mk "$G/Documents/Garden plan.png" 2812000 "2026-04-18 11:05"
+mk "$G/Documents/Interview.mp3" 21812000 "2026-10-06 15:30"; mk "$G/Documents/Launch video.mp4" 212812000 "2026-10-30 17:45"
+mk "$G/Documents/Letter.docx" 48120 "2026-08-14 10:20"; mk "$G/Documents/Photos 2025.zip" 912812000 "2026-01-04 20:10"
+mk "$G/Documents/backup.py" 4120 "2026-06-22 22:15"; mk "$G/Documents/Kitchen.jpg" 3120000 "2026-02-11 13:00"
 mkdir -p "$G/Music" "$G/Backups"; for i in $(seq -w 1 9); do mk "$G/Music/Track $i.flac" $((30000000+RANDOM*300)) "2025-12-0$i 12:00"; done
 mk "$G/readme.md" 2048 "2026-11-01 12:00"; mk "$G/Taxes/2025/Return.pdf" 912000 "2026-04-10 10:00"; mk "$G/Taxes/2025/Receipts.zip" 23400000 "2026-04-10 10:00"
 # copies
@@ -122,6 +128,28 @@ JSON
     >> "$D/home/.config/rclone-browser/rclone-browser.conf"
 }
 
+# Pinned folders and finished transfers, so Home looks like one in use.
+activity() {
+  local data="$D/home/.local/share/rclone-browser/rclone-browser"
+  mkdir -p "$data"
+  sed -i 's/^\[Settings\]$/[Settings]\nhomeGetStarted=false/; s|^defaultDownloadDir=.*|defaultDownloadDir=/home/alex/Downloads|' "$D/home/.config/rclone-browser/rclone-browser.conf"
+  printf '\n[Home]\npinned=Google Drive:Photos/Trips, OneDrive:Work, pCloud:Backups\n' \
+    >> "$D/home/.config/rclone-browser/rclone-browser.conf"
+  ago() { date -u -d "$1 ago" +%Y-%m-%dT%H:%M:%SZ; }
+  cat > "$data/transfer_history.json" <<JSON
+[
+ {"finished":"$(ago '4 minutes')","title":"Upload to Google Drive:Documents","source":"/home/alex/Documents/Work","dest":"Google Drive:Documents","result":"done","summary":"Done · 24.3 MiB in 6s"},
+ {"finished":"$(ago '38 minutes')","title":"Copy Google Drive:Photos/Trips/Rome to pCloud","source":"Google Drive:Photos/Trips/Rome","dest":"pCloud:Backups/Rome","result":"done","summary":"Done · 94.7 MiB in 21s"},
+ {"finished":"$(ago '2 hours')","title":"Download OneDrive:Work","source":"OneDrive:Work","dest":"/home/alex/Documents/Work","result":"done","summary":"Done · 4.3 MiB in 2s"}
+]
+JSON
+  cat > "$data/mirror_history.json" <<JSON
+[
+ {"kind":"sync","started":"$(ago '1 hour')","pairs":[{"source":"/home/alex/Pictures/Holidays","dest":"pCloud:Backups/Holidays","status":"done","added":2,"updated":0,"removed":0}]}
+]
+JSON
+}
+
 window() { xdotool search --name "^Rclone Explorer" | head -1; }
 shot() { import -window "$(window)" "$1"; }
 
@@ -144,6 +172,7 @@ bandwidthLimit=4M
 showFolderSizes=true
 CONF
   if [ -n "${WITH_MIRRORS:-}" ]; then mirrors; fi
+  if [ -n "${WITH_ACTIVITY:-}" ]; then activity; fi
   (cd "$D/home" && HOME="$D/home" XDG_CONFIG_HOME="$D/home/.config" XDG_RUNTIME_DIR="$D/runtime" \
     QT_QPA_PLATFORMTHEME= nohup "$APP" > "$D/app.log" 2>&1 &) </dev/null >/dev/null 2>&1
   sleep 4
@@ -153,12 +182,13 @@ CONF
 capture() {
   mkdir -p "$D/out"
   park() { xdotool mousemove 1390 810; sleep 1; }
-  run 2; park
-  shot "$D/out/home.png"
-  xdotool mousemove 120 361 click 1; sleep 2; xdotool mousemove 120 319 click 1; sleep 3; park
+  run 2
+  xdotool mousemove 120 361 click 1; sleep 2; xdotool mousemove 120 319 click 1; sleep 3
+  xdotool mousemove 508 240 click --repeat 2 --delay 90 1; sleep 2.5; park # Documents
   shot "$D/out/browser.png"
   xdotool mousemove 261 36 click 1; sleep 2; park
   shot "$D/out/browser-light.png"
+  xdotool mousemove 427 116 click 1; sleep 1.5 # Up
   xdotool key ctrl+shift+2; sleep 1.5
   xdotool mousemove 430 358 click 1; park # select Photos
   sleep 3 # folder sizes are worked out in the background
@@ -169,6 +199,33 @@ capture() {
   xdotool windowfocus --sync "$search"; sleep 0.3
   xdotool type --delay 40 "img_202"; xdotool key Return; sleep 3
   import -window "$search" "$D/out/search-light.png"
+  # Details view in dark
+  run 2
+  xdotool mousemove 120 319 click 1; sleep 3; xdotool key ctrl+shift+2; sleep 1.5
+  xdotool mousemove 430 358 click 1; park; sleep 3
+  shot "$D/out/details.png"
+  echo "Screenshots in $D/out"
+}
+
+# Home as in daily use, and two running transfers, in dark and in light.
+capture_activity() {
+  mkdir -p "$D/out"
+  local t suffix
+  click() { xdotool mousemove "$1" "$2" click 1; sleep "${3:-1.5}"; }
+  park() { xdotool mousemove 1390 810; sleep "${1:-1}"; }
+  for t in ${THEMES:-2 1}; do
+    suffix=; [ "$t" = 1 ] && suffix=-light
+    WITH_MIRRORS=1 WITH_ACTIVITY=1 run "$t"; park
+    shot "$D/out/home$suffix.png"
+    rm -rf /home/alex/Downloads/Music /home/alex/Downloads/Videos; mkdir -p /home/alex/Downloads
+    click 120 319 2.5; xdotool mousemove 390 397 click --repeat 2 --delay 90 1; sleep 2 # Videos
+    click 1140 303 2; click 860 699 2 # Download, Run
+    click 427 116 2 # Up
+    xdotool mousemove 629 245 click --repeat 2 --delay 90 1; sleep 2 # Music
+    click 1140 303 2; click 860 699 2
+    click 100 134 6; click 400 206 1; click 400 137 2; park # show both cards' details
+    shot "$D/out/transfers${suffix:--dark}.png"
+  done
   echo "Screenshots in $D/out"
 }
 
@@ -202,6 +259,7 @@ case "$1" in
   run) run "$2" ;;
   mirrors) WITH_MIRRORS=1 run "${2:-2}" ;; # run, with the demo mirrors
   capture) setup; capture ;;
+  capture-activity) setup; capture_activity ;;
   capture-mirrors) setup; capture_mirrors ;;
-  *) echo "usage: $0 setup | run <1 light, 2 dark> | mirrors <1|2> | capture | capture-mirrors" >&2; exit 1 ;;
+  *) echo "usage: $0 setup | run <1 light, 2 dark> | mirrors <1|2> | capture | capture-activity | capture-mirrors" >&2; exit 1 ;;
 esac

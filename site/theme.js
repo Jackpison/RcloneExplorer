@@ -27,3 +27,16 @@
     });
   });
   paintThemeIcon();
+
+  // phone menu
+  (function () {
+    var button = document.getElementById("menu-btn"), menu = document.getElementById("menu");
+    if (!button || !menu) return;
+    function set(open) {
+      menu.classList.toggle("open", open);
+      button.setAttribute("aria-expanded", String(open));
+    }
+    button.addEventListener("click", function () { set(!menu.classList.contains("open")); });
+    menu.addEventListener("click", function () { set(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") set(false); });
+  })();

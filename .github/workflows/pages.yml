@@ -31,9 +31,10 @@ jobs:
 
       - name: Assemble site
         run: |
-          mkdir -p _site/img
+          mkdir -p _site/img/remotes
           cp site/* _site/
           cp docs/*.png _site/img/
+          cp icons/remotes/*.png _site/img/remotes/
           cp docs/Rclone-Explorer-Guide.pdf _site/
           # the version and today's date go into the structured data and the
           # sitemap, so search engines see the site is current

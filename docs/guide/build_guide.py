@@ -301,7 +301,7 @@ p("Rclone Explorer is an improved fork of Rclone Browser, so settings and saved 
   "`Rclone Explorer.exe`; they are picked up on the first start and the old file stays as a backup.")
 
 chapter("The window at a glance")
-shot("home.png", "The Home page: a card for each remote with its storage, Get started, recent activity and what runs next.")
+shot("home.png", "The Home page: a card for each remote with its storage, pinned folders, recent activity and what runs next.")
 table(["Area", "What it does"], [
     ["Sidebar: **Home**", "All remotes as cards, pinned folders, recent activity and what runs "
      "next. Double-click a card to browse it."],
@@ -486,7 +486,7 @@ note("Important", "Always try a **Dry run** before a **Sync**: sync deletes file
      "destination that are not in the source.")
 
 chapter("Transfers")
-shot("transfers-dark.png", "A running transfer with its statistics and per-file progress.")
+shot("transfers-dark.png", "Two running transfers with their statistics and per-file progress.")
 bullets("The coloured pill shows the state: *Running* (gold), *Paused*, *Done* (green) or an "
         "error (red). Click it to show or hide the details.",
         "The header line shows progress, speed and time left, even when the card is collapsed.",
