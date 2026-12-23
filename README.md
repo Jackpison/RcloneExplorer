@@ -93,7 +93,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 
 **Drives and media**
 - **Mount** a remote as a drive (a drive letter on Windows, a folder on Linux) with a choice of cache mode. Drives can **mount again by themselves** when the app starts.
-- **Cryptomator vaults**: open a vault that is on any of your clouds as a normal drive (a folder on Linux). Choose **Open a vault** on Home, or open the vault's folder and click **Unlock vault…**, and type its password. Cryptomator's own tool does the work and is downloaded with one click the first time. **Lock** waits until every file is uploaded.
+- **Cryptomator vaults**: open a vault that is on any of your clouds as a normal drive (a folder on Linux). The **Vaults** page takes you through it: download Cryptomator's own tool with one click, choose the vault's folder and type its password. After that your vaults are listed there, ready to unlock (the app remembers where they are, never the password). **Lock** waits until every file is uploaded.
 - **Stream** media to a player such as [VLC](https://www.videolan.org/).
 
 **On your desktop**
@@ -258,7 +258,7 @@ Rclone Explorer has no account, no telemetry, no analytics and no ads. It connec
 - **Adding a remote:** rclone itself sets up the remote and, for services you sign in to in the browser, talks to that service's sign-in page. While the *Add a remote* or *Set up encryption* window is open, the app talks to rclone through a private helper (`rclone rcd`) that listens only on this computer (127.0.0.1) and only answers the app. After setup, the app lists the new remote's top folder once to check that it works.
 - **Rclone Explorer updates:** about once a day it asks `api.github.com` for the newest release, and when you install an update it downloads it from `github.com`. Nothing about you or your files is sent. (The Flatpak doesn't check: Flathub updates it.)
 - **rclone updates:** about once a day it asks `downloads.rclone.org` for the newest rclone version number, and when you install an update it downloads rclone from `downloads.rclone.org`, or `github.com/rclone/rclone` as a fallback. Nothing about you or your files is sent.
-- **Cryptomator vaults:** when you click **Download** in the *Get Cryptomator* window, the app downloads Cryptomator's own command-line tool once from `github.com/cryptomator/cli`. Nothing about you or your files is sent. While a vault is unlocked, rclone reads and writes its encrypted files on your storage, through a helper that listens only on this computer.
+- **Cryptomator vaults:** when you click **Download** on the *Vaults* page, the app downloads Cryptomator's own command-line tool once from `github.com/cryptomator/cli`. Nothing about you or your files is sent. While a vault is unlocked, rclone reads and writes its encrypted files on your storage, through a helper that listens only on this computer.
 - **Links:** the website, GitHub and user-guide links open in your browser only when you click them.
 
 Both update checks can be turned off in **Settings → Updates**. Settings, saved tasks, mirrors and their history are stored only on your computer.

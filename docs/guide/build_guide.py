@@ -519,12 +519,13 @@ p("After that, the upload window has **Store as: Normal / Encrypted**. *Encrypte
 p("Keep the password safe: without it nobody can open the files again. It is also stored in "
   "rclone.conf, so protect that file too (see *A password-protected configuration*).")
 h2("Cryptomator vaults")
-p("If you keep a Cryptomator vault on a cloud, open its folder in Rclone Explorer. A line above "
-  "the files says that it is a vault; click **Unlock vault…**. The first time, the app offers to "
-  "download Cryptomator's own tool, which does the encryption. Then type the vault's password "
-  "and choose a drive letter (on Linux, a folder), and use the files as usual.")
-p("The vault is on the **Transfers** page while it is unlocked, with the number of files still "
-  "uploading. **Lock** closes it and waits until everything has been uploaded. If you quit "
+p("If you keep a Cryptomator vault on a cloud, open the **Vaults** page. The first time, it "
+  "shows what is needed step by step, such as downloading Cryptomator's own tool, which does the "
+  "encryption. Then click **Open a vault…**, choose the vault's folder, type its password and "
+  "choose a drive letter (on Linux, a folder), and use the files as usual. While browsing, a "
+  "line above the files says when a folder is a vault, with **Unlock vault…** next to it.")
+p("Your vaults stay on that page, to unlock them again. An unlocked vault shows the number of "
+  "files still uploading. **Lock** closes it and waits until everything has been uploaded. If you quit "
   "earlier, the rest stays encrypted on this computer and is uploaded the next time you unlock "
   "the vault.")
 p("Your password is never saved. If you lose it and the recovery key, nobody can open the "

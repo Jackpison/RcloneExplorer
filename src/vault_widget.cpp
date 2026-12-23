@@ -35,7 +35,7 @@ VaultWidget::VaultWidget(VaultSession *session, QWidget *parent)
   title->setTextFormat(Qt::PlainText);
   title->setAutoToolTip(true);
   mTitle = title;
-  auto *where = new ElidedLabel(tr("%1 · Cryptomator vault").arg(r.place));
+  auto *where = new ElidedLabel(r.place);
   where->setTextFormat(Qt::PlainText);
   where->setAutoToolTip(true);
   where->setProperty("secondary", true);

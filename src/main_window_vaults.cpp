@@ -2,22 +2,61 @@
 // Transfers page. See vault_session.h for how it works.
 #include "main_window.h"
 #include "mirror_tools.h"
+#include "nav_delegate.h"
 #include "notifier.h"
 #include "remote_folder_dialog.h"
 #include "remote_widget.h"
 #include "theme.h"
 #include "utils.h"
 #include "vault_dialogs.h"
+#include "vault_page.h"
+#include "vault_setup.h"
 #include "vault_widget.h"
 
-QList<VaultWidget *> MainWindow::vaultCards() const {
-  QList<VaultWidget *> cards;
-  for (int i = 0; i < ui.jobs->count(); ++i) {
-    if (auto *card = qobject_cast<VaultWidget *>(ui.jobs->itemAt(i)->widget())) {
-      cards << card;
+// The page, and what its buttons do.
+void MainWindow::buildVaultsPage() {
+  mVaults = new VaultPage;
+  mPages->addWidget(mVaults);
+  QObject::connect(mVaults, &VaultPage::openAnother, this, &MainWindow::chooseVault);
+  // "remote:folder" with the type of the remote; false when it is gone
+  auto find = [this](const QString &vault, QString *remote, QString *type) {
+    *remote = vault.section(':', 0, 0);
+    for (int i = 0; i < ui.remotes->count(); ++i) {
+      if (ui.remotes->item(i)->text() == *remote) {
+        *type = ui.remotes->item(i)->data(Qt::UserRole).toString();
+        return true;
+      }
     }
-  }
-  return cards;
+    Theme::warn(this, tr("Vaults"),
+                tr("There is no remote named %1 any more.").arg(ForMessage(*remote)),
+                tr("Add it again under the same name, or remove the vault from this list."));
+    return false;
+  };
+  QObject::connect(mVaults, &VaultPage::unlock, this, [this, find](const QString &vault) {
+    QString remote, type;
+    if (find(vault, &remote, &type)) {
+      unlockVault(remote, type, vault.section(':', 1));
+    }
+  });
+  QObject::connect(mVaults, &VaultPage::showFolder, this, [this, find](const QString &vault) {
+    QString remote, type;
+    if (find(vault, &remote, &type)) {
+      openRemote(remote, type);
+      if (auto *w = qobject_cast<RemoteWidget *>(ui.tabs->currentWidget())) {
+        w->openPath(vault.section(':', 1));
+      }
+    }
+  });
+}
+
+QList<VaultWidget *> MainWindow::vaultCards() const {
+  return mVaults ? mVaults->cards() : QList<VaultWidget *>();
+}
+
+int MainWindow::openVaultCount() const {
+  const QList<VaultWidget *> cards = vaultCards();
+  return int(std::count_if(cards.cbegin(), cards.cend(),
+                           [](const VaultWidget *card) { return !card->isEnded(); }));
 }
 
 VaultWidget *MainWindow::vaultCard(const QString &spec) const {
@@ -48,9 +87,13 @@ void MainWindow::showOpenVaults() {
       w->setOpenVaults(open);
     }
   }
+  if (mNavVaults) {
+    mNavVaults->setData(BadgeRole, openVaultCount());
+  }
+  updateHomeActivity();
 }
 
-void MainWindow::vaultFromHome() {
+void MainWindow::chooseVault() {
   RemoteFolderDialog dialog(QString(), this);
   dialog.setPurpose(
       tr("Open a vault"),
@@ -95,16 +138,13 @@ void MainWindow::vaultFromHome() {
     }
   }
   unlockVault(remote, type, spec.section(':', 1));
-  if (vaultCard(spec)) {
-    showPage(1); // where it is locked again
-  }
 }
 
 void MainWindow::unlockVault(const QString &remote, const QString &type, const QString &path) {
   VaultSession::Request r;
   r.remote = remote + ":" + path;
   if (vaultCard(r.remote)) {
-    showPage(1); // open, or still uploading after it was locked
+    showPage(VaultsPage); // open, or still uploading after it was locked
     return;
   }
   const QStringList parts = path.split('/', Qt::SkipEmptyParts);
@@ -115,7 +155,11 @@ void MainWindow::unlockVault(const QString &remote, const QString &type, const Q
   }
   r.driveShared = GetSettings()->value("Settings/driveShared").toBool();
 
-  if (VaultSetupDialog::isNeeded() && VaultSetupDialog(this).exec() != QDialog::Accepted) {
+  if (mVaults->isDownloading()) {
+    showPage(VaultsPage); // the tool is on its way
+    return;
+  }
+  if (VaultSetup::isNeeded() && VaultSetupDialog(this).exec() != QDialog::Accepted) {
     return;
   }
   QStringList used;
@@ -135,38 +179,14 @@ void MainWindow::unlockVault(const QString &remote, const QString &type, const Q
     }
   }
   auto *card = new VaultWidget(dialog.takeSession());
-  card->setProperty("homeTitle", r.name);
   GetSettings()->setValue("Home/usedVault", true); // Home's Get started stops offering it
-  auto *line = new QFrame;
-  line->setFrameShape(QFrame::HLine);
-  line->setFrameShadow(QFrame::Sunken);
-  if (ui.jobs->count() == 2) {
-    ui.noJobsAvailable->hide();
-  }
-  ui.jobs->insertWidget(0, card);
-  ui.jobs->insertWidget(1, line);
-  setJobsTabText(QString("Jobs (%1)").arg(++mJobCount));
-
+  mVaults->addCard(card);
   QObject::connect(card, &VaultWidget::stateChanged, this, &MainWindow::showOpenVaults);
-  QObject::connect(card, &VaultWidget::finished, this, [this, card]() {
-    card->setProperty("ended", true);
-    --mJobCount;
-    setJobsTabText(mJobCount == 0 ? QString("Jobs") : QString("Jobs (%1)").arg(mJobCount));
-  });
+  QObject::connect(card, &VaultWidget::finished, this, &MainWindow::showOpenVaults);
   QObject::connect(card, &VaultWidget::failed, this, [this, r](const QString &error) {
     if (!mQuitting) {
       mNotifier->notify(tr("%1 was locked").arg(r.name), error, true);
     }
-  });
-  QObject::connect(card, &VaultWidget::closed, card, [this, card, line]() {
-    ui.jobs->removeWidget(card);
-    ui.jobs->removeWidget(line);
-    line->deleteLater();
-    card->deleteLater();
-    if (ui.jobs->count() == 2) {
-      ui.noJobsAvailable->show();
-    }
-    showOpenVaults();
   });
   showOpenVaults();
   card->open();

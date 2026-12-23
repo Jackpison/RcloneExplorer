@@ -14,6 +14,7 @@ Collected until there is enough for a release.
   taken after checking the makers' signatures; update both together). rclone
   shows the encrypted folder in a hidden place, the tool shows the vault as a
   drive on top. Not shipped inside the app: its licence is AGPL.
+  The Vaults page (`src/vault_page.cpp`) has the first steps and the list.
   Tests: `tests/test_vault*.cpp` (`RB_CRYPTOMATOR` = path of the tool for the
   ones with a real vault) and `tools/windows-tests/vault.ps1`.
   Later: *Store as: Cryptomator vault* when uploading, and making vaults (the

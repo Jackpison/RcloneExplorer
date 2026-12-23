@@ -16,6 +16,18 @@ class TestVault : public QObject {
   Q_OBJECT
 
 private slots:
+  void rememberedVaults() {
+    const QStringList saved{"Drive:Private",  "Drive:Private",      "OneDrive:",  "nothing", ":x",
+                            "Drive:a/../../b", "Drive:line\nbreak", "Box:Föter/C: old", ""};
+    QCOMPARE(Vault::rememberedVaults(saved),
+             (QStringList{"Drive:Private", "OneDrive:", "Box:Föter/C: old"}));
+    QStringList many;
+    for (int i = 0; i < 300; ++i) {
+      many << QStringLiteral("a:%1").arg(i);
+    }
+    QCOMPARE(Vault::rememberedVaults(many).size(), 100);
+  }
+
   void recognised() {
     QCOMPARE(kindOf({"d", "masterkey.cryptomator", "vault.cryptomator"}), Kind::Vault);
     QCOMPARE(kindOf({"vault.cryptomator"}), Kind::Vault); // a Hub vault has no master key

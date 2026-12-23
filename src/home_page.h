@@ -118,10 +118,13 @@ public:
   explicit Activity(QWidget *parent = nullptr);
   void set(Part part, const QString &title, const QString &text);
 
+  void setLink(const QString &page); // "Transfers ›"
+
 signals:
   void openTransfers();
 
 private:
+  QPushButton *mLink = nullptr;
   QWidget *mPart[3];
   QLabel *mTitle[3];
   QLabel *mText[3];

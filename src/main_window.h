@@ -13,6 +13,7 @@ class AppUpdater;
 
 class JobWidget;
 class MirrorPage;
+class VaultPage;
 class VaultWidget;
 
 namespace Home {
@@ -65,9 +66,11 @@ private:
                   const RcloneCommands::MountOptions &options, bool driveShared,
                   bool atStart = false);
   // Cryptomator vaults (main_window_vaults.cpp)
+  void buildVaultsPage();
   void unlockVault(const QString &remote, const QString &type, const QString &path);
   void openVault(const QString &spec);
-  void vaultFromHome(); // choose the folder first
+  void chooseVault(); // its folder, then unlock it
+  int openVaultCount() const;
   VaultWidget *vaultCard(const QString &spec) const;
   QList<VaultWidget *> vaultCards() const;
   void showOpenVaults(); // tells the browser tabs
@@ -167,12 +170,16 @@ private:
   // Windows 11 shell (main_window_shell.cpp)
   QListWidget *mNav = nullptr;
   QListWidgetItem *mNavTransfers = nullptr;
+  QListWidgetItem *mNavVaults = nullptr; // null where vaults can't be opened
   QWidget *mNavRemotesHeader = nullptr;
   QListWidget *mNavRemotes = nullptr;
   QLabel *mNavRemoteCount = nullptr;
   QToolButton *mThemeButton = nullptr;
-  QStackedWidget *mPages = nullptr; // Home, Transfers, Tasks, remote tabs, Mirror
+  // in the order of mPages
+  enum Page { HomePage, TransfersPage, TasksPage, BrowserPage, MirrorTab, VaultsPage };
+  QStackedWidget *mPages = nullptr;
   MirrorPage *mMirror = nullptr;
+  VaultPage *mVaults = nullptr;
   void showPage(int page);
   QToolButton *mNewTab = nullptr;
   void updateNewTabButton();
@@ -205,6 +212,7 @@ private:
   void updateHome();
   bool homeWaitsForClick();
   bool mHomeWaits = false;
+  int homeActivityPage() const;
   void updateHomeActivity();
   void fitHomeRemotes();
   void mountFromHome();

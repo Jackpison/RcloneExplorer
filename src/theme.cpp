@@ -324,6 +324,8 @@ QPushButton#RcloneConfigRow { min-height: 62px; max-height: 62px; }
 QLabel#RcloneConfigTitle { font-weight: 600; }
 QLabel#HomeIconTile { background: @accentTint; border-radius: 10px; }
 QLabel#HomeStep { background: @accentBtn; color: @onAccent; border-radius: 14px; font-weight: 700; }
+QLabel#VaultStep { background: @accentBtn; color: @onAccent; border-radius: 14px; font-weight: 700; }
+QLabel#VaultStep[done="true"] { background: @tile; color: @success; }
 QLabel#HomeStepLater { background: @tile; color: @text2; border-radius: 14px; font-weight: 700; }
 QFrame#HomeSeparator { background: @divider; border: none; }
 QPushButton#HomeLink { background: transparent; border: none; color: @accentText; font-weight: 600; padding: 2px 4px; }

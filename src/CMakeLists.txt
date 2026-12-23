@@ -45,6 +45,8 @@ set(SOURCES
   vault_tool.cpp vault_tool.h
   vault_session.cpp vault_session.h
   vault_dialogs.cpp vault_dialogs.h
+  vault_page.cpp vault_page.h
+  vault_setup.cpp vault_setup.h
   vault_widget.cpp vault_widget.h
   unzip.cpp unzip.h
   app_network.cpp app_network.h

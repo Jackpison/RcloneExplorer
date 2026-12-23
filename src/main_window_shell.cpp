@@ -18,6 +18,7 @@
 #include "theme.h"
 #include "theme_reveal.h"
 #include "utils.h"
+#include "vault_page.h"
 #include "vault_widget.h"
 #include "transfer_history.h"
 #include "add_remote_dialog.h"
@@ -28,8 +29,6 @@
 #include "motion.h"
 
 namespace {
-
-enum Page { HomePage = 0, TransfersPage = 1, TasksPage = 2, BrowserPage = 3, MirrorTab = 4 };
 
 // Runs `f` for each event of `watched`; true from `f` eats the event.
 class EventHook : public QObject {
@@ -221,7 +220,10 @@ void MainWindow::buildShell() {
   mNavTransfers = addPage("transfers", tr("Transfers"), TransfersPage);
   addPage("mirror", tr("Mirror"), MirrorTab);
   addPage("tasks", tr("Saved tasks"), TasksPage);
-  mNav->setFixedHeight(4 * 42 + 4);
+  if (!IsFlatpak()) { // drives do not work inside the Flatpak sandbox
+    mNavVaults = addPage("lock", tr("Vaults"), VaultsPage);
+  }
+  mNav->setFixedHeight(mNav->count() * 42 + 4);
   mNav->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   navLayout->addWidget(mNav);
 
@@ -398,6 +400,7 @@ void MainWindow::buildShell() {
              const QStringList &args) { return addTransfer(message, source, dest, args, false); },
       [this]() { showPage(TransfersPage); });
   mPages->addWidget(mMirror);
+  buildVaultsPage();
   QObject::connect(mMirror, &MirrorPage::runFinished, this,
                    [this](const QString &title, const QString &text, bool problem, bool sync) {
                      if (mNotifier && mNotifyFinishedTransfers) {
@@ -695,7 +698,7 @@ void MainWindow::buildShell() {
 #endif
             [this]() { mountFromHome(); });
         add("vault", "lock", tr("Open a vault"), tr("Use your encrypted Cryptomator files."),
-            [this]() { vaultFromHome(); });
+            [this]() { showPage(VaultsPage); });
       }
       add("schedule", "tasks", tr("Schedule a task"), tr("Copy or sync every day, week or hour."),
           [this]() { showPage(TasksPage); });
@@ -841,7 +844,7 @@ void MainWindow::buildShell() {
     // what is running, at the bottom
     mHomeActivity = new Home::Activity;
     QObject::connect(mHomeActivity, &Home::Activity::openTransfers, this,
-                     [this]() { showPage(TransfersPage); });
+                     [this]() { showPage(homeActivityPage()); });
     v->insertWidget(2, mHomeActivity);
 
     mHomeStorage = new Home::Storage(this);
@@ -1393,6 +1396,11 @@ void MainWindow::updateHome() {
   }
 }
 
+// Where the bar at the bottom of Home leads.
+int MainWindow::homeActivityPage() const {
+  return mJobCount == 0 && openVaultCount() > 0 ? VaultsPage : TransfersPage;
+}
+
 void MainWindow::updateHomeActivity() {
   if (homeWaitsForClick()) {
     return;
@@ -1406,15 +1414,24 @@ void MainWindow::updateHomeActivity() {
     QWidget *w = ui.jobs->itemAt(i)->widget();
     if (qobject_cast<JobWidget *>(w) && !w->property("finishedCard").toBool()) {
       transfers << w->property("homeTitle").toString();
-    } else if ((qobject_cast<MountWidget *>(w) || qobject_cast<VaultWidget *>(w)) &&
-               !w->property("ended").toBool()) {
+    } else if (qobject_cast<MountWidget *>(w) && !w->property("ended").toBool()) {
       drives << w->property("homeTitle").toString();
     }
   }
-  const QString drivesText =
-      drives.isEmpty() ? QString()
-                       : MirrorUtil::plural(drives.size(), tr("%1 drive mounted"),
-                                            tr("%1 drives mounted"));
+  QStringList open;
+  if (!drives.isEmpty()) {
+    open << MirrorUtil::plural(drives.size(), tr("%1 drive mounted"), tr("%1 drives mounted"));
+  }
+  if (const int vaults = openVaultCount()) {
+    open << MirrorUtil::plural(vaults, tr("%1 vault unlocked"), tr("%1 vaults unlocked"));
+  }
+  for (const VaultWidget *vault : vaultCards()) {
+    if (!vault->isEnded()) {
+      drives << vault->session()->request().name;
+    }
+  }
+  const QString drivesText = open.join(QStringLiteral(" · "));
+  mHomeActivity->setLink(homeActivityPage() == VaultsPage ? tr("Vaults ›") : tr("Transfers ›"));
   if (!transfers.isEmpty()) {
     mHomeActivity->set(Home::Activity::Running,
                        transfers.size() == 1

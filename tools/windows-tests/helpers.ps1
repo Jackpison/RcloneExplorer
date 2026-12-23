@@ -120,6 +120,8 @@ function Find($text) {
     } catch { Write-Host "  (asking Windows again: $($_.Exception.Message))" }
     Start-Sleep -Milliseconds 500
   }
+  Write-Host "nothing called '$text' on screen, only: $((Get-Texts) -join ' | ')"
+  Shot "missing"
   throw "nothing called '$text' on screen"
 }
 # every text the app shows now

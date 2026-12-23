@@ -981,13 +981,14 @@ bool MainWindow::canClose() {
                              tr("The update is being installed. This takes a moment."));
     return false;
   }
-  if (mJobCount == 0) {
+  const int vaults = openVaultCount();
+  if (mJobCount == 0 && vaults == 0) {
     return true;
   }
 
   bool wasVisible = isVisible();
 
-  showPage(1);
+  showPage(mJobCount == 0 ? VaultsPage : TransfersPage);
   showNormal();
 
   bool remembered = false;
@@ -1000,22 +1001,30 @@ bool MainWindow::canClose() {
     vaultUploads += vault->uploadsLeft();
   }
   mConfirmingClose = true;
-  const bool stop = Theme::confirm(
-      this, tr("Rclone Explorer"),
-      mJobCount == 1 ? tr("Stop the running job and quit?")
-                     : tr("Stop %1 running jobs and quit?").arg(mJobCount),
-      tr("Transfers, mounts and streams that are still running will be "
-         "stopped.") +
-          (vaultCards().isEmpty() ? QString() : " " + tr("Unlocked vaults are locked.")) +
-          (remembered ? "\n\n" + tr("Drives set to mount again come back "
-                                     "when Rclone Explorer starts.")
-                      : QString()) +
-          (vaultUploads > 0
-               ? "\n\n" + tr("%n file(s) not uploaded to the vault yet. What is left stays "
-                             "encrypted on this computer and is uploaded the next time you unlock "
-                             "it.", nullptr, vaultUploads)
-               : QString()),
-      tr("Stop and quit"), tr("Keep running"));
+  QString question, details;
+  if (mJobCount == 0) {
+    question = vaults == 1 ? tr("Lock your vault and quit?")
+                           : tr("Lock %1 vaults and quit?").arg(vaults);
+    details = tr("Save and close the files you opened from it first.");
+  } else {
+    question = mJobCount == 1 ? tr("Stop the running job and quit?")
+                              : tr("Stop %1 running jobs and quit?").arg(mJobCount);
+    details = tr("Transfers, mounts and streams that are still running will be stopped.");
+    if (vaults > 0) {
+      details += " " + tr("Unlocked vaults are locked.");
+    }
+    if (remembered) {
+      details += "\n\n" + tr("Drives set to mount again come back when Rclone Explorer starts.");
+    }
+  }
+  if (vaultUploads > 0) {
+    details += "\n\n" + tr("%n file(s) not uploaded to the vault yet. What is left stays encrypted "
+                           "on this computer and is uploaded the next time you unlock it.",
+                           nullptr, vaultUploads);
+  }
+  const bool stop = Theme::confirm(this, tr("Rclone Explorer"), question, details,
+                                   mJobCount == 0 ? tr("Lock and quit") : tr("Stop and quit"),
+                                   tr("Keep running"));
   mConfirmingClose = false;
 
   if (!wasVisible) {
@@ -1031,6 +1040,9 @@ bool MainWindow::canClose() {
       if (QWidget *widget = ui.jobs->itemAt(i)->widget()) {
         cards << widget;
       }
+    }
+    for (VaultWidget *vault : vaultCards()) {
+      cards << vault;
     }
     for (const QPointer<QWidget> &widget : std::as_const(cards)) {
       if (!widget) {
@@ -1767,7 +1779,7 @@ void MainWindow::setupAppUpdater() {
     return; // a Flatpak is updated by Flathub
   }
   mAppUpdater = new AppUpdater(this);
-  mAppUpdater->setMayRestart([this]() { return mJobCount == 0; });
+  mAppUpdater->setMayRestart([this]() { return mJobCount == 0 && openVaultCount() == 0; });
   QObject::connect(mAppVersion, &QLabel::linkActivated, this, [this](const QString &link) {
     if (link == "app-update") {
       offerAppUpdate(true);
@@ -1949,11 +1961,11 @@ void MainWindow::offerAppUpdate(bool interactive) {
 }
 
 void MainWindow::installAppUpdate() {
-  if (mJobCount > 0) {
+  if (mJobCount > 0 || openVaultCount() > 0) {
     QMessageBox::information(
         this, tr("Rclone Explorer update"),
         tr("Rclone Explorer restarts to update. Wait for the running transfers, mounts and "
-           "streams to finish, or stop them, then update."));
+           "streams to finish, or stop them, and lock your vaults, then update."));
     return;
   }
   auto *dlg = new QProgressDialog(tr("Preparing…"), tr("Cancel"), 0, 0, this);

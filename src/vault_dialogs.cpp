@@ -2,20 +2,10 @@
 #include "elided_label.h"
 #include "theme.h"
 #include "utils.h"
+#include "vault_setup.h"
 #include "vault_tool.h"
 
 namespace {
-const char *kUnderstood = "Vault/understood";
-
-// Whether the system can show a vault as a drive or folder at all.
-bool drivesWork() {
-#ifdef Q_OS_WIN
-  return WinFspInstalled();
-#else
-  return !QStandardPaths::findExecutable("fusermount3").isEmpty();
-#endif
-}
-
 // Grows the window when a line appeared, instead of squeezing the others.
 void fitHeight(QDialog *d) {
   d->layout()->activate();
@@ -41,221 +31,49 @@ QLabel *title(const QString &text) {
   l->setObjectName("DetailsName");
   return l;
 }
-
-// One line of the setup window: an icon, what it is, and its state or button.
-QFrame *row(const QString &icon, const QString &name, QLabel *text, QHBoxLayout **right) {
-  auto *card = new QFrame;
-  card->setObjectName("SettingsCard");
-  auto *h = new QHBoxLayout(card);
-  h->setContentsMargins(14, 12, 14, 12);
-  h->setSpacing(12);
-  h->addWidget(Theme::iconTile(icon, 38), 0, Qt::AlignTop);
-  auto *v = new QVBoxLayout;
-  v->setSpacing(2);
-  auto *n = plainLabel(name);
-  n->setObjectName("DetailsHeading");
-  v->addWidget(n);
-  v->addWidget(text);
-  h->addLayout(v, 1);
-  *right = new QHBoxLayout;
-  h->addLayout(*right);
-  return card;
-}
-
-QLabel *readyBadge() {
-  auto *l = new QLabel(VaultSetupDialog::tr("✓ Ready"));
-  l->setProperty("badge", "ok");
-  return l;
-}
 } // namespace
 
 // ------------------------------------------------------- Get Cryptomator ----
 
-bool VaultSetupDialog::isNeeded() {
-  return VaultTool::program().isEmpty() || !drivesWork() ||
-         !GetSettings()->value(kUnderstood).toBool();
-}
-
-VaultSetupDialog::VaultSetupDialog(QWidget *parent)
-    : QDialog(parent), mTool(new VaultTool(this)) {
+VaultSetupDialog::VaultSetupDialog(QWidget *parent) : QDialog(parent) {
   setWindowTitle(tr("Get Cryptomator"));
   setMinimumWidth(600);
   auto *v = new QVBoxLayout(this);
   v->setSpacing(12);
   v->addWidget(plainLabel(tr("Rclone Explorer opens vaults with Cryptomator's own tool. "
                              "You need to set this up only once.")));
-
-  QHBoxLayout *right = nullptr;
-  mToolText = plainLabel(QString(), true);
-  v->addWidget(row("lock", tr("Cryptomator command-line tool"), mToolText, &right));
-  mToolReady = readyBadge();
-  mDownload = new QPushButton(Theme::icon("download"), tr("Download"));
-  mDownload->setAutoDefault(false);
-  right->addWidget(mToolReady);
-  right->addWidget(mDownload);
-
-  mBar = new QProgressBar;
-  mBar->setTextVisible(false);
-  mBar->hide();
-  v->addWidget(mBar);
-
-#ifdef Q_OS_WIN
-  const QString driveName = QStringLiteral("WinFsp");
-  const QString driveText = tr("Shows clouds and vaults as drives. Also used by Mount.");
-#else
-  const QString driveName = QStringLiteral("FUSE 3");
-  const QString driveText = tr("Shows clouds and vaults as folders. Install the package fuse3 "
-                               "with your system's software manager.");
-#endif
-  QFrame *drive = row("mount", driveName, plainLabel(driveText, true), &right);
-  mDriveReady = readyBadge();
-  mGetDrive = new QPushButton(Theme::icon("open"), tr("Get WinFsp"));
-  right->addWidget(mDriveReady);
-  right->addWidget(mGetDrive);
-  v->addWidget(drive);
-#ifndef Q_OS_WIN
-  drive->setVisible(!drivesWork()); // nearly every Linux system has it
-#endif
-
-  auto *note = new QLabel(
-      tr("<b>Keep your password and recovery key safe</b><br>Cryptomator encrypts your files. "
-         "Rclone Explorer never saves your password. If you lose both the password and the "
-         "recovery key, nobody can get your files back, including us. Keep another copy of "
-         "important files."));
-  note->setObjectName("SettingsNote");
-  note->setTextFormat(Qt::RichText); // our own text only
-  note->setWordWrap(true);
-  v->addWidget(note);
-  mUnderstood = new QCheckBox(tr("I understand"));
-  mUnderstood->setChecked(GetSettings()->value(kUnderstood).toBool());
-  v->addWidget(mUnderstood);
-
-  mProblem = new QLabel;
-  Theme::showOutsideText(mProblem);
-  Theme::setStatus(mProblem, "error");
-  mProblem->hide();
-  v->addWidget(mProblem);
-
+  mSetup = new VaultSetup;
+  v->addWidget(mSetup);
   auto *buttons = new QHBoxLayout;
-  auto *have = new QPushButton(tr("I already have it: choose the program…"));
-  have->setObjectName("HomeLink");
-  have->setCursor(Qt::PointingHandCursor);
   auto *cancel = new QPushButton(tr("Cancel"));
   cancel->setAutoDefault(false);
   mContinue = new QPushButton(tr("Continue"));
   mContinue->setProperty("accent", true);
   mContinue->setDefault(true);
-  buttons->addWidget(have);
   buttons->addStretch(1);
   buttons->addWidget(cancel);
   buttons->addWidget(mContinue);
   v->addLayout(buttons);
-
-  connect(mDownload, &QPushButton::clicked, this, [this]() {
-    if (mTool->isBusy()) {
-      mTool->cancel();
-    } else {
-      mProblem->hide();
-      mTool->install();
-    }
-    refresh();
-  });
-  connect(mGetDrive, &QPushButton::clicked, this,
-          []() { QDesktopServices::openUrl(QUrl(WinFspUrl)); });
-  connect(have, &QPushButton::clicked, this, &VaultSetupDialog::chooseProgram);
   connect(cancel, &QPushButton::clicked, this, &VaultSetupDialog::reject);
   connect(mContinue, &QPushButton::clicked, this, &VaultSetupDialog::accept);
-  connect(mUnderstood, &QCheckBox::toggled, this, &VaultSetupDialog::refresh);
-  connect(mTool, &VaultTool::status, this, [this](const QString &text) {
-    mToolText->setText(text);
-    mBar->setRange(0, 0);
-  });
-  connect(mTool, &VaultTool::progress, this, [this](qint64 got, qint64 total) {
-    mBar->setRange(0, 1000);
-    mBar->setValue(total > 0 ? int(got * 1000 / total) : 0);
-    mToolText->setText(tr("Downloading… %1 of %2").arg(NiceSize(got), NiceSize(total)));
-  });
-  connect(mTool, &VaultTool::installed, this, &VaultSetupDialog::refresh);
-  connect(mTool, &VaultTool::failed, this, [this](const QString &error) {
-    mProblem->setText(error);
-    mProblem->show();
-    fitHeight(this);
-    refresh();
-  });
+  connect(mSetup, &VaultSetup::changed, this, &VaultSetupDialog::refresh);
   refresh();
 }
 
 void VaultSetupDialog::refresh() {
-  const bool have = !VaultTool::program().isEmpty();
-  const bool busy = mTool->isBusy();
-  mToolReady->setVisible(have && !busy);
-  mDownload->setVisible(busy || (!have && VaultTool::canDownload()));
-  mDownload->setText(busy ? tr("Stop") : tr("Download"));
-  mDownload->setIcon(Theme::icon(busy ? "stop" : "download"));
-  mBar->setVisible(busy);
-  if (!busy) {
-    mToolText->setText(
-        have ? tr("Made by the Cryptomator team.")
-        : VaultTool::canDownload()
-            ? tr("Official download from GitHub, %1. Checked before it is used.")
-                  .arg(NiceSize(VaultTool::downloadSize()))
-            : tr("There is no download for this kind of computer."));
-  }
-  const bool drives = drivesWork();
-  mDriveReady->setVisible(drives);
-#ifdef Q_OS_WIN
-  mGetDrive->setVisible(!drives);
-#else
-  mGetDrive->hide();
-#endif
-  mContinue->setEnabled(have && !busy && drives && mUnderstood->isChecked());
+  mContinue->setEnabled(mSetup->isReady());
   fitHeight(this);
 }
 
 void VaultSetupDialog::changeEvent(QEvent *e) {
   QDialog::changeEvent(e);
-  if (e->type() == QEvent::ActivationChange && isActiveWindow() && mContinue) {
-    refresh(); // back from installing WinFsp
+  if (e->type() == QEvent::ActivationChange && isActiveWindow() && mSetup) {
+    mSetup->refresh(); // back from installing WinFsp
   }
-}
-
-void VaultSetupDialog::chooseProgram() {
-#ifdef Q_OS_WIN
-  const QString filter = tr("Cryptomator tool (cryptomator-cli.exe)");
-#else
-  const QString filter = tr("Cryptomator tool (cryptomator-cli)");
-#endif
-  const QString file =
-      QFileDialog::getOpenFileName(this, tr("Choose cryptomator-cli"), QString(), filter);
-  if (file.isEmpty()) {
-    return;
-  }
-  // the desktop app has a similar name, and would open its own window instead
-  if (QFileInfo(file).completeBaseName().compare(QLatin1String("cryptomator-cli"),
-                                                 Qt::CaseInsensitive) != 0 ||
-      !QFileInfo(file).isExecutable()) {
-    mProblem->setText(tr("Choose the command-line tool, cryptomator-cli. The Cryptomator app "
-                         "itself can't be used here."));
-    mProblem->show();
-    fitHeight(this);
-    return;
-  }
-  mProblem->hide();
-  mTool->cancel();
-  VaultTool::choose(file);
-  refresh();
-}
-
-void VaultSetupDialog::accept() {
-  if (!mContinue->isEnabled()) {
-    return;
-  }
-  GetSettings()->setValue(kUnderstood, true);
-  QDialog::accept();
 }
 
 void VaultSetupDialog::reject() {
-  mTool->cancel();
+  mSetup->cancel();
   QDialog::reject();
 }
 

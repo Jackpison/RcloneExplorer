@@ -335,7 +335,7 @@ Activity::Activity(QWidget *parent) : QFrame(parent) {
       h->addWidget(mSep[i]);
     }
   }
-  auto *link = new QPushButton(tr("Transfers ›"));
+  auto *link = mLink = new QPushButton(tr("Transfers ›"));
   link->setObjectName("HomeLink");
   link->setCursor(Qt::PointingHandCursor);
   connect(link, &QPushButton::clicked, this, &Activity::openTransfers);
@@ -350,6 +350,8 @@ void Activity::set(Part part, const QString &title, const QString &body) {
   mText[part]->setToolTip(plainToolTip(body));
   relayout();
 }
+
+void Activity::setLink(const QString &page) { mLink->setText(page); }
 
 void Activity::relayout() {
   bool any = false;

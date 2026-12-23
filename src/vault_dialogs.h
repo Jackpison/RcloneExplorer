@@ -3,37 +3,24 @@
 #include "pch.h"
 #include "vault_session.h"
 
-class VaultTool;
+class VaultSetup;
 
-// "Get Cryptomator": shown before the first vault is opened, and again when
-// something it needs is missing. Downloads Cryptomator's own tool (or takes
-// one the user has), says when WinFsp is missing, and what happens when the
-// password is lost.
+// "Get Cryptomator": the steps of the Vaults page in a window, for someone who
+// found a vault while browsing before setting this up.
 class VaultSetupDialog : public QDialog {
   Q_OBJECT
 
 public:
   explicit VaultSetupDialog(QWidget *parent = nullptr);
-  static bool isNeeded();
 
 public slots:
   void reject() override;
-  void accept() override;
 
 private:
-  VaultTool *mTool = nullptr;
-  QLabel *mToolText = nullptr;
-  QLabel *mToolReady = nullptr;
-  QPushButton *mDownload = nullptr;
-  QProgressBar *mBar = nullptr;
-  QLabel *mDriveReady = nullptr;
-  QPushButton *mGetDrive = nullptr;
-  QCheckBox *mUnderstood = nullptr;
-  QLabel *mProblem = nullptr;
+  VaultSetup *mSetup = nullptr;
   QPushButton *mContinue = nullptr;
 
   void refresh();
-  void chooseProgram();
   void changeEvent(QEvent *e) override;
 };
 

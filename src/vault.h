@@ -59,6 +59,9 @@ QString firstError(const QString &output);
 // Files rclone still has to send, from its `vfs/stats`; -1 when it doesn't say.
 int uploadsLeft(const QJsonObject &stats);
 
+// The vaults in the settings that can be shown: "remote:folder", each once.
+QStringList rememberedVaults(const QStringList &saved);
+
 // A drive or folder name made from the vault's folder: no characters that
 // Windows, a mount option or a path would read differently.
 QString volumeName(const QString &folder);

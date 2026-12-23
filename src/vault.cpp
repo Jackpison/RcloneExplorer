@@ -143,6 +143,24 @@ int uploadsLeft(const QJsonObject &stats) {
          qMax(0, cache.value("uploadsQueued").toInt());
 }
 
+QStringList rememberedVaults(const QStringList &saved) {
+  constexpr int kMost = 100;
+  QStringList out;
+  for (const QString &vault : saved) {
+    const auto odd = [](QChar c) { return c.category() == QChar::Other_Control; };
+    if (vault.indexOf(':') <= 0 || vault.size() > 4096 ||
+        std::any_of(vault.cbegin(), vault.cend(), odd) ||
+        vault.section(':', 1).split('/').contains(QLatin1String("..")) || out.contains(vault)) {
+      continue;
+    }
+    out << vault;
+    if (out.size() == kMost) {
+      break;
+    }
+  }
+  return out;
+}
+
 QString volumeName(const QString &folder) {
   QString name = folder;
   while (name.endsWith('/')) {

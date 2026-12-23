@@ -28,24 +28,21 @@ $vault = "C:\clouds\Docs\Private"
 Expand-Archive "$PSScriptRoot\vault.zip" -DestinationPath $vault
 $script:p = Start-Process "$app\Rclone Explorer.exe" -PassThru
 Start-Sleep -Seconds 10
-# from Home: a folder without a vault is refused, the right one asks for the tool
-Front; Click "Open a vault"; Find "Top level" | Out-Null
-[System.Windows.Forms.SendKeys]::SendWait("Docs"); Find "Private" | Out-Null
-Click "Next"; Find "There is no vault in this folder. Choose the folder that has the file vault.cryptomator in it." | Out-Null
-Click "Private"; Check "00-from-home" 2
-Click "Next"; Find "Get WinFsp" | Out-Null; Click "Cancel"; Start-Sleep -Seconds 1
-Front; Click "Docs"; Start-Sleep -Seconds 3
-Click "Private" -Double
-Find "This folder is a Cryptomator vault" | Out-Null; Check "01-vault" 1
-Click "Unlock vault$([char]0x2026)"; Find "Get WinFsp" | Out-Null; Check "02-setup-without-winfsp" 2
+# the Vaults page, step by step
+Front; Click "Vaults"; Find "Open the WinFsp page" | Out-Null; Check "01-vaults-page" 1
 choco install winfsp -y --no-progress | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "WinFsp could not be installed" }
-Click "Download"; Start-Sleep -Milliseconds 700; Shot "03-downloading"
+Front; Click "Download"; Start-Sleep -Milliseconds 700; Shot "02-downloading"
 WaitFor "the tool was downloaded" { @(Get-ChildItem $app -Recurse -Filter cryptomator-cli.exe).Count -eq 1 } 90
 Get-ChildItem $app -Recurse -Filter cryptomator-cli.exe | ForEach-Object { Write-Host "  $($_.FullName)" }
 Start-Sleep -Seconds 3
-Click "I understand"; Check "04-ready" 2
-Click "Continue"; Find "Password" | Out-Null; Check "05-password" 2
+Click "I understand"; Check "03-ready" 1
+# a folder without a vault is refused, the right one asks for the password
+Click "Open a vault$([char]0x2026)"; Find "Top level" | Out-Null
+[System.Windows.Forms.SendKeys]::SendWait("Docs"); Find "Private" | Out-Null
+Click "Next"; Find "There is no vault in this folder. Choose the folder that has the file vault.cryptomator in it." | Out-Null
+Click "Private"; Check "04-choose" 2
+Click "Next"; Find "Password" | Out-Null; Check "05-password" 2
 Paste "wrong"; Click "Unlock"
 WaitFor "the wrong password was refused" { try { $null -ne (Find "That password is not right. Try again.") } catch { $false } }
 Check "06-wrong-password" 2
@@ -57,8 +54,8 @@ Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'rclone|cryptomato
   Write-Host "  $($_.Name) $($_.CommandLine)"
   if ($_.CommandLine -like "*$password*" -or $_.CommandLine -match 'ssword 1') { throw "the password is on a command line" }
 }
-Start-Sleep -Seconds 2; Shot "07-explorer"
-AppFront; Click "Transfers"; Check "08-card" 1
+Start-Sleep -Seconds 2; Shot "06-explorer"
+AppFront; Find "Uploaded" | Out-Null; Check "07-card" 1
 
 # write: small, large, renamed, deleted
 $big = New-Object byte[] 20000000; (New-Object Random 7).NextBytes($big)
@@ -66,45 +63,46 @@ $big = New-Object byte[] 20000000; (New-Object Random 7).NextBytes($big)
 Set-Content "V:\new.txt" "made on Windows"
 Rename-Item "V:\new.txt" "renamed.txt"
 Remove-Item "V:\$folder\note.txt"
-AppFront; Shot "09-uploading"
-Click "Lock"; Start-Sleep -Seconds 2; Shot "10-still-uploading"
+AppFront; Shot "08-uploading"
+Click "Lock"; Start-Sleep -Seconds 2; Shot "09-still-uploading"
 # unless they are all uploaded already, the app has just counted them
 $asked = if ((Get-Texts) -match 'still uploading') { "Lock when done" } else { "Lock" }
 Write-Host "the app offers '$asked'"
 Click $asked
 WaitFor "V: is gone after locking" { -not (Test-Path V:\) } 90
 WaitFor "nothing is left running" { (Running) -eq 0 }
-Check "11-locked" 1
+Check "10-locked" 1
 $names = Get-ChildItem $vault -Recurse -File | ForEach-Object Name
 if ($names -match 'renamed|big|Linux') { throw "a file name can be read in the cloud: $names" }
 $size = (Get-ChildItem $vault -Recurse -File | Measure-Object Length -Sum).Sum
 Write-Host "in the cloud folder: $($names.Count) files, $size bytes"
 if ($size -lt $big.Length) { throw "the large file did not arrive" }
 
-# again: everything is there; then quit with the drive open
-Click "Docs"; Start-Sleep -Seconds 2
-Click "Unlock vault$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $password; Click "Unlock"
+# again, from the list: everything is there; then quit with the drive open
+Click "Unlock$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $password; Click "Unlock"
 WaitFor "V: is back" { Test-Path "V:\renamed.txt" }
 if ((Get-Content "V:\renamed.txt") -ne "made on Windows") { throw "renamed.txt is wrong" }
 if (Test-Path "V:\$folder\note.txt") { throw "note.txt came back" }
 $same = [Linq.Enumerable]::SequenceEqual([byte[]][IO.File]::ReadAllBytes("V:\$folder\big.bin"), [byte[]]$big)
 if (-not $same) { throw "big.bin is different" }
 Write-Host "every file came back as it was"
-Start-Sleep -Seconds 2; AppFront; Check "12-unlocked-again" 1
-[System.Windows.Forms.SendKeys]::SendWait("^q"); Start-Sleep -Seconds 1; Shot "13-quit-question"
-Click "Stop and quit"
+Start-Sleep -Seconds 2; AppFront; Check "11-unlocked-again" 1
+[System.Windows.Forms.SendKeys]::SendWait("^q"); Start-Sleep -Seconds 1; Shot "12-quit-question"
+Click "Lock and quit"
 WaitFor "the app quit, V: is gone, nothing is left running" { $script:p.HasExited -and -not (Test-Path V:\) -and (Running) -eq 0 }
 
 # the tool ends by itself: the app says so and cleans up
 $script:p = Start-Process "$app\Rclone Explorer.exe" -PassThru
 Start-Sleep -Seconds 8
-Front; Click "Docs"; Start-Sleep -Seconds 3; Click "Private" -Double; Start-Sleep -Seconds 1
+# this time from the vault's folder
+Front; Click "Docs"; Start-Sleep -Seconds 3; Click "Private" -Double
+Find "This folder is a Cryptomator vault" | Out-Null; Check "13-folder" 1
 Click "Unlock vault$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $password; Click "Unlock"
 WaitFor "V: a third time" { Test-Path "V:\renamed.txt" }
 Get-Process cryptomator-cli | Stop-Process -Force
 WaitFor "V: is gone after the tool was killed" { -not (Test-Path V:\) -and (Running) -eq 0 }
-AppFront; Click "Transfers"; Find "Private is locked" | Out-Null; Check "14-tool-killed" 1
-Click "Close"; Find "No transfers yet" | Out-Null; Check "15-card-closed" 1
+AppFront; Click "Vaults"; Find "Private is locked" | Out-Null; Check "14-tool-killed" 1
+Click "Close"; Find "Unlock$([char]0x2026)" | Out-Null; Check "15-in-the-list" 1
 Stop-Process -Id $script:p.Id -Force
 if ($script:problems) { $script:problems | ForEach-Object { Write-Host "PROBLEM $_" }; throw "stray or missing windows" }
 Write-Host "VAULT OK"
