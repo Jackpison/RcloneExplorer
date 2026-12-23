@@ -20,7 +20,7 @@ QList<VaultWidget *> MainWindow::vaultCards() const {
 
 VaultWidget *MainWindow::vaultCard(const QString &spec) const {
   for (VaultWidget *card : vaultCards()) {
-    if (card->session()->request().remote == spec) {
+    if (!card->isEnded() && card->session()->request().remote == spec) {
       return card;
     }
   }
@@ -68,13 +68,20 @@ void MainWindow::unlockVault(const QString &remote, const QString &type, const Q
   }
   QStringList used;
   for (const VaultWidget *card : vaultCards()) {
-    used << card->session()->request().mountPoint;
+    if (!card->isEnded()) {
+      used << card->session()->request().mountPoint;
+    }
   }
   UnlockVaultDialog dialog(r, used, this);
   if (dialog.exec() != QDialog::Accepted) {
     return;
   }
 
+  for (VaultWidget *old : vaultCards()) {
+    if (old->isEnded() && old->session()->request().remote == r.remote) {
+      emit old->closed(); // it said why the vault was locked before
+    }
+  }
   auto *card = new VaultWidget(dialog.takeSession());
   card->setProperty("homeTitle", r.name);
   auto *line = new QFrame;
@@ -98,7 +105,7 @@ void MainWindow::unlockVault(const QString &remote, const QString &type, const Q
       mNotifier->notify(tr("%1 was locked").arg(r.name), error, true);
     }
   });
-  QObject::connect(card, &VaultWidget::closed, this, [this, card, line]() {
+  QObject::connect(card, &VaultWidget::closed, card, [this, card, line]() {
     ui.jobs->removeWidget(card);
     ui.jobs->removeWidget(line);
     line->deleteLater();

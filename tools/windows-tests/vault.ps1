@@ -94,7 +94,8 @@ Click "Unlock vault$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $password; Cl
 WaitFor "V: a third time" { Test-Path "V:\renamed.txt" }
 Get-Process cryptomator-cli | Stop-Process -Force
 WaitFor "V: is gone after the tool was killed" { -not (Test-Path V:\) -and (Running) -eq 0 }
-AppFront; Click "Transfers"; Check "14-tool-killed" 1
+AppFront; Click "Transfers"; Find "Private is locked" | Out-Null; Check "14-tool-killed" 1
+Click "Close"; Find "No transfers yet" | Out-Null; Check "15-card-closed" 1
 Stop-Process -Id $script:p.Id -Force
 if ($script:problems) { $script:problems | ForEach-Object { Write-Host "PROBLEM $_" }; throw "stray or missing windows" }
 Write-Host "VAULT OK"

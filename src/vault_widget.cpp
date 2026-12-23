@@ -24,7 +24,10 @@ VaultWidget::VaultWidget(VaultSession *session, QWidget *parent)
   auto *h = new QHBoxLayout(this);
   h->setContentsMargins(14, 12, 14, 12);
   h->setSpacing(12);
-  h->addWidget(Theme::iconTile("unlock", 40));
+  mUnlocked = Theme::iconTile("unlock", 40);
+  mLocked = Theme::iconTile("lock", 40);
+  h->addWidget(mUnlocked);
+  h->addWidget(mLocked);
   auto *text = new QVBoxLayout;
   text->setSpacing(2);
   auto *title = new ElidedLabel;
@@ -37,7 +40,13 @@ VaultWidget::VaultWidget(VaultSession *session, QWidget *parent)
   where->setAutoToolTip(true);
   where->setProperty("secondary", true);
   text->addWidget(mTitle);
-  text->addWidget(where);
+  mWhere = where;
+  mError = new QLabel;
+  mError->setTextFormat(Qt::PlainText);
+  mError->setWordWrap(true);
+  mError->hide();
+  text->addWidget(mWhere);
+  text->addWidget(mError);
   h->addLayout(text, 1);
   mUploads = new QLabel;
   h->addWidget(mUploads);
@@ -64,10 +73,19 @@ VaultWidget::VaultWidget(VaultSession *session, QWidget *parent)
   });
   connect(mSession, &VaultSession::ended, this, [this](const QString &error) {
     emit finished();
-    if (!error.isEmpty()) {
-      emit failed(error);
+    if (error.isEmpty()) {
+      emit closed();
+      return;
     }
-    emit closed();
+    // stays until it is closed, so the reason can be read
+    mTitle->setText(tr("%1 is locked").arg(mSession->request().name));
+    mWhere->hide();
+    mError->setText(error);
+    mError->show();
+    mLock->setText(tr("Close"));
+    mLock->setIcon(Theme::icon("close"));
+    mLock->setEnabled(true);
+    emit failed(error);
   });
   refresh();
 }
@@ -87,10 +105,12 @@ void VaultWidget::refresh() {
   const VaultSession::State state = mSession->state();
   const int left = mSession->uploadsLeft();
   const bool open = state == VaultSession::Open;
-  mTitle->setText(open ? tr("%1 is unlocked · %2").arg(r.name, placeText(r.mountPoint))
+  mTitle->setText(open ? tr("%1 · %2").arg(r.name, placeText(r.mountPoint))
                   : state == VaultSession::Sending && left != 0
                       ? tr("%1 is locked").arg(r.name)
                       : tr("Locking %1…").arg(r.name));
+  mUnlocked->setVisible(open);
+  mLocked->setVisible(!open);
   QString text, look = "new";
   if (left > 0) {
     text = mLockWhenDone ? tr("Locks after %n upload(s)", nullptr, left)
@@ -99,7 +119,7 @@ void VaultWidget::refresh() {
   } else if (open && r.readOnly) {
     text = tr("Read only");
   } else if (open && left == 0) {
-    text = tr("Everything uploaded");
+    text = tr("Uploaded");
     look = "ok";
   }
   mUploads->setVisible(!text.isEmpty());
@@ -118,6 +138,10 @@ void VaultWidget::refresh() {
 }
 
 void VaultWidget::lock() {
+  if (isEnded()) {
+    emit closed();
+    return;
+  }
   if (mSession->state() == VaultSession::Sending) {
     // already locked: only the upload is still running
     if (Theme::confirm(this, tr("Upload later"), tr("Stop uploading for now?"),
@@ -213,8 +237,12 @@ void VaultBanner::show(Vault::Kind kind, const QString &openAt, bool canOpen) {
   const bool isOpen = !openAt.isEmpty();
   if (isOpen) {
     mTitle->setText(tr("This vault is unlocked"));
-    mText->setText(tr("Use its files at %1. What you see below stays scrambled.")
-                       .arg(placeText(openAt)));
+#ifdef Q_OS_WIN
+    const QString where = tr("Use its files on %1.");
+#else
+    const QString where = tr("Use its files in %1.");
+#endif
+    mText->setText(where.arg(placeText(openAt)) + " " + tr("What you see below stays scrambled."));
   } else {
     mTitle->setText(tr("This folder is a Cryptomator vault"));
     mText->setText(

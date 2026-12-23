@@ -15,6 +15,7 @@ public:
   explicit VaultWidget(VaultSession *session, QWidget *parent = nullptr);
 
   VaultSession *session() const { return mSession; }
+  bool isEnded() const { return mSession->state() == VaultSession::Ended; }
   // Files that would have to wait for the next unlock if the app quit now.
   int uploadsLeft() const;
   void open();
@@ -30,6 +31,9 @@ signals:
 private:
   VaultSession *mSession;
   QLabel *mTitle = nullptr;
+  QLabel *mUnlocked = nullptr, *mLocked = nullptr; // the icon
+  QLabel *mWhere = nullptr;
+  QLabel *mError = nullptr; // why it was locked without being asked
   QLabel *mUploads = nullptr;
   QPushButton *mOpen = nullptr;
   QPushButton *mLock = nullptr;
