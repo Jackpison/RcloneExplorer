@@ -45,6 +45,17 @@ QString mounterFrom(const QString &listOutput);
 QStringList unlockArgs(const QString &mounter, const QString &mountPoint,
                        const QString &volumeName, const QString &vaultFolder);
 
+QStringList createArgs(const QString &vaultFolder);
+
+// A name for a new vault's folder that every cloud and system can have.
+bool isGoodName(const QString &name);
+
+// How hard a password is to guess. A vault can be copied from the cloud and
+// guessed at without limit, so `Weak` ones are refused.
+enum class Strength { Weak, Fair, Good, Strong };
+Strength strengthOf(const QString &password);
+constexpr int kShortestPassword = 8; // as in Cryptomator's own app
+
 // Java reads extra options from these, and says so in its output.
 QProcessEnvironment toolEnvironment(QProcessEnvironment env);
 

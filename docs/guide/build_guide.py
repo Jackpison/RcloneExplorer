@@ -524,12 +524,16 @@ p("If you keep a Cryptomator vault on a cloud, open the **Vaults** page. The fir
   "encryption. Then click **Open a vault…**, choose the vault's folder, type its password and "
   "choose a drive letter (on Linux, a folder), and use the files as usual. While browsing, a "
   "line above the files says when a folder is a vault, with **Unlock vault…** next to it.")
+p("No vault yet? Click **Create a vault…**, give it a name, choose a cloud and a password, and "
+  "it is made and opened as a drive. It always becomes a new folder; nothing that is already on "
+  "the cloud is changed. Write the password down: a new vault has no recovery key until you let "
+  "the free Cryptomator app show you one.")
 p("Your vaults stay on that page, to unlock them again. An unlocked vault shows the number of "
   "files still uploading. **Lock** closes it and waits until everything has been uploaded. If you quit "
   "earlier, the rest stays encrypted on this computer and is uploaded the next time you unlock "
   "the vault.")
 p("Your password is never saved. If you lose it and the recovery key, nobody can open the "
-  "files, so keep both safe. New vaults are made in the Cryptomator app. On Windows this needs "
+  "files, so keep both safe. On Windows this needs "
   "WinFsp, like mounting; the Flatpak version can't open vaults.")
 h2("Finishing up")
 p("When a transfer finishes or fails, the app can show a desktop notification and play a sound, "

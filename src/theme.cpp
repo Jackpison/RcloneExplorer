@@ -332,6 +332,9 @@ QPushButton#RcloneConfigRow { min-height: 62px; max-height: 62px; }
 QLabel#RcloneConfigTitle { font-weight: 600; }
 QLabel#HomeIconTile { background: @accentTint; border-radius: 10px; }
 QLabel#HomeStep { background: @accentBtn; color: @onAccent; border-radius: 14px; font-weight: 700; }
+QLabel#Strength { color: @success; }
+QLabel#Strength[weak="true"] { color: @critical; }
+QProgressBar#StrengthBar[weak="true"]::chunk { background: @critical; }
 QLabel#VaultStep { background: @accentBtn; color: @onAccent; border-radius: 14px; font-weight: 700; }
 QLabel#VaultStep[done="true"] { background: @tile; color: @success; }
 QLabel#HomeStepLater { background: @tile; color: @text2; border-radius: 14px; font-weight: 700; }
@@ -544,7 +547,7 @@ QCheckBox::indicator:hover { background: @ctrlHover; }
 QCheckBox::indicator:checked, QTreeView::indicator:checked, QListView::indicator:checked {
   background: @accentBtn; border-color: @accentBtn; image: url(@imgCheck);
 }
-QCheckBox::indicator:disabled { border-color: @ctrlStroke; background: @ctrlDisabled; }
+QCheckBox::indicator:disabled:!checked { border-color: @ctrlStroke; background: @ctrlDisabled; }
 QRadioButton::indicator { width: 18px; height: 18px; border-radius: 10px; border: 1px solid @checkStroke; background: @ctrl; }
 QRadioButton::indicator:hover { background: @ctrlHover; }
 QRadioButton::indicator:checked { border: 5px solid @accentBtn; background: @onAccent; width: 10px; height: 10px; }

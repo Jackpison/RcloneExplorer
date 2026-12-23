@@ -44,21 +44,23 @@ VaultPage::VaultPage(QWidget *parent) : QWidget(parent) {
   v->setContentsMargins(32, 28, 32, 16);
   v->setSpacing(10);
 
-  auto *head = new QHBoxLayout;
-  auto *titles = new QVBoxLayout;
-  titles->setSpacing(2);
+  auto *head = new QGridLayout;
+  head->setHorizontalSpacing(8);
+  head->setVerticalSpacing(2);
   auto *title = new QLabel(tr("Vaults"));
   title->setObjectName("PageTitle");
   auto *subtitle =
       new QLabel(tr("Encrypted Cryptomator folders on your clouds, opened as a normal drive."));
   subtitle->setObjectName("PageSubtitle");
   subtitle->setWordWrap(true);
-  titles->addWidget(title);
-  titles->addWidget(subtitle);
-  head->addLayout(titles, 1);
-  mAnother = new QPushButton(Theme::icon("add", Theme::color("onAccent")), tr("Open a vault…"));
-  mAnother->setProperty("accent", true);
-  head->addWidget(mAnother, 0, Qt::AlignBottom);
+  mOpen = new QPushButton(Theme::icon("unlock"), tr("Open a vault…"));
+  mCreate = new QPushButton(Theme::icon("add", Theme::color("onAccent")), tr("Create a vault…"));
+  mCreate->setProperty("accent", true);
+  head->addWidget(title, 0, 0);
+  head->addWidget(mOpen, 0, 1);
+  head->addWidget(mCreate, 0, 2);
+  head->addWidget(subtitle, 1, 0, 1, 3);
+  head->setColumnStretch(0, 1);
   v->addLayout(head);
   v->addSpacing(6);
 
@@ -76,15 +78,35 @@ VaultPage::VaultPage(QWidget *parent) : QWidget(parent) {
   mSetup = new VaultSetup;
   b->addWidget(mSetup);
 
-  QHBoxLayout *row = nullptr;
-  mFirstStep = VaultSetup::stepNumber(mSetup->steps() + 1);
-  mFirst = makeCard(mFirstStep, label(tr("Open your vault"), "DetailsHeading"),
-                    label(tr("Choose its folder on any of your clouds and type its password."),
-                          nullptr),
-                    &row);
-  mFirstOpen = new QPushButton(tr("Open a vault…"));
-  mFirstOpen->setProperty("accent", true);
-  row->addWidget(mFirstOpen);
+  // the last step is one of two
+  mFirst = new QWidget;
+  auto *two = new QHBoxLayout(mFirst);
+  two->setContentsMargins(0, 0, 0, 0);
+  two->setSpacing(12);
+  auto choice = [this, two](const QString &name, const QString &text, QPushButton *button) {
+    auto *card = new QFrame;
+    card->setObjectName("SettingsCard");
+    auto *c = new QVBoxLayout(card);
+    c->setContentsMargins(14, 12, 14, 14);
+    c->setSpacing(8);
+    auto *top = new QHBoxLayout;
+    top->setSpacing(12);
+    top->addWidget(VaultSetup::stepNumber(mSetup->steps() + 1));
+    top->addWidget(label(name, "DetailsHeading"), 1);
+    c->addLayout(top);
+    c->addWidget(label(text, nullptr));
+    c->addStretch(1);
+    c->addWidget(button, 0, Qt::AlignLeft);
+    two->addWidget(card, 1);
+  };
+  mFirstCreate = new QPushButton(mCreate->icon(), mCreate->text());
+  mFirstCreate->setProperty("accent", true);
+  choice(tr("I'm new to vaults"),
+         tr("Make an encrypted folder on one of your clouds. Nothing else to install."),
+         mFirstCreate);
+  mFirstOpen = new QPushButton(mOpen->icon(), mOpen->text());
+  choice(tr("I already have a vault"),
+         tr("Choose its folder on any of your clouds and type its password."), mFirstOpen);
   b->addWidget(mFirst);
 
   mList = new QVBoxLayout;
@@ -93,22 +115,14 @@ VaultPage::VaultPage(QWidget *parent) : QWidget(parent) {
   mListNote = label(tr("Vaults you open stay in this list. Passwords are never saved."), nullptr);
   b->addWidget(mListNote);
 
-  mMakeTitle = label(QString(), "DetailsHeading");
-  QFrame *make = makeCard(
-      Theme::iconTile("add", 40), mMakeTitle,
-      label(tr("Make one in the free Cryptomator app, then upload its folder to a cloud."),
-            nullptr),
-      &row);
-  auto *app = new QPushButton(Theme::icon("open"), tr("Get the Cryptomator app"));
-  row->addWidget(app);
-  b->addWidget(make);
   b->addStretch(1);
 
-  connect(mAnother, &QPushButton::clicked, this, &VaultPage::openAnother);
-  connect(mFirstOpen, &QPushButton::clicked, this, &VaultPage::openAnother);
-  connect(app, &QPushButton::clicked, this, []() {
-    QDesktopServices::openUrl(QUrl(QStringLiteral("https://cryptomator.org/downloads/")));
-  });
+  for (QPushButton *open : {mOpen, mFirstOpen}) {
+    connect(open, &QPushButton::clicked, this, &VaultPage::openAnother);
+  }
+  for (QPushButton *create : {mCreate, mFirstCreate}) {
+    connect(create, &QPushButton::clicked, this, &VaultPage::createOne);
+  }
   connect(mSetup, &VaultSetup::changed, this, &VaultPage::refresh);
   rebuild();
 }
@@ -127,13 +141,17 @@ void VaultPage::save(const QStringList &vaults) {
   }
 }
 
-void VaultPage::addCard(VaultWidget *card) {
-  const QString vault = card->session()->request().remote;
+void VaultPage::remember(const QString &vault) {
   QStringList vaults = load();
   if (!vaults.contains(vault)) {
     vaults.prepend(vault);
     save(vaults);
   }
+  rebuild();
+}
+
+void VaultPage::addCard(VaultWidget *card) {
+  remember(card->session()->request().remote);
   mCards << card;
   connect(card, &VaultWidget::closed, this, [this, card]() {
     mCards.removeAll(card);
@@ -223,11 +241,13 @@ void VaultPage::refresh() {
   const bool any = mList->count() > 0;
   mSetup->setVisible(!any || !ready);
   mFirst->setVisible(!any);
-  mFirstOpen->setEnabled(ready);
-  mAnother->setVisible(any);
-  mAnother->setEnabled(ready);
   mListNote->setVisible(any);
-  mMakeTitle->setText(any ? tr("Want another vault?") : tr("No vault yet?"));
+  for (QPushButton *button : {mCreate, mOpen}) {
+    button->setVisible(any);
+    button->setEnabled(ready);
+  }
+  mFirstCreate->setEnabled(ready);
+  mFirstOpen->setEnabled(ready);
   for (QWidget *row : std::as_const(mRows)) {
     row->setEnabled(ready);
   }

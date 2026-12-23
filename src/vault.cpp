@@ -143,6 +143,58 @@ int uploadsLeft(const QJsonObject &stats) {
          qMax(0, cache.value("uploadsQueued").toInt());
 }
 
+QStringList createArgs(const QString &vaultFolder) {
+  return {QStringLiteral("create"), QStringLiteral("--password:stdin"), vaultFolder};
+}
+
+bool isGoodName(const QString &name) {
+  const auto odd = [](QChar c) {
+    return c.category() == QChar::Other_Control || QStringLiteral("/\\:*?\"<>|").contains(c);
+  };
+  return !name.isEmpty() && name.size() <= 100 && name == name.trimmed() &&
+         !name.startsWith('.') && !name.endsWith('.') &&
+         std::none_of(name.cbegin(), name.cend(), odd);
+}
+
+Strength strengthOf(const QString &password) {
+  if (password.size() < kShortestPassword) {
+    return Strength::Weak;
+  }
+  // a word everyone tries first counts like one letter
+  QString rest = password.toLower();
+  for (const char *common : {"password", "passwort", "cryptomator", "qwerty", "qwertz", "azerty",
+                             "asdf", "letmein", "welcome", "iloveyou", "admin", "secret",
+                             "dragon", "monkey", "football"}) {
+    rest.replace(QLatin1String(common), QStringLiteral("x"));
+  }
+  // "aaaa", "1234" and "dcba" add nothing after their first two letters
+  double letters = 0;
+  int same = 0, step = 0;
+  for (qsizetype i = 0; i < rest.size(); ++i) {
+    const int now = i > 0 ? rest[i].unicode() - rest[i - 1].unicode() : 99;
+    same = now == step && qAbs(now) <= 1 ? same + 1 : 0;
+    step = now;
+    letters += same > 0 ? 0.1 : 1;
+  }
+  int kinds = 0;
+  const auto has = [&password](auto f) {
+    return std::any_of(password.cbegin(), password.cend(), f);
+  };
+  kinds += has([](QChar c) { return c.isLower(); }) ? 26 : 0;
+  kinds += has([](QChar c) { return c.isUpper(); }) ? 26 : 0;
+  kinds += has([](QChar c) { return c.isDigit(); }) ? 10 : 0;
+  kinds += has([](QChar c) { return !c.isLetterOrNumber(); }) ? 30 : 0;
+  kinds += has([](QChar c) { return c.unicode() > 127; }) ? 60 : 0;
+  // no more letters than there are different ones, twice over
+  const QSet<QChar> different(rest.cbegin(), rest.cend());
+  letters = std::min(letters, different.size() * 2.0);
+  const double bits = letters * std::log2(std::max(kinds, 10));
+  return bits < 36 ? Strength::Weak
+         : bits < 55 ? Strength::Fair
+         : bits < 75 ? Strength::Good
+                     : Strength::Strong;
+}
+
 QStringList rememberedVaults(const QStringList &saved) {
   constexpr int kMost = 100;
   QStringList out;

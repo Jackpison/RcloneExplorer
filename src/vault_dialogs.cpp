@@ -6,16 +6,6 @@
 #include "vault_tool.h"
 
 namespace {
-// Grows the window when a line appeared, instead of squeezing the others.
-void fitHeight(QDialog *d) {
-  d->layout()->activate();
-  const int need = d->layout()->hasHeightForWidth() ? d->layout()->heightForWidth(d->width())
-                                                    : d->layout()->sizeHint().height();
-  if (d->height() < need) {
-    d->resize(d->width(), need);
-  }
-}
-
 QLabel *plainLabel(const QString &text, bool secondary = false) {
   auto *l = new QLabel(text);
   l->setTextFormat(Qt::PlainText);
@@ -32,6 +22,62 @@ QLabel *title(const QString &text) {
   return l;
 }
 } // namespace
+
+// Grows the window when a line appeared, instead of squeezing the others.
+void FitDialogHeight(QDialog *d) {
+  d->layout()->activate();
+  const int need = d->layout()->hasHeightForWidth() ? d->layout()->heightForWidth(d->width())
+                                                    : d->layout()->sizeHint().height();
+  if (d->height() < need) {
+    d->resize(d->width(), need);
+  }
+}
+
+VaultSession::Request VaultRequest(const QString &remote, const QString &type,
+                                   const QString &path) {
+  VaultSession::Request r;
+  r.remote = remote + ":" + path;
+  const QStringList parts = path.split('/', Qt::SkipEmptyParts);
+  r.name = parts.isEmpty() ? remote : parts.last();
+  r.place = (QStringList{remote} + parts).join(QStringLiteral(" › "));
+  if (type == QLatin1String("local") && QDir::isAbsolutePath(path)) {
+    r.localFolder = path;
+  }
+  r.driveShared = GetSettings()->value("Settings/driveShared").toBool();
+  return r;
+}
+
+#ifdef Q_OS_WIN
+namespace {
+QStringList freeDrives(const QStringList &used) {
+  QStringList out;
+  const DWORD taken = GetLogicalDrives(); // asks no drive, so a sleeping one can't hold this up
+  for (char c = 'D'; c <= 'Z'; ++c) {
+    const QString drive = QString("%1:").arg(QChar(c));
+    if (!(taken & (1u << (c - 'A'))) && !used.contains(drive)) {
+      out << drive;
+    }
+  }
+  return out;
+}
+} // namespace
+
+QString DefaultVaultPlace(const QString &, const QStringList &used) {
+  const QStringList drives = freeDrives(used);
+  const QString last = GetSettings()->value("Vault/drive", "V:").toString();
+  return drives.contains(last) || drives.isEmpty() ? last : drives.last();
+}
+#else
+// ~/Vaults/<name>, made when needed and removed when it is locked
+QString DefaultVaultPlace(const QString &name, const QStringList &used) {
+  const QString base = QDir::home().filePath("Vaults/" + Vault::volumeName(name));
+  QString folder = base;
+  for (int n = 2; used.contains(folder); ++n) {
+    folder = base + QString(" %1").arg(n);
+  }
+  return folder;
+}
+#endif
 
 // ------------------------------------------------------- Get Cryptomator ----
 
@@ -62,7 +108,7 @@ VaultSetupDialog::VaultSetupDialog(QWidget *parent) : QDialog(parent) {
 
 void VaultSetupDialog::refresh() {
   mContinue->setEnabled(mSetup->isReady());
-  fitHeight(this);
+  FitDialogHeight(this);
 }
 
 void VaultSetupDialog::changeEvent(QEvent *e) {
@@ -117,27 +163,13 @@ UnlockVaultDialog::UnlockVaultDialog(const VaultSession::Request &request,
 
 #ifdef Q_OS_WIN
   mDrive = new QComboBox;
-  const DWORD taken = GetLogicalDrives(); // asks no drive, so a sleeping one can't hold this up
-  for (char c = 'D'; c <= 'Z'; ++c) {
-    const QString drive = QString("%1:").arg(QChar(c));
-    if (!(taken & (1u << (c - 'A'))) && !mUsed.contains(drive)) {
-      mDrive->addItem(Theme::icon("mount"), tr("Drive %1").arg(drive), drive);
-    }
+  for (const QString &drive : freeDrives(mUsed)) {
+    mDrive->addItem(Theme::icon("mount"), tr("Drive %1").arg(drive), drive);
   }
-  int at = mDrive->findData(GetSettings()->value("Vault/drive", "V:"));
-  if (at < 0) {
-    at = mDrive->count() - 1;
-  }
-  mDrive->setCurrentIndex(at);
+  mDrive->setCurrentIndex(mDrive->findData(DefaultVaultPlace(request.name, mUsed)));
   form->addRow(tr("Open as"), mDrive);
 #else
-  // ~/Vaults/<name>, made when needed and removed when it is locked
-  const QString base = QDir::home().filePath("Vaults/" + Vault::volumeName(request.name));
-  QString folder = base;
-  for (int n = 2; mUsed.contains(folder); ++n) {
-    folder = base + QString(" %1").arg(n);
-  }
-  mFolder = new QLineEdit(folder);
+  mFolder = new QLineEdit(DefaultVaultPlace(request.name, mUsed));
   mBrowse = new QToolButton;
   mBrowse->setText(tr("Browse…"));
   connect(mBrowse, &QToolButton::clicked, this, [this]() {
@@ -161,8 +193,7 @@ UnlockVaultDialog::UnlockVaultDialog(const VaultSession::Request &request,
   form->addRow(QString(), mReadOnly);
   v->addLayout(form);
 
-  v->addWidget(plainLabel(tr("The password goes straight to Cryptomator and is not saved. New "
-                             "vaults are made in the Cryptomator app."),
+  v->addWidget(plainLabel(tr("The password goes straight to Cryptomator and is not saved."),
                           true));
   mProblem = new QLabel;
   Theme::showOutsideText(mProblem);
@@ -212,7 +243,7 @@ UnlockVaultDialog::UnlockVaultDialog(const VaultSession::Request &request,
             setBusy(false);
             mProblem->setText(text);
             mProblem->show();
-            fitHeight(this);
+            FitDialogHeight(this);
             if (problem == Vault::Problem::WrongPassword) {
               mPassword->selectAll();
               mPassword->setFocus();
@@ -248,7 +279,7 @@ void UnlockVaultDialog::setBusy(bool on) {
   mWorking->setVisible(on);
   mBar->setVisible(on);
   refresh();
-  fitHeight(this);
+  FitDialogHeight(this);
 }
 
 void UnlockVaultDialog::unlock() {
@@ -259,7 +290,7 @@ void UnlockVaultDialog::unlock() {
   if (mUsed.contains(chosenPlace())) {
     mProblem->setText(tr("Another vault is open there. Choose a different place."));
     mProblem->show();
-    fitHeight(this);
+    FitDialogHeight(this);
     return;
   }
   mSession->setMountPoint(chosenPlace(), mReadOnly->isChecked());

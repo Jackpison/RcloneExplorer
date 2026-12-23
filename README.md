@@ -93,7 +93,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 
 **Drives and media**
 - **Mount** a remote as a drive (a drive letter on Windows, a folder on Linux) with a choice of cache mode. Drives can **mount again by themselves** when the app starts.
-- **Cryptomator vaults**: open a vault that is on any of your clouds as a normal drive (a folder on Linux). The **Vaults** page takes you through it: download Cryptomator's own tool with one click, choose the vault's folder and type its password. After that your vaults are listed there, ready to unlock (the app remembers where they are, never the password). **Lock** waits until every file is uploaded.
+- **Cryptomator vaults**: an encrypted folder on any of your clouds, opened as a normal drive (a folder on Linux). The **Vaults** page takes you through it: download Cryptomator's own tool with one click, then **create** a vault or **open** one you have. After that your vaults are listed there, ready to unlock (the app remembers where they are, never the password). **Lock** waits until every file is uploaded.
 - **Stream** media to a player such as [VLC](https://www.videolan.org/).
 
 **On your desktop**
@@ -236,7 +236,7 @@ No. Every download includes rclone and keeps it up to date. Remotes you already 
 Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen, Proton Drive, MEGA, Amazon S3, Backblaze B2, SFTP, WebDAV, encrypted remotes and more than 70 others.
 
 **Can it open Cryptomator vaults?**
-Yes, on Windows and with the Linux AppImage, on any cloud rclone supports. New vaults, forgotten passwords and vaults of Cryptomator Hub need the Cryptomator app. Keep your password and recovery key safe: without them nobody can open the files. Rclone Explorer is not made or endorsed by the Cryptomator team.
+Yes, on Windows and with the Linux AppImage, on any cloud rclone supports. It can make new vaults too. Recovery keys, forgotten passwords and vaults of Cryptomator Hub need the Cryptomator app. Keep your password and recovery key safe: without them nobody can open the files. Rclone Explorer is not made or endorsed by the Cryptomator team.
 
 **How is it different from rclone's built-in web GUI?**
 `rclone gui` runs in your web browser. Rclone Explorer is a desktop app with tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and self-updates, and it comes with rclone included.

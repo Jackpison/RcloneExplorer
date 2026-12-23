@@ -14,6 +14,7 @@ class AppUpdater;
 class JobWidget;
 class MirrorPage;
 class VaultPage;
+class VaultSession;
 class VaultWidget;
 
 namespace Home {
@@ -70,6 +71,9 @@ private:
   void unlockVault(const QString &remote, const QString &type, const QString &path);
   void openVault(const QString &spec);
   void chooseVault(); // its folder, then unlock it
+  void createVault();
+  void showUnlocked(VaultSession *session);
+  QStringList usedVaultPlaces() const;
   int openVaultCount() const;
   VaultWidget *vaultCard(const QString &spec) const;
   QList<VaultWidget *> vaultCards() const;

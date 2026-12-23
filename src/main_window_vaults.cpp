@@ -8,6 +8,7 @@
 #include "remote_widget.h"
 #include "theme.h"
 #include "utils.h"
+#include "vault_create_dialog.h"
 #include "vault_dialogs.h"
 #include "vault_page.h"
 #include "vault_setup.h"
@@ -18,6 +19,7 @@ void MainWindow::buildVaultsPage() {
   mVaults = new VaultPage;
   mPages->addWidget(mVaults);
   QObject::connect(mVaults, &VaultPage::openAnother, this, &MainWindow::chooseVault);
+  QObject::connect(mVaults, &VaultPage::createOne, this, &MainWindow::createVault);
   // "remote:folder" with the type of the remote; false when it is gone
   auto find = [this](const QString &vault, QString *remote, QString *type) {
     *remote = vault.section(':', 0, 0);
@@ -98,9 +100,7 @@ void MainWindow::chooseVault() {
   dialog.setPurpose(
       tr("Open a vault"),
       tr("Choose the folder of your Cryptomator vault. It has the file "
-         "<b>vault.cryptomator</b> in it.<br><br>No vault yet? Make one in the free "
-         "<a href=\"https://cryptomator.org/downloads/\">Cryptomator app</a>, upload its folder "
-         "to a cloud, then come back here."),
+         "<b>vault.cryptomator</b> in it."),
       tr("Next"));
   dialog.setCheck([&dialog](const QString &spec, const RemoteFolderDialog::Answer &answer) {
     MirrorUtil::runRclone(
@@ -141,20 +141,11 @@ void MainWindow::chooseVault() {
 }
 
 void MainWindow::unlockVault(const QString &remote, const QString &type, const QString &path) {
-  VaultSession::Request r;
-  r.remote = remote + ":" + path;
+  const VaultSession::Request r = VaultRequest(remote, type, path);
   if (vaultCard(r.remote)) {
     showPage(VaultsPage); // open, or still uploading after it was locked
     return;
   }
-  const QStringList parts = path.split('/', Qt::SkipEmptyParts);
-  r.name = parts.isEmpty() ? remote : parts.last();
-  r.place = (QStringList{remote} + parts).join(QStringLiteral(" › "));
-  if (type == QLatin1String("local") && QDir::isAbsolutePath(path)) {
-    r.localFolder = path;
-  }
-  r.driveShared = GetSettings()->value("Settings/driveShared").toBool();
-
   if (mVaults->isDownloading()) {
     showPage(VaultsPage); // the tool is on its way
     return;
@@ -162,23 +153,63 @@ void MainWindow::unlockVault(const QString &remote, const QString &type, const Q
   if (VaultSetup::isNeeded() && VaultSetupDialog(this).exec() != QDialog::Accepted) {
     return;
   }
+  UnlockVaultDialog dialog(r, usedVaultPlaces(), this);
+  if (dialog.exec() != QDialog::Accepted) {
+    return;
+  }
+  showUnlocked(dialog.takeSession());
+}
+
+QStringList MainWindow::usedVaultPlaces() const {
   QStringList used;
   for (const VaultWidget *card : vaultCards()) {
     if (!card->isEnded()) {
       used << card->session()->request().mountPoint;
     }
   }
-  UnlockVaultDialog dialog(r, used, this);
+  return used;
+}
+
+void MainWindow::createVault() {
+  if (GetSettings()->value("Settings/driveShared").toBool()) {
+    Theme::warn(this, tr("Create a vault"), tr("Turn off \"Files shared with me\" first."),
+                tr("It is in the ⋯ menu of a Google Drive tab. Nothing can be uploaded there."));
+    return;
+  }
+  QList<CreateVaultDialog::Remote> remotes;
+  for (int i = 0; i < ui.remotes->count(); ++i) {
+    const QListWidgetItem *item = ui.remotes->item(i);
+    remotes << CreateVaultDialog::Remote{item->text(), item->data(Qt::UserRole).toString()};
+  }
+  if (remotes.isEmpty()) {
+    Theme::warn(this, tr("Create a vault"), tr("Add a cloud first."),
+                tr("A vault is a folder on one of your clouds. Click New remote on Home."));
+    return;
+  }
+  CreateVaultDialog dialog(remotes, usedVaultPlaces(), this);
   if (dialog.exec() != QDialog::Accepted) {
     return;
   }
+  if (VaultSession *session = dialog.takeSession()) {
+    showUnlocked(session);
+    return;
+  }
+  mVaults->remember(dialog.made());
+  if (!dialog.problem().isEmpty()) {
+    Theme::warn(this, tr("Create a vault"),
+                tr("The vault was made, but it could not be opened."), dialog.problem());
+  }
+}
 
+// A vault that was just unlocked gets its card.
+void MainWindow::showUnlocked(VaultSession *session) {
+  const VaultSession::Request r = session->request();
   for (VaultWidget *old : vaultCards()) {
     if (old->isEnded() && old->session()->request().remote == r.remote) {
       emit old->closed(); // it said why the vault was locked before
     }
   }
-  auto *card = new VaultWidget(dialog.takeSession());
+  auto *card = new VaultWidget(session);
   GetSettings()->setValue("Home/usedVault", true); // Home's Get started stops offering it
   mVaults->addCard(card);
   QObject::connect(card, &VaultWidget::stateChanged, this, &MainWindow::showOpenVaults);

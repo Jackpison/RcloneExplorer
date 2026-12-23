@@ -8,7 +8,8 @@ in a release, and mention it in `CHANGELOG.md`.
 
 Collected until there is enough for a release.
 
-- [ ] Cryptomator vaults: unlock, use, lock (in `dev` since 23 December 2026). Cryptomator's own command-line tool 0.7.1 does the
+- [ ] Cryptomator vaults: create, unlock, use, lock (in `dev` since 23 December
+  2026). Cryptomator's own command-line tool 0.7.1 does the
   work; `src/vault_tool.cpp` downloads it (checksums pinned in `src/vault.cpp`,
   taken after checking the makers' signatures; update both together). rclone
   shows the encrypted folder in a hidden place, the tool shows the vault as a
@@ -16,9 +17,13 @@ Collected until there is enough for a release.
   The Vaults page (`src/vault_page.cpp`) has the first steps and the list.
   Tests: `tests/test_vault*.cpp` (`RB_CRYPTOMATOR` = path of the tool for the
   ones with a real vault) and `tools/windows-tests/vault.ps1`.
-  Later: *Store as: Cryptomator vault* when uploading, and making vaults (the
-  tool can since 0.7.1).
+  `src/vault_maker.cpp` makes a new one here and copies it to the cloud.
+  Later: *Store as: Cryptomator vault* when uploading.
   Not on the Mac yet: the download, mounting and the test are missing there.
+
+- [ ] Asked for by a user: folders that unfold in place in the list view
+  (issue 8), and the full transfer window for several files or folders (issue 9).
+  Not decided yet.
 
 - [ ] Mac version: in `dev` since 23 December 2026. `mac.yml` builds one app for
   Apple and Intel chips (macOS 13 or later) and uses it on both

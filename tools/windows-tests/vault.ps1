@@ -103,6 +103,28 @@ Get-Process cryptomator-cli | Stop-Process -Force
 WaitFor "V: is gone after the tool was killed" { -not (Test-Path V:\) -and (Running) -eq 0 }
 AppFront; Click "Vaults"; Find "Private is locked" | Out-Null; Check "14-tool-killed" 1
 Click "Close"; Find "Unlock$([char]0x2026)" | Out-Null; Check "15-in-the-list" 1
+
+# a new vault, made in the app; a second one of that name is refused
+$new = "k7hw2-mpq-Zu9"; $made = "C:\clouds\Photos\Private"
+function NewVault {
+  Click "Create a vault$([char]0x2026)"; Find "Password again" | Out-Null
+  Paste $new; [System.Windows.Forms.SendKeys]::SendWait("{TAB}"); Paste $new
+  Click "I have saved my password somewhere safe"
+}
+NewVault; Check "16-create" 2
+Click "Create vault"
+WaitFor "V: is the new vault" { (Test-Path V:\) -and (Test-Path "$made\vault.cryptomator") -and (Test-Path "$made\masterkey.cryptomator") }
+Set-Content "V:\first.txt" "in a new vault"
+Start-Sleep -Seconds 3; AppFront; Check "17-created" 1
+Click "Lock"; Start-Sleep -Seconds 1
+if ((Get-Texts) -match 'still uploading') { Click "Lock when done" } else { Click "Lock" }
+WaitFor "the new vault is locked" { -not (Test-Path V:\) -and (Running) -eq 0 } 90
+NewVault; Click "Create vault"
+Find "There is already something called Private there. Choose another name." | Out-Null; Check "18-name-taken" 2
+Click "Cancel"
+Click "Unlock$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $new; Click "Unlock"
+WaitFor "the new vault opens again" { Test-Path "V:\first.txt" }
+if ((Get-Content "V:\first.txt") -ne "in a new vault") { throw "first.txt is wrong" }
 Stop-Process -Id $script:p.Id -Force
 if ($script:problems) { $script:problems | ForEach-Object { Write-Host "PROBLEM $_" }; throw "stray or missing windows" }
 Write-Host "VAULT OK"

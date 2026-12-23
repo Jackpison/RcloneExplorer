@@ -5,6 +5,14 @@
 
 class VaultSetup;
 
+// Grows the window when a line appeared, instead of squeezing the others.
+void FitDialogHeight(QDialog *d);
+// The vault in `path` of a remote.
+VaultSession::Request VaultRequest(const QString &remote, const QString &type,
+                                   const QString &path);
+// The drive (Windows) or folder a vault is opened at unless the user chooses.
+QString DefaultVaultPlace(const QString &name, const QStringList &used);
+
 // "Get Cryptomator": the steps of the Vaults page in a window, for someone who
 // found a vault while browsing before setting this up.
 class VaultSetupDialog : public QDialog {

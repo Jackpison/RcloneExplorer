@@ -16,6 +16,33 @@ class TestVault : public QObject {
   Q_OBJECT
 
 private slots:
+  void goodNames() {
+    for (const char *name : {"Private", "My files 2026", "Föter & Söhne (alt)", "a.b"}) {
+      QVERIFY2(Vault::isGoodName(QString::fromUtf8(name)), name);
+    }
+    for (const char *name : {"", " a", "a ", ".", "..", ".hidden", "a.", "a/b", "a\\b", "C:",
+                             "what?", "a*", "a\nb", "<a>", "\"a\""}) {
+      QVERIFY2(!Vault::isGoodName(QString::fromUtf8(name)), name);
+    }
+    QVERIFY(!Vault::isGoodName(QString(101, 'a')));
+  }
+
+  void passwordStrength() {
+    using Vault::Strength;
+    for (const char *weak : {"", "abc", "1234567", "12345678", "1234567890123456", "aaaaaaaaaaaa",
+                             "password", "Password1", "qwerty123", "abababababab", "20261223"}) {
+      QCOMPARE(int(Vault::strengthOf(weak)), int(Strength::Weak));
+    }
+    QCOMPARE(int(Vault::strengthOf("k7hw2mpq")), int(Strength::Fair));
+    QCOMPARE(int(Vault::strengthOf("test-pass-1")), int(Strength::Good));
+    QCOMPARE(int(Vault::strengthOf("correct horse battery staple")), int(Strength::Strong));
+    QCOMPARE(int(Vault::strengthOf("mV9$kq2!Lz7#pR")), int(Strength::Strong));
+  }
+
+  void createArguments() {
+    QCOMPARE(Vault::createArgs("/tmp/x y"), (QStringList{"create", "--password:stdin", "/tmp/x y"}));
+  }
+
   void rememberedVaults() {
     const QStringList saved{"Drive:Private",  "Drive:Private",      "OneDrive:",  "nothing", ":x",
                             "Drive:a/../../b", "Drive:line\nbreak", "Box:Föter/C: old", ""};

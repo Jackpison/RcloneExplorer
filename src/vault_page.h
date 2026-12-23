@@ -16,11 +16,14 @@ public:
 
   // Shows an unlocked vault in place of its "Unlock" row, and remembers it.
   void addCard(VaultWidget *card);
+  // Only adds it to the list, locked.
+  void remember(const QString &vault);
   QList<VaultWidget *> cards() const { return mCards; }
   bool isDownloading() const;
 
 signals:
   void openAnother();                         // choose a folder
+  void createOne();
   void unlock(const QString &vault);          // "remote:folder"
   void showFolder(const QString &vault);      // in a browser tab
 
@@ -30,13 +33,15 @@ protected:
 
 private:
   VaultSetup *mSetup = nullptr;
-  QPushButton *mAnother = nullptr; // at the top, once there are vaults
-  QWidget *mFirst = nullptr;       // the last step, before there are any
-  QLabel *mFirstStep = nullptr;
+  // at the top, once there are vaults
+  QPushButton *mCreate = nullptr;
+  QPushButton *mOpen = nullptr;
+  // the last step, before there are any
+  QWidget *mFirst = nullptr;
+  QPushButton *mFirstCreate = nullptr;
   QPushButton *mFirstOpen = nullptr;
   QVBoxLayout *mList = nullptr;
   QLabel *mListNote = nullptr;
-  QLabel *mMakeTitle = nullptr;
   QList<VaultWidget *> mCards;
   QList<QWidget *> mRows; // vaults that are locked
 
