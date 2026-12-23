@@ -558,13 +558,13 @@ QTreeView, QListView, QTableView {
   alternate-background-color: @subtlePressed;
   selection-background-color: @sel; selection-color: @text;
 }
+QTreeView { show-decoration-selected: 0; }
 QTreeView::item, QListView::item { min-height: 34px; padding: 0 4px; border: none; }
 QTreeView::item:hover, QListView::item:hover { background: @subtleHover; }
 QTreeView::item:selected, QListView::item:selected { background: @sel; color: @text; }
 QTreeView::item:selected:hover, QListView::item:selected:hover { background: @selHover; }
 QTreeView::branch { background: transparent; }
-QTreeView::branch:hover { background: @subtleHover; }
-QTreeView::branch:selected { background: @sel; }
+QTreeView::branch:selected { background: transparent; }
 QTreeView::branch:has-children:closed { image: url(@imgRight); }
 QTreeView::branch:has-children:open { image: url(@imgDown); }
 QHeaderView { background: transparent; border: none; }

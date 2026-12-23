@@ -551,13 +551,15 @@ bool ItemModel::hasChildren(const QModelIndex &parent) const {
 }
 
 int ItemModel::rowCount(const QModelIndex &parent) const {
-  Item *item = get(parent);
-  if (item->isFolder) {
-    if (item->state == Item::Unknown) {
-      const_cast<ItemModel *>(this)->load(parent, item);
-    }
+  return get(parent)->childs.count();
+}
+
+bool ItemModel::canFetchMore(const QModelIndex &parent) const { return needsLoad(parent); }
+
+void ItemModel::fetchMore(const QModelIndex &parent) {
+  if (needsLoad(parent)) {
+    load(parent, get(parent));
   }
-  return item->childs.count();
 }
 
 int ItemModel::columnCount(const QModelIndex &parent) const {

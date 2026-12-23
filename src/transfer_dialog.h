@@ -1,5 +1,6 @@
 #pragma once
 
+#include "drop_upload.h"
 #include "job_options.h"
 #include "pch.h"
 #include "encryption.h"
@@ -16,10 +17,21 @@ public:
 
   void setSource(const QString &path);
 
+  // Several items at once, instead of one source.
+  // Download: they are in `folder` ("remote:path").
+  void setItems(const QString &folder, const QVector<DropUpload::Item> &items);
+  // Upload: files and folders on this computer.
+  void setLocalItems(const QStringList &paths);
+
+  // What to run: one transfer for one source, as few as possible for several
+  // items.
+  struct Run {
+    QString title, source, dest;
+    QStringList args;
+  };
+  QList<Run> runs();
+
   QString getMode() const;
-  QString getSource() const;
-  QString getDest() const;
-  QStringList getOptions();
 
   JobOptions *getJobOptions();
 
@@ -35,6 +47,15 @@ private:
   JobOptions *mJobOptions;
 
   void putJobOptions();
+
+  // several items (see setItems, setLocalItems)
+  QString mItemsFolder;
+  QVector<DropUpload::Item> mItems;
+  QStringList mLocalItems;
+  bool severalItems() const { return !mItems.isEmpty() || !mLocalItems.isEmpty(); }
+  void showItems(const QStringList &names);
+  void showOneSource();
+  bool putItemsInTask(JobOptions *task) const;
 
   // "Store as: Normal / Encrypted" for uploads to a remote
   QComboBox *mStoreAs = nullptr;

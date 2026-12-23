@@ -68,7 +68,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 
 - File Explorer–style **tabs** (Ctrl+T): several remotes, or the same one twice.
 - **Back, Forward and Up** (Alt + arrow keys or the mouse's side buttons), an **address bar** you can type or paste a path into (Ctrl+L), and a **filter** for the current folder (Ctrl+F).
-- **Icons view** (extra large to small, Ctrl + mouse wheel) with **photo thumbnails**, or a sortable **Details view** with name, size, date, type, extension and path. **Folder sizes** can show in the Size column.
+- **Icons view** (extra large to small, Ctrl + mouse wheel) with **photo thumbnails**, or a sortable **Details view** with name, size, date, type, extension and path. **Folder sizes** can show in the Size column, and **arrows** can unfold folders in place (**⋯ → Show**).
 - A **details pane** (ⓘ): photo preview, size, date and location; for a folder what is inside (photos, videos, docs…), its size and how full the remote is; a checksum on request, and buttons for Download, Mirror, Pin and Link.
 - **Search** a remote by name, subfolders included (Ctrl+Shift+F), and jump to any result.
 - **Open** a file in its usual app; it is downloaded to a private folder first, and programs and scripts are never opened.
@@ -76,7 +76,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 - Buttons that follow your selection (Download, Rename, Move, Delete), a **⋯** menu for the rest, and the same items on right-click.
 
 **Transfer**
-- Upload, download, create folders, rename, move and delete. **Drag files and folders** from your file manager onto the list or onto a folder.
+- Upload, download, create folders, rename, move and delete, one item or many. Every transfer opens the same window: copy, move or sync, a folder on this computer or another cloud, limits, excludes and a dry run. **Drag files and folders** from your file manager onto the list or onto a folder.
 - **Pause and resume** transfers, with live progress, speed and time left, and an optional **speed limit** (`10M`, or a timetable such as `08:00,2M 19:00,off`).
 - **Transfer history**: **Transfers → History** lists finished transfers, also from earlier days, with **Clear history**. A failed transfer has a **Retry** button that runs it again.
 - **Encrypted uploads**: choose *Store as: Encrypted* when uploading, and the files (names too, if you like) are scrambled before they leave your computer, using rclone's own crypt. Right-click a remote → *Set up encryption…* to turn it on in a few clicks.

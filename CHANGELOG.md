@@ -4,6 +4,13 @@
 
 ### Added
 -   **Cryptomator vaults**: create or open an encrypted vault on any of your clouds and use it as a normal drive (a folder on Linux). The new **Vaults** page takes you through it, downloads Cryptomator's own tool with one click (and checks it first), and lists your vaults with *Unlock*, *Open* and *Lock*. The app also notices a vault while you browse. Files you change are uploaded by themselves, and *Lock* waits until everything has arrived. Your password is never saved. Not available in the Flatpak
+-   **Arrows to unfold folders** in the list view, as in Rclone Browser: turn them on under **⋯ → Show**. A click on an arrow shows what is in that folder without leaving the one you are in. You can select files in several folders at once, and the filter looks into the unfolded folders too
+
+### Changed
+-   **Several files or folders open the full transfer window**, like a single one: copy, move or sync, limits, excludes, a dry run, another cloud as the destination (`remote:folder`) and saving it as a task. The upload window can also take several files
+
+### Fixed
+-   Filtering in the list view no longer reads every folder on the screen from the cloud
 
 
 ## [5.7.1] - 2026-12-23

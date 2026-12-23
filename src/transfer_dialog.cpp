@@ -1,4 +1,5 @@
 #include "transfer_dialog.h"
+#include "command_args.h"
 #include "encryption_dialog.h"
 #include "list_of_job_options.h"
 #include "theme.h"
@@ -15,6 +16,26 @@ QString remotePath(const QString &remote, const QDir &path, const QString &name 
     folder = folder.isEmpty() ? name : folder + "/" + name;
   }
   return remote + ":" + folder;
+}
+
+// "remote:" or "remote:folder" or "C:\\folder", and a name in it
+QString inFolder(const QString &folder, const QString &name) {
+  if (name.isEmpty()) {
+    return folder;
+  }
+  const bool joined = folder.endsWith(':') || folder.endsWith('/') || folder.endsWith('\\');
+  return folder + (joined ? QString() : QStringLiteral("/")) + name;
+}
+
+// where downloads go when nothing was chosen before
+QString downloadFolder(QSettings *settings) {
+  for (const char *key : {"Settings/lastUsedDestFolder", "Settings/defaultDownloadDir"}) {
+    const QString folder = settings->value(key).toString();
+    if (!folder.isEmpty()) {
+      return folder;
+    }
+  }
+  return QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
 }
 } // namespace
 
@@ -128,6 +149,9 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
       return;
     }
     JobOptions *jobo = getJobOptions();
+    if (severalItems() && !putItemsInTask(jobo)) {
+      return;
+    }
     ListOfJobOptions::getInstance()->Persist(jobo);
     mOwnsJobOptions = false;
     // always close on save
@@ -141,11 +165,17 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
                    &QDialog::reject);
 
   QObject::connect(ui.buttonSourceFile, &QToolButton::clicked, this, [=, this]() {
-    QString file = QFileDialog::getOpenFileName(this, "Choose file to upload");
-    if (!file.isEmpty()) {
-      ui.textSource->setText(QDir::toNativeSeparators(file));
-      ui.textDest->setText(remotePath(remote, path));
+    const QStringList files = QFileDialog::getOpenFileNames(this, tr("Choose files to upload"));
+    if (files.isEmpty()) {
+      return;
     }
+    if (files.size() == 1) {
+      showOneSource();
+      setSource(files.front());
+    } else {
+      setLocalItems(files);
+    }
+    ui.textDest->setText(remotePath(remote, path));
   });
 
   QObject::connect(ui.buttonSourceFolder, &QToolButton::clicked, this, [=, this]() {
@@ -158,6 +188,7 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
     if (!folder.isEmpty()) {
       // store new folder in lastUsedSourceFolder
       settings->setValue("Settings/lastUsedSourceFolder", folder);
+      showOneSource();
       ui.textSource->setText(QDir::toNativeSeparators(folder));
       ui.textDest->setText(remotePath(remote, path, QFileInfo(folder).fileName()));
     }
@@ -169,6 +200,7 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
         (settings->value("Settings/defaultUploadDir").toString());
     // store default folder in lastUsedSourceFolder
     settings->setValue("Settings/lastUsedSourceFolder", default_folder);
+    showOneSource();
     ui.textSource->setText(QDir::toNativeSeparators(default_folder));
     if (!default_folder.isEmpty()) {
       ui.textDest->setText(remotePath(remote, path, QFileInfo(default_folder).fileName()));
@@ -260,18 +292,7 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
       ui.textExtra->setText(
           settings->value("Settings/defaultDownloadOptions").toString());
       ui.textSource->setText(remotePath(remote, path));
-      QString folder;
-      QString default_folder =
-          (settings->value("Settings/defaultDownloadDir").toString());
-      QString last_used_dest_folder =
-          (settings->value("Settings/lastUsedDestFolder").toString());
-
-      if (last_used_dest_folder.isEmpty()) {
-        folder = default_folder;
-      } else {
-        folder = last_used_dest_folder;
-      };
-
+      const QString folder = downloadFolder(settings.get());
       if (!folder.isEmpty()) {
         if (isFolder) {
           ui.textDest->setText(
@@ -335,6 +356,148 @@ void TransferDialog::setSource(const QString &path) {
   ui.textSource->setText(QDir::toNativeSeparators(path));
 }
 
+// -------------------------------------------------- several items at once --
+
+void TransferDialog::setItems(const QString &folder, const QVector<DropUpload::Item> &items) {
+  mItemsFolder = folder;
+  mItems = items;
+  QStringList names;
+  for (const DropUpload::Item &i : items) {
+    names << i.name;
+  }
+  showItems(names);
+}
+
+void TransferDialog::setLocalItems(const QStringList &paths) {
+  mLocalItems = DropUpload::normalize(paths);
+  QStringList names;
+  for (const QString &p : std::as_const(mLocalItems)) {
+    const QString name = QFileInfo(p).fileName();
+    names << (name.isEmpty() ? QDir::toNativeSeparators(p) : name);
+  }
+  showItems(names);
+}
+
+void TransferDialog::showItems(const QStringList &names) {
+  ui.label_13->setText(tr("%n item(s):", nullptr, int(names.size())));
+  ui.textSource->setText(QStringList(names.mid(0, 50)).join(QStringLiteral(", ")));
+  ui.textSource->setCursorPosition(0);
+  ui.textSource->setReadOnly(true);
+  ui.textDest->setFocus();
+  constexpr int kShown = 20;
+  QString list = QStringList(names.mid(0, kShown)).join('\n');
+  if (names.size() > kShown) {
+    list += '\n' + tr("… and %n more", nullptr, int(names.size() - kShown));
+  }
+  ui.textSource->setToolTip(PlainToolTip(list));
+  // what was not chosen counts as excluded: this would delete all of it
+  ui.checkDeleteExcluded->hide();
+}
+
+void TransferDialog::showOneSource() {
+  if (!severalItems()) {
+    return;
+  }
+  mItems.clear();
+  mLocalItems.clear();
+  ui.label_13->setText(tr("Source:"));
+  ui.textSource->setReadOnly(false);
+  ui.textSource->setToolTip(QString());
+  ui.checkDeleteExcluded->show();
+}
+
+QList<TransferDialog::Run> TransferDialog::runs() {
+  JobOptions jo = *getJobOptions();
+  QList<Run> out;
+  if (!severalItems()) {
+    const QString title = mIsDownload ? tr("%1 %2") : tr("%1 from %2");
+    out.append({title.arg(getMode(), jo.source), jo.source, jo.dest, jo.getOptions()});
+    return out;
+  }
+  jo.deleteExcluded = false;
+  const QString dest = jo.dest;
+  const int depth = jo.maxDepth;
+  auto add = [&](const QString &title, const QStringList &filters) {
+    QStringList args = jo.getOptions();
+    const auto beforePaths = [&args]() { return args.size() - 2; };
+    for (const QString &f : filters) {
+      args.insert(beforePaths(), f);
+    }
+    if (jo.sync) {
+      // also when it is among the default options or in the environment: it
+      // would delete everything at the destination that was not chosen
+      args.insert(beforePaths(), "--delete-excluded=false");
+    }
+#ifdef Q_OS_MACOS
+    if (!mIsDownload) {
+      // names on this Mac are compared and uploaded with "ü" as one character
+      args.insert(beforePaths(), "--local-unicode-normalization");
+    }
+#endif
+    out.append({title, jo.source, jo.dest, args});
+  };
+  const auto count = [](const QStringList &filters) { return int(filters.size() / 2) - 1; };
+
+  if (mIsDownload) {
+    jo.source = mItemsFolder;
+    jo.maxDepth = depth > 0 ? depth + 1 : 0; // counted from the folder they are in
+    for (const QStringList &filters : DropUpload::filtersFor(mItems)) {
+      add(tr("%1 %n item(s) from %2", nullptr, count(filters)).arg(getMode(), mItemsFolder),
+          filters);
+    }
+    return out;
+  }
+  for (const DropUpload::Run &run : DropUpload::plan(mLocalItems)) {
+    jo.source = run.source;
+    jo.dest = inFolder(dest, run.destSuffix);
+    const QString shown = QDir::toNativeSeparators(run.source);
+    add(tr("%1 from %2").arg(getMode(), run.filters.isEmpty()
+                                            ? shown
+                                            : tr("%n file(s) in %1", nullptr, count(run.filters))
+                                                  .arg(shown)),
+        run.filters);
+  }
+  return out;
+}
+
+// A saved task is one run: the items become filter rules in its extra options.
+bool TransferDialog::putItemsInTask(JobOptions *task) const {
+  QString folder = mItemsFolder;
+  QVector<DropUpload::Item> items = mItems;
+  bool one = true;
+  if (!mIsDownload) {
+    folder = QFileInfo(mLocalItems.front()).path();
+    for (const QString &p : mLocalItems) {
+      const QFileInfo f(p);
+      one = one && f.path() == folder && !f.fileName().isEmpty();
+      items.append({f.fileName(), f.isDir()});
+    }
+  }
+  const QVector<QStringList> filters = DropUpload::filtersFor(items);
+  if (!one || filters.size() != 1) {
+    Theme::warn(const_cast<TransferDialog *>(this), windowTitle(),
+                tr("These items don't fit in one task."),
+                one ? tr("There are too many. Save a task for their folder instead.")
+                    : tr("They are in different folders. Save a task for each folder."));
+    return false;
+  }
+  QStringList extra = filters.front();
+#ifdef Q_OS_MACOS
+  if (!mIsDownload) {
+    extra << "--local-unicode-normalization";
+  }
+#endif
+  if (task->sync) {
+    extra << "--delete-excluded=false";
+  }
+  task->source = mIsDownload ? folder : QDir::toNativeSeparators(folder);
+  task->isFolder = true;
+  task->deleteExcluded = false;
+  task->maxDepth = task->maxDepth > 0 ? task->maxDepth + 1 : 0;
+  task->extra = (task->extra + ' ' + joinArguments(extra)).trimmed();
+  return true;
+}
+
 QString TransferDialog::getMode() const {
   if (ui.rbCopy->isChecked()) {
     return "Copy";
@@ -346,10 +509,6 @@ QString TransferDialog::getMode() const {
 
   return QString();
 }
-
-QString TransferDialog::getSource() const { return ui.textSource->text(); }
-
-QString TransferDialog::getDest() const { return finalDest(); }
 
 // --------------------------------------------------- encrypted uploads --
 
@@ -450,12 +609,6 @@ QString TransferDialog::finalDest() const {
     return Encryption::encryptedDest(link, path);
   }
   return dest;
-}
-
-QStringList TransferDialog::getOptions() {
-  JobOptions *jobo = getJobOptions();
-  QStringList newWay = jobo->getOptions();
-  return newWay;
 }
 
 /*
@@ -650,6 +803,17 @@ void TransferDialog::done(int r) {
                               "or a folder on a remote that has encryption set up."));
       return;
     }
+    if (severalItems()) {
+      const QString option = DropUpload::optionBeyondItems(
+          splitArguments(ui.textExtra->text()) + GetDefaultRcloneOptionsList());
+      if (!option.isEmpty()) {
+        mDryRun = false;
+        Theme::warn(this, windowTitle(), tr("%1 can't be used with several items.").arg(option),
+                    tr("It would also copy files you did not choose. Remove it from the extra "
+                       "options, or from the default rclone options in Settings."));
+        return;
+      }
+    }
     // Sync makes the destination match the source: files that are only at
     // the destination get deleted. Say so once before a real run.
     if (ui.rbSync->isChecked() && !mDryRun) {
@@ -659,7 +823,11 @@ void TransferDialog::done(int r) {
       confirm.setObjectName("ConfirmBox");
       confirm.setTextFormat(Qt::PlainText);
       confirm.setInformativeText(
-          tr("Files in %1 that aren't in %2 will be deleted. Use Dry run to see what "
+          severalItems()
+              ? tr("In the chosen folders, files at %1 that aren't in the source will be "
+                   "deleted. Use Dry run to see what would change first.")
+                    .arg(ForMessage(ui.textDest->text()))
+              : tr("Files in %1 that aren't in %2 will be deleted. Use Dry run to see what "
              "would change first.")
               .arg(ForMessage(ui.textDest->text()), ForMessage(ui.textSource->text())));
       QPushButton *go = confirm.addButton(tr("Sync"), QMessageBox::DestructiveRole);

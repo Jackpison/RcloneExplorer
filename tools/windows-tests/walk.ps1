@@ -10,7 +10,9 @@ foreach ($d in "Photos", "Docs", "Music") {
   New-Item -ItemType Directory -Force "C:\clouds\$d\Folder A" | Out-Null
   Set-Content "C:\clouds\$d\hello.txt" "hello from $d"
 }
-Add-Content "$app\Rclone Explorer.ini" "closeToTray=true`nalwaysShowInTray=true"
+Add-Content "$app\Rclone Explorer.ini" "closeToTray=true`nalwaysShowInTray=true`nremoteView=details`nunfoldFolders=true"
+Set-Content "C:\clouds\Docs\Folder A\inside.txt" "inside"
+Set-Content "C:\clouds\Docs\Folder A\zz not this.txt" "no"; Set-Content "C:\clouds\Docs\a not this.txt" "no"
 
 # a mirror both ways: a folder on this PC and one on the "cloud" Music
 New-Item -ItemType Directory -Force "C:\twoway", "C:\clouds\Music\Work" | Out-Null
@@ -55,6 +57,17 @@ Write-Host "TWO-WAY OK"
 Click "Saved tasks"; Check "04-saved-tasks" 1
 Click "Home"; Check "05-home-again" 1
 Click "Docs"; Start-Sleep -Seconds 3; Check "06-remote-tab" 1
+# ---- a folder unfolded in the list; files of two folders in one download
+$send = [System.Windows.Forms.SendKeys]
+Click "Folder A"; $send::SendWait("{RIGHT}"); Start-Sleep -Seconds 2
+Click "inside.txt"; $send::SendWait("^{DOWN}^{DOWN}^{DOWN}^ "); Start-Sleep -Seconds 1
+Check "06a-unfolded" 1
+Find "2 selected" | Out-Null
+$send::SendWait("^d"); Find "2 items:" | Out-Null
+$send::SendWait("^a"); $send::SendWait("C:\picked"); Check "06b-download-two" 2
+Click "Run"
+WaitFor "both files arrived" { (Test-Path "C:\picked\Folder A\inside.txt") -and (Test-Path "C:\picked\hello.txt") }
+if ((Get-ChildItem C:\picked -Recurse -File).Count -ne 2) { throw "more than the two chosen files arrived" }
 Click "Home"; Check "07-home-after-tab" 1
 Click "Settings"; Start-Sleep -Seconds 2; Check "08-settings-open" 2
 [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Check "09-settings-closed" 1

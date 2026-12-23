@@ -21,9 +21,11 @@ Collected until there is enough for a release.
   Later: *Store as: Cryptomator vault* when uploading.
   Not on the Mac yet: the download, mounting and the test are missing there.
 
-- [ ] Asked for by a user: folders that unfold in place in the list view
-  (issue 8), and the full transfer window for several files or folders (issue 9).
-  Not decided yet.
+- [x] Asked for by a user, in `dev`: arrows that unfold folders in the list
+  view, off by default (issue 8), and the full transfer window for several files
+  or folders (issue 9). Several items are filter rules (`src/drop_upload.cpp`);
+  Sync gets `--delete-excluded=false`, or it would delete everything else at the
+  destination.
 
 - [ ] Mac version: in `dev` since 23 December 2026. `mac.yml` builds one app for
   Apple and Intel chips (macOS 13 or later) and uses it on both

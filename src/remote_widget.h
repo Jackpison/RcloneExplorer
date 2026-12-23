@@ -8,6 +8,7 @@
 class ItemModel;
 class DetailsPane;
 class VaultBanner;
+class TransferDialog;
 
 // A remote's page: a navigation row (Back, Forward, Up, Refresh, the address
 // box and the filter), a command row that follows the selection, and the
@@ -111,6 +112,18 @@ private:
   QToolButton *mViewIcons = nullptr;
   QToolButton *mViewDetails = nullptr;
   QAction *mFolderSizes = nullptr; // "Show folder sizes" (Details view)
+  // "Unfold folders": an arrow next to each folder of the Details view shows
+  // what is in it, right there. Off: a flat list, like File Explorer.
+  QAction *mUnfold = nullptr;
+  void setUnfold(bool on);
+  bool unfolds() const { return mUnfold && mUnfold->isChecked(); }
+  bool isBelow(QModelIndex index, const QModelIndex &folder) const;
+  void refreshFolder(); // with the folders unfolded in it
+  void refreshLoaded(const QString &path);
+  bool filterRows(const QModelIndex &parent, const QString &text);
+  // the folder that holds all of these (unfolded: not always the same one)
+  QModelIndex commonFolder(const QModelIndexList &items) const;
+  void runTransfer(TransferDialog *dialog);
   bool mSyncingFromGrid = false;
   QList<QToolButton *> mPrimaryButtons;
   int mIconPx = 64;

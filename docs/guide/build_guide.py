@@ -377,6 +377,9 @@ p("The two buttons at the right of the command bar switch the view. **Icons** (C
   "modified date and type: click a column header to sort, right-click it to also show "
   "*Extension* and *Path*. In both, double-click a folder or press Enter to open it. The choice "
   "is remembered.")
+p("To look into folders without leaving the one you are in, turn on **⋯ → Arrows to unfold "
+  "folders**. A click on the arrow next to a folder in the Details view shows what is in it, "
+  "and you can select items in several folders at once.")
 h2("The command bar")
 p("With nothing selected, the bar offers **New folder**, **Upload** and **Mount**. Select something "
   "and it shows how many items are selected, with **Download**, **Rename** (one item), **Move** "
@@ -482,6 +485,9 @@ p("Upload, Download and saved tasks share one dialog. **Mode** chooses *Copy* (k
   "*Transfer* tab sets parallel transfers, retries and timeouts; *Exclude* takes rclone filter "
   "patterns such as `*.tmp`. **Run** starts the transfer, **Dry run** only shows what would "
   "happen, **Save task** keeps the settings for next time.")
+p("With several files or folders selected, the same dialog works on all of them. The destination "
+  "can also be another remote: type `remote:folder`. **Sync** then only deletes inside the "
+  "folders you chose.")
 note("Important", "Always try a **Dry run** before a **Sync**: sync deletes files on the "
      "destination that are not in the source.")
 
