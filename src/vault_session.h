@@ -46,6 +46,8 @@ public:
 
   // Takes the drive away and ends once everything has been sent.
   void lock();
+  // Asks rclone again how many files are left to upload, then calls `done`.
+  void countUploads(QObject *context, std::function<void()> done);
   // While Sending: end now, the rest is sent after the next unlock.
   void finishLater();
   // For quitting the app: locks at once and waits for it, a few seconds at most.

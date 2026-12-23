@@ -61,8 +61,11 @@ Set-Content "V:\new.txt" "made on Windows"
 Rename-Item "V:\new.txt" "renamed.txt"
 Remove-Item "V:\$folder\note.txt"
 AppFront; Shot "09-uploading"
-Click "Lock"; Start-Sleep -Seconds 1
-if ([W]::Visible([uint32]$script:p.Id) -match '^Lock vault') { Shot "10-still-uploading"; Click "Lock when done" }
+Click "Lock"; Start-Sleep -Seconds 2; Shot "10-still-uploading"
+# unless they are all uploaded already, the app has just counted them
+$asked = if ((Get-Texts) -match 'still uploading') { "Lock when done" } else { "Lock" }
+Write-Host "the app offers '$asked'"
+Click $asked
 WaitFor "V: is gone after locking" { -not (Test-Path V:\) } 90
 WaitFor "nothing is left running" { (Running) -eq 0 }
 Check "11-locked" 1

@@ -40,6 +40,7 @@ private:
   bool mLockWhenDone = false;
 
   void refresh();
+  void askToLock();
   void askAboutUploads();
 };
 

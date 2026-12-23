@@ -158,6 +158,17 @@ void VaultWidget::lock() {
     refresh();
     return;
   }
+  // files copied a moment ago may not be counted yet
+  mLock->setEnabled(false);
+  mSession->countUploads(this, [this]() {
+    refresh();
+    if (mSession->state() == VaultSession::Open) {
+      askToLock();
+    }
+  });
+}
+
+void VaultWidget::askToLock() {
   if (mSession->uploadsLeft() > 0) {
     askAboutUploads();
     return;

@@ -122,6 +122,12 @@ function Find($text) {
   }
   throw "nothing called '$text' on screen"
 }
+# every text the app shows now
+function Get-Texts() {
+  $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $script:p.Id)
+  [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond) |
+    ForEach-Object { $_.Current.Name } | Where-Object { $_ }
+}
 # a real mouse click in the middle of the element
 function Click($text, [switch]$Double, $hold = 0) { # hold: ms until the button is let go
   $r = (Find $text).Current.BoundingRectangle

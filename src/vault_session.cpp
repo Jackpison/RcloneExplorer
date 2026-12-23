@@ -435,6 +435,24 @@ void VaultSession::poll() {
   }, 10000);
 }
 
+void VaultSession::countUploads(QObject *context, std::function<void()> done) {
+  if (!mRc || !mCloudMounted || mState != Open) {
+    done(); // a vault on this computer: nothing to upload
+    return;
+  }
+  mRc->call("vfs/stats", {},
+            [this, context = QPointer<QObject>(context), done](const QJsonObject &answer,
+                                                               const QString &error) {
+              if (error.isEmpty() && mState == Open) {
+                mUploads = Vault::uploadsLeft(answer);
+                emit uploadsChanged();
+              }
+              if (context) {
+                done();
+              }
+            }, 3000);
+}
+
 void VaultSession::finishLater() {
   if (mState == Sending) {
     disconnectCloud();
