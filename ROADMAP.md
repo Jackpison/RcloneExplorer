@@ -4,109 +4,25 @@ Ideas for future updates. They are collected here and shipped together in one
 release rather than one at a time. Tick an item off (or remove it) once it is
 in a release, and mention it in `CHANGELOG.md`.
 
-## Planned for 5.6.1
+## Planned for the next release
 
 Collected until there is enough for a release.
 
 - [ ] A real expired Google Drive or OneDrive sign-in, to confirm *Sign-in
   expired* and *Reconnect* on Windows.
-- [x] **The update window showed raw HTML on Windows** (`<br>` and the
-  *What's new* link as text). The line under the heading now follows the
-  box's format, with working links; boxes with file names stay plain text.
-- [x] Dependabot's first update of the build actions (pull request #5).
-- [x] **Mirror's folder picker offered the top level of a remote, which Mirror
-  then refused** (issue #6 by S-P-4-C-3). The picker no longer lets you choose
-  it there and says why; so does Mirror's own message. *Tools* still can.
-- [x] **Mirror's trash folder on bucket storage** (S3, B2, Google Cloud Storage,
-  Azure Blob, Storj, QingStor), found while checking issue #6. It was
-  `remote:_SyncTrash`, a bucket name these refuse, so removing or replacing a
-  file failed with an error (nothing was lost). It is now `_SyncTrash` inside
-  the destination's bucket. Checked with `rclone serve s3`, not a real cloud.
-- [x] **Fewer files in the Windows folder**: five Microsoft runtime DLLs that
-  nothing loads are no longer shipped (19 files at the top become 14). The
-  build works out which ones are needed; updating removes the old ones.
 
-- [x] **Mirror to the top level of a remote**, only with *Leave the destination
-  alone (never remove)* (what issue #6 was after). Typed or shown as `/`; an
-  empty box still counts as "nothing chosen". The other two modes refuse it,
-  also when an existing mirror is switched. Not on bucket storage, where the
-  top level holds buckets.
-- [x] **Cancelling a transfer on Windows left a `.partial` file**: rclone was
-  killed there. It is now asked to stop (Ctrl+Break in its hidden console, sent
-  by a short second start of the app, `src/stop_rclone.cpp`) and killed only
-  after 4 seconds; quitting waits for that, with the window already closed.
-  `tests/test_stop_rclone.cpp` checks it with a real rclone; the Windows build
-  runs it with the rclone it ships.
-- [x] **The app felt heavy**, found with a profiler on Windows
-  (`tools/windows-tests/profile.h`, `measure.ps1`): in the icon view every file read
-  the settings file again whenever the view was laid out or drawn, 800 times per
-  step in a folder of 800 files, and the previews of the whole folder were asked
-  for instead of only those on screen. Also: the Mirror page counted both sides
-  of every mirror again after each check; it now remembers the counts
-  (`mirror_sizes.cpp`) and uses bisync's own list for clouds of two-way mirrors.
-- [x] **Lucide icons** for buttons and menus (owner's choice, 22 December 2026);
-  file types and remotes keep their filled Fluent icons. More room between the
-  icon and the text of buttons.
-- [x] **Pages fade in** when changed (`motion.cpp`, 150 ms, a picture that moves,
-  off when Windows is set to no animations or over Remote Desktop).
-- [x] *Set up in rclone config* in *Add a remote* is a card like the others.
-- [x] Two-way mirrors: a big folder that was only renamed no longer triggers the
-  safety stop; clear messages for a file that is open in another program, and
-  for a file here with the name of a folder there. Folder names that end in a
-  space work everywhere.
-- [x] Found by the Windows tests and their pictures: a click on a mirror card
-  was lost when the folder counts arrived while the mouse button was down (Home
-  waits now too); Home said *Mirrors in sync* after a check that had found
-  changes (also in 5.6.0); links kept the light colour after a switch to dark;
-  a file and a folder of one name is explained in Windows' words as well.
-- [x] Found by the owner: the result of the last sync stayed on the Mirror page
-  after its mirror was removed or changed, and Home's *Next up* went on about a
-  removed mirror; "1 bytes" is now "1 byte" (Mirror and *Search*).
-- [x] **GitHub workflows rebuilt**: nine names in the Actions list became six
-  (two of them GitHub's own). *Build and release* (`update.yml`; the file kept
-  its name for the README's badge), *Windows tests* (was: Windows UI walk,
-  Windows checks, Installer screenshots; now after every `dev` build by itself),
-  *Scoop and winget* (was: two; now after every release by itself), *Website*.
-  The long scripts are files now: `packaging/` makes things,
-  `tools/windows-tests/` tries them.
+## Plan on hold
 
-## Plan for 5.7.0 (on hold)
-
-**On hold, except item 1** (owner, 20 December 2026): not to be built until users
+**On hold** (owner, 20 December 2026): not to be built until users
 ask for these. The app is in a good place; keep this plan ready. Written with the
 owner on 20 December 2026. Order of work: 5, then 4 along the
 way, then 1, 2, 3, 6. Each item goes to `dev`, is tested here (build, tests,
 ASan, Linux walk, `windows-tests.yml`) and then by the owner on Windows before the
 next item starts. Mockups first for anything with new screens (1, 2, 3).
 
-### 1. Two-way sync, in Mirror: built, not released
+### 1. Two-way sync, in Mirror
 
-Asked for in issue #6; the owner approved it as the only new feature after
-5.6.1 (22 December 2026), with the side-by-side design. The other items here
-stay on hold. On `dev` since 22 December 2026, together with the fixes of
-5.6.1.
-
-- *New mirror* is one window: From, To, **One way** or **Both ways**. Existing
-  mirrors are not changed. A two-way mirror is saved so that an older version
-  sees no destination and never runs it one way.
-- Runs rclone's `bisync` (`two_way.cpp`): the newer file keeps its name, the
-  other becomes `.conflict1`; trash on both sides; a stop when more than half the
-  files (and more than five) are missing, or a side is empty or gone; its memory is in
-  `two-way/` next to `mirrors.json`. The first sync only starts with a click.
-- Two folders that were empty at the last sync are combined again, because
-  rclone refuses to go on from nothing. A cloud without file dates (some WebDAV
-  and FTP) misses edits that keep the size; the card says so.
-- Tested with real rclone runs on local folders: in the app, in
-  `tests/test_two_way.cpp` (Linux and Windows) and with real clicks on Windows
-  (`windows-tests.yml`). The owner tried it with Google Drive, also with a Google Sheet,
-  and with the top level of Dropbox (issue #6), on Windows.
-- Final audit before the release (23 December 2026): all code changed since
-  5.6.0 read once more, unit tests and a click-through under ASan. Fixed: a
-  schedule could start while a mirror was being edited or removed; an old lock
-  could block a two-way mirror when another program had the same number;
-  S3-type storage used another trash path in the first look; clearing the folder
-  in the picker selects "Top level"; an edited mirror counts its files again.
-- For the release: new Mirror screenshots (README, guide, website).
+Shipped in 5.7.0.
 
 ### 2. Back up and restore your setup
 
@@ -167,7 +83,7 @@ without a name or text; the Windows walk gains a UI Automation check.
 
 ### 5. Windows check for Cancel
 
-Moved to 5.6.1.
+Shipped in 5.7.0.
 
 ### 6. More Linux packages
 
@@ -181,12 +97,35 @@ Moved to 5.6.1.
   Flathub). AUR's rules and the Debian package page get checked first.
 
 ### Decisions needed from the owner
-- Two-way sync: OK that a conflict keeps both copies (renamed) rather than
-  "newest wins"?
 - Backup: include remotes as an option (password-protected), or never?
 - Translations: which languages first, and is there someone to check them?
 - Linux: AUR and `.deb` both, or `.deb` only?
-- Version: 5.7.0 for this set.
+
+## Shipped in 5.7.0
+
+Mirrors **both ways** with rclone's `bisync` (`two_way.cpp`; asked for in issue
+#6): the newer file keeps its name, the other becomes `.conflict1`; trash on both
+sides; a stop when more than half the files (and more than five) are missing or a
+side is empty or gone; its memory is in `two-way/` next to `mirrors.json`. An
+older version of the app sees no destination in such a mirror and never runs it
+one way. A new Mirror page and one-window *New mirror*; copies to the top level of
+a remote; a trash folder that works on S3-type and joined storage; Lucide icons;
+pages that fade in (`motion.cpp`); a lighter icon view and remembered folder
+counts (`mirror_sizes.cpp`), found with a profiler on Windows; no `.partial`
+file after Cancel on Windows (`stop_rclone.cpp`); five unneeded runtime DLLs
+gone; workflows rebuilt, with ten Windows tests after every `dev` build
+(`tools/windows-tests/`).
+
+Tested by the owner on Windows with Google Drive (also a Google Sheet) and the
+top level of Dropbox. Tested here as a heavy rclone user: encrypted
+`rclone.conf`, 60 remotes, odd and very long file names, 6,000 files in a
+folder, crypt, joined and unreachable remotes, log settings in the environment,
+rclone 1.60 to 1.76.
+
+Known limits: two spellings of one accented name (NFC and NFD) count as the same
+file; a 250-letter name changed on both sides can't get its `.conflict1` name and
+needs a first sync again; a cloud without file dates misses edits that keep the
+size (the card says so).
 
 ## Shipped in 5.6.0
 

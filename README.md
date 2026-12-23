@@ -157,7 +157,7 @@ Keep a folder identical on your other clouds, each copy in a folder you choose: 
 
 With one way, your home, Desktop and Documents folders themselves are refused as a destination, because a mirror removes whatever is not in the first folder; folders inside them are fine.
 
-Removed and replaced files are kept in `_SyncTrash/<date>/` on the side they were on (for a folder on this PC, in a `_SyncTrash` folder next to it; on S3, B2 and similar storage, inside the same bucket) unless you choose otherwise. With *Leave the destination alone (never remove)*, a mirror only adds and replaces files; only then can one way use the top level of a remote as its destination. **⋯ → Clean up trash** deletes old snapshots, and **History** lists every check and sync with the files that changed.
+Removed and replaced files are kept in `_SyncTrash/<date>/` on the side they were on (for a folder on this PC, in a `_SyncTrash` folder next to it; on S3, B2 and similar storage, inside the same bucket; on a remote that joins others, inside the same one of them) unless you choose otherwise. With *Leave the destination alone (never remove)*, a mirror only adds and replaces files; only then can one way use the top level of a remote as its destination. **⋯ → Clean up trash** deletes old snapshots, and **History** lists every check and sync with the files that changed.
 
 ### Both ways
 
@@ -173,11 +173,11 @@ Links exactly two folders, and can use a whole cloud (choose *Top level*).
 
 <table>
   <tr>
-    <td colspan="2"><img src="docs/mirror.png" alt="The Mirror page: a check found 41 changes; each copy shows its size, file count and a Matches or Differs badge"></td>
+    <td colspan="2"><img src="docs/mirror.png" alt="The Mirror page: a check of a work folder kept the same both ways with OneDrive lists what it would send, receive and move to the trash"></td>
   </tr>
   <tr>
-    <td><img src="docs/mirror-destinations.png" alt="New mirror: choosing the folder on pCloud and Koofr"></td>
-    <td><img src="docs/mirror-pc-destination.png" alt="New mirror: a folder on this PC as one of the copies"></td>
+    <td><img src="docs/mirror-new-light.png" alt="The mirror window: a folder on this PC and one on OneDrive, set to Both ways"></td>
+    <td><img src="docs/mirror-pick.png" alt="Choosing a folder on Google Drive, or its top level"></td>
   </tr>
 </table>
 

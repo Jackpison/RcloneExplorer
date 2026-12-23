@@ -1,6 +1,6 @@
 #!/bin/bash
 # Demo set-up for the README and website screenshots: see README.md here.
-#   demo.sh setup | run <1 light, 2 dark> | mirrors <1|2> | capture
+#   demo.sh setup | run <1 light, 2 dark> | mirrors <1|2> | capture | capture-mirrors
 set -e
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 D=${SHOTS:-/tmp/rclone-explorer-shots}
@@ -83,30 +83,36 @@ WRAP
 chmod +x "$D/bin/rclone"
 }
 
-# Demo mirrors for the Mirror shots: a folder on this PC, Taxes, Paris
-# (pCloud matches, Koofr differs) and Videos (OneDrive matches, Filen new).
+# Demo mirrors for the Mirror shots: a work folder kept the same both ways
+# with OneDrive, a folder on this PC, Taxes, and Videos (OneDrive matches,
+# Filen new).
 # The PC folders are under /home/alex, as on a real machine.
 mirrors() {
   local A=/home/alex G=$D/data/gdrive
-  rm -rf "$A/Pictures/Holidays" "$A/Backups/Taxes-2025"
-  mkdir -p "$A/Pictures" "$A/Backups" "$D/data/pcloud/Backups" "$D/data/dropbox/Archive"
+  rm -rf "$A/Pictures/Holidays" "$A/Backups/Taxes-2025" "$A/Documents/Work" "$D/data/onedrive/Work"
+  mkdir -p "$A/Pictures" "$A/Backups" "$A/Documents/Work/Invoices" "$D/data/pcloud/Backups" "$D/data/dropbox/Archive"
   cp -a "$G/Photos/Trips/Lisbon" "$A/Pictures/Holidays"
   rm -rf "$D/data/pcloud/Backups/Holidays"; cp -a "$A/Pictures/Holidays" "$D/data/pcloud/Backups/Holidays"
   rm -rf "$D/data/dropbox/Archive/Taxes-2025"; cp -a "$G/Taxes/2025" "$D/data/dropbox/Archive/Taxes-2025"
   cp -a "$G/Taxes/2025" "$A/Backups/Taxes-2025"
+  local w="$A/Documents/Work" i
+  for i in $(seq -w 1 18); do truncate -s $((90000 + 10#$i * 4100)) "$w/Invoices/Invoice 2026-$i.pdf"; done
+  truncate -s 48213 "$w/Budget 2026.xlsx"; truncate -s 21500 "$w/Offer Miller.docx"; truncate -s 2140000 "$w/Logo.ai"
+  find "$w" -type f -exec touch -d "2026-11-02 09:12" {} +
+  cp -a "$w" "$D/data/onedrive/Work"
   local data="$D/home/.local/share/rclone-browser/rclone-browser"
   mkdir -p "$data"
   cat > "$data/mirrors.json" <<JSON
 [
+ {"id":"33333333-3333-4333-8333-333333333333","sourceRemote":"","sourcePath":"$A/Documents/Work",
+  "twoWay":true,"bothWaysWith":[{"remote":"OneDrive","path":"Work"}],"targets":[],
+  "exclude":[],"mode":"trash","exportGoogleDocs":false},
  {"id":"11111111-1111-4111-8111-111111111111","sourceRemote":"","sourcePath":"$A/Pictures/Holidays",
   "targets":[{"remote":"pCloud","path":"Backups/Holidays"},{"remote":"Google Drive","path":"Photos/Holidays"}],
   "exclude":[],"mode":"trash","exportGoogleDocs":false},
  {"id":"22222222-2222-4222-8222-222222222222","sourceRemote":"Google Drive","sourcePath":"Taxes/2025",
   "targets":[{"remote":"Dropbox","path":"Archive/Taxes-2025"},{"remote":"","path":"$A/Backups/Taxes-2025"}],
   "exclude":[],"mode":"trash","exportGoogleDocs":false},
- {"id":"33333333-3333-4333-8333-333333333333","sourceRemote":"Google Drive","sourcePath":"Photos/Trips/Paris",
-  "targets":[{"remote":"pCloud","path":"Backups/Paris"},{"remote":"Koofr","path":"Photos/Paris"}],
-  "exclude":["*.tmp","Thumbs.db"],"mode":"trash","exportGoogleDocs":false},
  {"id":"44444444-4444-4444-8444-444444444444","sourceRemote":"Google Drive","sourcePath":"Videos",
   "targets":[{"remote":"OneDrive","path":"Archive/Videos"},{"remote":"Filen","path":"Videos"}],
   "exclude":[],"mode":"trash","exportGoogleDocs":false}
@@ -166,10 +172,36 @@ capture() {
   echo "Screenshots in $D/out"
 }
 
+# The Mirror page after a check, its window and the folder picker.
+capture_mirrors() {
+  mkdir -p "$D/out"
+  local pc=/home/alex/Documents/Work cloud=$D/data/onedrive/Work
+  click() { xdotool mousemove "$1" "$2" click 1; sleep "${3:-1.5}"; }
+  park() { xdotool mousemove 1390 810; sleep 1; }
+  part() { import -window "$(xdotool search --onlyvisible --name "$1" | head -1)" "$D/out/$2"; }
+  WITH_MIRRORS=1 run 2
+  click 93 176 2.5
+  click 1195 276 5 # the first sync of the work folder
+  # then changes on both sides
+  truncate -s 49000 "$pc/Budget 2026.xlsx"; truncate -s 171000 "$pc/Invoices/Invoice 2026-19.pdf"
+  truncate -s 23800 "$cloud/Offer Miller.docx"; truncate -s 640000 "$cloud/Meeting photos.zip"
+  rm -f "$cloud/Invoices/Invoice 2026-01.pdf"
+  click 1108 348 5; click 768 414; park # Check, Show files
+  shot "$D/out/mirror.png"
+  click 1261 351 2; part "^Edit mirror" mirror-new.png; xdotool key Escape; sleep 1
+  click 261 36 2; park
+  shot "$D/out/mirror-light.png"
+  click 1261 351 2; part "^Edit mirror" mirror-new-light.png
+  click 888 211 1; click 810 290 3 # Change, Google Drive
+  click 481 277 2; click 550 277 1; part "^Choose a folder" mirror-pick.png
+  echo "Screenshots in $D/out"
+}
+
 case "$1" in
   setup) setup ;;
   run) run "$2" ;;
   mirrors) WITH_MIRRORS=1 run "${2:-2}" ;; # run, with the demo mirrors
   capture) setup; capture ;;
-  *) echo "usage: $0 setup | run <1 light, 2 dark> | mirrors <1|2> | capture" >&2; exit 1 ;;
+  capture-mirrors) setup; capture_mirrors ;;
+  *) echo "usage: $0 setup | run <1 light, 2 dark> | mirrors <1|2> | capture | capture-mirrors" >&2; exit 1 ;;
 esac

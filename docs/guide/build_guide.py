@@ -542,8 +542,8 @@ p("A mirror keeps a folder, or any sub-folder, identical on your other remotes, 
   "folder you choose: for example `Google Drive:Photos/Trips` → `pCloud:Backups/Trips` and "
   "`Koofr:Photos/Trips`. A folder on this PC works too, as the source (back up `D:\\Photos` to "
   "your clouds) or as a copy (an offline copy of a cloud folder on your computer).")
-shot("mirror.png", "The Mirror page: a check found 41 changes. Each copy shows its size, file "
-     "count and a Matches or Differs badge.")
+shot("mirror.png", "The Mirror page: a check of a work folder kept the same both ways with "
+     "OneDrive. It lists what it would send, receive and move to the trash.")
 h2("Making a mirror")
 steps("Open **Mirror** in the sidebar and click **New mirror**. For a folder on your computer, "
       "you can also drag the folder from your file manager onto the Mirror page; the *Sync a "
@@ -557,7 +557,7 @@ steps("Open **Mirror** in the sidebar and click **New mirror**. For a folder on 
       "Optionally skip files by pattern (`*.tmp`, `Thumbs.db`…). Google Docs, Sheets and Slides "
       "are skipped unless you choose to copy them as Office files.",
       "Click **Save mirror**.")
-shot("mirror-destinations.png", "New mirror: choosing the folder on pCloud and Koofr.", 0.82)
+shot("mirror-new-light.png", "The mirror window: a folder on this PC and one on OneDrive, set to Both ways.", 0.82)
 p("One way, a file you delete in the first folder is removed from the second, and so is a file "
   "that exists only in the second. If a destination already holds files, the window says what "
   "will happen to them. Your home, Desktop and Documents folders themselves are refused as a "
@@ -595,8 +595,6 @@ bullets("Removed or replaced files go to `_SyncTrash/<date>/` on their side (for
         "**History** lists every check and sync with the files that changed.",
         "A sync into a folder that is another mirror's source asks first, so two mirrors cannot "
         "undo each other.")
-shot("mirror-pc.png", "Mirrors with a folder on this PC: holiday photos backed up to pCloud and "
-     "Google Drive, and an offline copy of a Taxes folder.")
 
 chapter("Mounting and streaming")
 h2("Mount a remote as a drive")
