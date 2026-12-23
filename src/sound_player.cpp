@@ -72,7 +72,11 @@ void play(Sound sound) {
       QStringList args;
     };
     const Player players[] = {
+#if defined(Q_OS_MACOS)
+        {"/usr/bin/afplay", {}}};
+#else
         {"paplay", {}}, {"pw-play", {}}, {"aplay", {"-q"}}, {"play", {"-q"}}};
+#endif
     for (const Player &p : players) {
       const QString exe = QStandardPaths::findExecutable(p.program);
       if (!exe.isEmpty() &&

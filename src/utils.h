@@ -46,6 +46,8 @@ void SetRclone(const QString &rclone);
 QStringList GetRcloneConf();
 void SetRcloneConf(const QString &rcloneConf);
 
+// Called for every rclone before it starts: hands it the password of an
+// encrypted rclone.conf, and on a Mac its arguments unchanged (exact_names.h).
 void UseRclonePassword(QProcess *process);
 
 void SetRclonePassword(const QString &rclonePassword);

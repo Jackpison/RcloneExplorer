@@ -100,7 +100,14 @@ QVector<Run> plan(const QStringList &paths, int maxFilterChars, bool (*isDir)(co
   }
   QVector<Run> runs;
   QMap<QString, QStringList> filesByFolder; // sorted, so the plan is stable
-  for (const QString &p : normalize(paths)) {
+  for (const QString &path : normalize(paths)) {
+#ifdef Q_OS_MACOS
+    // the Finder may give "ü" as "u" and two dots; clouds keep it as one
+    // character. macOS finds the file by either.
+    const QString p = path.normalized(QString::NormalizationForm_C);
+#else
+    const QString &p = path;
+#endif
     if (isRoot(p)) {
       runs.append({p, QString(p[0]), {}}); // "D:/" -> a folder named "D"
     } else if (isDir(p)) {

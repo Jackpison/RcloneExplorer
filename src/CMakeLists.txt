@@ -51,6 +51,7 @@ set(SOURCES
   unzip.cpp unzip.h
   app_network.cpp app_network.h
   utils.cpp utils.h
+  exact_names.cpp exact_names.h
   safe_file.cpp safe_file.h
   data_store.cpp data_store.h
   command_args.h elided_label.h
@@ -86,9 +87,18 @@ if(WIN32)
     "RB_VERSION_COMMA=${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0;RB_VERSION_STR=\"${RCLONE_BROWSER_VERSION}\"")
 else()
   set(TARGET_NAME rclone-explorer)
+  if(APPLE)
+    list(APPEND SOURCES mac_app.cpp mac_app.h)
+  endif()
 endif()
 
 add_executable(${TARGET_NAME} WIN32 ${SOURCES})
+if(APPLE) # "Rclone Explorer.app"; packaging/macos/make-dmg.sh completes it
+  set_target_properties(${TARGET_NAME} PROPERTIES
+    MACOSX_BUNDLE TRUE
+    OUTPUT_NAME "Rclone Explorer"
+    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/packaging/macos/Info.plist.in")
+endif()
 
 target_compile_definitions(${TARGET_NAME} PRIVATE
   RCLONE_BROWSER_VERSION="${RCLONE_BROWSER_VERSION}"
@@ -145,8 +155,9 @@ endif()
 
 target_link_libraries(${TARGET_NAME} PRIVATE
   Qt::Core Qt::Gui Qt::Widgets Qt::Network Qt::Svg)
-if(NOT WIN32)
+if(RB_DBUS)
   target_link_libraries(${TARGET_NAME} PRIVATE Qt::DBus)
+  target_compile_definitions(${TARGET_NAME} PRIVATE RB_DBUS)
 endif()
 
 if(WIN32)
@@ -165,6 +176,11 @@ if(RB_BUILD_TESTS)
     function(rb_test name)
       list(TRANSFORM ARGN APPEND ".cpp" OUTPUT_VARIABLE sources)
       add_executable(test_${name} ../tests/test_${name}.cpp ${sources})
+      if(APPLE AND CMAKE_OSX_ARCHITECTURES)
+        # the tests run here only: no need to compile them for the other Macs
+        set_target_properties(test_${name} PROPERTIES
+                              OSX_ARCHITECTURES "${CMAKE_HOST_SYSTEM_PROCESSOR}")
+      endif()
       target_include_directories(test_${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
       target_link_libraries(test_${name} PRIVATE Qt::Core Qt::Test)
       set_target_properties(test_${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -182,20 +198,21 @@ if(RB_BUILD_TESTS)
     rb_test(drop_upload drop_upload)
     rb_test(open_file open_file plurals)
     rb_test(start_and_mounts autostart_exec remembered_mounts rclone_commands)
-    rb_test(remote_setup remote_setup)
+    rb_test(remote_setup remote_setup exact_names)
     rb_test(safe_file safe_file)
     rb_test(encryption encryption)
     rb_test(home_rules home_rules)
     rb_test(transfer_history transfer_history)
     rb_test(schedule schedule)
     rb_test(vault vault)
+    rb_test(exact_names exact_names)
 
     # these need the graphics part of Qt too
-    rb_test(job_options job_options list_of_job_options data_store safe_file utils legacy_ini)
-    rb_test(rclone_rc rclone_rc remote_setup utils legacy_ini)
-    rb_test(vault_session vault_session vault rclone_rc remote_setup rclone_commands stop_rclone utils legacy_ini)
-    rb_test(item_model item_model file_icons rclone_output theme utils legacy_ini)
-    rb_test(file_icons file_icons theme utils legacy_ini)
+    rb_test(job_options job_options list_of_job_options data_store safe_file utils exact_names legacy_ini)
+    rb_test(rclone_rc rclone_rc remote_setup utils exact_names legacy_ini)
+    rb_test(vault_session vault_session vault rclone_rc remote_setup rclone_commands stop_rclone utils exact_names legacy_ini)
+    rb_test(item_model item_model file_icons rclone_output theme utils exact_names legacy_ini)
+    rb_test(file_icons file_icons theme utils exact_names legacy_ini)
     add_icons(test_file_icons)
     foreach(name job_options rclone_rc vault_session item_model file_icons)
       target_link_libraries(test_${name} PRIVATE Qt::Gui Qt::Widgets Qt::Network Qt::Svg)

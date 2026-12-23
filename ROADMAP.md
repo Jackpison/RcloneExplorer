@@ -19,6 +19,12 @@ Collected until there is enough for a release.
   ones with a real vault) and `tools/windows-tests/vault.ps1`.
   Later: *Store as: Cryptomator vault* when uploading, and making vaults (the
   tool can since 0.7.1).
+  Not on the Mac yet: the download, mounting and the test are missing there.
+
+- [ ] Mac version: in `dev` since 23 December 2026. `mac.yml` builds one app for
+  Apple and Intel chips (macOS 13 or later) and uses it on both
+  (`tools/mac-tests/walk.sh`). Left for the release: the disk image among the
+  release files and in the app's updater, README, website and guide.
 
 - [ ] A real expired Google Drive or OneDrive sign-in, to confirm *Sign-in
   expired* and *Reconnect* on Windows.

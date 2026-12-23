@@ -1,7 +1,7 @@
 #include "power_inhibitor.h"
 #include "pch.h"
 
-#if !defined(Q_OS_WIN)
+#if defined(RB_DBUS)
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
@@ -13,7 +13,7 @@ PowerInhibitor::~PowerInhibitor() {
   if (mCount > 0) {
     stop();
   }
-#if !defined(Q_OS_WIN)
+#if defined(RB_DBUS)
   mPortal->alive = false; // an answer still on its way finds nobody
 #endif
 }
@@ -42,6 +42,29 @@ void PowerInhibitor::start() {
 }
 
 void PowerInhibitor::stop() { SetThreadExecutionState(ES_CONTINUOUS); }
+
+#elif defined(Q_OS_MACOS)
+
+void PowerInhibitor::start() {
+  mHelper = new QProcess;
+  // -i: no idle sleep; -w: ends by itself with this program, even after a crash
+  mHelper->start(QStringLiteral("/usr/bin/caffeinate"),
+                 {"-i", "-w", QString::number(QCoreApplication::applicationPid())});
+}
+
+void PowerInhibitor::stop() {
+  // the window does not wait for it to exit
+  QProcess *helper = std::exchange(mHelper, nullptr);
+  if (!helper) {
+    return;
+  }
+  if (helper->state() == QProcess::NotRunning) {
+    delete helper;
+    return;
+  }
+  QObject::connect(helper, &QProcess::finished, helper, &QObject::deleteLater);
+  helper->kill(); // it holds nothing that needs tidying up
+}
 
 #else
 

@@ -2,6 +2,8 @@
 
 #ifdef Q_OS_WIN
 #include <windows.h>
+#elif defined(Q_OS_MACOS)
+#include <sys/xattr.h>
 #endif
 
 namespace OpenLocally {
@@ -35,7 +37,9 @@ bool riskyExtension(const QString &nameIn) {
       "gadget", "jar", "appref-ms", "settingcontent-ms", "library-ms", "diagcab",
       // Linux and macOS
       "sh", "bash", "zsh", "csh", "ksh", "run", "bin", "desktop", "appimage",
-      "command", "app", "pkg", "dmg", "deb", "rpm", "apk", "flatpakref",
+      "command", "app", "pkg", "mpkg", "dmg", "scpt", "applescript", "scptd", "workflow",
+      "terminal", "tool", "mobileconfig", "prefpane", "inetloc", "fileloc", "webloc",
+      "deb", "rpm", "apk", "flatpakref",
       // scripts an interpreter would run
       "py", "pyw", "pl", "rb", "php", "lua", "tcl",
       // more that Windows runs or hands to a program that runs them
@@ -110,6 +114,13 @@ void markAsDownloaded(const QString &path) {
     WriteFile(h, text, DWORD(sizeof(text) - 1), &written, nullptr);
     CloseHandle(h);
   }
+#elif defined(Q_OS_MACOS)
+  // the same for macOS: Gatekeeper then checks a program or document as it
+  // would after a browser download
+  const QByteArray value =
+      "0081;" + QByteArray::number(QDateTime::currentSecsSinceEpoch(), 16) + ";Rclone Explorer;";
+  setxattr(QFile::encodeName(path).constData(), "com.apple.quarantine", value.constData(),
+           size_t(value.size()), 0, 0);
 #else
   Q_UNUSED(path);
 #endif

@@ -12,6 +12,10 @@ class VaultTool : public QObject {
   Q_OBJECT
 
 public:
+  // Vaults need drives, which do not work inside the Flatpak sandbox, and the
+  // Mac's way to show them is not built in yet.
+  static bool isSupported();
+
   explicit VaultTool(QObject *parent = nullptr);
   ~VaultTool() override;
 

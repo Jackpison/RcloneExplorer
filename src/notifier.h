@@ -21,7 +21,7 @@ private:
   QSystemTrayIcon *mTray;
   std::function<bool()> mKeepTray;
   int mShown = 0; // balloons on screen that showed the icon for themselves
-#if !defined(Q_OS_WIN)
+#if defined(RB_DBUS)
   // Whether the service reads the body as markup (then < and & are escaped):
   // asked once, in the background; messages wait for the answer.
   enum class Markup { Unknown, Asking, Yes, No };

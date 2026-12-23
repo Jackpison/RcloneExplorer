@@ -59,6 +59,14 @@ void VaultTool::choose(const QString &program) {
   }
 }
 
+bool VaultTool::isSupported() {
+#ifdef Q_OS_MACOS
+  return false;
+#else
+  return !IsFlatpak();
+#endif
+}
+
 bool VaultTool::canDownload() { return ourPackage().isValid(); }
 qint64 VaultTool::downloadSize() { return ourPackage().size; }
 

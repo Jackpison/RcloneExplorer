@@ -49,6 +49,11 @@ QString RcloneUpdater::bundledPath() {
   }
   const QString path = QDir(qApp->applicationDirPath()).filePath("rclone/rclone.exe");
   return QFileInfo::exists(path) ? path : QString();
+#elif defined(Q_OS_MACOS)
+  // Next to the program inside the app bundle. Not saved either: the bundle
+  // can be moved.
+  const QString path = QDir(qApp->applicationDirPath()).filePath("rclone");
+  return QFileInfo(path).isExecutable() ? path : QString();
 #else
   // Inside an AppImage, rclone is bundled next to the app binary. Its path
   // changes on every start (temporary mount), so it is never saved.
@@ -108,6 +113,8 @@ int RcloneUpdater::compareVersions(const QString &a, const QString &b) {
 QString RcloneUpdater::platformSuffix() {
 #if defined(Q_OS_WIN)
   const QString os = "windows";
+#elif defined(Q_OS_MACOS)
+  const QString os = "osx";
 #else
   const QString os = "linux";
 #endif

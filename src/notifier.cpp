@@ -1,7 +1,7 @@
 #include "notifier.h"
 #include "utils.h"
 
-#if !defined(Q_OS_WIN)
+#if defined(RB_DBUS)
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
@@ -12,7 +12,7 @@ Notifier::Notifier(QSystemTrayIcon *tray, std::function<bool()> keepTray, QObjec
     : QObject(parent), mTray(tray), mKeepTray(std::move(keepTray)) {}
 
 void Notifier::notify(const QString &title, const QString &text, bool problem) {
-#if !defined(Q_OS_WIN)
+#if defined(RB_DBUS)
   const Message m{title, text, problem};
   if (mMarkup == Markup::Yes || mMarkup == Markup::No) {
     send(m);
@@ -45,7 +45,7 @@ void Notifier::notify(const QString &title, const QString &text, bool problem) {
 #endif
 }
 
-#if !defined(Q_OS_WIN)
+#if defined(RB_DBUS)
 void Notifier::send(const Message &m) {
   QDBusMessage call = QDBusMessage::createMethodCall(
       QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("/org/freedesktop/Notifications"),

@@ -19,6 +19,7 @@
 #include "theme_reveal.h"
 #include "utils.h"
 #include "vault_page.h"
+#include "vault_tool.h"
 #include "vault_widget.h"
 #include "transfer_history.h"
 #include "add_remote_dialog.h"
@@ -152,6 +153,32 @@ void MainWindow::buildShell() {
 
   // The classic menu bar is replaced by the navigation pane footer.
   ui.menuBar->hide();
+#ifdef Q_OS_MACOS
+  // The bar at the top of the screen stays: every Mac app has one. macOS moves
+  // About, Settings and Quit into the app's own menu.
+  ui.preferences->setShortcut(QKeySequence::Preferences);
+  QObject::connect(ui.menuFile->addAction(tr("New remote…")), &QAction::triggered, ui.config,
+                   &QPushButton::click);
+  // Command+W closes the tab in front, else the window; Command+M minimizes
+  QAction *close = ui.menuFile->addAction(tr("Close"));
+  close->setShortcut(QKeySequence::Close);
+  QObject::connect(close, &QAction::triggered, this, [this]() {
+    if (mPages->currentIndex() == BrowserPage && ui.tabs->currentWidget()) {
+      closeRemoteWidget(ui.tabs->currentWidget());
+    } else {
+      this->close();
+    }
+  });
+  QAction *minimize = ui.menuFile->addAction(tr("Minimize"));
+  minimize->setShortcut(QKeySequence("Ctrl+M"));
+  QObject::connect(minimize, &QAction::triggered, this, &QWidget::showMinimized);
+  QObject::connect(ui.menuHelp->addAction(tr("User guide")), &QAction::triggered, this,
+                   []() { openUserGuide(); });
+  QObject::connect(ui.menuHelp->addAction(tr("Keyboard shortcuts")), &QAction::triggered, this,
+                   [this]() { ShowShortcutsDialog(this); });
+  QObject::connect(ui.menuHelp->addAction(tr("Check for updates…")), &QAction::triggered, this,
+                   [this]() { checkAllUpdates(); });
+#endif
 
   // ---------------------------------------------------- navigation pane --
   auto *nav = new QWidget;
@@ -220,7 +247,7 @@ void MainWindow::buildShell() {
   mNavTransfers = addPage("transfers", tr("Transfers"), TransfersPage);
   addPage("mirror", tr("Mirror"), MirrorTab);
   addPage("tasks", tr("Saved tasks"), TasksPage);
-  if (!IsFlatpak()) { // drives do not work inside the Flatpak sandbox
+  if (VaultTool::isSupported()) {
     mNavVaults = addPage("lock", tr("Vaults"), VaultsPage);
   }
   mNav->setFixedHeight(mNav->count() * 42 + 4);
@@ -363,13 +390,18 @@ void MainWindow::buildShell() {
                      }
                    });
   updateThemeButton();
+  // also when the app follows the system's light and dark
+  QObject::connect(Theme::notifier(), &Theme::Notifier::changed, this,
+                   &MainWindow::updateThemeButton);
 
   ui.about->setIcon(Theme::icon("info_filled"));
   ui.about->setText(tr("About Rclone Explorer"));
   ui.quit->setIcon(Theme::icon("quit"));
   // The menu bar is hidden, which also switches off its shortcuts: Ctrl+Q
   // works through the window instead.
+#ifndef Q_OS_MACOS
   QWidget::addAction(ui.quit);
+#endif
   ui.preferences->setIcon(Theme::icon("settings"));
 
   // ------------------------------------------------------ content area --
@@ -697,6 +729,8 @@ void MainWindow::buildShell() {
             tr("Open a cloud as a local folder."),
 #endif
             [this]() { mountFromHome(); });
+      }
+      if (VaultTool::isSupported()) {
         add("vault", "lock", tr("Open a vault"), tr("Use your encrypted Cryptomator files."),
             [this]() { showPage(VaultsPage); });
       }

@@ -1,4 +1,7 @@
 #include "main_window.h"
+#ifdef Q_OS_MACOS
+#include "mac_app.h"
+#endif
 #include "transfer_history.h"
 #include "autostart.h"
 #include "remembered_mounts.h"
@@ -389,6 +392,10 @@ MainWindow::MainWindow() {
 
   QObject::connect(&mSystemTray, &QSystemTrayIcon::activated, this,
                    [=, this](QSystemTrayIcon::ActivationReason reason) {
+#ifdef Q_OS_MACOS
+                     Q_UNUSED(reason); // a click opens the icon's menu, as everywhere on a Mac
+                     return;
+#endif
                      if (reason == QSystemTrayIcon::DoubleClick ||
                          reason == QSystemTrayIcon::Trigger) {
                        showNormal();
@@ -414,6 +421,25 @@ MainWindow::MainWindow() {
   QObject::connect(trayMenu->addAction("&Quit"), &QAction::triggered, ui.quit,
                    &QAction::trigger);
   mSystemTray.setContextMenu(trayMenu);
+
+#ifdef Q_OS_MACOS
+  MacApp::watch(
+      this,
+      [this]() {
+        // a visible window asks in closeEvent(); a hidden one is not closed by
+        // Qt, so running transfers are asked about here
+        if (!mQuitRequested && !isVisible() && !canClose()) {
+          return false;
+        }
+        mQuitRequested = true;
+        return true;
+      },
+      [this]() {
+        if (!isVisible() && !mQuitRequested) {
+          bringToFront();
+        }
+      });
+#endif
 
   mStatusMessage = new QLabel();
   mStatusMessage->setTextFormat(Qt::PlainText); // it can show rclone's own words
@@ -619,6 +645,11 @@ void MainWindow::rcloneConfig() {
   // rclone's own questions in a terminal window; the remotes are listed again
   // when it ends
   QStringList args = QStringList() << "config" << GetRcloneConf();
+#ifdef Q_OS_MACOS
+  if (!MacApp::runInTerminal(QStringList(GetRclone()) + args, this, [this]() { rcloneListRemotes(); })) {
+    Theme::warn(this, tr("rclone config"), tr("Could not start rclone config."), QString());
+  }
+#else
   auto *p = new QProcess(this);
   QPointer<QProcess> proc(p);
   auto done = std::make_shared<bool>(false);
@@ -685,6 +716,7 @@ void MainWindow::rcloneConfig() {
 
   UseRclonePassword(p);
   p->start(QIODevice::NotOpen);
+#endif
 }
 
 void MainWindow::addRemote() {
@@ -982,7 +1014,9 @@ bool MainWindow::canClose() {
     return false;
   }
   const int vaults = openVaultCount();
-  if (mJobCount == 0 && vaults == 0) {
+  // already answered with "Stop and quit": a job that is still stopping is no
+  // reason to ask again (macOS asks the window and the app)
+  if ((mJobCount == 0 && vaults == 0) || mQuitting) {
     return true;
   }
 
@@ -1405,6 +1439,13 @@ JobWidget *MainWindow::addTransfer(const QString &message,
 }
 
 void MainWindow::bringToFront() {
+  // Started in the tray, the window has never been shown. macOS then gives it
+  // a size of its own instead of the last one.
+  if (!mHiddenGeometry.isEmpty()) {
+    const QByteArray geometry = std::exchange(mHiddenGeometry, QByteArray());
+    show();
+    restoreGeometry(geometry);
+  }
   setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
   show();
   raise();
@@ -1415,6 +1456,7 @@ void MainWindow::bringToFront() {
 void MainWindow::startInTray() {
   if (QSystemTrayIcon::isSystemTrayAvailable()) {
     mSystemTray.show(); // the window stays hidden; the icon brings it back
+    mHiddenGeometry = saveGeometry();
   } else {
     showMinimized();
   }
@@ -1589,7 +1631,11 @@ void MainWindow::startMount(const QString &remote, const QString &folder,
   auto settings = GetSettings();
 
   QStringList args;
+#ifdef Q_OS_MACOS
+  args << "nfsmount"; // built into rclone and macOS: no macFUSE to install
+#else
   args << "mount";
+#endif
 
   UseRclonePassword(mount);
 
@@ -1627,8 +1673,14 @@ void MainWindow::startMount(const QString &remote, const QString &folder,
   };
 
   args.append(GetRcloneConf());
+  RcloneCommands::MountOptions used = options;
+#ifdef Q_OS_MACOS
+  if (used.cacheMode == "off" && !used.readOnly) {
+    used.cacheMode = "writes"; // without a cache this kind of mount cannot be written to
+  }
+#endif
   args.append(RcloneCommands::mountArgs(
-      options, settings->value("Settings/mount").toString()));
+      used, settings->value("Settings/mount").toString()));
   args << remote << folder;
 
   mount->start(GetRclone(), args, QIODevice::ReadOnly);
