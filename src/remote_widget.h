@@ -7,6 +7,7 @@
 
 class ItemModel;
 class DetailsPane;
+class ExplainBox;
 class VaultBanner;
 class TransferDialog;
 
@@ -40,6 +41,12 @@ public:
 
   // Cryptomator vaults that are unlocked: "remote:path" and where they are open
   void setOpenVaults(const QHash<QString, QString> &vaults);
+
+  // For the Features page: the tools of the Tools menu for the folder shown,
+  // or a line above the files that says how something is done (until closed).
+  enum class Tool { Space, Link, Compare, Duplicates };
+  void startTool(Tool tool);
+  void showTip(const QString &icon, const QString &text);
 
 signals:
   // the folder in front is a vault: unlock it, or open its drive
@@ -136,6 +143,8 @@ private:
   QLabel *mFooter = nullptr;
   DetailsPane *mPane = nullptr;
   VaultBanner *mVaultBanner = nullptr;
+  ExplainBox *mTip = nullptr;
+  QHash<Tool, QAction *> mTools;
   Vault::Kind mVaultKind = Vault::Kind::None; // of the folder in front
   QHash<QString, QString> mOpenVaults;
   void updateVaultBanner();

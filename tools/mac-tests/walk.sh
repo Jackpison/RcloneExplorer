@@ -91,6 +91,7 @@ count 04-remote 1
 click "hello.txt"; count 05-file-selected 1
 ui key 13 cmd; sleep 1.5; running && ok "Command+W closes the tab, not the app" || { bad "Command+W on a tab ended the app"; start; }
 count 05-tab-closed 1
+click "Features"; sees "Speed limit"; count 05-features 1; click "Home"
 click "Settings"; count 06-settings 2
 ui key 53; sleep 1; count 07-settings-closed 1
 ui key 43 cmd; sleep 1.5; count 08-settings-with-command-comma 2

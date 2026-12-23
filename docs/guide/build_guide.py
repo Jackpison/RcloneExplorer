@@ -317,7 +317,8 @@ table(["Area", "What it does"], [
      "button orders the list."],
     ["Sun / moon button", "Next to the app name: switches between light and dark. The new theme "
      "spreads in a circle from the button."],
-    ["Sidebar footer", "**Settings** and **Help**: *Check for updates…*, the user guide, "
+    ["Sidebar footer", "**Features** lists everything the app can do; click one to try it. "
+     "Below it are **Settings** and **Help**: *Check for updates…*, the user guide, "
      "GitHub, About and Quit. A gold dot on Help means an update is ready; it is then listed "
      "first in the menu."],
     ["Status bar", "The app version and messages on the left, the rclone version on the right. "

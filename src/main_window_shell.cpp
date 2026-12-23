@@ -52,16 +52,6 @@ QLabel *makeLabel(const QString &text, const char *objectName) {
   return l;
 }
 
-// the user guide next to the program (zip and installer), else the website's
-void openUserGuide() {
-  const QString local = QDir(QCoreApplication::applicationDirPath())
-                            .filePath("docs/Rclone-Explorer-Guide.pdf");
-  QDesktopServices::openUrl(
-      QFileInfo::exists(local)
-          ? QUrl::fromLocalFile(local)
-          : QUrl("https://jackpison.github.io/RcloneExplorer/Rclone-Explorer-Guide.pdf"));
-}
-
 // Title + subtitle on the left, optional widgets on the right.
 QWidget *makePageHeader(const QString &title, const QString &subtitle,
                         QLabel **subtitleOut, const QList<QWidget *> &right) {
@@ -139,6 +129,16 @@ private:
 };
 
 } // namespace
+
+// the user guide next to the program (zip and installer), else the website's
+void MainWindow::openUserGuide() {
+  const QString local = QDir(QCoreApplication::applicationDirPath())
+                            .filePath("docs/Rclone-Explorer-Guide.pdf");
+  QDesktopServices::openUrl(
+      QFileInfo::exists(local)
+          ? QUrl::fromLocalFile(local)
+          : QUrl("https://jackpison.github.io/RcloneExplorer/Rclone-Explorer-Guide.pdf"));
+}
 
 void MainWindow::buildShell() {
   setWindowTitle(tr("Rclone Explorer"));
@@ -321,7 +321,7 @@ void MainWindow::buildShell() {
   navLayout->addWidget(divider);
   navLayout->addSpacing(6);
 
-  // footer: same look as the menu above, but items run commands
+  // footer: same look as the menu above, but most items run commands
   auto *footer = new QListWidget;
   setupList(footer, "NavFooter");
   footer->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -331,10 +331,15 @@ void MainWindow::buildShell() {
     it->setData(TargetRole, id);
     it->setData(FilledIconRole, Theme::icon(icon + "_filled"));
   };
+  auto *features = new QListWidgetItem(Theme::icon("sparkles"), tr("Features"), footer);
+  features->setData(KindRole, "page");
+  features->setData(TargetRole, FeaturesTab);
+  features->setData(FilledIconRole, Theme::icon("sparkles_filled"));
   addAction("settings", tr("Settings"), "settings");
   addAction("help", tr("Help"), "help");
-  mHelpItem = footer->item(1);
-  footer->setFixedHeight(2 * 42 + 4);
+  mHelpItem = footer->item(2);
+  mNavFooter = footer;
+  footer->setFixedHeight(footer->count() * 42 + 4);
   navLayout->addWidget(footer);
 
   auto *helpMenu = new QMenu(this);
@@ -377,10 +382,13 @@ void MainWindow::buildShell() {
   };
   QObject::connect(footer, &QListWidget::itemClicked, this,
                    [=, this](QListWidgetItem *item) {
+                     if (item->data(KindRole).toString() == "page") {
+                       showPage(item->data(TargetRole).toInt());
+                       return;
+                     }
                      const QString id = item->data(TargetRole).toString();
                      const QRect r = footer->visualItemRect(item);
-                     footer->clearSelection();
-                     footer->setCurrentItem(nullptr);
+                     syncNavToCurrentPage(); // a command is never the selected one
                      if (id == "settings") {
                        ui.preferences->trigger();
                      } else {
@@ -434,6 +442,7 @@ void MainWindow::buildShell() {
       [this]() { showPage(TransfersPage); });
   mPages->addWidget(mMirror);
   buildEncryptionPage();
+  buildFeaturesPage();
   QObject::connect(mMirror, &MirrorPage::runFinished, this,
                    [this](const QString &title, const QString &text, bool problem, bool sync) {
                      if (mNotifier && mNotifyFinishedTransfers) {
@@ -1258,10 +1267,15 @@ void MainWindow::syncNavToCurrentPage() {
                              ? tab->property("remoteName").toString()
                              : QString();
   mSyncingNav = true;
-  QListWidget *active = remote.isEmpty() ? mNav : mNavRemotes;
-  QListWidget *other = remote.isEmpty() ? mNavRemotes : mNav;
-  other->clearSelection();
-  other->setCurrentItem(nullptr);
+  QListWidget *active = !remote.isEmpty()       ? mNavRemotes
+                        : index == FeaturesTab ? mNavFooter
+                                               : mNav;
+  for (QListWidget *list : {mNav, mNavRemotes, mNavFooter}) {
+    if (list != active) {
+      list->clearSelection();
+      list->setCurrentItem(nullptr);
+    }
+  }
   for (int i = 0; i < active->count(); ++i) {
     QListWidgetItem *it = active->item(i);
     const bool match = remote.isEmpty() ? it->data(TargetRole).toInt() == index
@@ -1874,7 +1888,7 @@ void MainWindow::uploadToRemote(const QString &name, const QStringList &paths) {
   }
 }
 
-void MainWindow::searchAllClouds(const QString &term) {
+bool MainWindow::searchAllClouds(const QString &term) {
   QStringList remotes;
   for (int i = 0; i < ui.remotes->count(); ++i) {
     QListWidgetItem *it = ui.remotes->item(i);
@@ -1885,7 +1899,7 @@ void MainWindow::searchAllClouds(const QString &term) {
     }
   }
   if (remotes.isEmpty()) {
-    return;
+    return false;
   }
   auto *dialog = new SearchDialog(remotes, term, this);
   QObject::connect(dialog, &SearchDialog::openInRemote, this,
@@ -1906,6 +1920,7 @@ void MainWindow::searchAllClouds(const QString &term) {
                      }
                    });
   dialog->show();
+  return true;
 }
 
 void MainWindow::fitHomeRemotes() {
@@ -1940,15 +1955,5 @@ void MainWindow::mountRemote(const QString &name) {
 }
 
 void MainWindow::mountFromHome() {
-  QMenu menu(this);
-  for (int i = 0; i < ui.remotes->count(); ++i) {
-    QListWidgetItem *it = ui.remotes->item(i);
-    const QString name = it->text();
-    menu.addAction(it->icon(), name, this, [this, name]() { mountRemote(name); });
-  }
-  if (menu.isEmpty()) {
-    addRemote(); // nothing to mount yet
-    return;
-  }
-  menu.exec(QCursor::pos());
+  withRemote(nullptr, false, [this](const QString &name, const QString &) { mountRemote(name); });
 }

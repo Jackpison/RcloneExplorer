@@ -3,10 +3,10 @@
 ## [Unreleased]
 
 ### Added
+-   **Features page**, above *Settings* in the sidebar: everything the app can do in one list, with what is new, the user guide and the keyboard shortcuts on top. A click takes you there, or shows on your remote how it is done
 -   **Encryption page**: both ways to keep files unreadable on a cloud, next to each other: rclone's own encryption, which works right away, and Cryptomator vaults. Every encrypted folder is listed there, to open, unlock or mount
 -   **Cryptomator vaults**: create or open an encrypted vault on any of your clouds and use it as a normal drive (a folder on Linux). The app takes you through it, downloads Cryptomator's own tool with one click (and checks it first), and lists your vaults with *Unlock*, *Open* and *Lock*. The app also notices a vault while you browse. Files you change are uploaded by themselves, and *Lock* waits until everything has arrived. Your password is never saved. Not available in the Flatpak
 -   **Arrows to unfold folders** in the list view, as in Rclone Browser: turn them on under **⋯ → Show**. A click on an arrow shows what is in that folder without leaving the one you are in. You can select files in several folders at once, and the filter looks into the unfolded folders too
-
 -   **What takes up space** (Tools, and in the details pane): the biggest folders and files of a cloud or folder first. It counts in the background, and you can look into folders while it does
 -   **Download from a link** (Tools): paste a web link and the file goes straight into the folder on your cloud. It never replaces a file that is already there
 -   **Missed schedules are made up for**: a task or mirror that was due while the app was closed runs once, about a minute after the next start. Turn it off in *Settings → General → Run missed schedules*

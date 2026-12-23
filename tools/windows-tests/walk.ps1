@@ -82,6 +82,13 @@ WaitFor "the linked file arrived" { (Get-ChildItem C:\clouds\Docs -Recurse -Filt
 Stop-Process -Id $web.Id
 if (Select-String -Path "$app\*.json", "$app\*.ini" -Pattern "not-for-logs" -SimpleMatch) { throw "the link was written down" }
 Click "Home"; Check "07-home-after-tab" 1
+# ---- the Features page: a row that opens Settings, one that opens a window
+Click "Features"; Find "Everything Rclone Explorer can do. Click one to try it." | Out-Null; Check "07a-features" 1
+Click "Speed limit"; Find "Limit the speed" | Out-Null; Check "07b-speed-limit" 2
+$send::SendWait("{ESC}"); Start-Sleep -Seconds 1
+Click "Search all clouds"; Start-Sleep -Seconds 1; Check "07c-search" 2
+$send::SendWait("{ESC}"); Start-Sleep -Seconds 1
+Click "Home"; Check "07d-home" 1
 Click "Settings"; Start-Sleep -Seconds 2; Check "08-settings-open" 2
 [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Check "09-settings-closed" 1
 # close the window: it goes to the tray

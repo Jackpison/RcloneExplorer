@@ -55,8 +55,9 @@ public:
   QString getHttpsProxy() const;
   QString getNoProxy() const;
 
-  // Show this page ("general", "transfers", "drives"...), e.g. from a
-  // link elsewhere in the app.
+  // Opens the window at one setting, for a link elsewhere in the app.
+  enum Setting { NoSetting, SpeedLimit, StartAtLogin };
+  void showSetting(Setting setting);
 
 signals:
   // "Import from another copy…" on the Tasks & mirrors page

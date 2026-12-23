@@ -14,9 +14,9 @@ The next release, agreed with the owner on 23 December 2026.
   link goes to rclone in a private file, never on a command line).
 - [x] The explanation box of New mirror (`src/explain_box.cpp`) also in Upload,
   Download, Mount, Two-way sync and New encrypted folder.
-- [ ] A **Features** page: a button above Settings that shows what the app can do,
-  with the user guide, the shortcuts and what is new. Mockup sent to the owner.
-
+- [x] The **Features** page (`src/features_page.cpp`, what each row does is in
+  `src/main_window_features.cpp`): a row gets its "New" label from the version in
+  its last field, so a new feature needs one line there and nothing to remove later.
 - [ ] Cryptomator vaults: create, unlock, use, lock (in `dev` since 23 December
   2026). Cryptomator's own command-line tool 0.7.1 does the
   work; `src/vault_tool.cpp` downloads it (checksums pinned in `src/vault.cpp`,

@@ -5,7 +5,7 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 set(SOURCES
   main.cpp
-  main_window.cpp main_window_shell.cpp main_window_vaults.cpp main_window.h main_window.ui natural_sort.h
+  main_window.cpp main_window_shell.cpp main_window_vaults.cpp main_window_features.cpp main_window.h main_window.ui natural_sort.h
   remote_widget.cpp remote_widget.h remote_widget.ui
   transfer_dialog.cpp transfer_dialog.h transfer_dialog.ui
   export_dialog.cpp export_dialog.h export_dialog.ui
@@ -18,6 +18,7 @@ set(SOURCES
   mount_widget.cpp mount_widget.h mount_widget.ui
   stream_widget.cpp stream_widget.h stream_widget.ui
   preferences_dialog.cpp preferences_dialog.h nav_delegate.h
+  features_page.cpp features_page.h
   home_page.cpp home_page.h home_rules.cpp home_rules.h
   encryption.cpp encryption.h
   encryption_dialog.cpp encryption_dialog.h

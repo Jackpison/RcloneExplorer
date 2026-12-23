@@ -22,7 +22,6 @@
 #include "list_of_job_options.h"
 #include "mount_widget.h"
 #include "notifier.h"
-#include "preferences_dialog.h"
 #include "remote_widget.h"
 #include "schedule_dialog.h"
 #include "link_download.h"
@@ -111,105 +110,7 @@ MainWindow::MainWindow() {
     };
   }
 
-  QObject::connect(ui.preferences, &QAction::triggered, this, [=, this]() {
-    PreferencesDialog dialog(this);
-    QObject::connect(&dialog, &PreferencesDialog::importRequested, this,
-                     [this, &dialog] { importFromFolder(&dialog); });
-    if (dialog.exec() == QDialog::Accepted) {
-      auto settings = GetSettings();
-      settings->setValue("Settings/rclone", dialog.getRclone().trimmed());
-      settings->setValue("Settings/rcloneConf",
-                         dialog.getRcloneConf().trimmed());
-      settings->setValue("Settings/stream", dialog.getStream());
-      settings->setValue("Settings/mount", dialog.getMount());
-      settings->setValue("Settings/defaultDownloadDir",
-                         dialog.getDefaultDownloadDir().trimmed());
-      settings->setValue("Settings/defaultUploadDir",
-                         dialog.getDefaultUploadDir().trimmed());
-      settings->setValue("Settings/defaultDownloadOptions",
-                         dialog.getDefaultDownloadOptions().trimmed());
-      settings->setValue("Settings/defaultUploadOptions",
-                         dialog.getDefaultUploadOptions().trimmed());
-      settings->setValue("Settings/defaultRcloneOptions",
-                         dialog.getDefaultRcloneOptions().trimmed());
-
-      settings->setValue("Settings/checkAppUpdates",
-                         dialog.getCheckAppUpdates());
-      settings->setValue("Settings/checkRcloneUpdates",
-                         dialog.getCheckRcloneUpdates());
-
-      settings->setValue("Settings/alwaysShowInTray",
-                         dialog.getAlwaysShowInTray());
-      settings->setValue("Settings/closeToTray", dialog.getCloseToTray());
-      ScheduleBook::setCatchesUp(dialog.getRunMissedSchedules());
-      if (dialog.getStartAtLogin() != Autostart::isOn()) {
-        // the setting changes only once it worked
-        Autostart::set(dialog.getStartAtLogin(), this,
-                       [this](bool ok, const QString &error) {
-                         if (!ok) {
-                           Theme::warn(this, tr("Start when I log in"),
-                                       tr("This could not be changed."), error);
-                         }
-                       });
-      }
-      settings->setValue("Settings/notifyFinishedTransfers",
-                         dialog.getNotifyFinishedTransfers());
-      settings->setValue("Settings/bandwidthLimit", dialog.getBandwidthLimit());
-      const RcloneCommands::TransferDefaults transfer = dialog.getTransferDefaults();
-      settings->setValue("Settings/transfers", transfer.transfers);
-      settings->setValue("Settings/retries", transfer.retries);
-      settings->setValue("Settings/checksum", transfer.checksum);
-      settings->setValue("Settings/existingFiles", transfer.existing);
-      settings->setValue("Mount/cacheMode", dialog.getMountCacheMode());
-      settings->setValue("Mount/readOnly", dialog.getMountReadOnly());
-      settings->setValue("Settings/playSounds", dialog.getPlaySounds());
-      settings->setValue("Settings/keepAwake", dialog.getKeepAwake());
-
-      settings->setValue("Settings/showFolderIcons",
-                         dialog.getShowFolderIcons());
-      settings->setValue("Settings/showFileIcons", dialog.getShowFileIcons());
-      settings->setValue("Settings/rowColors", dialog.getRowColors());
-      settings->setValue("Settings/showHidden", dialog.getShowHidden());
-      settings->setValue("Settings/homeGetStarted", dialog.getHomeGetStarted());
-      updateHome();
-      if (dialog.getPhotoPreviews() != Thumbnails::enabled()) {
-        Thumbnails::setEnabled(dialog.getPhotoPreviews());
-      }
-      const bool newIcons = dialog.getFileIconStyle() != FileIcons::style();
-      if (newIcons) {
-        FileIcons::setStyle(dialog.getFileIconStyle());
-      }
-      if (dialog.getTheme() != Theme::load()) {
-        Theme::save(dialog.getTheme());
-        Theme::apply(); // styles every widget again: only when it is needed
-        updateThemeButton();
-      } else if (newIcons) {
-        emit Theme::notifier()->changed(); // icons in labels
-        update();                          // and in the lists
-      }
-      settings->setValue("Settings/iconSize", dialog.getIconSize().trimmed());
-
-      settings->setValue("Settings/useProxy", dialog.getUseProxy());
-      settings->setValue("Settings/http_proxy",
-                         dialog.getHttpProxy().trimmed());
-      settings->setValue("Settings/https_proxy",
-                         dialog.getHttpsProxy().trimmed());
-      settings->setValue("Settings/no_proxy", dialog.getNoProxy().trimmed());
-
-      SetRclone(dialog.getRclone());
-      SetRcloneConf(dialog.getRcloneConf());
-      mFirstTime = true;
-      rcloneGetVersion();
-
-      mAlwaysShowInTray = dialog.getAlwaysShowInTray();
-      mCloseToTray = dialog.getCloseToTray();
-      mNotifyFinishedTransfers = dialog.getNotifyFinishedTransfers();
-      mPlaySounds = dialog.getPlaySounds();
-      mKeepAwake = dialog.getKeepAwake();
-
-      mSystemTray.setVisible(mAlwaysShowInTray);
-    }
-  });
+  QObject::connect(ui.preferences, &QAction::triggered, this, [this]() { showPreferences(); });
 
   QObject::connect(ui.quit, &QAction::triggered, this, [=, this]() {
     mQuitRequested = true;
@@ -493,6 +394,108 @@ MainWindow::MainWindow() {
     }
   } else {
     QTimer::singleShot(0, this, &MainWindow::rcloneGetVersion);
+  }
+}
+
+// The Settings window, open at `setting`; saves everything after OK.
+void MainWindow::showPreferences(PreferencesDialog::Setting setting) {
+  PreferencesDialog dialog(this);
+  QObject::connect(&dialog, &PreferencesDialog::importRequested, this,
+                   [this, &dialog] { importFromFolder(&dialog); });
+  dialog.showSetting(setting);
+  if (dialog.exec() == QDialog::Accepted) {
+    auto settings = GetSettings();
+    settings->setValue("Settings/rclone", dialog.getRclone().trimmed());
+    settings->setValue("Settings/rcloneConf",
+                       dialog.getRcloneConf().trimmed());
+    settings->setValue("Settings/stream", dialog.getStream());
+    settings->setValue("Settings/mount", dialog.getMount());
+    settings->setValue("Settings/defaultDownloadDir",
+                       dialog.getDefaultDownloadDir().trimmed());
+    settings->setValue("Settings/defaultUploadDir",
+                       dialog.getDefaultUploadDir().trimmed());
+    settings->setValue("Settings/defaultDownloadOptions",
+                       dialog.getDefaultDownloadOptions().trimmed());
+    settings->setValue("Settings/defaultUploadOptions",
+                       dialog.getDefaultUploadOptions().trimmed());
+    settings->setValue("Settings/defaultRcloneOptions",
+                       dialog.getDefaultRcloneOptions().trimmed());
+
+    settings->setValue("Settings/checkAppUpdates",
+                       dialog.getCheckAppUpdates());
+    settings->setValue("Settings/checkRcloneUpdates",
+                       dialog.getCheckRcloneUpdates());
+
+    settings->setValue("Settings/alwaysShowInTray",
+                       dialog.getAlwaysShowInTray());
+    settings->setValue("Settings/closeToTray", dialog.getCloseToTray());
+    ScheduleBook::setCatchesUp(dialog.getRunMissedSchedules());
+    if (dialog.getStartAtLogin() != Autostart::isOn()) {
+      // the setting changes only once it worked
+      Autostart::set(dialog.getStartAtLogin(), this,
+                     [this](bool ok, const QString &error) {
+                       if (!ok) {
+                         Theme::warn(this, tr("Start when I log in"),
+                                     tr("This could not be changed."), error);
+                       }
+                     });
+    }
+    settings->setValue("Settings/notifyFinishedTransfers",
+                       dialog.getNotifyFinishedTransfers());
+    settings->setValue("Settings/bandwidthLimit", dialog.getBandwidthLimit());
+    const RcloneCommands::TransferDefaults transfer = dialog.getTransferDefaults();
+    settings->setValue("Settings/transfers", transfer.transfers);
+    settings->setValue("Settings/retries", transfer.retries);
+    settings->setValue("Settings/checksum", transfer.checksum);
+    settings->setValue("Settings/existingFiles", transfer.existing);
+    settings->setValue("Mount/cacheMode", dialog.getMountCacheMode());
+    settings->setValue("Mount/readOnly", dialog.getMountReadOnly());
+    settings->setValue("Settings/playSounds", dialog.getPlaySounds());
+    settings->setValue("Settings/keepAwake", dialog.getKeepAwake());
+
+    settings->setValue("Settings/showFolderIcons",
+                       dialog.getShowFolderIcons());
+    settings->setValue("Settings/showFileIcons", dialog.getShowFileIcons());
+    settings->setValue("Settings/rowColors", dialog.getRowColors());
+    settings->setValue("Settings/showHidden", dialog.getShowHidden());
+    settings->setValue("Settings/homeGetStarted", dialog.getHomeGetStarted());
+    updateHome();
+    if (dialog.getPhotoPreviews() != Thumbnails::enabled()) {
+      Thumbnails::setEnabled(dialog.getPhotoPreviews());
+    }
+    const bool newIcons = dialog.getFileIconStyle() != FileIcons::style();
+    if (newIcons) {
+      FileIcons::setStyle(dialog.getFileIconStyle());
+    }
+    if (dialog.getTheme() != Theme::load()) {
+      Theme::save(dialog.getTheme());
+      Theme::apply(); // styles every widget again: only when it is needed
+      updateThemeButton();
+    } else if (newIcons) {
+      emit Theme::notifier()->changed(); // icons in labels
+      update();                          // and in the lists
+    }
+    settings->setValue("Settings/iconSize", dialog.getIconSize().trimmed());
+
+    settings->setValue("Settings/useProxy", dialog.getUseProxy());
+    settings->setValue("Settings/http_proxy",
+                       dialog.getHttpProxy().trimmed());
+    settings->setValue("Settings/https_proxy",
+                       dialog.getHttpsProxy().trimmed());
+    settings->setValue("Settings/no_proxy", dialog.getNoProxy().trimmed());
+
+    SetRclone(dialog.getRclone());
+    SetRcloneConf(dialog.getRcloneConf());
+    mFirstTime = true;
+    rcloneGetVersion();
+
+    mAlwaysShowInTray = dialog.getAlwaysShowInTray();
+    mCloseToTray = dialog.getCloseToTray();
+    mNotifyFinishedTransfers = dialog.getNotifyFinishedTransfers();
+    mPlaySounds = dialog.getPlaySounds();
+    mKeepAwake = dialog.getKeepAwake();
+
+    mSystemTray.setVisible(mAlwaysShowInTray);
   }
 }
 

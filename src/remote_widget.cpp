@@ -9,6 +9,7 @@
 #include "tool_dialog.h"
 #include "theme.h"
 #include "rclone_output.h"
+#include "explain_box.h"
 #include "export_dialog.h"
 #include "item_model.h"
 #include "drop_upload.h"
@@ -1400,10 +1401,12 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
     }
   });
   mFolderTools = {compare, copyTo, bisync, space, link};
+  mTools = {{Tool::Space, space}, {Tool::Link, link}, {Tool::Compare, compare}};
   if (!isLocal) {
     mToolsMenu->addSeparator();
     auto *dedupe = mToolsMenu->addAction(Theme::icon("tool_dupes"), tr("Remove duplicates…"));
     QObject::connect(dedupe, &QAction::triggered, this, [=]() { runTool(ToolDialog::Dedupe); });
+    mTools.insert(Tool::Duplicates, dedupe);
     auto *cleanup = mToolsMenu->addAction(Theme::icon("delete"), tr("Empty trash / clean up…"));
     QObject::connect(cleanup, &QAction::triggered, this, [=, this]() {
       if (Theme::confirm(this, tr("Clean up"),
@@ -2122,6 +2125,34 @@ QModelIndex RemoteWidget::targetItem() const {
     return sel.front();
   }
   return sel.isEmpty() ? currentFolder() : QModelIndex();
+}
+
+void RemoteWidget::startTool(Tool tool) {
+  if (mTip) {
+    mTip->hide(); // about something else
+  }
+  if (QAction *a = mTools.value(tool)) {
+    QTimer::singleShot(0, a, &QAction::trigger); // once the tab is on screen
+  }
+}
+
+void RemoteWidget::showTip(const QString &icon, const QString &text) {
+  if (!mTip) {
+    mTip = new ExplainBox(this);
+    auto *close = new QToolButton;
+    close->setIcon(Theme::icon("close"));
+    close->setIconSize(QSize(12, 12));
+    close->setFixedSize(20, 20);
+    close->setAutoRaise(true);
+    close->setToolTip(tr("Close"));
+    close->setAccessibleName(tr("Close"));
+    QObject::connect(close, &QToolButton::clicked, mTip, &QWidget::hide);
+    static_cast<QGridLayout *>(mTip->layout())->addWidget(close, 0, 2, Qt::AlignVCenter);
+    auto *v = static_cast<QVBoxLayout *>(ui.verticalLayout);
+    v->insertWidget(v->indexOf(ui.buttons) + 1, mTip);
+  }
+  mTip->setLines({{icon, text}});
+  mTip->show();
 }
 
 void RemoteWidget::showSpace(const QModelIndex &folder) {

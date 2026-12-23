@@ -326,6 +326,17 @@ QFrame#HomeCard { background: @card; border: 1px solid @cardStroke; border-radiu
 QPushButton#HomeAction, QPushButton#RcloneConfigRow { background: @card; border: 1px solid @cardStroke; border-radius: 12px; padding: 0; text-align: left; }
 QPushButton#HomeAction:hover, QPushButton#RcloneConfigRow:hover { background: @cardHover; }
 QPushButton#HomeAction:focus, QPushButton#RcloneConfigRow:focus { border-color: @accentText; }
+QPushButton#FeatureNew { background: @accentTint; border: 1px solid @accentBtn; border-radius: 12px; padding: 0; text-align: left; }
+QPushButton#FeatureNew:hover { background: @cardHover; }
+QPushButton#FeatureRow { background: transparent; border: 1px solid transparent; border-radius: 10px; padding: 0; text-align: left; }
+QPushButton#FeatureRow:hover { background: @accentTint; }
+QPushButton#FeatureNew:focus, QPushButton#FeatureRow:focus { border-color: @accentText; }
+QLabel#FeatureGroup { color: @accentText; font-weight: 700; }
+QLabel#FeatureName { font-weight: 600; background: transparent; }
+QLabel#FeatureText { color: @text2; font-size: 10pt; background: transparent; }
+QLabel#FeatureArrow { color: @text2; font-size: 13pt; background: transparent; }
+QLabel#FeatureBadge { color: @onAccent; background: @accentBtn; border-radius: 6px; padding: 1px 7px; font-size: 8.5pt; font-weight: 700; }
+QLabel#KeyChip { color: @text2; background: @layer; border: 1px solid @cardStroke; border-radius: 5px; padding: 1px 7px; font-size: 9pt; }
 QLabel#HomeCardTitle { font-weight: 700; background: transparent; }
 QLabel#HomeCardText { color: @text2; background: transparent; }
 QPushButton#RcloneConfigRow { min-height: 62px; max-height: 62px; }

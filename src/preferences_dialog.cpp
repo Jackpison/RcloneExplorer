@@ -982,6 +982,18 @@ void PreferencesDialog::search(const QString &text) {
   mPages->setCurrentWidget(mResults->parentWidget()->parentWidget());
 }
 
+void PreferencesDialog::showSetting(Setting setting) {
+  const QWidget *control = setting == SpeedLimit     ? mLimit
+                           : setting == StartAtLogin ? mStartAtLogin
+                                                     : nullptr;
+  for (const Entry &e : std::as_const(mEntries)) {
+    if (control && e.row->isAncestorOf(control)) {
+      showEntry(Entry(e));
+      return;
+    }
+  }
+}
+
 void PreferencesDialog::showEntry(const Entry &e) {
   mSearch->blockSignals(true);
   mSearch->clear();

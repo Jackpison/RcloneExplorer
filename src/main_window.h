@@ -1,5 +1,6 @@
 #pragma once
 
+#include "preferences_dialog.h"
 #include "job_options.h"
 #include "power_inhibitor.h"
 #include "schedule_book.h"
@@ -72,6 +73,12 @@ private:
                   bool atStart = false);
   // Cryptomator vaults (main_window_vaults.cpp)
   void buildEncryptionPage();
+  void buildFeaturesPage();
+  static void openUserGuide();
+  void showFeature(int feature, QWidget *row); // FeaturesPage::Feature
+  void withRemote(QWidget *below, bool cloudsOnly,
+                  const std::function<void(const QString &name, const QString &type)> &f);
+  void showPreferences(PreferencesDialog::Setting setting = PreferencesDialog::NoSetting);
   void unlockVault(const QString &remote, const QString &type, const QString &path);
   void openVault(const QString &spec);
   bool vaultToolReady(); // asks to set it up the first time
@@ -175,6 +182,7 @@ private:
 
   // Windows 11 shell (main_window_shell.cpp)
   QListWidget *mNav = nullptr;
+  QListWidget *mNavFooter = nullptr;
   QListWidgetItem *mNavTransfers = nullptr;
   QListWidgetItem *mNavEncryption = nullptr; // its number: unlocked vaults
   QWidget *mNavRemotesHeader = nullptr;
@@ -182,7 +190,7 @@ private:
   QLabel *mNavRemoteCount = nullptr;
   QToolButton *mThemeButton = nullptr;
   // in the order of mPages
-  enum Page { HomePage, TransfersPage, TasksPage, BrowserPage, MirrorTab, EncryptionTab };
+  enum Page { HomePage, TransfersPage, TasksPage, BrowserPage, MirrorTab, EncryptionTab, FeaturesTab };
   QStackedWidget *mPages = nullptr;
   MirrorPage *mMirror = nullptr;
   EncryptionPage *mEncryption = nullptr;
@@ -211,7 +219,7 @@ private:
   void homeCardClicked(const QModelIndex &index, int button);
   void updateHomePins();
   void updateHomeLower(const QStringList &runningTitles);
-  void searchAllClouds(const QString &term);
+  bool searchAllClouds(const QString &term); // false: there is nothing to search
   void uploadToRemote(const QString &name, const QStringList &paths);
   // greeting, subtitle, storage bars and the activity bar; cheap, and only
   // asks rclone anything while Home is showing

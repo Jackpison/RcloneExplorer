@@ -62,7 +62,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 - **Search all clouds** from the top of Home: finds files and folders by name on every remote.
 - **Pinned folders**: right-click a folder → *Pin to Home* to open it in one click.
 - **Recent activity** (with **Retry** on a failed transfer), **Next up** (the next scheduled run, and how your mirrors are), and a bar at the bottom while something runs.
-- **Get started** shows the features you haven't used yet, and **Hide** removes it.
+- **Get started** shows the features you haven't used yet, and **Hide** removes it. The **Features** page lists everything the app can do; a click takes you there.
 
 **Browse**
 
@@ -299,7 +299,7 @@ Rclone Explorer is an improved fork of Rclone Browser (4.x and older), so your s
 
 ## Keyboard shortcuts
 
-**Help → Keyboard shortcuts** shows this list in the app too.
+**Features → Keyboard shortcuts** (or **Help**) shows this list in the app too.
 
 <details>
 <summary><b>Show the list</b></summary>
