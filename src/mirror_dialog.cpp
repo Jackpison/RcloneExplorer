@@ -88,11 +88,21 @@ MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringL
   way->addStretch(1);
   v->addSpacing(4);
   v->addLayout(way);
-  mWayText = new QLabel;
-  mWayText->setAlignment(Qt::AlignCenter);
-  mWayText->setWordWrap(true);
-  mWayText->setProperty("secondary", true);
-  v->addWidget(mWayText);
+  auto *wayCard = new QFrame;
+  wayCard->setObjectName("PaneCard");
+  auto *wayGrid = new QGridLayout(wayCard);
+  wayGrid->setContentsMargins(14, 10, 14, 10);
+  wayGrid->setHorizontalSpacing(10);
+  wayGrid->setVerticalSpacing(6);
+  wayGrid->setColumnStretch(1, 1);
+  for (int i = 0; i < int(mWay.size()); ++i) {
+    mWay[i].icon = new QLabel;
+    mWay[i].text = new QLabel;
+    mWay[i].text->setWordWrap(true);
+    wayGrid->addWidget(mWay[i].icon, i, 0, Qt::AlignTop);
+    wayGrid->addWidget(mWay[i].text, i, 1);
+  }
+  v->addWidget(wayCard);
   v->addSpacing(4);
 
   // ---- what happens to removed files, Google Docs, files to skip
@@ -174,7 +184,7 @@ MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringL
   QObject::connect(mDocs, &QCheckBox::toggled, this, [this]() { updateAll(); });
   updateAll();
   const int room = screen() ? screen()->availableGeometry().height() - 80 : 600;
-  resize(760, qMin(room, qBound(570, body->sizeHint().height() + 90, 700)));
+  resize(760, qMin(room, qBound(620, body->sizeHint().height() + 90, 700)));
 }
 
 MirrorDialog::~MirrorDialog() {
@@ -234,30 +244,52 @@ bool MirrorDialog::isDrive(const Place &p) const {
   return p.chosen && !p.remote.isEmpty() && mRemotes.value(p.remote) == "drive";
 }
 
-// What the chosen direction does, also to files that are only on the second side.
-QString MirrorDialog::wayText() const {
+// What the chosen direction does, in a few short lines.
+QList<MirrorDialog::WayLine> MirrorDialog::wayLines() const {
   if (bothWays()) {
-    return tr("A change on either side is copied to the other. The first sync only adds and "
-              "updates; after that, removing a file on one side removes it on the other.");
+    return {{"mirror", tr("What you add, change or remove on one side happens on the other too.")},
+            {"add", tr("The first sync combines both folders: nothing is removed, and the newer "
+                       "version of a file wins.")},
+            {"copy", tr("If a file changed on both sides, both versions are kept.")},
+            {"pause", tr("If many files are suddenly missing, it stops and asks you first.")}};
   }
-  const QString follows =
-      tr("The second folder follows the first; changes made there are not copied back.") + ' ';
+  QString extra;
   switch (mode()) {
   case Mirror::DeleteMode::Keep:
-    return follows + tr("Files that are only in the second folder stay there.");
+    extra = tr("Files that are only in the second folder stay there.");
+    break;
   case Mirror::DeleteMode::Delete:
-    return follows + tr("Files that are only in the second folder are deleted.");
+    extra = tr("Files that are only in the second folder are deleted.");
+    break;
   case Mirror::DeleteMode::Trash:
+    extra = tr("Files that are only in the second folder go to a trash folder.");
     break;
   }
-  return follows + tr("Files that are only in the second folder go to a trash folder.");
+  return {{"forward", tr("New and changed files are copied from the first folder to the second.")},
+          {mode() == Mirror::DeleteMode::Keep ? "checkmark" : "delete", extra},
+          {"info", tr("Changes you make in the second folder are not copied back; the next sync "
+                      "replaces them.")}};
+}
+
+void MirrorDialog::showWay() {
+  const QList<WayLine> lines = wayLines();
+  for (int i = 0; i < int(mWay.size()); ++i) {
+    const bool used = i < lines.size();
+    mWay[i].icon->setVisible(used);
+    mWay[i].text->setVisible(used);
+    if (used) {
+      mWay[i].icon->setPixmap(Theme::icon(lines[i].icon, Theme::color("accentText"))
+                                  .pixmap(QSize(16, 16), devicePixelRatioF()));
+      mWay[i].text->setText(lines[i].text);
+    }
+  }
 }
 
 // Everything that depends on another choice.
 void MirrorDialog::updateAll() {
   const bool both = bothWays();
   mArrow->setBoth(both);
-  mWayText->setText(wayText());
+  showWay();
   mDocs->setVisible(isDrive(mSource) || (both && isDrive(*mDests.first())));
   mDocsNote->setVisible(both && !mDocs->isHidden() && mDocs->isChecked());
   mAddDest->setVisible(!both && mDests.first()->chosen);

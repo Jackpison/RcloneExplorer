@@ -57,7 +57,11 @@ private:
   QVBoxLayout *mDestLayout = nullptr;
   QPushButton *mAddDest = nullptr;
   QPushButton *mOneWay = nullptr, *mBothWays = nullptr;
-  QLabel *mWayText = nullptr;
+  struct WayRow {
+    QLabel *icon = nullptr;
+    QLabel *text = nullptr;
+  };
+  std::array<WayRow, 4> mWay; // what the chosen direction does
   QComboBox *mMode = nullptr;
   QCheckBox *mDocs = nullptr;
   QLabel *mDocsNote = nullptr;
@@ -68,7 +72,12 @@ private:
 
   bool bothWays() const;
   Mirror::DeleteMode mode() const;
-  QString wayText() const;
+  struct WayLine {
+    QString icon;
+    QString text;
+  };
+  QList<WayLine> wayLines() const;
+  void showWay();
   void setBothWays(bool on);
   void fillModes();
   QWidget *buildSkipBox();

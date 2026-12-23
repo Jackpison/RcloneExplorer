@@ -8,8 +8,6 @@ in a release, and mention it in `CHANGELOG.md`.
 
 Collected until there is enough for a release.
 
-- [x] *New mirror* says what one way does to files that are only in the second
-  folder (trash folder, deleted or left alone, as chosen).
 - [ ] A real expired Google Drive or OneDrive sign-in, to confirm *Sign-in
   expired* and *Reconnect* on Windows.
 
@@ -102,6 +100,11 @@ Shipped in 5.7.0.
 - Backup: include remotes as an option (password-protected), or never?
 - Translations: which languages first, and is there someone to check them?
 - Linux: AUR and `.deb` both, or `.deb` only?
+
+## Shipped in 5.7.1
+
+The mirror window explains *One way* and *Both ways* in a few short lines
+(`MirrorDialog::wayLines`); newer build actions from Dependabot.
 
 ## Shipped in 5.7.0
 
