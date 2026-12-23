@@ -8,6 +8,8 @@ in a release, and mention it in `CHANGELOG.md`.
 
 Collected until there is enough for a release.
 
+- [x] *New mirror* says what one way does to files that are only in the second
+  folder (trash folder, deleted or left alone, as chosen).
 - [ ] A real expired Google Drive or OneDrive sign-in, to confirm *Sign-in
   expired* and *Reconnect* on Windows.
 

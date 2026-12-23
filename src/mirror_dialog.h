@@ -68,6 +68,7 @@ private:
 
   bool bothWays() const;
   Mirror::DeleteMode mode() const;
+  QString wayText() const;
   void setBothWays(bool on);
   void fillModes();
   QWidget *buildSkipBox();

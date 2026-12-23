@@ -234,14 +234,30 @@ bool MirrorDialog::isDrive(const Place &p) const {
   return p.chosen && !p.remote.isEmpty() && mRemotes.value(p.remote) == "drive";
 }
 
+// What the chosen direction does, also to files that are only on the second side.
+QString MirrorDialog::wayText() const {
+  if (bothWays()) {
+    return tr("A change on either side is copied to the other. The first sync only adds and "
+              "updates; after that, removing a file on one side removes it on the other.");
+  }
+  const QString follows =
+      tr("The second folder follows the first; changes made there are not copied back.") + ' ';
+  switch (mode()) {
+  case Mirror::DeleteMode::Keep:
+    return follows + tr("Files that are only in the second folder stay there.");
+  case Mirror::DeleteMode::Delete:
+    return follows + tr("Files that are only in the second folder are deleted.");
+  case Mirror::DeleteMode::Trash:
+    break;
+  }
+  return follows + tr("Files that are only in the second folder go to a trash folder.");
+}
+
 // Everything that depends on another choice.
 void MirrorDialog::updateAll() {
   const bool both = bothWays();
   mArrow->setBoth(both);
-  mWayText->setText(
-      both ? tr("A change on either side is copied to the other. The first sync only adds and "
-                "updates; after that, removing a file on one side removes it on the other.")
-           : tr("The second folder follows the first. Changes made there are not copied back."));
+  mWayText->setText(wayText());
   mDocs->setVisible(isDrive(mSource) || (both && isDrive(*mDests.first())));
   mDocsNote->setVisible(both && !mDocs->isHidden() && mDocs->isChecked());
   mAddDest->setVisible(!both && mDests.first()->chosen);
