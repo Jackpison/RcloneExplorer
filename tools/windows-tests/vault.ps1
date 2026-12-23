@@ -130,7 +130,7 @@ WaitFor "the new vault opens again" { Test-Path "V:\first.txt" }
 if ((Get-Content "V:\first.txt") -ne "in a new vault") { throw "first.txt is wrong" }
 Start-Sleep -Seconds 5 # Explorer opens the drive in front of the app
 AppFront; Click "Lock"; Start-Sleep -Seconds 1
-if ((Get-Texts) -match 'still uploading') { Click "Lock when done" }
+if ((Get-Texts) -match 'still uploading') { Click "Lock when done" } else { Click "Lock" }
 WaitFor "it is locked again" { -not (Test-Path V:\) -and (Running) -eq 0 } 90
 
 # rclone's own encryption: a new folder on the second cloud, opened from the list
