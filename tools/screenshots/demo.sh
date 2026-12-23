@@ -192,7 +192,7 @@ capture_mirrors() {
   click 261 36 2; park
   shot "$D/out/mirror-light.png"
   click 1261 351 2; part "^Edit mirror" mirror-new-light.png
-  click 888 211 1; click 810 290 3 # Change, Google Drive
+  click 888 186 1; click 810 265 3 # Change, Google Drive
   click 481 277 2; click 550 277 1; part "^Choose a folder" mirror-pick.png
   echo "Screenshots in $D/out"
 }

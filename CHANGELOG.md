@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.7.1] - 2026-12-23
+
+### Changed
+-   **New mirror explains *One way* and *Both ways* better**: a few short lines say what is copied, what happens to files that are only in the second folder (they follow your choice: trash folder, deleted or left there), what the first sync does, and what happens when a file changed on both sides or many files are missing
+
+
 ## [5.7.0] - 2026-12-23
 
 ### Added

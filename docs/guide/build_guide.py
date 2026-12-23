@@ -552,7 +552,8 @@ steps("Open **Mirror** in the sidebar and click **New mirror**. For a folder on 
       "folder* card on Home does the same.",
       "Choose the folder under **From** and the folder under **To**, each on this PC or on a "
       "cloud. Their sizes and file counts are shown.",
-      "Choose **One way** (the second folder follows the first; you can add more destinations) or "
+      "Choose **One way** (the second folder follows the first, and files that are only in the "
+      "second go to a trash folder; you can add more destinations) or "
       "**Both ways** (a change on either side goes to the other).",
       "Choose what happens to removed and changed files: *Keep the old copy in a trash folder "
       "(safest)*, delete them, or, one way only, *Leave the destination alone (never remove)*.",

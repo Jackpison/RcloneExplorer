@@ -101,6 +101,11 @@ Shipped in 5.7.0.
 - Translations: which languages first, and is there someone to check them?
 - Linux: AUR and `.deb` both, or `.deb` only?
 
+## Shipped in 5.7.1
+
+The mirror window explains *One way* and *Both ways* in a few short lines
+(`MirrorDialog::wayLines`); newer build actions from Dependabot.
+
 ## Shipped in 5.7.0
 
 Mirrors **both ways** with rclone's `bisync` (`two_way.cpp`; asked for in issue
