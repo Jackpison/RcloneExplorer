@@ -877,6 +877,7 @@ void MainWindow::rcloneListRemotes() {
           item->setToolTip(tooltip);
           ui.remotes->addItem(item);
         }
+        mPasswordTried = mConfigLocked = false;
         rebuildNavRemotes();
         readEncryptionLinks(anyCrypt);
         mLastListError.clear();
@@ -888,7 +889,11 @@ void MainWindow::rcloneListRemotes() {
         QString why;
         if (getConfigPassword(p, &why)) {
           rcloneListRemotes();
-        } else if (!why.isEmpty()) {
+        } else if (why.isEmpty()) {
+          mPasswordTried = false;
+          mConfigLocked = true; // cancelled: Home says how to go on
+          updateHomeActivity();
+        } else {
           // for example a mistake in rclone.conf: the list stays as it was,
           // and the reason is shown once (and in the status bar until fixed)
           static const QRegularExpression stamp(
@@ -939,10 +944,12 @@ bool MainWindow::getConfigPassword(QProcess *p, QString *why) {
     bool ok;
     QString password = QInputDialog::getText(
         this, tr("Rclone Explorer"),
-        "Enter password for .rclone.conf configuration file:",
+        mPasswordTried ? tr("That password didn't open rclone.conf. Please try again:")
+                       : tr("Your rclone.conf is locked. Enter its password:"),
         QLineEdit::Password, QString(), &ok);
     if (ok) {
       SetRclonePassword(password);
+      mPasswordTried = true;
       return true;
     }
   } else if (output.contains("unknown command \"listremotes\"")) {

@@ -135,8 +135,7 @@ MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringL
   v->addStretch(1);
 
   mError = new QLabel;
-  mError->setTextFormat(Qt::PlainText); // messages quote folder names
-  mError->setWordWrap(true);
+  Theme::showOutsideText(mError); // messages quote folder names
   mError->setStyleSheet(QString("color: %1;").arg(Theme::color("critical").name()));
   mError->hide();
   outer->addWidget(mError);
@@ -434,7 +433,7 @@ void MirrorDialog::showInfo(const Place &p) {
     bad = tr("%1 is no longer configured. Choose another folder.").arg(p.remote);
   } else if (!p.remote.isEmpty() && p.path.isEmpty() && (both || !source) &&
              Mirror::bucketStorage(mRemotes.value(p.remote))) {
-    bad = tr("The top level of %1 holds buckets, not files. Choose a bucket, or a folder in one.")
+    bad = tr("Files can't be kept at the top level of %1. Choose a folder in it.")
               .arg(p.remote);
   } else if (!source && !p.remote.isEmpty() && p.path.isEmpty() && !both &&
              mode() != Mirror::DeleteMode::Keep) {
@@ -577,8 +576,7 @@ void MirrorDialog::save() {
       return fail(tr("%1 is no longer configured. Choose another folder.").arg(t.remote));
     }
     if (t.path.isEmpty() && (i > 0 || p.twoWay) && Mirror::bucketStorage(mRemotes.value(t.remote))) {
-      return fail(tr("The top level of %1 holds buckets, not files. Choose a bucket, or a "
-                     "folder in one.").arg(t.remote));
+      return fail(tr("Files can't be kept at the top level of %1. Choose a folder in it.").arg(t.remote));
     }
   }
   QString err;

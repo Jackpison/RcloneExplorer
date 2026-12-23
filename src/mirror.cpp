@@ -52,7 +52,8 @@ bool bucketStorage(const QString &type) {
   // Swift and Oracle accept the name, so their trash stays at the top level.
   static const QStringList types{"s3",        "b2",    "google cloud storage",
                                  "azureblob", "storj", "tardigrade",
-                                 "qingstor"};
+                                 "qingstor",  // and one that joins other remotes:
+                                 "combine"};
   return types.contains(type);
 }
 

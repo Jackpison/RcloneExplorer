@@ -234,6 +234,7 @@ private slots:
     QVERIFY(a[a.indexOf("--backup-dir1") + 1].endsWith("/Sync/_SyncTrash/2026-12-22_160000/Google Drive"));
     QVERIFY(a.contains("--exclude=/_SyncTrash/**"));
     QVERIFY(a.contains("--drive-skip-gdocs"));
+    QVERIFY(a.contains("--log-file=")); // the log is read, whatever the user's options
     for (const char *no : {"--force", "--resync", "--resync-mode", "--dry-run"}) {
       QVERIFY2(!a.contains(no), no);
     }

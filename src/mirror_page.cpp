@@ -734,8 +734,7 @@ void MirrorPage::startBoth(int i, const Mirror::Plan &plan) {
   const Mirror::Target target = plan.targets.first();
   for (const Mirror::Target &t : {source, target}) {
     if (!t.local() && t.path.isEmpty() && Mirror::bucketStorage(mRemotes.value(t.remote))) {
-      pairDone(i, -1, tr("The top level of %1 holds buckets, not files. Choose a bucket, or a "
-                         "folder in one.").arg(t.remote));
+      pairDone(i, -1, tr("Files can't be kept at the top level of %1. Choose a folder in it.").arg(t.remote));
       return;
     }
   }

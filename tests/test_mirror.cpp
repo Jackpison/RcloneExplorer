@@ -150,6 +150,7 @@ private slots:
   void bucketTrash() {
     QVERIFY(bucketStorage("s3"));
     QVERIFY(bucketStorage("b2"));
+    QVERIFY(bucketStorage("combine")); // only holds the folders it was given
     QVERIFY(!bucketStorage("drive"));
     QVERIFY(!bucketStorage("crypt")); // its names are encrypted
     QVERIFY(!bucketStorage(QString()));

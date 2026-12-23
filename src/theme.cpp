@@ -1358,10 +1358,22 @@ void warn(QWidget *parent, const QString &title, const QString &text, const QStr
   box.exec();
 }
 
+void showOutsideText(QLabel *label) {
+  label->setTextFormat(Qt::PlainText);
+  label->setWordWrap(true);
+  label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  label->setMinimumWidth(1);
+  QSizePolicy policy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  policy.setHeightForWidth(true);
+  label->setSizePolicy(policy);
+}
+
 void setStatus(QWidget *w, const char *status) {
   w->setProperty("status", status);
   w->style()->unpolish(w);
   w->style()->polish(w);
+  QEvent changed(QEvent::StyleChange); // a frame works out its padding again only then
+  QCoreApplication::sendEvent(w, &changed);
   w->update();
 }
 

@@ -958,9 +958,7 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
 
   // a folder rclone could not list: said here, without a dialog per folder
   mLoadError = new QLabel;
-  mLoadError->setTextFormat(Qt::PlainText); // remote names are never HTML
-  mLoadError->setWordWrap(true);
-  mLoadError->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  Theme::showOutsideText(mLoadError);
   Theme::setStatus(mLoadError, "error");
   mLoadError->hide();
   v->insertWidget(1, mLoadError);

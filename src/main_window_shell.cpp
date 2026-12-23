@@ -1429,7 +1429,9 @@ void MainWindow::updateHomeActivity() {
                      : MirrorUtil::plural(transfers.size(), tr("%1 transfer running"),
                                           tr("%1 transfers running"));
   mHomeSubtitle->setText(
-      n == 0 ? tr("Browse, copy and sync all your clouds in one window. Three steps to get going:")
+      mConfigLocked
+          ? tr("Your rclone.conf is locked. Click Refresh to enter its password.")
+      : n == 0 ? tr("Browse, copy and sync all your clouds in one window. Three steps to get going:")
              : tr("%1 · %2").arg(MirrorUtil::plural(n, tr("%1 remote"), tr("%1 remotes")), busy));
 }
 

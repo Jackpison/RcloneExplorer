@@ -53,11 +53,7 @@ DetailsPane::DetailsPane(const QString &remote, bool isLocal, ItemModel *model, 
 
   mName = new QLabel;
   mName->setObjectName("DetailsName");
-  mName->setTextFormat(Qt::PlainText); // file names are never markup
-  mName->setWordWrap(true);
-  mName->setTextInteractionFlags(Qt::TextSelectableByMouse);
-  mName->setMinimumWidth(1); // long names wrap anywhere
-  mName->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  Theme::showOutsideText(mName);
   v->addWidget(mName);
 
   mKind = new QLabel;
@@ -214,12 +210,7 @@ QLabel *DetailsPane::addRow(const QString &key, const QString &value) {
   k->setProperty("secondary", true);
   k->setAlignment(Qt::AlignLeft | Qt::AlignTop);
   auto *val = new QLabel(value);
-  val->setTextFormat(Qt::PlainText);
-  val->setWordWrap(true);
-  val->setTextInteractionFlags(Qt::TextSelectableByMouse);
-  // long paths without spaces must still wrap inside the pane
-  val->setMinimumWidth(1);
-  val->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  Theme::showOutsideText(val);
   mRows->addWidget(k, r, 0);
   mRows->addWidget(val, r, 1);
   return val;

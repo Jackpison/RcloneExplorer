@@ -361,9 +361,8 @@ MirrorTrashDialog::MirrorTrashDialog(const QList<Place> &places, QWidget *parent
     name->setStyleSheet("font-weight: 600;");
     texts->addWidget(name);
     r.text = new QLabel;
-    r.text->setTextFormat(Qt::PlainText); // may hold an rclone error
+    Theme::showOutsideText(r.text); // may hold an rclone error
     r.text->setProperty("secondary", true);
-    r.text->setWordWrap(true);
     texts->addWidget(r.text);
     h->addLayout(texts, 1);
     lv->addWidget(row);

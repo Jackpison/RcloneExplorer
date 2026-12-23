@@ -413,9 +413,7 @@ void MirrorPage::addResults(QVBoxLayout *v, const Mirror::Plan &p, int t, const 
         auto *label = secondary(g.label);
         grid->addWidget(label, row, 0, Qt::AlignTop);
         auto *names = new QLabel(g.names.join(g.label == tr("Kept twice") ? "\n" : " · "));
-        names->setTextFormat(Qt::PlainText);
-        names->setWordWrap(true);
-        names->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        Theme::showOutsideText(names);
         grid->addWidget(names, row++, 1, Qt::AlignTop);
       }
     } else {
@@ -452,7 +450,7 @@ void MirrorPage::addResults(QVBoxLayout *v, const Mirror::Plan &p, int t, const 
     });
     if (!dry && !pair.trash.isEmpty() && (pair.changes.updated.size() || pair.changes.removed.size())) {
       auto *note = secondary(tr("Old versions kept in %1").arg(QDir::toNativeSeparators(pair.trash)));
-      note->setWordWrap(true);
+      Theme::showOutsideText(note);
       v->addWidget(note);
     }
   } else if (pair.status == "done") {
@@ -475,8 +473,7 @@ void MirrorPage::addResults(QVBoxLayout *v, const Mirror::Plan &p, int t, const 
   }
   for (const QString &err : pair.errors) {
     auto *e = new QLabel(err);
-    e->setTextFormat(Qt::PlainText); // rclone errors quote file names
-    e->setWordWrap(true);
+    Theme::showOutsideText(e); // rclone errors quote file names
     e->setProperty("badge", "bad");
     v->addWidget(e);
   }
@@ -498,7 +495,7 @@ QWidget *MirrorPage::stopBox(const Mirror::Plan &p, const Pair &pair) {
   t->setWordWrap(true);
   v->addWidget(t);
   auto *h = secondary(hint);
-  h->setWordWrap(true);
+  Theme::showOutsideText(h);
   v->addWidget(h);
   const bool confirmable = why == TwoWay::Stop::ManyDeleted || why == TwoWay::Stop::AllChanged;
   if (confirmable || why == TwoWay::Stop::EmptySide) {

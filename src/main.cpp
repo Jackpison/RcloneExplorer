@@ -35,6 +35,13 @@ int main(int argc, char *argv[]) {
   }
 #endif
 
+  // The app reads rclone's log to show progress: settings from a power user's
+  // own scripts that hide or reshape it would make every transfer look empty.
+  for (const char *name : {"RCLONE_LOG_LEVEL", "RCLONE_QUIET", "RCLONE_LOG_FORMAT",
+                           "RCLONE_USE_JSON_LOG", "RCLONE_LOG_FILE"}) {
+    qunsetenv(name);
+  }
+
   QApplication app(argc, argv);
   // English plurals: tr("%n file(s)", nullptr, n) reads "1 file" / "2 files"
   // (without a translator Qt would show "file(s)")

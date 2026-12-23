@@ -78,6 +78,10 @@ void clearRemoteIconCache();
 
 // Status text styling for job cards: "running", "done" or "error".
 void setStatus(QWidget *w, const char *status);
+// For text from outside (file names, paths, rclone's errors): shown as typed,
+// can be selected and copied, and a long name without spaces never pushes the
+// window or a card wider.
+void showOutsideText(QLabel *label);
 
 // Warning with a short bold line and the details (a path, an error) below it.
 // The details wrap; the first line should stay short, as message boxes do not

@@ -56,13 +56,14 @@ void SearchDialog::build() {
   auto *layout = new QVBoxLayout(this);
 
   auto *where = new QLabel;
-  where->setTextFormat(Qt::PlainText); // names may hold < or &
-  where->setWordWrap(true);
+  Theme::showOutsideText(where);
   const QString shown = mIsLocal ? QDir::toNativeSeparators(mFolder)
                         : mFolder.isEmpty() ? mRemote
                                             : mRemote + ":" + mFolder;
   where->setText(mMulti ? (mAll.size() == 1
                                ? tr("Searches %1, every folder.").arg(mAll.front())
+                           : mAll.size() > 8 // more names than anyone reads
+                               ? tr("Searches your %1 remotes one after the other.").arg(mAll.size())
                                : tr("Searches %1 remotes one after the other: %2.")
                                      .arg(mAll.size())
                                      .arg(mAll.join(QStringLiteral(", "))))
@@ -100,8 +101,7 @@ void SearchDialog::build() {
 
   auto *bottom = new QHBoxLayout;
   mStatus = new QLabel;
-  mStatus->setTextFormat(Qt::PlainText);
-  mStatus->setWordWrap(true);
+  Theme::showOutsideText(mStatus);
   bottom->addWidget(mStatus, 1);
   mOpen = new QPushButton(tr("Show in folder"));
   mOpen->setEnabled(false);

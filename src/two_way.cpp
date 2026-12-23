@@ -221,6 +221,10 @@ QStringList args(const Mirror::Plan &plan, const RunOptions &o) {
   if (o.dryRun) {
     l << "--dry-run";
   }
+  // LogReader needs the plain log, and bisync gives up when files may not be
+  // replaced: whatever the user's own rclone options say
+  l << "--log-file=" << "--use-json-log=false" << "--log-format" << "date,time"
+    << "--ignore-existing=false" << "--immutable=false";
   l << "--color" << "NEVER" << "--verbose" << RcloneCommands::statsArgs();
   return l;
 }
