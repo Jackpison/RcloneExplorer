@@ -12,3 +12,4 @@ debian/rclone-browser*
 /src/*.autosave
 /b/
 /build/
+tools/screenshots/promo/*.png

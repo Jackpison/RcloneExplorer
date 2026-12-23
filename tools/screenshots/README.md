@@ -24,3 +24,11 @@ repository and your own settings: the app runs with a separate home folder.
 The Transfers shot needs a running transfer: `run 2`, open Google Drive →
 Videos, select a video, **Download**, set the destination and **Run**
 (the demo's speed limit is 4 MB/s, so the card stays on screen).
+
+## The promo picture (`docs/promo.png`)
+
+`promo/promo.html` holds the text and layout. It needs two pictures of the app
+next to it, taken at double size (`QT_SCALE_FACTOR=2`, window 2800 x 1640):
+`browser.png` (the Icons view of a folder) and `card.png` (the first card of the
+Mirror page). Then `node promo/promo.js` writes `docs/promo.png` (Playwright and
+the Inter font are needed).

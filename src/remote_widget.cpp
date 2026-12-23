@@ -87,6 +87,9 @@ public:
 protected:
   void initStyleOption(QStyleOptionViewItem *opt, const QModelIndex &index) const override {
     QStyledItemDelegate::initStyleOption(opt, index);
+    if (auto *view = qobject_cast<const QListView *>(opt->widget)) {
+      opt->text = breakable(opt->text, opt->fontMetrics, view->gridSize().width() - 16);
+    }
     if (mMeasuring || !Thumbnails::enabled() || index.column() != 0) {
       return;
     }
@@ -119,6 +122,41 @@ protected:
   }
 
 private:
+  // Qt wraps only between words. A word too long for the cell may also break
+  // before its extension, or else where the line is full ("Presentation" and
+  // ".pptx"): marked with zero-width spaces, for the two lines there are.
+  static QString breakable(const QString &name, const QFontMetrics &fm, int width) {
+    if (width <= 0 || fm.horizontalAdvance(name) <= width) {
+      return name;
+    }
+    const QChar mayBreak(0x200B);
+    QStringList words = name.split(' ');
+    for (qsizetype i = 0; i < qMin<qsizetype>(words.size(), 3); ++i) {
+      QString &word = words[i];
+      if (fm.horizontalAdvance(word) <= width) {
+        continue;
+      }
+      const qsizetype dot = word.lastIndexOf('.');
+      if (dot > 0 && fm.horizontalAdvance(word.left(dot)) <= width) {
+        word.insert(dot, mayBreak);
+        continue;
+      }
+      QTextBoundaryFinder letters(QTextBoundaryFinder::Grapheme, word);
+      QString out;
+      qsizetype start = 0, last = 0;
+      for (qsizetype at = letters.toNextBoundary(); at > 0 && out.count(mayBreak) < 2;
+           at = letters.toNextBoundary()) {
+        if (last > start && fm.horizontalAdvance(word.mid(start, at - start)) > width) {
+          out += word.mid(start, last - start) + mayBreak;
+          start = last;
+        }
+        last = at;
+      }
+      word = out + word.mid(start);
+    }
+    return words.join(' ');
+  }
+
   // A name that Qt measured on one line, a few pixels wider than the cell, has
   // to wrap; without room for a second line it was shown as "file …".
   static QSize withRoom(QSize size, const QStyleOptionViewItem &option) {

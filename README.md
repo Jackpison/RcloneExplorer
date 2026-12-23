@@ -21,7 +21,7 @@
   <a href="https://github.com/sponsors/Jackpison"><img alt="Sponsor" src="https://img.shields.io/badge/SPONSOR-SUPPORT_THE_PROJECT-F5B70A?style=for-the-badge&labelColor=1C1C1C&logo=githubsponsors&logoColor=EA4AAA"></a>
 </p>
 
-![Browsing a remote in dark mode, with the address bar and the details pane](docs/browser.png)
+![Rclone Explorer: all your clouds in one window. Browse, transfer, mirror and mount on Windows and Linux](docs/promo.png)
 
 **Contents:** [Features](#features) · [Download and install](#download-and-install) · [First steps](#first-steps) · [Updating](#updating) · [Mirror](#mirror) · [Keyboard shortcuts](#keyboard-shortcuts) · [Where things are stored](#where-things-are-stored) · [Removing](#removing-rclone-explorer) · [Upgrading from Rclone Browser](#upgrading-from-rclone-browser) · [Privacy](#privacy) · [Security](#security) · [FAQ](#faq) · [Building from source](#building-from-source) · [Support the project](#support-the-project)
 
@@ -38,6 +38,9 @@ Rclone Explorer gives rclone a complete graphical interface (a desktop rclone cl
 - **Get started** shows the features you haven't used yet, and **Hide** removes it.
 
 **Browse**
+
+![Browsing a remote in dark mode, with the address bar and the details pane](docs/browser.png)
+
 - File Explorer–style **tabs** (Ctrl+T): several remotes, or the same one twice.
 - **Back, Forward and Up** (Alt + arrow keys or the mouse's side buttons), an **address bar** you can type or paste a path into (Ctrl+L), and a **filter** for the current folder (Ctrl+F).
 - **Icons view** (extra large to small, Ctrl + mouse wheel) with **photo thumbnails**, or a sortable **Details view** with name, size, date, type, extension and path. **Folder sizes** can show in the Size column.

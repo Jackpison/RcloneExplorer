@@ -10,7 +10,7 @@
 ### Changed
 -   **New Mirror page**: both sides next to each other with their size, number of files and state, and the files of the last check or sync on the card. Making or editing a mirror takes one window instead of two steps
 -   **New icons** (Lucide) for buttons and menus, a soft fade between pages, and a clearer *Set up in rclone config* card
--   **Lighter and smoother**: folder sizes and file counts are remembered instead of being read again, and long icon lists scroll and resize with less work
+-   **Lighter and smoother**: folder sizes and file counts are remembered instead of being read again, long icon lists scroll and resize with less work, and closing *Settings* takes less than half the work
 -   A locked `rclone.conf` is easier to open: a wrong password is said to be wrong, and after *Cancel* Home says how to go on
 -   The Windows packages no longer contain five runtime files the app doesn't use
 
@@ -18,6 +18,7 @@
 -   Mirrors to the top level of S3, B2 and similar storage, or of a remote that joins others (*combine*), couldn't make their trash folder. It is now inside the bucket or folder used, and a destination where files can't be kept is refused with a clear message
 -   A very long file name in an error pushed the buttons off a mirror's card
 -   *What's new* in the update window showed raw HTML
+-   In the Icons view, file names were cut ("file …") though there was room for a second line, and long names without spaces never used it
 -   On Windows, cancelling a transfer left its half-written `.partial` file behind
 -   A click on a mirror's card could get lost while the page refreshed, and a scheduled sync could start while you were editing or removing that mirror
 -   Home could say *Mirrors in sync* after a check had found changes, or after the last mirror was removed
