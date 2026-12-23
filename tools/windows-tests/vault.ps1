@@ -128,6 +128,7 @@ Click "Cancel"
 Click "Unlock$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $new; Click "Unlock"
 WaitFor "the new vault opens again" { Test-Path "V:\first.txt" }
 if ((Get-Content "V:\first.txt") -ne "in a new vault") { throw "first.txt is wrong" }
+Start-Sleep -Seconds 5 # Explorer opens the drive in front of the app
 AppFront; Click "Lock"; Start-Sleep -Seconds 1
 if ((Get-Texts) -match 'still uploading') { Click "Lock when done" }
 WaitFor "it is locked again" { -not (Test-Path V:\) -and (Running) -eq 0 } 90
