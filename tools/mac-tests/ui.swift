@@ -63,19 +63,27 @@ func dump(_ e: AXUIElement, _ depth: Int) {
 let seconds = a.count > 4 ? Double(a[4]) ?? 10 : 10
 switch a[2] {
 case "trusted":
-  print(AXIsProcessTrusted())
+  print(AXIsProcessTrusted(), "screen", NSScreen.main?.frame ?? .zero, NSScreen.main?.visibleFrame ?? .zero)
 case "windows":
   let w = windows()
-  print(w.count, w.map { (get($0, kAXTitleAttribute) as? String) ?? "" })
+  print(w.count, w.map { "\((get($0, kAXTitleAttribute) as? String) ?? "") \(frame($0) ?? .zero)" })
 case "find":
   _ = wait(a[3], seconds)
 case "click":
   guard let f = frame(wait(a[3], seconds)) else { fail("no place on the screen: \(a[3])") }
   let p = CGPoint(x: f.midX, y: f.midY)
-  for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
-    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)?
-      .post(tap: .cghidEventTap)
-    usleep(80_000)
+  var hit: AXUIElement?
+  AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p.x), Float(p.y), &hit)
+  print("click \(a[3]) at \(Int(p.x)),\(Int(p.y)); there is \(hit.map(texts) ?? [])")
+  let source = CGEventSource(stateID: .hidSystemState)
+  // a hand does not jump: come from nearby, rest, press, let go
+  for (type, dx, pause) in [(CGEventType.mouseMoved, -6.0, 60), (.mouseMoved, 0, 150),
+                            (.leftMouseDown, 0, 90), (.leftMouseUp, 0, 400)] {
+    let e = CGEvent(mouseEventSource: source, mouseType: type,
+                    mouseCursorPosition: CGPoint(x: p.x + dx, y: p.y), mouseButton: .left)
+    if type != .mouseMoved { e?.setIntegerValueField(.mouseEventClickState, value: 1) }
+    e?.post(tap: .cghidEventTap)
+    usleep(useconds_t(pause * 1000))
   }
 case "key":
   guard let code = CGKeyCode(a[3]) else { fail("which key?") }

@@ -4,7 +4,7 @@ name: Mac
 on:
   push:
     branches: [mac]
-    paths-ignore: ["**.md", "site/**"]
+    paths-ignore: ["**.md", "site/**", "tools/mac-tests/**", ".github/workflows/mac-quick.yml"]
   workflow_dispatch:
 
 permissions:

@@ -28,7 +28,7 @@ count() { # count <step> <expected windows>
   shot "$1"
 }
 start() {
-  open -a "/Applications/Rclone Explorer.app" "$@"
+  open --stderr "$root/shots/app.log" --env "QT_LOGGING_RULES=${LOG:-}" -a "/Applications/Rclone Explorer.app" "$@"
   for _ in $(seq 1 40); do
     pid=$(pgrep -f "/Applications/Rclone Explorer.app/Contents/MacOS/Rclone Explorer" | head -1)
     [ -n "$pid" ] && break; sleep 0.5
