@@ -147,26 +147,28 @@ paste "$pass"; sleep 0.5; shot 11e-password; ui key 36
 drive() { drv=$(mount | sed -nE 's/^http.* on (\/Volumes\/.*) \(webdav.*/\1/p' | head -1); [ -n "$drv" ]; }
 if until_ 60 "the vault is a drive" drive; then
   echo "at $drv"; mount | grep -v '/dev\|devfs\|map '
-  sleep 2; count 11f-unlocked 1
+  sleep 5; shot 11f-in-finder; ui front; sleep 1; count 11f-unlocked 1
   head -c 3000000 /dev/urandom > work/big.bin; cp work/big.bin "$drv/big.bin"; echo "secret" > "$drv/note.txt"
   cmp work/big.bin "$drv/big.bin" && ok "a file was written and read back"
-  sleep 3; click "Lock"
+  click "Lock"
+  if ui find "Lock when done" 2; then shot 11g-uploading; click "Lock when done"; fi
   until_ 40 "the drive is gone after locking" bash -c '! mount | grep -q webdav'
   until_ 40 "the hidden folder is gone too" bash -c '! mount | grep -q rclone-explorer-vaults'
-  sleep 1; count 11g-locked 1
+  ui front; sleep 1; count 11g-locked 1
   grep -rlq "secret" "$vault" && bad "a file in the cloud can be read" || ok "the cloud only has scrambled files"
   [ "$(find "$vault/d" -type f -size +2900k | wc -l)" -ge 1 ] && ok "the big file reached the cloud" || bad "the big file is not in the cloud"
   # unlocked again, and ejected as in Finder
   click "Unlock…"; sleep 1; paste "$pass"; sleep 0.5; ui key 36
   until_ 60 "it opens again" drive
   cmp work/big.bin "$drv/big.bin" && ok "the file is still whole" || bad "the file changed"
+  sleep 5
   diskutil unmount "$drv" || umount "$drv"
   until_ 40 "ejecting the drive locks the vault" bash -c '! mount | grep -q rclone-explorer-vaults && ! pgrep -f "cryptomator-cli unlock"'
   # quitting with a vault open
   sleep 2; ui front; click "Unlock…"; sleep 1; paste "$pass"; sleep 0.5; ui key 36
   until_ 60 "it opens once more" drive
-  sleep 2; ui key 12 cmd; sleep 2; shot 11h-quit-with-vault
-  running && ui click "Lock and quit" 3; running && ui click "Quit" 2
+  sleep 5; ui front; sleep 1; ui key 12 cmd; sleep 2; shot 11h-quit-with-vault
+  click "Lock and quit"
   until_ 40 "it quits" gone
   until_ 10 "nothing is left mounted" bash -c '! mount | grep -q "webdav\|rclone-explorer-vaults"'
   until_ 10 "nothing is left running" bash -c '! pgrep -x rclone && ! pgrep -f "cryptomator-cli unlock"'
