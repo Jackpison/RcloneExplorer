@@ -1012,7 +1012,9 @@ bool MainWindow::canClose() {
                              tr("The update is being installed. This takes a moment."));
     return false;
   }
-  if (mJobCount == 0) {
+  // already answered with "Stop and quit": a job that is still stopping is no
+  // reason to ask again (macOS asks the window and the app)
+  if (mJobCount == 0 || mQuitting) {
     return true;
   }
 

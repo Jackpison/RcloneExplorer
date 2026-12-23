@@ -42,6 +42,9 @@ int main(int argc, char *argv[]) {
   if (!qEnvironmentVariableIsSet("QT_FONT_DPI")) {
     qputenv("QT_FONT_DPI", "96");
   }
+  // For the text only: Qt would also enlarge every window by a third, and tell
+  // VoiceOver the wrong places. (Retina screens are not affected by this.)
+  qputenv("QT_ENABLE_HIGHDPI_SCALING", "0");
 #endif
 
   // The app reads rclone's log to show progress: settings from a power user's
