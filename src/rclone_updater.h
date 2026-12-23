@@ -2,6 +2,8 @@
 
 #include "pch.h"
 
+class Unzip;
+
 // Downloads, verifies and installs rclone releases.
 //
 // Sources: downloads.rclone.org (official) with GitHub Releases as fallback.
@@ -61,7 +63,7 @@ private:
   void downloadFrom(int sourceIndex, const QString &version);
   void verifyAndExtract(const QString &version, const QByteArray &zip,
                         const QByteArray &sums);
-  void extract(const QString &version, const QString &zipPath, int attempt);
+  void extract(const QString &version, const QString &zipPath);
   void finishInstall(const QString &version, const QString &extractDir);
   void replaceExe(const QString &version, const QString &newExe);
   void fail(const QString &error);
@@ -69,6 +71,7 @@ private:
   QNetworkAccessManager *mNet;
   QList<Source> mSources;
   QPointer<QProcess> mProc;
+  QPointer<Unzip> mUnzip;
   QPointer<QNetworkReply> mReply;
   std::unique_ptr<QTemporaryDir> mWorkDir;
   bool mBusy = false;

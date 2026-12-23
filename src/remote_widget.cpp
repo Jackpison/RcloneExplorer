@@ -15,6 +15,7 @@
 #include "progress_dialog.h"
 #include "transfer_dialog.h"
 #include "utils.h"
+#include "vault_widget.h"
 #include "batch_dialog.h"
 #include "details_pane.h"
 #include "open_file.h"
@@ -640,6 +641,9 @@ QString root = isLocal ? "/" : QString();
     }
     const QPersistentModelIndex persistentIndex(index);
     QDir path = model->path(index);
+    if (!uploadHereAnyway(path.path())) {
+      return;
+    }
 
     TransferDialog t(false, false, remote, path, true, this);
     if (t.exec() == QDialog::Accepted) {
@@ -1204,6 +1208,12 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
                          "subfolders too."));
   nh->addWidget(mFilter);
   v->insertWidget(2, nav);
+  mVaultBanner = new VaultBanner;
+  v->insertWidget(v->indexOf(ui.buttons) + 1, mVaultBanner);
+  QObject::connect(mVaultBanner, &VaultBanner::unlockClicked, this,
+                   [this]() { emit unlockVault(folderPath()); });
+  QObject::connect(mVaultBanner, &VaultBanner::openClicked, this,
+                   [this]() { emit openVault(folderPath()); });
 
   // ---- command row: what you can do here, or with the selection
   auto *bar = qobject_cast<QHBoxLayout *>(ui.buttons->layout());
@@ -1877,7 +1887,7 @@ void RemoteWidget::uploadDropped(const QStringList &localPaths, const QString &f
     return;
   }
   const QStringList paths = DropUpload::normalize(localPaths);
-  if (paths.isEmpty()) {
+  if (paths.isEmpty() || !uploadHereAnyway(folder)) {
     return;
   }
   const QDir destPath(folder);
@@ -2132,19 +2142,51 @@ void RemoteWidget::updateSelectionUi() {
   }
 }
 
+QString RemoteWidget::folderPath() const {
+  const QModelIndex folder = currentFolder();
+  const QString path = folder.isValid() ? mModel->path(folder).path() : QString();
+  return path == QLatin1String(".") ? QString() : path;
+}
+
+void RemoteWidget::setOpenVaults(const QHash<QString, QString> &vaults) {
+  mOpenVaults = vaults;
+  updateVaultBanner();
+}
+
+void RemoteWidget::updateVaultBanner() {
+  mVaultBanner->show(mVaultKind, mOpenVaults.value(mRemote + ":" + folderPath()),
+                     mMountSupported && !IsFlatpak());
+}
+
+bool RemoteWidget::uploadHereAnyway(const QString &folder) {
+  const QString path = folder == QLatin1String(".") ? QString() : folder;
+  if (mVaultKind == Vault::Kind::None || path != folderPath()) {
+    return true;
+  }
+  return Theme::confirm(
+      this, tr("Upload"), tr("Upload into the vault's folder without encryption?"),
+      tr("Files uploaded here are not encrypted and don't appear in the vault. To add files to "
+         "the vault, unlock it and copy them to its drive."),
+      tr("Upload anyway"), tr("Cancel"), QMessageBox::Warning);
+}
+
 void RemoteWidget::updateFooter() {
   if (!mFooter) {
     return;
   }
   const QModelIndex folder = currentFolder();
+  mVaultKind = Vault::Kind::None;
   if (!mIsLocal && !folder.isValid()) {
     mFooter->clear();
+    updateVaultBanner();
     return;
   }
   if (folder.isValid() && (mModel->needsLoad(folder) || mModel->isFolderLoading(folder))) {
     mFooter->setText(tr("Loading…"));
+    updateVaultBanner();
     return;
   }
+  QStringList vaultFiles;
   int files = 0, folders = 0, shown = 0, shownFolders = 0;
   const int rows = mModel->rowCount(folder);
   for (int r = 0; r < rows; ++r) {
@@ -2153,11 +2195,17 @@ void RemoteWidget::updateFooter() {
       continue;
     }
     (mModel->isFolder(c) ? folders : files)++;
+    if (const Item *it = mModel->item(c);
+        it && !it->isFolder && it->name.endsWith(QLatin1String(".cryptomator"))) {
+      vaultFiles << it->name;
+    }
     if (!ui.tree->isRowHidden(r, folder)) {
       ++shown;
       shownFolders += mModel->isFolder(c) ? 1 : 0;
     }
   }
+  mVaultKind = Vault::kindOf(vaultFiles);
+  updateVaultBanner();
   const int total = files + folders;
   QStringList parts;
   if (shown != total) {

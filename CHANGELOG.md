@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+-   **Cryptomator vaults**: open a vault on any of your clouds as a normal drive (a folder on Linux). The app notices a vault, asks for its password and opens it with Cryptomator's own tool, which it downloads with one click and checks first. Files you change are uploaded by themselves, and *Lock* waits until everything has arrived. Your password is never saved. Not available in the Flatpak
+
+
 ## [5.7.1] - 2026-12-23
 
 ### Changed

@@ -19,6 +19,7 @@ on:
           - setup # every page of the installer, and uninstalling
           - update # from the latest release, like "Update now"
           - drives # mounting again after a restart; importing saved tasks
+          - vault # a Cryptomator vault: download the tool, unlock, use, lock
           - speed # next to the latest release
           - profile # finds out what keeps the window busy (its own build)
       run_id:
@@ -46,7 +47,7 @@ jobs:
           BY_HAND: ${{ inputs.what != '' }}
         run: |
           set -euo pipefail
-          all="walk mirror-make mirror-run mirror-trouble mirror-large setup update drives speed-1 speed-1.5"
+          all="walk mirror-make mirror-run mirror-trouble mirror-large setup update drives vault speed-1 speed-1.5"
           tests=$(for t in $all; do
             if [ "$WHAT" = everything ] || [ "${t%%-*}" = "$WHAT" ]; then echo "$t"; fi
           done | jq -Rcn '[inputs]')

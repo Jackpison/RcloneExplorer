@@ -18,6 +18,7 @@
 #include "theme.h"
 #include "theme_reveal.h"
 #include "utils.h"
+#include "vault_widget.h"
 #include "transfer_history.h"
 #include "add_remote_dialog.h"
 #include "elided_label.h"
@@ -1058,6 +1059,10 @@ void MainWindow::openRemote(const QString &name, const QString &type,
     remote->setRemoteType(type);
     QObject::connect(remote, &RemoteWidget::addMount, this, &MainWindow::addMount);
     QObject::connect(remote, &RemoteWidget::addStream, this, &MainWindow::addStream);
+    QObject::connect(remote, &RemoteWidget::unlockVault, this,
+                     [this, name, type](const QString &path) { unlockVault(name, type, path); });
+    QObject::connect(remote, &RemoteWidget::openVault, this,
+                     [this, name](const QString &path) { openVault(name + ":" + path); });
     QObject::connect(remote, &RemoteWidget::addTransfer, this,
                      [this](const QString &message, const QString &source,
                             const QString &dest, const QStringList &args) {
@@ -1100,6 +1105,7 @@ void MainWindow::openRemote(const QString &name, const QString &type,
                      [this, remote]() { closeRemoteWidget(remote); });
     ui.tabs->tabBar()->setTabButton(index, QTabBar::RightSide, close);
   }
+  showOpenVaults();
   ui.tabs->setCurrentIndex(index);
   showPage(BrowserPage);
   QTimer::singleShot(0, this, [this]() { updateNewTabButton(); });
@@ -1397,7 +1403,8 @@ void MainWindow::updateHomeActivity() {
     QWidget *w = ui.jobs->itemAt(i)->widget();
     if (qobject_cast<JobWidget *>(w) && !w->property("finishedCard").toBool()) {
       transfers << w->property("homeTitle").toString();
-    } else if (qobject_cast<MountWidget *>(w) && !w->property("ended").toBool()) {
+    } else if ((qobject_cast<MountWidget *>(w) || qobject_cast<VaultWidget *>(w)) &&
+               !w->property("ended").toBool()) {
       drives << w->property("homeTitle").toString();
     }
   }

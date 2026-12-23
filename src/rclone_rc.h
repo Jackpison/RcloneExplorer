@@ -16,6 +16,9 @@ public:
   explicit RcloneRc(QObject *parent = nullptr);
   ~RcloneRc() override;
 
+  // Options for rclone itself, given before start().
+  void setExtraArguments(const QStringList &args) { mExtraArgs = args; }
+
   void start();
   void restart();
   bool isReady() const { return mPort > 0; }
@@ -29,6 +32,9 @@ public:
 
   // Stops rclone; requests still waiting are cancelled (their callbacks are not called).
   void stop();
+  // The same, but rclone is asked first and gets a few seconds (Linux: it
+  // then unmounts what it had mounted). For quitting: this waits for it.
+  void stopGently(int waitMs = 5000);
 
 signals:
   void ready();
@@ -40,6 +46,7 @@ signals:
 private:
   QProcess *mProcess = nullptr;
   QNetworkAccessManager *mNet = nullptr;
+  QStringList mExtraArgs;
   QString mUser;
   QString mPass;
   int mPort = 0;

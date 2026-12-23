@@ -8,6 +8,17 @@ in a release, and mention it in `CHANGELOG.md`.
 
 Collected until there is enough for a release.
 
+- [ ] Cryptomator vaults: unlock, use, lock (branch `cryptomator`, chosen by the
+  owner on 23 December 2026). Cryptomator's own command-line tool 0.7.1 does the
+  work; `src/vault_tool.cpp` downloads it (checksums pinned in `src/vault.cpp`,
+  taken after checking the makers' signatures; update both together). rclone
+  shows the encrypted folder in a hidden place, the tool shows the vault as a
+  drive on top. Not shipped inside the app: its licence is AGPL.
+  Tests: `tests/test_vault*.cpp` (`RB_CRYPTOMATOR` = path of the tool for the
+  ones with a real vault) and `tools/windows-tests/vault.ps1`.
+  Later: *Store as: Cryptomator vault* when uploading, and making vaults (the
+  tool can since 0.7.1).
+
 - [ ] A real expired Google Drive or OneDrive sign-in, to confirm *Sign-in
   expired* and *Reconnect* on Windows.
 

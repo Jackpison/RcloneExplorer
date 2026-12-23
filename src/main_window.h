@@ -13,6 +13,7 @@ class AppUpdater;
 
 class JobWidget;
 class MirrorPage;
+class VaultWidget;
 
 namespace Home {
 class Storage;
@@ -63,6 +64,13 @@ private:
   void startMount(const QString &remote, const QString &folder,
                   const RcloneCommands::MountOptions &options, bool driveShared,
                   bool atStart = false);
+  // Cryptomator vaults (main_window_vaults.cpp)
+  void unlockVault(const QString &remote, const QString &type, const QString &path);
+  void openVault(const QString &spec);
+  VaultWidget *vaultCard(const QString &spec) const;
+  QList<VaultWidget *> vaultCards() const;
+  void showOpenVaults(); // tells the browser tabs
+
   // Mounts remembered with "Mount again when Rclone Explorer starts", once,
   // after rclone was found; waits a little for the network first.
   void remountRemembered();

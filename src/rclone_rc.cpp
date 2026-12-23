@@ -63,7 +63,7 @@ void RcloneRc::start() {
 
   QStringList args;
   args << "rcd" << "--rc-addr" << "127.0.0.1:0" << "--ask-password=false";
-  args << GetRcloneConf();
+  args << mExtraArgs << GetRcloneConf();
   mProcess->start(GetRclone(), args, QIODevice::ReadOnly);
 }
 
@@ -214,4 +214,17 @@ void RcloneRc::stop() {
     }
     p->deleteLater();
   }
+}
+
+void RcloneRc::stopGently(int waitMs) {
+#ifndef Q_OS_WIN // where terminate() does nothing to a program without a window
+  if (mProcess && mProcess->state() != QProcess::NotRunning) {
+    QObject::disconnect(mProcess, nullptr, this, nullptr);
+    mProcess->terminate();
+    mProcess->waitForFinished(waitMs);
+  }
+#else
+  Q_UNUSED(waitMs);
+#endif
+  stop();
 }

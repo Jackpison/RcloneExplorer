@@ -12,17 +12,17 @@
 #endif
 
 namespace {
-constexpr const char *kHelperArg = "--stop-rclone";
-} // namespace
+constexpr const char *kBreakArg = "--stop-rclone";  // Ctrl+Break
+constexpr const char *kCtrlCArg = "--interrupt-tool"; // Ctrl+C
 
-void StopRclone(QProcess *process, int graceMs) {
+void stop(QProcess *process, int graceMs, const char *helperArg) {
   if (!process || process->state() == QProcess::NotRunning) {
     return;
   }
   const qint64 pid = process->processId();
 #ifdef Q_OS_WIN
   // Windows has no "please stop" for a program without a window, except
-  // Ctrl+Break in its console. Sending that means joining the console, and
+  // Ctrl+Break (or Ctrl+C) in its console. Sending that means joining the console, and
   // everything in it gets the key, so a short-lived second start of this
   // program does it (see StopRcloneHelper) and the app itself stays out.
   if (pid > 0) {
@@ -39,7 +39,7 @@ void StopRclone(QProcess *process, int graceMs) {
     }
   }
   if (pid <= 0 || !QProcess::startDetached(QCoreApplication::applicationFilePath(),
-                                           {QString::fromLatin1(kHelperArg), QString::number(pid)})) {
+                                           {QString::fromLatin1(helperArg), QString::number(pid)})) {
     process->kill();
     return;
   }
@@ -47,6 +47,7 @@ void StopRclone(QProcess *process, int graceMs) {
   if (pid > 0) {
     ::kill(pid_t(pid), SIGCONT); // a paused transfer can't act on the request
   }
+  Q_UNUSED(helperArg);
   process->terminate();
 #endif
   QPointer<QProcess> p(process);
@@ -57,8 +58,15 @@ void StopRclone(QProcess *process, int graceMs) {
   });
 }
 
+} // namespace
+
+void StopRclone(QProcess *process, int graceMs) { stop(process, graceMs, kBreakArg); }
+
+void StopJavaTool(QProcess *process, int graceMs) { stop(process, graceMs, kCtrlCArg); }
+
 bool StopRcloneHelper(int argc, char **argv) {
-  if (argc != 3 || std::strcmp(argv[1], kHelperArg) != 0) {
+  const bool ctrlC = argc == 3 && std::strcmp(argv[1], kCtrlCArg) == 0;
+  if (!ctrlC && (argc != 3 || std::strcmp(argv[1], kBreakArg) != 0)) {
     return false;
   }
 #ifdef Q_OS_WIN
@@ -67,7 +75,7 @@ bool StopRcloneHelper(int argc, char **argv) {
   if (pid && AttachConsole(pid)) {
     // not for this process
     SetConsoleCtrlHandler([](DWORD) -> BOOL { return TRUE; }, TRUE);
-    GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, 0);
+    GenerateConsoleCtrlEvent(ctrlC ? CTRL_C_EVENT : CTRL_BREAK_EVENT, 0);
     Sleep(100); // delivered before leaving the console
     FreeConsole();
   }

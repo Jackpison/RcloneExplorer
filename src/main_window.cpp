@@ -27,6 +27,7 @@
 #include "thumbnails.h"
 #include "transfer_dialog.h"
 #include "utils.h"
+#include "vault_widget.h"
 #include "data_store.h"
 #include "encryption.h"
 #include "encryption_dialog.h"
@@ -994,6 +995,10 @@ bool MainWindow::canClose() {
     auto settings = GetSettings();
     remembered = !RememberedMounts::load(*settings).isEmpty();
   }
+  int vaultUploads = 0;
+  for (const VaultWidget *vault : vaultCards()) {
+    vaultUploads += vault->uploadsLeft();
+  }
   mConfirmingClose = true;
   const bool stop = Theme::confirm(
       this, tr("Rclone Explorer"),
@@ -1001,9 +1006,15 @@ bool MainWindow::canClose() {
                      : tr("Stop %1 running jobs and quit?").arg(mJobCount),
       tr("Transfers, mounts and streams that are still running will be "
          "stopped.") +
+          (vaultCards().isEmpty() ? QString() : " " + tr("Unlocked vaults are locked.")) +
           (remembered ? "\n\n" + tr("Drives set to mount again come back "
                                      "when Rclone Explorer starts.")
-                      : QString()),
+                      : QString()) +
+          (vaultUploads > 0
+               ? "\n\n" + tr("%n file(s) not uploaded to the vault yet. What is left stays "
+                             "encrypted on this computer and is uploaded the next time you unlock "
+                             "it.", nullptr, vaultUploads)
+               : QString()),
       tr("Stop and quit"), tr("Keep running"));
   mConfirmingClose = false;
 
@@ -1027,6 +1038,8 @@ bool MainWindow::canClose() {
       }
       if (auto mount = qobject_cast<MountWidget *>(widget)) {
         mount->cancel(true); // quitting: unmount before the app exits
+      } else if (auto vault = qobject_cast<VaultWidget *>(widget)) {
+        vault->closeNow();
       } else if (auto transfer = qobject_cast<JobWidget *>(widget)) {
         transfer->cancel();
       } else if (auto stream = qobject_cast<StreamWidget *>(widget)) {

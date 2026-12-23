@@ -1,0 +1,66 @@
+#pragma once
+
+#include <QtCore>
+
+// Cryptomator vaults: what a folder listing, the vault's own settings file and
+// the messages of Cryptomator's command-line tool mean, and the arguments that
+// tool gets. No windows and no processes here, so all of it is unit tested.
+namespace Vault {
+
+enum class Kind {
+  None,  // not a vault
+  Vault, // has vault.cryptomator (vault format 8, the current one)
+  Old,   // only masterkey.cryptomator: made before 2021, needs an upgrade first
+};
+Kind kindOf(const QStringList &names);
+
+// vault.cryptomator is a signed token. This reads what it says about itself,
+// to explain what can't be opened; Cryptomator checks the signature later.
+struct Config {
+  bool ok = false;
+  int format = 0;
+  bool hub = false; // the key is on a Cryptomator Hub server, there is no password
+};
+Config readConfig(const QByteArray &token);
+
+// The official download for this computer. The checksums are of the files on
+// Cryptomator's release page and were compared with its signatures.
+struct Package {
+  QString version;
+  QString file;
+  QByteArray sha256; // hex
+  qint64 size = 0;
+  bool isValid() const { return !file.isEmpty(); }
+  QUrl url() const;
+};
+// `platform`: "windows-amd64", "linux-arm64"... Invalid when there is none.
+Package package(const QString &platform);
+// Where the program is inside the unpacked download.
+QString programInPackage();
+
+// The way to show the vault as a drive that Cryptomator itself puts first
+// (`list-mounters`); empty when only WebDAV is left, or nothing.
+QString mounterFrom(const QString &listOutput);
+
+QStringList unlockArgs(const QString &mounter, const QString &mountPoint,
+                       const QString &volumeName, const QString &vaultFolder);
+
+// Java reads extra options from these, and says so in its output.
+QProcessEnvironment toolEnvironment(QProcessEnvironment env);
+
+// The line the tool prints once the vault can be used.
+bool saysOpened(const QString &line);
+
+enum class Problem { None, WrongPassword, Unsupported, Damaged, NoDrive, Other };
+Problem problemIn(const QString &output);
+// The first useful line of the output (no Java stack traces, no prompt).
+QString firstError(const QString &output);
+
+// Files rclone still has to send, from its `vfs/stats`; -1 when it doesn't say.
+int uploadsLeft(const QJsonObject &stats);
+
+// A drive or folder name made from the vault's folder: no characters that
+// Windows, a mount option or a path would read differently.
+QString volumeName(const QString &folder);
+
+} // namespace Vault

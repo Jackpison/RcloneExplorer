@@ -38,7 +38,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 | **Schedule** | Run saved tasks and mirrors every few minutes, daily or on chosen weekdays. |
 | **Mount and stream** | Use a cloud as a drive, or play media straight from it. |
 | **Add a cloud** | Pick the service and sign in with your browser. No terminal. |
-| **Encrypt** | Scramble files before they leave your computer. |
+| **Encrypt** | Scramble files before they leave your computer, or open your [Cryptomator](https://cryptomator.org/) vaults as a drive. |
 | **Dark and light** | Black and gold, with five styles of file icons. |
 | **Updates itself** | The app and rclone, every download checked first. |
 
@@ -93,6 +93,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 
 **Drives and media**
 - **Mount** a remote as a drive (a drive letter on Windows, a folder on Linux) with a choice of cache mode. Drives can **mount again by themselves** when the app starts.
+- **Cryptomator vaults**: open a vault that is on any of your clouds as a normal drive (a folder on Linux). Open the vault's folder, click **Unlock vault…** and type its password. Cryptomator's own tool does the work and is downloaded with one click the first time. **Lock** waits until every file is uploaded.
 - **Stream** media to a player such as [VLC](https://www.videolan.org/).
 
 **On your desktop**
@@ -234,6 +235,9 @@ No. Every download includes rclone and keeps it up to date. Remotes you already 
 **Which cloud services work?**
 Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen, Proton Drive, MEGA, Amazon S3, Backblaze B2, SFTP, WebDAV, encrypted remotes and more than 70 others.
 
+**Can it open Cryptomator vaults?**
+Yes, on Windows and with the Linux AppImage, on any cloud rclone supports. New vaults, forgotten passwords and vaults of Cryptomator Hub need the Cryptomator app. Keep your password and recovery key safe: without them nobody can open the files. Rclone Explorer is not made or endorsed by the Cryptomator team.
+
 **How is it different from rclone's built-in web GUI?**
 `rclone gui` runs in your web browser. Rclone Explorer is a desktop app with tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and self-updates, and it comes with rclone included.
 
@@ -254,6 +258,7 @@ Rclone Explorer has no account, no telemetry, no analytics and no ads. It connec
 - **Adding a remote:** rclone itself sets up the remote and, for services you sign in to in the browser, talks to that service's sign-in page. While the *Add a remote* or *Set up encryption* window is open, the app talks to rclone through a private helper (`rclone rcd`) that listens only on this computer (127.0.0.1) and only answers the app. After setup, the app lists the new remote's top folder once to check that it works.
 - **Rclone Explorer updates:** about once a day it asks `api.github.com` for the newest release, and when you install an update it downloads it from `github.com`. Nothing about you or your files is sent. (The Flatpak doesn't check: Flathub updates it.)
 - **rclone updates:** about once a day it asks `downloads.rclone.org` for the newest rclone version number, and when you install an update it downloads rclone from `downloads.rclone.org`, or `github.com/rclone/rclone` as a fallback. Nothing about you or your files is sent.
+- **Cryptomator vaults:** when you click **Download** in the *Get Cryptomator* window, the app downloads Cryptomator's own command-line tool once from `github.com/cryptomator/cli`. Nothing about you or your files is sent. While a vault is unlocked, rclone reads and writes its encrypted files on your storage, through a helper that listens only on this computer.
 - **Links:** the website, GitHub and user-guide links open in your browser only when you click them.
 
 Both update checks can be turned off in **Settings → Updates**. Settings, saved tasks, mirrors and their history are stored only on your computer.
@@ -262,6 +267,7 @@ Both update checks can be turned off in **Settings → Updates**. Settings, save
 
 - **Your cloud credentials stay in rclone's own configuration**; the app never stores them. A config password is kept only in memory and passed to rclone in an environment variable, never on a command line.
 - **Add a remote** and **Set up encryption** send what you type to rclone's helper on this computer, never on a command line. The helper accepts only requests with a random password made for that window. Passwords are scrambled by rclone in `rclone.conf`, as `rclone config` does, and a remote whose setup is cancelled or fails is removed again.
+- **Cryptomator vaults** are opened by Cryptomator's own tool, not by code of this app. Your vault password goes to it through a private pipe, never on a command line, and is never saved or logged. The tool's download is HTTPS-only and must match a checksum built into the app, taken from the release its makers signed. Files that still have to be uploaded wait on this computer in encrypted form.
 - **Downloads are verified:** Rclone Explorer and rclone updates are HTTPS-only, checked against the published SHA-256 checksums, size-limited, and test-run before installing.
 - **No shell:** rclone, terminals and media players are started with each argument passed separately, so a file or folder name can't run commands.
 - **Open** refuses programs, scripts, shortcuts and installers, and asks before downloading a file over 200 MB. On Windows the copy is marked as downloaded from the internet, so Windows and Office open it with the usual care.
@@ -328,6 +334,7 @@ Rclone Explorer is an improved fork of Rclone Browser (4.x and older), so your s
 | Settings | the registry | `Rclone Explorer.ini` in the app folder | `~/.config/rclone-browser/` |
 | Saved tasks, mirrors, history | `%LOCALAPPDATA%\rclone-browser\rclone-browser` | the app folder | `~/.local/share/rclone-browser/rclone-browser/` |
 | rclone | included, updates in `%LOCALAPPDATA%\rclone-browser\rclone-browser` | `rclone\rclone.exe` in the app folder | included, updates in `~/.local/share/rclone-browser/rclone-browser/` |
+| Cryptomator's tool, if you downloaded it | `%LOCALAPPDATA%\rclone-browser\rclone-browser\cryptomator` | `cryptomator\` in the app folder | `~/.local/share/rclone-browser/rclone-browser/cryptomator/` |
 | Your remotes (`rclone.conf`) | `%APPDATA%\rclone\rclone.conf` | the same, or `rclone\rclone.conf` in the app folder to take your remotes with you | `~/.config/rclone/rclone.conf` |
 | Your own remote logos | `icons\remotes\` in the program folder | `icons\remotes\` in the app folder | `~/.local/share/rclone-browser/rclone-browser/icons/remotes/` |
 

@@ -5,7 +5,7 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 set(SOURCES
   main.cpp
-  main_window.cpp main_window_shell.cpp main_window.h main_window.ui natural_sort.h
+  main_window.cpp main_window_shell.cpp main_window_vaults.cpp main_window.h main_window.ui natural_sort.h
   remote_widget.cpp remote_widget.h remote_widget.ui
   transfer_dialog.cpp transfer_dialog.h transfer_dialog.ui
   export_dialog.cpp export_dialog.h export_dialog.ui
@@ -41,6 +41,13 @@ set(SOURCES
   app_update.cpp app_update.h
   app_updater.cpp app_updater.h
   stop_rclone.cpp stop_rclone.h
+  vault.cpp vault.h
+  vault_tool.cpp vault_tool.h
+  vault_session.cpp vault_session.h
+  vault_dialogs.cpp vault_dialogs.h
+  vault_widget.cpp vault_widget.h
+  unzip.cpp unzip.h
+  app_network.cpp app_network.h
   utils.cpp utils.h
   safe_file.cpp safe_file.h
   data_store.cpp data_store.h
@@ -179,14 +186,16 @@ if(RB_BUILD_TESTS)
     rb_test(home_rules home_rules)
     rb_test(transfer_history transfer_history)
     rb_test(schedule schedule)
+    rb_test(vault vault)
 
     # these need the graphics part of Qt too
     rb_test(job_options job_options list_of_job_options data_store safe_file utils legacy_ini)
     rb_test(rclone_rc rclone_rc remote_setup utils legacy_ini)
+    rb_test(vault_session vault_session vault rclone_rc remote_setup rclone_commands stop_rclone utils legacy_ini)
     rb_test(item_model item_model file_icons rclone_output theme utils legacy_ini)
     rb_test(file_icons file_icons theme utils legacy_ini)
     add_icons(test_file_icons)
-    foreach(name job_options rclone_rc item_model file_icons)
+    foreach(name job_options rclone_rc vault_session item_model file_icons)
       target_link_libraries(test_${name} PRIVATE Qt::Gui Qt::Widgets Qt::Network Qt::Svg)
       if(NOT WIN32)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

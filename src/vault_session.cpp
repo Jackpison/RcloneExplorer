@@ -1,0 +1,530 @@
+#include "vault_session.h"
+#include "rclone_commands.h"
+#include "rclone_rc.h"
+#include "stop_rclone.h"
+#include "utils.h"
+
+namespace {
+constexpr int kMountWaitMs = 90000;  // a slow cloud
+constexpr int kToolGraceMs = 15000;  // to close the vault's files
+constexpr qsizetype kKeepOutput = 16000;
+
+// The folder for the hidden folders, readable by this user only.
+QString hiddenBase() {
+  QString base = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+#ifdef Q_OS_WIN
+  base.clear(); // it is the whole user folder there
+#endif
+  if (base.isEmpty()) {
+    base = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+  }
+  const QString dir = QDir(base).filePath("rclone-explorer-vaults");
+  QDir().mkpath(dir);
+#ifndef Q_OS_WIN
+  QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+                                 QFileDevice::ExeOwner);
+#endif
+  return dir;
+}
+
+#ifndef Q_OS_WIN
+QString fusermount() {
+  return QStandardPaths::findExecutable("fusermount3").isEmpty() ? QStringLiteral("fusermount")
+                                                                 : QStringLiteral("fusermount3");
+}
+#endif
+} // namespace
+
+VaultSession::VaultSession(const Request &request, const QString &program, QObject *parent)
+    : QObject(parent), mRequest(request), mProgram(program), mPoll(new QTimer(this)) {
+  if (mRequest.driveShared) {
+    mRequest.readOnly = true;
+  }
+  connect(mPoll, &QTimer::timeout, this, &VaultSession::poll);
+}
+
+VaultSession::~VaultSession() {
+  blockSignals(true);
+  closeNow();
+}
+
+QString VaultSession::openPath() const {
+#ifdef Q_OS_WIN
+  return mRequest.mountPoint + "/";
+#else
+  return mRequest.mountPoint;
+#endif
+}
+
+void VaultSession::setState(State s) {
+  if (mState != s) {
+    mState = s;
+    emit stateChanged();
+  }
+}
+
+QString VaultSession::vaultFolder() const {
+  return mRequest.localFolder.isEmpty() ? mHidden : mRequest.localFolder;
+}
+
+void VaultSession::setMountPoint(const QString &folder, bool readOnly) {
+  if (mState != Idle) {
+    return;
+  }
+  readOnly = readOnly || mRequest.driveShared;
+  if (readOnly != mRequest.readOnly) {
+    // the scrambled files are shown again, with or without writing
+    mConfigRead = false;
+    if (mRc) {
+      mRc->stopGently(2000);
+      mRc->deleteLater();
+      mRc = nullptr;
+      removeFolders();
+    }
+  }
+  mRequest.mountPoint = folder;
+  mRequest.readOnly = readOnly;
+}
+
+// ------------------------------------------------------------- unlocking ----
+
+void VaultSession::unlock(const QString &password) {
+  if (mState != Idle) {
+    return;
+  }
+  // as Cryptomator's own app does: é is one character, however it was typed
+  mPassword = password.normalized(QString::NormalizationForm_C).toUtf8();
+  mOutput.clear();
+  mAsked = false;
+  setState(Connecting);
+  if (mMounter.isEmpty() && !mFinder) {
+    findMounter();
+  }
+  if (!mConfigRead) {
+    // a vault on this computer is used where it is; only "read only" needs rclone
+    if (!mRequest.localFolder.isEmpty() && !mRequest.readOnly) {
+      readConfig();
+    } else {
+      mRequest.localFolder.clear();
+      connectCloud();
+    }
+  }
+  startToolWhenReady();
+}
+
+void VaultSession::findMounter() {
+  auto *p = new QProcess(this);
+  mFinder = p;
+  p->setProcessEnvironment(Vault::toolEnvironment(QProcessEnvironment::systemEnvironment()));
+  p->setStandardErrorFile(QProcess::nullDevice());
+  auto failed = [this, p](const QString &text) {
+    mFinder = nullptr;
+    p->deleteLater();
+    refuse(Vault::Problem::NoDrive, text);
+  };
+  connect(p, &QProcess::errorOccurred, this, [failed](QProcess::ProcessError e) {
+    if (e == QProcess::FailedToStart) {
+      failed(tr("Cryptomator's tool could not be started."));
+    }
+  });
+  connect(p, &QProcess::finished, this, [this, p, failed]() {
+    mMounter = Vault::mounterFrom(QString::fromUtf8(p->readAllStandardOutput()));
+    if (mMounter.isEmpty()) {
+#ifdef Q_OS_WIN
+      failed(tr("Windows needs WinFsp to show the vault as a drive."));
+#else
+      failed(tr("Linux needs the package fuse3 to show the vault as a folder."));
+#endif
+      return;
+    }
+    mFinder = nullptr;
+    p->deleteLater();
+    startToolWhenReady();
+  });
+  QTimer::singleShot(60000, p, [p]() { p->kill(); });
+  p->start(mProgram, {"list-mounters"}, QIODevice::ReadOnly);
+}
+
+void VaultSession::connectCloud() {
+  if (mRc) {
+    return; // still connecting
+  }
+  mRc = new RcloneRc(this);
+  QStringList extra;
+  const auto defaults = RcloneCommands::parseMountDefaults(
+      GetSettings()->value("Settings/mount").toString());
+  if (!defaults.cacheDir.isEmpty()) {
+    extra << "--cache-dir" << defaults.cacheDir;
+  }
+  if (mRequest.driveShared) {
+    extra << "--drive-shared-with-me";
+  }
+  mRc->setExtraArguments(extra);
+  connect(mRc, &RcloneRc::ready, this, &VaultSession::mountCloud);
+  connect(mRc, &RcloneRc::failed, this, [this](const QString &error) {
+    mConfigRead = false;
+    mRc->deleteLater();
+    mRc = nullptr;
+    mPoll->stop();
+    removeFolders();
+    if (mState == Connecting || mState == Unlocking) {
+      refuse(Vault::Problem::Other, error);
+      return;
+    }
+    // open: without rclone nothing written to the drive would be sent
+    mEndError = error;
+    if (mTool) {
+      stopTool();
+    } else {
+      end();
+    }
+  });
+  mRc->start();
+}
+
+void VaultSession::mountCloud() {
+  mHidden = QDir(hiddenBase()).filePath(QUuid::createUuid().toString(QUuid::Id128).left(12));
+#ifndef Q_OS_WIN // WinFsp makes the folder itself
+  QDir().mkpath(mHidden);
+#endif
+  QJsonObject vfs{{"CacheMode", "writes"}, {"ReadOnly", mRequest.readOnly}};
+  const auto defaults = RcloneCommands::parseMountDefaults(
+      GetSettings()->value("Settings/mount").toString());
+  if (defaults.maxCacheGb > 0) {
+    vfs.insert("CacheMaxSize", QStringLiteral("%1G").arg(defaults.maxCacheGb));
+  }
+  mRc->call("mount/mount",
+            {{"fs", mRequest.remote},
+             {"mountPoint", QDir::toNativeSeparators(mHidden)},
+             {"vfsOpt", vfs}},
+            [this](const QJsonObject &answer, const QString &error) {
+              const QString problem =
+                  error.isEmpty() ? answer.value("error").toString() : error;
+              if (!problem.isEmpty()) {
+                mRc->stop();
+                mRc->deleteLater();
+                mRc = nullptr;
+                removeFolders();
+                refuse(Vault::Problem::Other, problem);
+                return;
+              }
+              mCloudMounted = true;
+              readConfig();
+            },
+            kMountWaitMs);
+}
+
+void VaultSession::readConfig() {
+  // in the background: the file comes from the cloud
+  auto token = std::make_shared<QByteArray>();
+  const QString path = QDir(vaultFolder()).filePath("vault.cryptomator");
+  QThread *worker = QThread::create([path, token]() {
+    QFile f(path);
+    if (f.open(QIODevice::ReadOnly)) {
+      *token = f.read(64 * 1024);
+    }
+  });
+  connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+  connect(worker, &QThread::finished, this, [this, token]() {
+    if (mState != Connecting) {
+      return;
+    }
+    const Vault::Config c = Vault::readConfig(*token);
+    if (token->isEmpty()) {
+      refuse(Vault::Problem::Other, tr("The vault's settings file could not be read."));
+    } else if (!c.ok) {
+      refuse(Vault::Problem::Damaged, explain(Vault::Problem::Damaged, QString()));
+    } else if (c.hub) {
+      refuse(Vault::Problem::Unsupported,
+             tr("This vault belongs to a Cryptomator Hub and has no password. Open it in the "
+                "Cryptomator app."));
+    } else if (c.format != 8) {
+      refuse(Vault::Problem::Unsupported, explain(Vault::Problem::Unsupported, QString()));
+    } else {
+      mConfigRead = true;
+      startToolWhenReady();
+    }
+  });
+  worker->start();
+}
+
+void VaultSession::startToolWhenReady() {
+  if (mState == Connecting && mConfigRead && !mMounter.isEmpty()) {
+    startTool();
+  }
+}
+
+void VaultSession::startTool() {
+  QString mountPoint = mRequest.mountPoint;
+#ifdef Q_OS_WIN
+  mountPoint += "\\"; // "V:" alone means the current folder of that drive
+#else
+  const QFileInfo folder(mountPoint);
+  if (!folder.exists()) {
+    if (!QDir().mkpath(mountPoint)) {
+      refuse(Vault::Problem::NoDrive, tr("The folder %1 could not be made.").arg(mountPoint));
+      return;
+    }
+    mMadeFolder = true;
+  } else if (!folder.isDir() || !QDir(mountPoint).isEmpty(QDir::AllEntries | QDir::Hidden |
+                                                          QDir::NoDotAndDotDot)) {
+    refuse(Vault::Problem::NoDrive, tr("The folder %1 is not empty.").arg(mountPoint));
+    return;
+  }
+#endif
+  setState(Unlocking);
+  auto *p = new QProcess(this);
+  mTool = p;
+  p->setProcessChannelMode(QProcess::MergedChannels);
+  p->setProcessEnvironment(Vault::toolEnvironment(QProcessEnvironment::systemEnvironment()));
+  connect(p, &QProcess::started, this, [this, p]() {
+    p->write(mPassword + '\n');
+    p->closeWriteChannel();
+    mPassword.fill('\0');
+    mPassword.clear();
+  });
+  connect(p, &QProcess::readyRead, this, [this, p]() {
+    mOutput += QString::fromUtf8(p->readAll());
+    if (mState == Unlocking && Vault::saysOpened(mOutput)) {
+      mOutput.clear();
+      setState(Open);
+      if (mRc) {
+        mPoll->start(1000);
+      }
+      emit opened();
+    }
+    mOutput = mOutput.right(kKeepOutput);
+  });
+  connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
+    if (e == QProcess::FailedToStart) {
+      mOutput = tr("Cryptomator's tool could not be started.");
+      p->deleteLater();
+      mTool = nullptr;
+      toolFinished();
+    }
+  });
+  connect(p, &QProcess::finished, this, [this, p]() {
+    mOutput += QString::fromUtf8(p->readAll());
+    p->deleteLater();
+    mTool = nullptr;
+    toolFinished();
+  });
+  p->setProgram(mProgram);
+  p->setArguments(Vault::unlockArgs(mMounter, mountPoint, Vault::volumeName(mRequest.name),
+                                    QDir::toNativeSeparators(vaultFolder())));
+  p->start();
+}
+
+QString VaultSession::explain(Vault::Problem problem, const QString &output) {
+  switch (problem) {
+  case Vault::Problem::WrongPassword:
+    return tr("That password is not right. Try again.");
+  case Vault::Problem::Unsupported:
+    return tr("This vault was made with an older or newer Cryptomator. Open it once in the "
+              "Cryptomator app, which can update it.");
+  case Vault::Problem::Damaged:
+    return tr("The vault's settings files are damaged or don't belong together. Restore them "
+              "with the recovery key in the Cryptomator app.");
+  case Vault::Problem::NoDrive:
+    return tr("The vault was unlocked, but could not be shown as a drive: %1")
+        .arg(Vault::firstError(output));
+  default: {
+    const QString why = Vault::firstError(output);
+    return why.isEmpty() ? tr("Cryptomator's tool stopped.") : why;
+  }
+  }
+}
+
+void VaultSession::refuse(Vault::Problem problem, const QString &text) {
+  if (mState != Connecting && mState != Unlocking) {
+    return;
+  }
+  mPassword.fill('\0');
+  mPassword.clear();
+  setState(Idle);
+  emit refused(problem, text);
+}
+
+// --------------------------------------------------------------- locking ----
+
+void VaultSession::toolFinished() {
+  if (mState == Unlocking) {
+    const Vault::Problem p = Vault::problemIn(mOutput);
+    refuse(p, explain(p, mOutput));
+    return;
+  }
+  if (mState != Open && mState != Locking) {
+    return;
+  }
+  if (!mAsked && mEndError.isEmpty()) {
+    mEndError = tr("The vault was locked because Cryptomator's tool stopped. %1")
+                    .arg(Vault::firstError(mOutput))
+                    .trimmed();
+  }
+  if (!mRc) {
+    end();
+    return;
+  }
+  // its last files are closed now: ask rclone what is left to send
+  mUploads = -1;
+  setState(Sending);
+  mPoll->start(500);
+}
+
+void VaultSession::lock() {
+  if (mState != Open) {
+    return;
+  }
+  setState(Locking);
+#ifdef Q_OS_WIN
+  stopTool();
+#else
+  // Asked first and by itself: this says no while a file on it is open,
+  // where the tool would go on and take it away.
+  auto *p = new QProcess(this);
+  auto done = [this, p](bool ok) {
+    p->deleteLater();
+    if (mState != Locking) {
+      return;
+    }
+    if (ok) {
+      stopTool();
+    } else {
+      setState(Open);
+      emit inUse();
+    }
+  };
+  connect(p, &QProcess::errorOccurred, this, [done](QProcess::ProcessError e) {
+    if (e == QProcess::FailedToStart) {
+      done(false);
+    }
+  });
+  connect(p, &QProcess::finished, this,
+          [done](int code, QProcess::ExitStatus s) { done(code == 0 && s == QProcess::NormalExit); });
+  p->start(fusermount(), {"-u", "--", mRequest.mountPoint}, QIODevice::ReadOnly);
+#endif
+}
+
+void VaultSession::stopTool() {
+  mAsked = true;
+  setState(Locking);
+  StopJavaTool(mTool, kToolGraceMs);
+}
+
+void VaultSession::poll() {
+  if (mPolling || !mRc || !mCloudMounted) {
+    return;
+  }
+  mPolling = true;
+  const State asked = mState;
+  mRc->call("vfs/stats", {}, [this, asked](const QJsonObject &answer, const QString &error) {
+    mPolling = false;
+    const int left = error.isEmpty() ? Vault::uploadsLeft(answer) : -1;
+    if (mState != Open && mState != Sending) {
+      return;
+    }
+    if (left != mUploads) {
+      mUploads = left;
+      emit uploadsChanged();
+    }
+    if (mState == Open) {
+      mPoll->start(left > 0 ? 1000 : 3000);
+    } else if (left == 0 && asked == Sending) { // not an answer from before the drive was gone
+      disconnectCloud();
+    }
+  }, 10000);
+}
+
+void VaultSession::finishLater() {
+  if (mState == Sending) {
+    disconnectCloud();
+  }
+}
+
+void VaultSession::disconnectCloud(int attempt) {
+  mPoll->stop();
+  if (!mRc) {
+    end();
+    return;
+  }
+  mState = Locking;
+  mRc->call("mount/unmount", {{"mountPoint", QDir::toNativeSeparators(mHidden)}},
+            [this, attempt](const QJsonObject &answer, const QString &error) {
+              if ((!error.isEmpty() || answer.contains("error")) && attempt < 10) {
+                // something still looks at it (a virus scanner, an indexer)
+                QTimer::singleShot(500, this, [this, attempt]() {
+                  if (mState == Locking) {
+                    disconnectCloud(attempt + 1);
+                  }
+                });
+                return;
+              }
+              end();
+            });
+}
+
+void VaultSession::end() {
+  if (mState == Ended) {
+    return;
+  }
+  mPoll->stop();
+  if (mRc) {
+    mRc->stopGently(3000);
+    mRc->deleteLater();
+    mRc = nullptr;
+  }
+  removeFolders();
+  setState(Ended);
+  emit ended(mEndError);
+}
+
+void VaultSession::removeFolders() {
+  mCloudMounted = false;
+  // rmdir only: it can never remove a file, and does nothing while mounted
+  if (!mHidden.isEmpty()) {
+#ifndef Q_OS_WIN
+    if (!QDir().rmdir(mHidden) && QFileInfo::exists(mHidden)) {
+      QProcess::execute(fusermount(), {"-uz", "--", mHidden});
+      QDir().rmdir(mHidden);
+    }
+#else
+    QDir().rmdir(mHidden);
+#endif
+    mHidden.clear();
+  }
+  if (mMadeFolder && mState != Open) {
+    QDir().rmdir(mRequest.mountPoint);
+    mMadeFolder = false;
+  }
+}
+
+void VaultSession::closeNow() {
+  if (mState == Ended) {
+    return;
+  }
+  mPoll->stop();
+  mPassword.fill('\0');
+  if (mFinder) {
+    mFinder->disconnect(this);
+    mFinder->kill();
+    mFinder->waitForFinished(2000);
+  }
+  if (mTool) {
+    QProcess *p = mTool;
+    p->disconnect(this);
+    mTool = nullptr;
+    if (p->state() != QProcess::NotRunning) {
+#ifndef Q_OS_WIN
+      QProcess::execute(fusermount(), {"-uz", "--", mRequest.mountPoint});
+#endif
+      StopJavaTool(p, kToolGraceMs);
+      if (!p->waitForFinished(8000)) {
+        p->kill();
+        p->waitForFinished(2000);
+      }
+    }
+    p->deleteLater();
+  }
+  mState = Locking;
+  end();
+}

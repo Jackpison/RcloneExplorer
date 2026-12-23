@@ -1,33 +1,14 @@
 #include "app_updater.h"
+#include "app_network.h"
 #include "utils.h"
 
 namespace {
 const char *kLatest = "https://api.github.com/repos/Jackpison/RcloneExplorer/releases/latest";
-const char *kUserAgent = "RcloneExplorer/" RCLONE_BROWSER_VERSION;
 constexpr qint64 kMaxDownload = 400LL * 1024 * 1024; // the zip is about 60 MB
 } // namespace
 
 AppUpdater::AppUpdater(QObject *parent)
-    : QObject(parent), mNet(new QNetworkAccessManager(this)) {
-  // the proxy from the preferences, as for rclone updates
-  auto settings = GetSettings();
-  QString rawProxy = settings->value("Settings/https_proxy").toString().trimmed();
-  if (!rawProxy.isEmpty() && !rawProxy.contains("://")) {
-    rawProxy.prepend(QLatin1String("http://"));
-  }
-  const QUrl proxyUrl(rawProxy);
-  if (settings->value("Settings/useProxy").toBool() && proxyUrl.isValid() &&
-      !proxyUrl.host().isEmpty()) {
-    const QString scheme = proxyUrl.scheme().toLower();
-    const auto proxyType = (scheme == QLatin1String("socks5") || scheme == QLatin1String("socks5h"))
-                               ? QNetworkProxy::Socks5Proxy
-                               : QNetworkProxy::HttpProxy;
-    mNet->setProxy(QNetworkProxy(proxyType, proxyUrl.host(),
-                                 quint16(proxyUrl.port(8080)), proxyUrl.userName(),
-                                 proxyUrl.password()));
-  } else {
-    QNetworkProxyFactory::setUseSystemConfiguration(true);
-  }
+    : QObject(parent), mNet(NewAppNetwork(this)) {
 }
 
 AppUpdater::~AppUpdater() {
@@ -48,12 +29,8 @@ bool AppUpdater::canInstall() {
 }
 
 QNetworkReply *AppUpdater::get(const QUrl &url) {
-  QNetworkRequest req(url);
-  req.setHeader(QNetworkRequest::UserAgentHeader, kUserAgent);
+  QNetworkRequest req = AppRequest(url);
   req.setRawHeader("Accept", "application/vnd.github+json");
-  req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                   QNetworkRequest::NoLessSafeRedirectPolicy);
-  req.setTransferTimeout(30000);
   mReply = mNet->get(req);
   return mReply;
 }

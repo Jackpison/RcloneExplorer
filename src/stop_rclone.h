@@ -7,6 +7,10 @@
 // stopped after `graceMs`. Does not wait.
 void StopRclone(QProcess *process, int graceMs = 4000);
 
-// Call first in main(). True when this start was only StopRclone's helper
+// The same for a Java program, which on Windows stops for Ctrl+C and only
+// prints its threads for the Ctrl+Break that rclone gets.
+void StopJavaTool(QProcess *process, int graceMs);
+
+// Call first in main(). True when this start was only the helper of these
 // (Windows), which has then done its work: return from main().
 bool StopRcloneHelper(int argc, char **argv);

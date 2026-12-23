@@ -518,6 +518,18 @@ p("After that, the upload window has **Store as: Normal / Encrypted**. *Encrypte
   "right-click the original remote and choose **Open encrypted files**.")
 p("Keep the password safe: without it nobody can open the files again. It is also stored in "
   "rclone.conf, so protect that file too (see *A password-protected configuration*).")
+h2("Cryptomator vaults")
+p("If you keep a Cryptomator vault on a cloud, open its folder in Rclone Explorer. A line above "
+  "the files says that it is a vault; click **Unlock vault…**. The first time, the app offers to "
+  "download Cryptomator's own tool, which does the encryption. Then type the vault's password "
+  "and choose a drive letter (on Linux, a folder), and use the files as usual.")
+p("The vault is on the **Transfers** page while it is unlocked, with the number of files still "
+  "uploading. **Lock** closes it and waits until everything has been uploaded. If you quit "
+  "earlier, the rest stays encrypted on this computer and is uploaded the next time you unlock "
+  "the vault.")
+p("Your password is never saved. If you lose it and the recovery key, nobody can open the "
+  "files, so keep both safe. New vaults are made in the Cryptomator app. On Windows this needs "
+  "WinFsp, like mounting; the Flatpak version can't open vaults.")
 h2("Finishing up")
 p("When a transfer finishes or fails, the app can show a desktop notification and play a sound, "
   "and it keeps the computer awake while transfers run. All three can be turned off in Settings "

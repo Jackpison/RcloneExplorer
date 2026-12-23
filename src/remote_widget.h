@@ -3,9 +3,11 @@
 #include "pch.h"
 #include "rclone_commands.h"
 #include "ui_remote_widget.h"
+#include "vault.h"
 
 class ItemModel;
 class DetailsPane;
+class VaultBanner;
 
 // A remote's page: a navigation row (Back, Forward, Up, Refresh, the address
 // box and the filter), a command row that follows the selection, and the
@@ -33,7 +35,13 @@ public:
   // one question and as few rclone runs as possible.
   void uploadDropped(const QStringList &localPaths, const QString &folder);
 
+  // Cryptomator vaults that are unlocked: "remote:path" and where they are open
+  void setOpenVaults(const QHash<QString, QString> &vaults);
+
 signals:
+  // the folder in front is a vault: unlock it, or open its drive
+  void unlockVault(const QString &path);
+  void openVault(const QString &path);
   void addTransfer(const QString &message, const QString &source,
                    const QString &remote, const QStringList &args);
   // `remember`: mount it again when the app starts
@@ -109,6 +117,13 @@ private:
   QActionGroup *mSizeGroup = nullptr;
   QLabel *mFooter = nullptr;
   DetailsPane *mPane = nullptr;
+  VaultBanner *mVaultBanner = nullptr;
+  Vault::Kind mVaultKind = Vault::Kind::None; // of the folder in front
+  QHash<QString, QString> mOpenVaults;
+  void updateVaultBanner();
+  QString folderPath() const; // of the folder in front, "" for the top
+  // Files put into a vault's own folder are not encrypted: asks first.
+  bool uploadHereAnyway(const QString &folder);
   QTimer *mSelectionTimer = nullptr;
 
   void applyIconSize(int px);

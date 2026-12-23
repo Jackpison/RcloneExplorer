@@ -391,13 +391,14 @@ QProgressBar#StorageBar { min-height: 6px; max-height: 6px; border-radius: 3px; 
 QProgressBar#StorageBar::chunk { border-radius: 3px; }
 QProgressBar#StorageBar[full="true"]::chunk { background: @critical; }
 
-QWidget[card="true"], JobWidget, MountWidget, StreamWidget {
+QWidget[card="true"], JobWidget, MountWidget, StreamWidget, VaultWidget {
   background: @card;
   border: 1px solid @cardStroke;
   border-radius: 12px;
 }
 JobWidget QLineEdit, MountWidget QLineEdit, StreamWidget QLineEdit { background: transparent; border: none; padding: 1px 0; }
 JobWidget QLabel, MountWidget QLabel, StreamWidget QLabel { background: transparent; border: none; }
+VaultWidget QLabel#DetailsHeading { background: transparent; }
 QToolButton[status] { border: none; font-weight: 600; padding: 4px 12px; border-radius: 6px; }
 QToolButton[status="running"] { color: @accentText; background: @accentTint; }
 QToolButton[status="paused"] { color: @text2; background: @tile; }
