@@ -38,6 +38,14 @@ QDateTime Schedule::next(const QDateTime &after) const {
   return QDateTime();
 }
 
+QDateTime Schedule::nextAfterStart(const QDateTime &last, const QDateTime &now,
+                                   bool catchUp) const {
+  if (!catchUp || !last.isValid() || last > now) {
+    return next(now);
+  }
+  return next(last);
+}
+
 QString Schedule::describe() const {
   // the locale's short time, without seconds (some locales include them)
   QString format = QLocale().timeFormat(QLocale::ShortFormat);

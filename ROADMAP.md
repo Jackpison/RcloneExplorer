@@ -4,9 +4,18 @@ Ideas for future updates. They are collected here and shipped together in one
 release rather than one at a time. Tick an item off (or remove it) once it is
 in a release, and mention it in `CHANGELOG.md`.
 
-## Planned for the next release
+## Planned for 6.0.0
 
-Collected until there is enough for a release.
+The next release, agreed with the owner on 23 December 2026.
+
+- [x] Ideas taken from Rclone UI (own code, in `dev`): missed schedules are made up
+  for (`src/schedule_book.cpp`), *What takes up space* (`src/space_tree.cpp`,
+  `src/space_dialog.cpp`) and *Download from a link* (`src/link_download.cpp`; the
+  link goes to rclone in a private file, never on a command line).
+- [x] The explanation box of New mirror (`src/explain_box.cpp`) also in Upload,
+  Download, Mount, Two-way sync and New encrypted folder.
+- [ ] A **Features** page: a button above Settings that shows what the app can do,
+  with the user guide, the shortcuts and what is new. Mockup sent to the owner.
 
 - [ ] Cryptomator vaults: create, unlock, use, lock (in `dev` since 23 December
   2026). Cryptomator's own command-line tool 0.7.1 does the

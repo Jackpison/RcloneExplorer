@@ -2,6 +2,7 @@
 
 #include "pch.h"
 
+class ExplainBox;
 class RcloneRc;
 
 // "Set up encryption…": makes an rclone crypt remote on a folder of a remote,
@@ -29,7 +30,7 @@ private:
   RcloneRc *mRc = nullptr;
   bool mWaiting = false;
 
-  QLabel *mIntro = nullptr;
+  ExplainBox *mIntro = nullptr;
   QComboBox *mCloud = nullptr;
   QLabel *mFolderLabel = nullptr;
   QLineEdit *mFolder = nullptr;
@@ -41,6 +42,7 @@ private:
   QLabel *mProblem = nullptr;
   QPushButton *mCreate = nullptr;
 
+  void explain();
   void setRemote(const QString &remote);
   QString check() const;
   void refresh();

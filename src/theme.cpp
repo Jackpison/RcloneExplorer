@@ -391,7 +391,8 @@ QLabel#DetailsPreview { background: @tile; border-radius: 10px; }
 QLabel#DetailsName { font-size: 13.5pt; font-weight: 700; }
 QLabel#DetailsHeading { font-weight: 600; }
 QFrame#PaneCard { background: @tile; border: 1px solid @cardStroke; border-radius: 10px; }
-QFrame#PaneCard QLabel, QFrame#PaneCard QPushButton, QWidget#PaneChart { font-size: 10pt; }
+QFrame#ExplainBox { background: @accentTint; border-radius: 10px; }
+QFrame#ExplainBox QLabel, QFrame#PaneCard QLabel, QFrame#PaneCard QPushButton, QWidget#PaneChart { font-size: 10pt; }
 QToolButton#PaneAction { background: @tile; border: 1px solid @cardStroke; border-radius: 9px; padding: 7px 1px 5px 1px; font-size: 9pt; }
 QToolButton#PaneAction:hover { background: @subtleHover; }
 QToolButton#PaneAction:pressed { background: @subtlePressed; }
@@ -619,6 +620,7 @@ QGroupBox {
   margin-top: 26px; padding: 14px 10px 10px 10px;
 }
 QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 2px; top: 2px; font-weight: 600; }
+QGroupBox[untitled="true"] { margin-top: 0; }
 QTabWidget::pane { border: 1px solid @cardStroke; border-radius: 12px; background: @card; top: -1px; }
 QTabBar { qproperty-drawBase: 0; }
 QTabBar::tab {

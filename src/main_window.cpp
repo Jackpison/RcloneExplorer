@@ -25,6 +25,7 @@
 #include "preferences_dialog.h"
 #include "remote_widget.h"
 #include "schedule_dialog.h"
+#include "link_download.h"
 #include "sound_player.h"
 #include "stream_widget.h"
 #include "thumbnails.h"
@@ -140,6 +141,7 @@ MainWindow::MainWindow() {
       settings->setValue("Settings/alwaysShowInTray",
                          dialog.getAlwaysShowInTray());
       settings->setValue("Settings/closeToTray", dialog.getCloseToTray());
+      ScheduleBook::setCatchesUp(dialog.getRunMissedSchedules());
       if (dialog.getStartAtLogin() != Autostart::isOn()) {
         // the setting changes only once it worked
         Autostart::set(dialog.getStartAtLogin(), this,
@@ -342,7 +344,7 @@ MainWindow::MainWindow() {
   QObject::connect(ui.buttonEditTask, &QPushButton::clicked, this,
                    [=, this]() { editSelectedTask(); });
 
-  loadSchedules();
+  mSchedules.load();
   mScheduleTimer = new QTimer(this);
   mScheduleTimer->setInterval(20 * 1000);
   QObject::connect(mScheduleTimer, &QTimer::timeout, this,
@@ -1164,26 +1166,23 @@ void MainWindow::listTasks() {
     for (JobOptions *jo : tasks) {
       known.insert(jo->uniqueId);
     }
-    const QList<QUuid> scheduled = mSchedules.keys();
+    const QList<QUuid> scheduled = mSchedules.ids();
     for (const QUuid &id : scheduled) {
       if (!known.contains(id)) {
-        GetSettings()->remove("Schedules/" + id.toString(QUuid::WithoutBraces));
         mSchedules.remove(id);
-        mNextRun.remove(id);
       }
     }
   }
 
   for (JobOptions *jo : tasks) {
-    const auto sched = mSchedules.constFind(jo->uniqueId);
-    const bool scheduled = sched != mSchedules.constEnd();
     JobOptionsListWidgetItem *item = new JobOptionsListWidgetItem(
         jo,
         jo->jobType == JobOptions::JobType::Download ? mDownloadIcon
                                                      : mUploadIcon,
-        scheduled ? QString("%1   ·   %2").arg(jo->description,
-                                               sched->describe())
-                  : jo->description);
+        mSchedules.contains(jo->uniqueId)
+            ? QString("%1   ·   %2").arg(jo->description,
+                                         mSchedules.value(jo->uniqueId).describe())
+            : jo->description);
     ui.tasksListWidget->addItem(item);
     if (!selected.isNull() && jo->uniqueId == selected) {
       ui.tasksListWidget->setCurrentItem(item);
@@ -1216,36 +1215,6 @@ JobWidget *MainWindow::runTask(JobOptions *jo, bool dryrun) {
                      jo->dest, args, false);
 }
 
-void MainWindow::loadSchedules() {
-  mSchedules.clear();
-  mNextRun.clear();
-  auto settings = GetSettings();
-  settings->beginGroup("Schedules");
-  for (const QString &key : settings->childKeys()) {
-    const QUuid id(key);
-    const Schedule s = Schedule::parse(settings->value(key).toString());
-    if (!id.isNull() && s.enabled()) {
-      mSchedules.insert(id, s);
-    }
-  }
-  settings->endGroup();
-}
-
-void MainWindow::setSchedule(const QUuid &task, const Schedule &s) {
-  auto settings = GetSettings();
-  const QString key =
-      "Schedules/" + task.toString(QUuid::WithoutBraces);
-  if (s.enabled()) {
-    settings->setValue(key, s.serialize());
-    mSchedules.insert(task, s);
-  } else {
-    settings->remove(key);
-    mSchedules.remove(task);
-  }
-  mNextRun.remove(task);
-  listTasks();
-}
-
 void MainWindow::scheduleTick() {
   if (mSchedules.isEmpty() || mQuitting || mConfirmingClose) {
     return;
@@ -1254,22 +1223,10 @@ void MainWindow::scheduleTick() {
   const QList<JobOptions *> tasks = ListOfJobOptions::getInstance()->getTasks();
   for (JobOptions *jo : tasks) {
     const QUuid id = jo->uniqueId;
-    const auto sched = mSchedules.constFind(id);
-    if (sched == mSchedules.constEnd()) {
+    if (!mSchedules.isDue(id, now)) {
       continue;
     }
-    auto next = mNextRun.find(id);
-    if (next == mNextRun.end() || !next.value().isValid()) {
-      const QDateTime t = sched->next(now);
-      if (t.isValid()) {
-        mNextRun.insert(id, t);
-      }
-      continue;
-    }
-    if (now < next.value()) {
-      continue;
-    }
-    mNextRun[id] = sched->next(now);
+    mSchedules.hadItsTurn(id, now);
     if (mScheduledRunning.contains(id)) {
       continue; // the previous run is not finished yet
     }
@@ -1301,7 +1258,8 @@ void MainWindow::editSelectedSchedule() {
   JobOptions *jo = item->GetData();
   ScheduleDialog dialog(jo->description, mSchedules.value(jo->uniqueId), this);
   if (dialog.exec() == QDialog::Accepted) {
-    setSchedule(jo->uniqueId, dialog.schedule());
+    mSchedules.set(jo->uniqueId, dialog.schedule());
+    listTasks();
   }
 }
 
@@ -1326,10 +1284,40 @@ void MainWindow::editSelectedTask() {
   // and the Save Task button closes it... so there is nothing more to do here
 }
 
+void MainWindow::downloadLink(const QUrl &url, const QString &name, const QString &folder) {
+  // a private folder, as the link may hold a key to the file
+  auto files = std::make_shared<QTemporaryDir>();
+  QFile list(files->filePath("link.csv"));
+  if (!files->isValid() || !list.open(QIODevice::WriteOnly) ||
+      list.write(LinkDownload::list(url, name)) < 0 || !list.flush()) {
+    Theme::warn(this, tr("Download from a link"), tr("The download could not be started."),
+                list.errorString());
+    return;
+  }
+  list.close();
+  // cards and the history show the website, not the link
+  const QString site = url.host();
+  JobWidget *job =
+      addTransfer(name.isEmpty() ? tr("Download a file from %1").arg(site)
+                                 : tr("Download %1 from %2").arg(name, site),
+                  site, folder,
+                  LinkDownload::args(list.fileName(), folder, !name.isEmpty()) +
+                      GetDefaultRcloneOptionsList(),
+                  false, files);
+  // the file appears where the person is waiting for it
+  QObject::connect(job, &JobWidget::finished, this, [this, folder](const QString &, bool success) {
+    for (int i = 0; success && i < ui.tabs->count(); ++i) {
+      if (auto *w = qobject_cast<RemoteWidget *>(ui.tabs->widget(i))) {
+        w->refreshIfShown(folder);
+      }
+    }
+  });
+}
+
 JobWidget *MainWindow::addTransfer(const QString &message,
                                    const QString &source, const QString &dest,
                                    const QStringList &args,
-                                   bool applyDefaults) {
+                                   bool applyDefaults, std::shared_ptr<QTemporaryDir> files) {
   QProcess *transfer = new QProcess(this);
   transfer->setProcessChannelMode(QProcess::MergedChannels);
 
@@ -1411,7 +1399,7 @@ JobWidget *MainWindow::addTransfer(const QString &message,
 
   // the same command again, in a new card; the failed one goes away
   QObject::connect(widget, &JobWidget::retryRequested, this, [=, this]() {
-    addTransfer(message, source, dest, withDefaults, false);
+    addTransfer(message, source, dest, withDefaults, false, files);
     widget->emitClosedOnce();
   });
 
@@ -2460,7 +2448,7 @@ void MainWindow::importData(const QString &dir, QWidget *parent, bool offered) {
 
   const int addedTasks = ListOfJobOptions::getInstance()->importTasks(tasks); // owns them now
   for (auto it = taskSchedules.cbegin(); it != taskSchedules.cend(); ++it) {
-    setSchedule(it.key(), it.value());
+    mSchedules.set(it.key(), it.value());
   }
   const int addedPlans = mMirror ? mMirror->importPlans(plans, mirrorSchedules) : 0;
   MirrorStore::importHistory(dir);

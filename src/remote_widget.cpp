@@ -2,6 +2,8 @@
 #include "home_page.h"
 #include "quick_look.h"
 #include "search_dialog.h"
+#include "space_dialog.h"
+#include "link_dialog.h"
 #include "mount_dialog.h"
 #include "rclone_commands.h"
 #include "tool_dialog.h"
@@ -48,18 +50,6 @@ QItemSelection rowRuns(const QAbstractItemModel *model, const QModelIndex &paren
     k = end + 1;
   }
   return sel;
-}
-
-// A name typed for a new folder or a rename: one name, not a path. Spaces at
-// the ends are dropped (Windows can't keep them); "", ".", "..", and names
-// with a slash would land somewhere else, so they are refused.
-QString cleanItemName(const QString &typed) {
-  const QString name = typed.trimmed();
-  if (name.isEmpty() || name == "." || name == ".." || name.contains('/') ||
-      name.contains('\\')) {
-    return {};
-  }
-  return name;
 }
 
 // Icons view: photos show a small picture of themselves (when previews are
@@ -262,7 +252,7 @@ QString root = isLocal ? "/" : QString();
     const QString typed = QInputDialog::getText(this, tr("New folder"),
                                                 tr("Create folder in %1").arg(pathMsg),
                                                 QLineEdit::Normal, QString(), &ok);
-    const QString name = cleanItemName(typed);
+    const QString name = CleanItemName(typed);
     if (ok && name.isEmpty() && !typed.trimmed().isEmpty()) {
       Theme::warn(this, tr("New folder"), tr("That name can't be used."),
                   tr("A name can't contain / or \\, or be . or .."));
@@ -310,7 +300,7 @@ QString root = isLocal ? "/" : QString();
     const QString typed = QInputDialog::getText(this, tr("Rename"),
                                                 tr("New name for %1").arg(pathMsg),
                                                 QLineEdit::Normal, oldName, &ok);
-    const QString name = cleanItemName(typed);
+    const QString name = CleanItemName(typed);
     if (ok && name.isEmpty() && !typed.trimmed().isEmpty()) {
       Theme::warn(this, tr("Rename"), tr("That name can't be used."),
                   tr("A name can't contain / or \\, or be . or .."));
@@ -1391,7 +1381,25 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   QObject::connect(copyTo, &QAction::triggered, this, [=]() { runTool(ToolDialog::CopyTo); });
   auto *bisync = mToolsMenu->addAction(Theme::icon("tool_sync"), tr("Two-way sync…"));
   QObject::connect(bisync, &QAction::triggered, this, [=]() { runTool(ToolDialog::Bisync); });
-  mFolderTools = {compare, copyTo, bisync};
+  mToolsMenu->addSeparator();
+  auto *space = mToolsMenu->addAction(Theme::icon("size"), tr("What takes up space…"));
+  QObject::connect(space, &QAction::triggered, this, [this]() { showSpace(targetFolder()); });
+  auto *link = mToolsMenu->addAction(Theme::icon("link"), tr("Download from a link…"));
+  QObject::connect(link, &QAction::triggered, this, [=, this]() {
+    const QModelIndex f = targetFolder();
+    if (!f.isValid()) {
+      return;
+    }
+    const QString folder = spec(f), path = model->path(f).path();
+    const QString where = isLocal ? QDir::toNativeSeparators(path)
+                                  : (QStringList{remote} + path.split('/', Qt::SkipEmptyParts))
+                                        .join(QStringLiteral(" › "));
+    LinkDialog dialog(where, this);
+    if (dialog.exec() == QDialog::Accepted) {
+      emit downloadLink(dialog.url(), dialog.name(), folder);
+    }
+  });
+  mFolderTools = {compare, copyTo, bisync, space, link};
   if (!isLocal) {
     mToolsMenu->addSeparator();
     auto *dedupe = mToolsMenu->addAction(Theme::icon("tool_dupes"), tr("Remove duplicates…"));
@@ -1590,6 +1598,9 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   QObject::connect(mPane, &DetailsPane::newTabRequested, mNewTab, &QAction::trigger);
   QObject::connect(mPane, &DetailsPane::mirrorRequested, mMirror, &QAction::trigger);
   QObject::connect(mPane, &DetailsPane::pinRequested, mPin, &QAction::trigger);
+  QObject::connect(mPane, &DetailsPane::spaceRequested, this, [this]() {
+    showSpace(mIsLocal ? targetFolder() : mModel->index(0, 0, QModelIndex()));
+  });
   const bool paneOn = GetSettings()->value("Settings/detailsPane", true).toBool();
   mPaneButton->setChecked(paneOn);
   mPane->setVisible(paneOn);
@@ -2111,6 +2122,27 @@ QModelIndex RemoteWidget::targetItem() const {
     return sel.front();
   }
   return sel.isEmpty() ? currentFolder() : QModelIndex();
+}
+
+void RemoteWidget::showSpace(const QModelIndex &folder) {
+  if (!folder.isValid()) {
+    return;
+  }
+  const QPersistentModelIndex base(folder);
+  auto *dialog = new SpaceDialog(mRemote, mModel->path(base).path(), mIsLocal, this);
+  QObject::connect(dialog, &SpaceDialog::openRequested, this,
+                   [this, base](const QString &relativePath) {
+                     if (base.isValid()) {
+                       revealPath(base, relativePath.split('/', Qt::SkipEmptyParts), false);
+                     }
+                   });
+  dialog->show();
+}
+
+void RemoteWidget::refreshIfShown(const QString &folder) {
+  if (mFolder.isValid() && spec(mFolder) == folder) {
+    mModel->refresh(mFolder);
+  }
 }
 
 QModelIndex RemoteWidget::targetFolder() const {

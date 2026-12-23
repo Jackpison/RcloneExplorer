@@ -7,6 +7,7 @@
 
 namespace {
 constexpr int kEnterMs = 150;
+constexpr int kWheelMs = 180;
 constexpr qreal kRise = 10; // pixels
 
 const QString kOverlay = QStringLiteral("MotionOverlay");
@@ -69,6 +70,56 @@ private:
   QColor mGround;
   qreal mDone = 0;
 };
+
+class WheelGlide : public QObject {
+public:
+  explicit WheelGlide(QAbstractScrollArea *area) : QObject(area), mBar(area->verticalScrollBar()) {
+    area->viewport()->installEventFilter(this);
+    mAnim.setDuration(kWheelMs);
+    mAnim.setEasingCurve(QEasingCurve::OutCubic);
+    QObject::connect(&mAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
+      mBar->setValue(mLast = v.toInt());
+    });
+  }
+
+protected:
+  bool eventFilter(QObject *, QEvent *e) override {
+    if (e->type() != QEvent::Wheel) {
+      return false;
+    }
+    auto *we = static_cast<QWheelEvent *>(e);
+    const int turn = we->angleDelta().y();
+    if (turn == 0 || turn % 120 != 0 || !we->pixelDelta().isNull() ||
+        we->modifiers() != Qt::NoModifier || mBar->minimum() == mBar->maximum() ||
+        !Motion::wanted()) {
+      mAnim.stop();
+      return false;
+    }
+    // turning on goes further from where the last turn was heading, unless
+    // the bar was moved meanwhile
+    const bool gliding = mAnim.state() == QAbstractAnimation::Running && mBar->value() == mLast;
+    const int from = mBar->value();
+    const int step = mBar->singleStep() * QApplication::wheelScrollLines() * turn / 120;
+    const int target = qBound(mBar->minimum(), (gliding ? mTarget : from) - step, mBar->maximum());
+    e->accept();
+    if (target == from) {
+      return true;
+    }
+    mAnim.stop();
+    mTarget = target;
+    mLast = from;
+    mAnim.setStartValue(from);
+    mAnim.setEndValue(target);
+    mAnim.start();
+    return true;
+  }
+
+private:
+  QScrollBar *mBar;
+  QVariantAnimation mAnim;
+  int mTarget = 0;
+  int mLast = 0;
+};
 } // namespace
 
 namespace Motion {
@@ -106,5 +157,7 @@ void animate(QStackedWidget *stack, const char *ground) {
   QObject::connect(stack, &QStackedWidget::currentChanged, stack,
                    [stack, ground]() { enter(stack->currentWidget(), ground); }, Qt::QueuedConnection);
 }
+
+void smoothWheel(QAbstractScrollArea *area) { new WheelGlide(area); }
 
 } // namespace Motion

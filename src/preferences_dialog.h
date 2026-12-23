@@ -35,6 +35,7 @@ public:
   bool getAlwaysShowInTray() const;
   bool getCloseToTray() const;
   bool getStartAtLogin() const;
+  bool getRunMissedSchedules() const;
   bool getNotifyFinishedTransfers() const;
   bool getPlaySounds() const;
   bool getKeepAwake() const;
@@ -116,7 +117,7 @@ private:
 
   // General
   QAbstractButton *mStartAtLogin = nullptr, *mAlwaysTray = nullptr,
-                  *mCloseToTray = nullptr, *mKeepAwake = nullptr;
+                  *mCloseToTray = nullptr, *mKeepAwake = nullptr, *mRunMissed = nullptr;
   QLineEdit *mDownloadDir = nullptr, *mUploadDir = nullptr, *mStream = nullptr;
   // Appearance
   QButtonGroup *mTheme = nullptr, *mIconStyle = nullptr;

@@ -68,6 +68,19 @@ $send::SendWait("^a"); $send::SendWait("C:\picked"); Check "06b-download-two" 2
 Click "Run"
 WaitFor "both files arrived" { (Test-Path "C:\picked\Folder A\inside.txt") -and (Test-Path "C:\picked\hello.txt") }
 if ((Get-ChildItem C:\picked -Recurse -File).Count -ne 2) { throw "more than the two chosen files arrived" }
+# ---- what takes up space, and a web link straight into the folder
+Front; Click "Tools"; Click "What takes up space…"; Find "Done. The trash is not counted." | Out-Null
+Check "06c-space" 2
+$send::SendWait("{ESC}"); Start-Sleep -Seconds 1
+New-Item -ItemType Directory -Force "C:\web" | Out-Null; Set-Content "C:\web\from the web.txt" "from the web"
+$web = Start-Process python -ArgumentList "-m", "http.server", "8791", "--bind", "127.0.0.1", "--directory", "C:\web" -PassThru -WindowStyle Hidden
+Start-Sleep -Seconds 2
+Set-Clipboard "http://127.0.0.1:8791/from%20the%20web.txt?key=not-for-logs"
+Front; Click "Tools"; Click "Download from a link…"; Start-Sleep -Seconds 1; Check "06d-link" 2
+$send::SendWait("{ENTER}")
+WaitFor "the linked file arrived" { (Get-ChildItem C:\clouds\Docs -Recurse -Filter "from the web.txt").Count -eq 1 }
+Stop-Process -Id $web.Id
+if (Select-String -Path "$app\*.json", "$app\*.ini" -Pattern "not-for-logs" -SimpleMatch) { throw "the link was written down" }
 Click "Home"; Check "07-home-after-tab" 1
 Click "Settings"; Start-Sleep -Seconds 2; Check "08-settings-open" 2
 [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Check "09-settings-closed" 1

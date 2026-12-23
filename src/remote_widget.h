@@ -29,6 +29,8 @@ public:
   void setRemoteType(const QString &type);
 
   // Opens a folder by its path on the remote ("Photos/Trips"; "" = the top).
+  // something was added to this "remote:folder"
+  void refreshIfShown(const QString &folder);
   void openPath(const QString &path);
 
   // Files and folders dropped from the file manager into `folder` (its path
@@ -45,6 +47,9 @@ signals:
   void openVault(const QString &path);
   void addTransfer(const QString &message, const QString &source,
                    const QString &remote, const QStringList &args);
+  // a web link, saved straight to `folder` ("remote:path"); no `name`: the
+  // website's own
+  void downloadLink(const QUrl &url, const QString &name, const QString &folder);
   // `remember`: mount it again when the app starts
   void addMount(const QString &remote, const QString &folder,
                 const RcloneCommands::MountOptions &options, bool remember);
@@ -148,6 +153,7 @@ private:
   void buildFluentUi(const QString &remote, bool isLocal);
   void updateBreadcrumbs();
   void applyFilter();
+  void showSpace(const QModelIndex &folder); // "What takes up space"
   void revealPath(const QPersistentModelIndex &at, QStringList rest, bool open);
 
   // the folder you are in (invalid: the list of drives on Windows)

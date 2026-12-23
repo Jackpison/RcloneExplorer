@@ -6,6 +6,8 @@
 #include "encryption.h"
 #include "ui_transfer_dialog.h"
 
+class ExplainBox;
+
 class TransferDialog : public QDialog {
   Q_OBJECT
 
@@ -52,6 +54,9 @@ private:
   QString mItemsFolder;
   QVector<DropUpload::Item> mItems;
   QStringList mLocalItems;
+  ExplainBox *mExplain = nullptr;
+  void explain(); // what the chosen mode does
+
   bool severalItems() const { return !mItems.isEmpty() || !mLocalItems.isEmpty(); }
   void showItems(const QStringList &names);
   void showOneSource();

@@ -475,6 +475,11 @@ table(["Tool", "What it does"], [
      "picked with a folder browser."],
     ["**Two-way sync…**", "Keeps two folders in step in both directions (rclone bisync). The "
      "first run builds the starting point; try a dry run first."],
+    ["**What takes up space…**", "Lists the biggest folders and files first, with how much of the "
+     "whole each one is. Double-click a folder to look into it; *Show in folder* takes you there. "
+     "It counts in the background and changes nothing."],
+    ["**Download from a link…**", "Paste a web link: the file goes straight into this folder, "
+     "without being saved on this computer first. It never replaces a file that is there."],
     ["**Remove duplicates…**", "Finds files with the same name in one folder (some services allow "
      "that) and keeps the newest, oldest, largest or smallest, or renames them."],
     ["**Empty trash / clean up…**", "Empties the remote's trash or removes old file versions, "
@@ -562,8 +567,9 @@ h2("Running a task on a schedule")
 p("Select a task and click **Schedule…**. Choose *Repeat every…* a number of minutes or hours, "
   "*Every day* at a time, or *On selected days* at a time. *Not scheduled* switches it off.")
 note("Good to know", "Schedules run while Rclone Explorer is running, also when it is minimised "
-     "to the system tray (turn on *Close to system tray* in Settings for that). Times missed "
-     "while the app was closed are skipped, not caught up later. Turn on *Start when I log in* "
+     "to the system tray (turn on *Close to system tray* in Settings for that). A run "
+     "missed while the app was closed is made up for once, about a minute after the next start "
+     "(*Settings → General → Run missed schedules* turns that off). Turn on *Start when I log in* "
      "so the app is running after a restart too.")
 
 chapter("Mirror")

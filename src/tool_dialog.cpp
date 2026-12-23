@@ -1,4 +1,5 @@
 #include "tool_dialog.h"
+#include "explain_box.h"
 #include "remote_folder_dialog.h"
 #include "rclone_commands.h"
 #include "theme.h"
@@ -14,6 +15,8 @@ ToolDialog::ToolDialog(Tool tool, const QString &source, QWidget *parent)
   auto *info = new QLabel;
   info->setWordWrap(true);
   info->setProperty("secondary", true);
+
+  auto *explain = new ExplainBox;
 
   auto addOther = [&](const QString &label) {
     mOther = new QLineEdit;
@@ -97,9 +100,11 @@ ToolDialog::ToolDialog(Tool tool, const QString &source, QWidget *parent)
   case Bisync:
     setWindowTitle(tr("Two-way sync"));
     okText = tr("Sync");
-    info->setText(tr("Makes both folders match: changes on either side are "
-                     "copied to the other, and deletions are carried over. "
-                     "The first run between two folders needs “First run”."));
+    explain->setLines(
+        {{"tool_sync", tr("Changes in either folder are copied to the other.")},
+         {"delete", tr("A file deleted in one is deleted in the other.")},
+         {"checkmark", tr("The first time for two folders, choose “First run”. It deletes nothing.")},
+         {"info", tr("It runs once. To keep two folders the same, use Mirror.")}});
     form->addRow(tr("This folder"), from);
     addOther(tr("Sync with"));
     mOptionA = new QCheckBox(tr("First run (build the starting point)"));
@@ -118,7 +123,10 @@ ToolDialog::ToolDialog(Tool tool, const QString &source, QWidget *parent)
   QObject::connect(buttons, &QDialogButtonBox::rejected, this,
                    &QDialog::reject);
 
+  info->setVisible(!info->text().isEmpty());
+  explain->setVisible(info->isHidden());
   layout->addWidget(info);
+  layout->addWidget(explain);
   layout->addLayout(form);
   layout->addWidget(buttons);
 }

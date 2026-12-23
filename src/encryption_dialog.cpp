@@ -1,5 +1,6 @@
 #include "encryption_dialog.h"
 #include "encryption.h"
+#include "explain_box.h"
 #include "rclone_rc.h"
 #include "remote_setup.h"
 #include "theme.h"
@@ -26,9 +27,7 @@ EncryptionDialog::EncryptionDialog(const QStringList &clouds, const QStringList 
   auto *v = new QVBoxLayout(this);
   v->setSpacing(12);
 
-  mIntro = new QLabel;
-  mIntro->setTextFormat(Qt::PlainText);
-  mIntro->setWordWrap(true);
+  mIntro = new ExplainBox;
   v->addWidget(mIntro);
 
   auto *form = new QFormLayout;
@@ -61,12 +60,12 @@ EncryptionDialog::EncryptionDialog(const QStringList &clouds, const QStringList 
   mHideNames = new QCheckBox(tr("Also hide file and folder names"));
   mHideNames->setChecked(true);
   form->addRow(QString(), mHideNames);
+  QObject::connect(mHideNames, &QCheckBox::toggled, this, [this]() { explain(); });
   v->addLayout(form);
 
   auto *warn = new QLabel(
-      tr("Keep this password safe. Without it nobody can open these files again, not even "
-         "you. It is also kept in rclone.conf, so anyone with a copy of that file can open "
-         "them too, unless rclone.conf has its own password."));
+      tr("The password is also kept in rclone.conf on this computer. Anyone with a copy of that "
+         "file can open the files too, unless rclone.conf has its own password."));
   warn->setObjectName("SettingsNote");
   warn->setTextFormat(Qt::PlainText);
   warn->setWordWrap(true);
@@ -112,16 +111,22 @@ EncryptionDialog::EncryptionDialog(const QStringList &clouds, const QStringList 
   });
 }
 
+void EncryptionDialog::explain() {
+  mIntro->setLines(
+      {{"lock", tr("Files you put in are encrypted before they leave this computer.")},
+       {"cloud", mHideNames->isChecked()
+                     ? tr("On %1, their names and contents are unreadable.").arg(mRemote)
+                     : tr("On %1, their contents are unreadable. The names can be read.").arg(mRemote)},
+       {"eye", tr("Here you see them as normal, through a new remote.")},
+       {"info", tr("Without the password nobody can open them again, not even you.")}});
+}
+
 void EncryptionDialog::setRemote(const QString &remote) {
   // what the user typed stays, what was suggested follows the cloud
   const bool ownFolder = mFolder->isModified(), ownName = mName->isModified();
   mRemote = remote;
   setWindowTitle(tr("Encrypt files on %1").arg(remote));
-  mIntro->setText(
-      tr("Files you upload encrypted are scrambled on your computer before they leave it, "
-         "names too if you like. %1 only ever sees the scrambled files. You see them as "
-         "normal in Rclone Explorer, through a new remote.")
-          .arg(remote));
+  explain();
   mFolderLabel->setText(tr("Folder on %1").arg(remote));
   mFolder->setToolTip(tr("The folder on %1 that holds the encrypted files. It is made when "
                          "the first file is uploaded.")

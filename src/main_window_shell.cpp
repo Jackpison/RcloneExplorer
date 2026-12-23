@@ -30,6 +30,8 @@
 #include "motion.h"
 
 namespace {
+constexpr int RemotesSpare = 12; // see fitHomeRemotes()
+
 
 // Runs `f` for each event of `watched`; true from `f` eats the event.
 class EventHook : public QObject {
@@ -649,17 +651,28 @@ void MainWindow::buildShell() {
 
     // remotes, Get started and the first-start welcome scroll together
     v->removeWidget(ui.remotes);
+    delete ui.horizontalLayout; // empty now: its buttons are in the header
     auto *scroll = new QScrollArea;
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    Motion::smoothWheel(scroll);
     auto *body = new QWidget;
     auto *bv = new QVBoxLayout(body);
     bv->setContentsMargins(0, 0, 0, 0);
     bv->setSpacing(10);
     mHomeRemotesTitle = makeLabel(tr("Your remotes"), "HomeSection");
     bv->addWidget(mHomeRemotesTitle);
-    bv->addWidget(ui.remotes);
+    // the gap around the cards lies outside, so they line up with the rest
+    auto *remotesBox = new QWidget;
+    remotesBox->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    ui.remotes->setParent(remotesBox);
+    Home::onResize(remotesBox, [this, remotesBox]() {
+      ui.remotes->setGeometry(-Home::CardGap, 0,
+                              remotesBox->width() + 2 * Home::CardGap + RemotesSpare,
+                              ui.remotes->height());
+    });
+    bv->addWidget(remotesBox);
 
     // a section title, with a link or a hint at the right
     auto sectionHead = [](const QString &title, const QString &icon, QWidget *right) {
@@ -870,13 +883,30 @@ void MainWindow::buildShell() {
     bv->addWidget(mHomeWelcome);
     bv->addStretch();
     scroll->setWidget(body);
+    // the bar runs along the edge of the window, where it covers nothing and
+    // the page is as wide with it as without
+    const QMargins margins = v->contentsMargins();
+    const int edge = margins.right();
+    v->setContentsMargins(margins.left(), margins.top(), 0, 0);
+    header->layout()->setContentsMargins(0, 0, edge, 8);
     v->insertWidget(1, scroll, 1);
+    QScrollBar *bar = scroll->verticalScrollBar();
+    auto fitEdge = [bv, bar, edge]() {
+      const int right = bar->maximum() > bar->minimum() ? edge - bar->sizeHint().width() : edge;
+      bv->setContentsMargins(0, 0, right, 16);
+    };
+    fitEdge();
+    QObject::connect(bar, &QScrollBar::rangeChanged, bv, fitEdge);
 
     // what is running, at the bottom
     mHomeActivity = new Home::Activity;
     QObject::connect(mHomeActivity, &Home::Activity::openTransfers, this,
                      [this]() { showPage(homeActivityPage()); });
-    v->insertWidget(2, mHomeActivity);
+    auto *activityBox = new QWidget;
+    auto *activityRow = new QHBoxLayout(activityBox);
+    activityRow->setContentsMargins(0, 0, edge, margins.bottom());
+    activityRow->addWidget(mHomeActivity);
+    v->insertWidget(2, activityBox);
 
     mHomeStorage = new Home::Storage(this);
     QObject::connect(mHomeStorage, &Home::Storage::updated, this, [this]() {
@@ -1104,6 +1134,7 @@ void MainWindow::openRemote(const QString &name, const QString &type,
                             const QString &dest, const QStringList &args) {
                        addTransfer(message, source, dest, args, false);
                      });
+    QObject::connect(remote, &RemoteWidget::downloadLink, this, &MainWindow::downloadLink);
     QObject::connect(remote, &RemoteWidget::closeRequested, this,
                      [this, remote]() { closeRemoteWidget(remote); });
     QObject::connect(remote, &RemoteWidget::newTabRequested, this,
@@ -1386,6 +1417,7 @@ void MainWindow::updateHome() {
   mHomeWelcome->setVisible(n == 0);
   mHomeRemotesTitle->setVisible(n > 0);
   ui.remotes->setVisible(n > 0);
+  ui.remotes->parentWidget()->setVisible(n > 0);
   mHomeSearch->setVisible(n > 0);
   ui.refresh->setVisible(n > 0);
 
@@ -1666,11 +1698,7 @@ void MainWindow::updateHomeLower(const QStringList &runningTitles) {
   QString nextTitle;
   const QList<JobOptions *> tasks = ListOfJobOptions::getInstance()->getTasks();
   for (JobOptions *jo : tasks) {
-    const auto s = mSchedules.constFind(jo->uniqueId);
-    if (s == mSchedules.constEnd()) {
-      continue;
-    }
-    const QDateTime at = mNextRun.value(jo->uniqueId, s->next(now));
+    const QDateTime at = mSchedules.next(jo->uniqueId);
     if (at.isValid() && (!next.isValid() || at < next)) {
       next = at;
       nextTitle = jo->description;
@@ -1887,8 +1915,8 @@ void MainWindow::fitHomeRemotes() {
   // as many columns as fit at 250 px or more, no more than there are
   // remotes, and cards no wider than 420 px
   const int cols = qBound(1, qMin(n, w / 250), 8);
-  // some room to spare: the view wraps a card that would touch the edge
-  const int cardW = qMin(420, qMax(200, (w - 24) / cols));
+  // the view wraps a card that would touch the edge
+  const int cardW = qMin(420, qMax(200, (w - RemotesSpare) / cols));
   const QSize grid(cardW, 124);
   if (ui.remotes->gridSize() != grid) {
     ui.remotes->setGridSize(grid);
@@ -1900,6 +1928,7 @@ void MainWindow::fitHomeRemotes() {
   const int h = rows * grid.height() + 4;
   if (ui.remotes->height() != h || ui.remotes->minimumHeight() != h) {
     ui.remotes->setFixedHeight(h);
+    ui.remotes->parentWidget()->setFixedHeight(h);
   }
 }
 

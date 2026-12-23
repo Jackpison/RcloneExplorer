@@ -1,7 +1,9 @@
 #include "mirror_dialog.h"
+#include "motion.h"
 #include "mirror_place.h"
 #include "mirror_tools.h"
 #include "remote_folder_dialog.h"
+#include "explain_box.h"
 #include "theme.h"
 
 MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringList &order,
@@ -30,6 +32,7 @@ MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringL
   v->setSpacing(12);
   auto *scroll = new QScrollArea;
   scroll->setFrameShape(QFrame::NoFrame);
+  Motion::smoothWheel(scroll);
   scroll->setWidgetResizable(true);
   scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   scroll->setWidget(body);
@@ -88,21 +91,8 @@ MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringL
   way->addStretch(1);
   v->addSpacing(4);
   v->addLayout(way);
-  auto *wayCard = new QFrame;
-  wayCard->setObjectName("PaneCard");
-  auto *wayGrid = new QGridLayout(wayCard);
-  wayGrid->setContentsMargins(14, 10, 14, 10);
-  wayGrid->setHorizontalSpacing(10);
-  wayGrid->setVerticalSpacing(6);
-  wayGrid->setColumnStretch(1, 1);
-  for (int i = 0; i < int(mWay.size()); ++i) {
-    mWay[i].icon = new QLabel;
-    mWay[i].text = new QLabel;
-    mWay[i].text->setWordWrap(true);
-    wayGrid->addWidget(mWay[i].icon, i, 0, Qt::AlignTop);
-    wayGrid->addWidget(mWay[i].text, i, 1);
-  }
-  v->addWidget(wayCard);
+  mWay = new ExplainBox;
+  v->addWidget(mWay);
   v->addSpacing(4);
 
   // ---- what happens to removed files, Google Docs, files to skip
@@ -245,7 +235,7 @@ bool MirrorDialog::isDrive(const Place &p) const {
 }
 
 // What the chosen direction does, in a few short lines.
-QList<MirrorDialog::WayLine> MirrorDialog::wayLines() const {
+QList<ExplainBox::Line> MirrorDialog::wayLines() const {
   if (bothWays()) {
     return {{"mirror", tr("What you add, change or remove on one side happens on the other too.")},
             {"add", tr("The first sync combines both folders: nothing is removed, and the newer "
@@ -271,25 +261,11 @@ QList<MirrorDialog::WayLine> MirrorDialog::wayLines() const {
                       "replaces them.")}};
 }
 
-void MirrorDialog::showWay() {
-  const QList<WayLine> lines = wayLines();
-  for (int i = 0; i < int(mWay.size()); ++i) {
-    const bool used = i < lines.size();
-    mWay[i].icon->setVisible(used);
-    mWay[i].text->setVisible(used);
-    if (used) {
-      mWay[i].icon->setPixmap(Theme::icon(lines[i].icon, Theme::color("accentText"))
-                                  .pixmap(QSize(16, 16), devicePixelRatioF()));
-      mWay[i].text->setText(lines[i].text);
-    }
-  }
-}
-
 // Everything that depends on another choice.
 void MirrorDialog::updateAll() {
   const bool both = bothWays();
   mArrow->setBoth(both);
-  showWay();
+  mWay->setLines(wayLines());
   mDocs->setVisible(isDrive(mSource) || (both && isDrive(*mDests.first())));
   mDocsNote->setVisible(both && !mDocs->isHidden() && mDocs->isChecked());
   mAddDest->setVisible(!both && mDests.first()->chosen);

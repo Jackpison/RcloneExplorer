@@ -74,7 +74,10 @@ set(SOURCES
   file_icons.cpp file_icons.h
   mirror_sizes.cpp mirror_sizes.h
   mirror_page.cpp mirror_cards.cpp mirror_page.h
-  schedule.cpp schedule.h
+  space_tree.cpp space_tree.h space_dialog.cpp space_dialog.h
+  explain_box.cpp explain_box.h
+  link_download.cpp link_download.h link_dialog.cpp link_dialog.h
+  schedule.cpp schedule.h schedule_book.cpp schedule_book.h
   job_options.cpp job_options.h
   list_of_job_options.cpp list_of_job_options.h
   pch.h
@@ -206,6 +209,8 @@ if(RB_BUILD_TESTS)
     rb_test(home_rules home_rules)
     rb_test(transfer_history transfer_history)
     rb_test(schedule schedule)
+    rb_test(space_tree space_tree)
+    rb_test(link_download link_download)
     rb_test(vault vault)
     rb_test(exact_names exact_names)
 

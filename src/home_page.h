@@ -11,6 +11,8 @@ namespace Home {
 QString greeting(const QTime &now);
 
 // Item data roles on the Home page's remote cards
+constexpr int CardGap = 6; // around each remote card
+
 enum Role {
   UsedFractionRole = Qt::UserRole + 40, // 0..1, or -1 / unset while unknown
   UsedTextRole,                         // "10.6 GB of 15 GB used"

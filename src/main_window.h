@@ -2,7 +2,7 @@
 
 #include "job_options.h"
 #include "power_inhibitor.h"
-#include "schedule.h"
+#include "schedule_book.h"
 #include "pch.h"
 
 class RcloneUpdater;
@@ -45,9 +45,11 @@ private slots:
   void rcloneListRemotes();
   void listTasks();
 
+  void downloadLink(const QUrl &url, const QString &name, const QString &folder);
+  // `files` that the command reads are kept until its card is gone, for Retry
   JobWidget *addTransfer(const QString &message, const QString &source,
                          const QString &dest, const QStringList &args,
-                         bool applyDefaults = true);
+                         bool applyDefaults = true, std::shared_ptr<QTemporaryDir> files = {});
   void addMount(const QString &remote, const QString &folder,
                 const RcloneCommands::MountOptions &options, bool remember);
   void addStream(const QString &remote, const QString &stream);
@@ -156,15 +158,11 @@ private:
   void editSelectedTask();
   JobWidget *runTask(JobOptions *jo, bool dryrun);
 
-  // Scheduled tasks (see schedule.h): a timer checks once in a while whether
-  // a task is due. Schedules are kept in the settings, keyed by task id.
+  // Scheduled tasks: a timer checks once in a while whether a task is due.
   QTimer *mScheduleTimer = nullptr;
-  QHash<QUuid, Schedule> mSchedules;
-  QHash<QUuid, QDateTime> mNextRun;
+  ScheduleBook mSchedules{"Schedules"};
   QSet<QUuid> mScheduledRunning; // still running: do not start it again
   QPushButton *mButtonSchedule = nullptr;
-  void loadSchedules();
-  void setSchedule(const QUuid &task, const Schedule &s);
   void scheduleTick();
   void editSelectedSchedule();
   // Saved tasks and mirrors of another copy (see data_store.h)

@@ -1,4 +1,5 @@
 #include "transfer_dialog.h"
+#include "explain_box.h"
 #include "command_args.h"
 #include "encryption_dialog.h"
 #include "list_of_job_options.h"
@@ -76,6 +77,20 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
     ui.tabWidget->removeTab(i);
     ui.tabWidget->insertTab(i, new TabScroll(page), name);
   }
+  mExplain = new ExplainBox;
+  ui.gridLayout_2->addWidget(mExplain, 1, 0, 1, 2);
+  for (QAbstractButton *b : std::initializer_list<QAbstractButton *>{
+           ui.rbCopy, ui.rbMove, ui.rbSync, ui.checkSkipExisting}) {
+    QObject::connect(b, &QAbstractButton::toggled, this, [this]() { explain(); });
+  }
+  for (QLineEdit *e : {ui.textSource, ui.textDest}) {
+    QObject::connect(e, &QLineEdit::textChanged, this, [this]() { explain(); });
+  }
+  explain();
+  mExplain->reserveLines(3); // the window keeps its size when the mode changes
+  ui.groupBox->setProperty("untitled", true); // no empty line above it
+  ui.groupBox->style()->unpolish(ui.groupBox);
+  ui.groupBox->style()->polish(ui.groupBox);
   ui.tabWidget->setCurrentIndex(0);
   resize(0, 0);
   setWindowTitle(isDownload ? "Download" : "Upload");
@@ -527,6 +542,42 @@ bool TransferDialog::putItemsInTask(JobOptions *task) const {
   task->maxDepth = task->maxDepth > 0 ? task->maxDepth + 1 : 0;
   task->extra = (task->extra + ' ' + joinArguments(extra)).trimmed();
   return true;
+}
+
+void TransferDialog::explain() {
+  const QString text = (mIsDownload ? ui.textSource : ui.textDest)->text();
+  QString cloud;
+  if (!Encryption::splitRemotePath(text, &cloud, nullptr) || cloud.isEmpty()) {
+    cloud = tr("the remote");
+  }
+  const QString pc = tr("this computer");
+  const QString from = mIsDownload ? cloud : pc, to = mIsDownload ? pc : cloud;
+
+  QList<ExplainBox::Line> lines;
+  if (ui.rbSync->isChecked()) {
+    lines << ExplainBox::Line{"forward", tr("The folder on %1 becomes the same as the one on %2.")
+                                             .arg(to, from)}
+          << ExplainBox::Line{"delete", tr("Files that are only in the folder on %1 are deleted.").arg(to)};
+    if (!mIsEditMode) {
+      lines << ExplainBox::Line{"info", tr("Not sure? Press Dry run first: it only shows what would "
+                                           "happen.")};
+    }
+  } else {
+    lines << ExplainBox::Line{
+        "forward", ui.checkSkipExisting->isChecked()
+                       ? tr("New files are copied to %1. Files already there stay as they are.").arg(to)
+                       : tr("New and changed files are copied to %1.").arg(to)};
+    if (ui.rbMove->isChecked()) {
+      lines << ExplainBox::Line{"delete", tr("Then they are deleted from %1.").arg(from)};
+      if (!ui.checkSkipExisting->isChecked()) {
+        lines << ExplainBox::Line{"info", tr("Files that %1 already has are deleted from %2 too.")
+                                              .arg(to, from)};
+      }
+    } else {
+      lines << ExplainBox::Line{"checkmark", tr("Nothing is deleted on either side.")};
+    }
+  }
+  mExplain->setLines(lines);
 }
 
 QString TransferDialog::getMode() const {

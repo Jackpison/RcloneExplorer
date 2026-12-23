@@ -366,6 +366,9 @@ void Activity::relayout() {
     any = any || on;
   }
   setVisible(any);
+  if (parentWidget()) {
+    parentWidget()->setVisible(any); // the space around it, too
+  }
 }
 
 QString ago(const QDateTime &when) {
@@ -438,7 +441,7 @@ void emptyState(QWidget *host, const QString &icon, const QString &title, const 
 // --------------------------------------------------------- remote cards --
 
 namespace {
-constexpr qreal kInset = 6.5; // half the gap between cards
+constexpr qreal kInset = CardGap + 0.5; // half the gap between cards
 constexpr qreal kPad = 16;
 constexpr qreal kSquare = 28; // the small buttons
 } // namespace

@@ -96,8 +96,15 @@ function Check($step, $expected) {
   $wins | ForEach-Object { Write-Host "    $_" }
   if ($wins.Count -ne $expected) { $script:problems += "$step : $($wins.Count) windows, expected $expected : $($wins -join ' ; ')" }
 }
+function Wheel($by) { # over the content of the window in front
+  $r = [System.Windows.Automation.AutomationElement]::FromHandle([W]::GetForegroundWindow()).Current.BoundingRectangle
+  [W]::SetCursorPos([int]($r.X + $r.Width * 0.97), [int]($r.Y + $r.Height * 0.6)) | Out-Null
+  [W]::mouse_event(0x800, 0, 0, [BitConverter]::ToUInt32([BitConverter]::GetBytes([int]$by), 0), [UIntPtr]::Zero)
+}
 function Find($text) {
   for ($i = 0; $i -lt 20; $i++) {
+    # not in sight: perhaps further down the page, or up
+    if ($i -eq 8) { Wheel -1200 } elseif ($i -eq 14) { Wheel 2400 }
     $cond = New-Object System.Windows.Automation.AndCondition(
       (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $script:p.Id)),
       (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $text)))

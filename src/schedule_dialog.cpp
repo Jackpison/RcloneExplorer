@@ -1,4 +1,5 @@
 #include "schedule_dialog.h"
+#include "schedule_book.h"
 
 ScheduleDialog::ScheduleDialog(const QString &taskName, const Schedule &s,
                                QWidget *parent)
@@ -52,8 +53,10 @@ ScheduleDialog::ScheduleDialog(const QString &taskName, const Schedule &s,
   layout->addWidget(mDaysRow);
 
   auto *note = new QLabel(
-      tr("Runs while Rclone Explorer is open, including in the tray. "
-         "Times missed while it was closed are skipped."));
+      tr("Runs while Rclone Explorer is open, including in the tray.") + " " +
+      (ScheduleBook::catchesUp()
+           ? tr("If it was closed at that time, it runs once after the next start.")
+           : tr("Times missed while it was closed are skipped.")));
   note->setWordWrap(true);
   note->setProperty("secondary", true);
   layout->addWidget(note);

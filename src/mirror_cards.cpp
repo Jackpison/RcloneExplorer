@@ -247,14 +247,13 @@ QWidget *MirrorPage::planCard(const Mirror::Plan &p) {
   bar->addStretch(1);
   foot->addLayout(bar);
 
-  const auto sched = mSchedules.constFind(p.id);
-  const bool scheduled = sched != mSchedules.constEnd();
-  auto *chip = new QPushButton(scheduled ? sched->describe() : tr("Manual"));
+  const bool scheduled = mSchedules.contains(p.id);
+  auto *chip = new QPushButton(scheduled ? mSchedules.value(p.id).describe() : tr("Manual"));
   chip->setProperty("scheduled", scheduled);
   chip->setObjectName("ScheduleChip");
   QString tip = tr("Runs only when you press Sync. Click to schedule it.");
   if (scheduled) {
-    const QDateTime next = mNextRun.value(p.id);
+    const QDateTime next = mSchedules.next(p.id);
     tip = p.twoWay && !last.isValid() ? tr("Starts after the first sync. Click to change.")
           : next.isValid()
               ? tr("Next run: %1. Click to change.").arg(QLocale().toString(next, QLocale::ShortFormat))

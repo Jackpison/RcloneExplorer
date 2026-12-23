@@ -569,6 +569,15 @@ void ListRemoteNames(
   p->start(QIODevice::ReadOnly);
 }
 
+QString CleanItemName(const QString &typed) {
+  const QString name = typed.trimmed();
+  if (name.isEmpty() || name == "." || name == ".." || name.contains('/') ||
+      name.contains('\\')) {
+    return {};
+  }
+  return name;
+}
+
 QString NiceSize(qint64 bytes) {
   if (bytes == 1) {
     return QObject::tr("1 byte");

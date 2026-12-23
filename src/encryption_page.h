@@ -43,10 +43,14 @@ protected:
 private:
   std::function<QString(const QString &)> mTypeOf;
   QScrollArea *mScroll = nullptr;
+  QVBoxLayout *mBody = nullptr;   // the folders first, once there are any
+  QWidget *mNew = nullptr;        // the two ways
+  QLabel *mNewTitle = nullptr;
   QBoxLayout *mChoices = nullptr; // next to each other, or below in a narrow window
+  QList<QWidget *> mAbout;        // what to know about each
+  QWidget *mFolders = nullptr;
   QLabel *mToolTick = nullptr; // Cryptomator's last line; null where it can't be used
   QLabel *mToolText = nullptr;
-  QWidget *mListTitle = nullptr;
   QVBoxLayout *mList = nullptr;
   QLabel *mListNote = nullptr;
   QList<VaultWidget *> mCards;

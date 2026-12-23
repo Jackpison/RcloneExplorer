@@ -21,6 +21,10 @@ inline const char *WinFspUrl = "https://winfsp.dev/rel/";
 
 // "6.7 MB", "1 byte"
 QString NiceSize(qint64 bytes);
+// A name typed for a new folder or a rename: one name, not a path. Spaces at
+// the ends are dropped (Windows can't keep them); "", ".", "..", and names
+// with a slash would land somewhere else, so they are refused.
+QString CleanItemName(const QString &typed);
 
 // A path or file name for a message box: a stretch too long for one line is
 // shortened in the middle instead of being cut off at the edge (message

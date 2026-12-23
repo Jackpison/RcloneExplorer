@@ -30,6 +30,7 @@ signals:
   void newTabRequested();
   void mirrorRequested();
   void pinRequested();
+  void spaceRequested(); // of the whole remote
 
 private:
   QString specOf(const QModelIndex &index) const;

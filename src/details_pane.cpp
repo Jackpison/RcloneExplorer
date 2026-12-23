@@ -1,4 +1,5 @@
 #include "details_pane.h"
+#include "motion.h"
 #include "item_model.h"
 #include "file_icons.h"
 #include "home_page.h"
@@ -127,6 +128,7 @@ DetailsPane::DetailsPane(const QString &remote, bool isLocal, ItemModel *model, 
   auto *scroll = new QScrollArea;
   scroll->setWidgetResizable(true);
   scroll->setFrameShape(QFrame::NoFrame);
+  Motion::smoothWheel(scroll);
   scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   auto *outer = new QVBoxLayout(this);
   outer->setContentsMargins(0, 0, 0, 0);
@@ -229,6 +231,11 @@ DetailsPane::DetailsPane(const QString &remote, bool isLocal, ItemModel *model, 
   mStorageText->setProperty("secondary", true);
   mStorageText->setWordWrap(true);
   mStorage->layout()->addWidget(mStorageText);
+  auto *space = new QPushButton(tr("What takes up space ›"));
+  space->setObjectName("HomeLink");
+  space->setCursor(Qt::PointingHandCursor);
+  connect(space, &QPushButton::clicked, this, &DetailsPane::spaceRequested);
+  static_cast<QVBoxLayout *>(mStorage->layout())->addWidget(space, 0, Qt::AlignLeft);
   mStorage->hide();
   v->addStretch(1);
 

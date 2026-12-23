@@ -1,4 +1,5 @@
 #include "encryption_page.h"
+#include "motion.h"
 #include "elided_label.h"
 #include "theme.h"
 #include "utils.h"
@@ -32,6 +33,7 @@ void setTick(QLabel *tick, bool good) {
 // One way to encrypt: its name, what to know about it, and its buttons.
 struct Choice {
   QFrame *card;
+  QWidget *about;
   QGridLayout *lines;
   QHBoxLayout *buttons;
 
@@ -45,11 +47,13 @@ struct Choice {
     top->addWidget(Theme::iconTile(icon, 36));
     top->addWidget(label(name, "DetailsHeading"), 1);
     v->addLayout(top);
-    lines = new QGridLayout;
+    about = new QWidget;
+    lines = new QGridLayout(about);
+    lines->setContentsMargins(0, 0, 0, 0);
     lines->setHorizontalSpacing(8);
     lines->setVerticalSpacing(5);
     lines->setColumnStretch(1, 1);
-    v->addLayout(lines);
+    v->addWidget(about);
     v->addStretch(1);
     buttons = new QHBoxLayout;
     buttons->setSpacing(8);
@@ -148,17 +152,24 @@ EncryptionPage::EncryptionPage(std::function<QString(const QString &)> typeOf, Q
   mScroll = new QScrollArea;
   mScroll->setWidgetResizable(true);
   mScroll->setFrameShape(QFrame::NoFrame);
+  Motion::smoothWheel(mScroll);
   mScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   auto *body = new QWidget;
-  auto *b = new QVBoxLayout(body);
-  b->setContentsMargins(0, 0, 0, 0);
-  b->setSpacing(12);
+  mBody = new QVBoxLayout(body);
+  mBody->setContentsMargins(0, 0, 0, 0);
+  mBody->setSpacing(16);
   mScroll->setWidget(body);
   v->addWidget(mScroll, 1);
 
+  mNew = new QWidget;
+  auto *n = new QVBoxLayout(mNew);
+  n->setContentsMargins(0, 0, 0, 0);
+  n->setSpacing(10);
+  mNewTitle = label(tr("Add another"), "DetailsHeading");
+  n->addWidget(mNewTitle);
   mChoices = new QBoxLayout(QBoxLayout::LeftToRight);
   mChoices->setSpacing(12);
-  b->addLayout(mChoices);
+  n->addLayout(mChoices);
 
   Choice rclone("lock", tr("rclone encryption"));
   rclone.line(true, tr("Works right away, nothing to download"));
@@ -167,6 +178,7 @@ EncryptionPage::EncryptionPage(std::function<QString(const QString &)> typeOf, Q
   connect(rclone.button("add", tr("New encrypted folder…"), true), &QPushButton::clicked, this,
           &EncryptionPage::newFolder);
   mChoices->addWidget(rclone.card, 1);
+  mAbout << rclone.about;
 
   if (VaultTool::isSupported()) {
     Choice vault("mount", tr("Cryptomator"));
@@ -182,19 +194,24 @@ EncryptionPage::EncryptionPage(std::function<QString(const QString &)> typeOf, Q
     connect(vault.button("unlock", tr("Open a vault…"), false), &QPushButton::clicked, this,
             &EncryptionPage::chooseVault);
     mChoices->addWidget(vault.card, 1);
+    mAbout << vault.about;
   } else {
     mChoices->addStretch(1); // one card, not a wide one
   }
 
-  mListTitle = label(tr("Your encrypted folders"), "DetailsHeading");
-  b->addSpacing(4);
-  b->addWidget(mListTitle);
+  mFolders = new QWidget;
+  auto *f = new QVBoxLayout(mFolders);
+  f->setContentsMargins(0, 0, 0, 0);
+  f->setSpacing(10);
+  f->addWidget(label(tr("Your encrypted folders"), "DetailsHeading"));
   mList = new QVBoxLayout;
   mList->setSpacing(8);
-  b->addLayout(mList);
+  f->addLayout(mList);
   mListNote = label(QString());
-  b->addWidget(mListNote);
-  b->addStretch(1);
+  f->addWidget(mListNote);
+  mBody->addWidget(mFolders);
+  mBody->addWidget(mNew);
+  mBody->addStretch(1);
 
   connect(Encryption::notifier(), &Encryption::Notifier::changed, this, &EncryptionPage::rebuild);
   rebuild();
@@ -319,7 +336,9 @@ void EncryptionPage::rebuild() {
     add(mRows.last());
   }
   const bool anyRclone = !Encryption::links().isEmpty();
-  mListTitle->setVisible(anyVault || anyRclone);
+  mFolders->setVisible(anyVault || anyRclone);
+  mNewTitle->setVisible(anyVault || anyRclone);
+  placeChoices();
   QStringList notes;
   if (anyVault) {
     notes << tr("The password of a vault is never saved.");
@@ -351,8 +370,12 @@ void EncryptionPage::placeChoices() {
   for (int i = 0; i < mChoices->count(); ++i) {
     need += mChoices->itemAt(i)->minimumSize().width() + mChoices->spacing();
   }
-  mChoices->setDirection(need > mScroll->viewport()->width() ? QBoxLayout::TopToBottom
-                                                             : QBoxLayout::LeftToRight);
+  const bool narrow = need > mScroll->viewport()->width();
+  mChoices->setDirection(narrow ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+  // whoever has encrypted folders knows them: short cards, to see all at once
+  for (QWidget *about : std::as_const(mAbout)) {
+    about->setVisible(!narrow || mFolders->isHidden());
+  }
 }
 
 void EncryptionPage::resizeEvent(QResizeEvent *e) {
