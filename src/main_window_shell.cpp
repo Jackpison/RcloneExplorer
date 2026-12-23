@@ -694,6 +694,8 @@ void MainWindow::buildShell() {
             tr("Open a cloud as a local folder."),
 #endif
             [this]() { mountFromHome(); });
+        add("vault", "lock", tr("Open a vault"), tr("Use your encrypted Cryptomator files."),
+            [this]() { vaultFromHome(); });
       }
       add("schedule", "tasks", tr("Schedule a task"), tr("Copy or sync every day, week or hour."),
           [this]() { showPage(TasksPage); });
@@ -1362,6 +1364,7 @@ void MainWindow::updateHome() {
   const QHash<QString, bool> used{
       {"mirror", mMirror && mMirror->planCount() > 0},
       {"drive", GetSettings()->value("Home/usedDrive", false).toBool()},
+      {"vault", GetSettings()->value("Home/usedVault", false).toBool()},
       {"schedule", anyScheduled},
   };
   bool anyLeft = false;

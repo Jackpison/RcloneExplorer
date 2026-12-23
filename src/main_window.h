@@ -67,6 +67,7 @@ private:
   // Cryptomator vaults (main_window_vaults.cpp)
   void unlockVault(const QString &remote, const QString &type, const QString &path);
   void openVault(const QString &spec);
+  void vaultFromHome(); // choose the folder first
   VaultWidget *vaultCard(const QString &spec) const;
   QList<VaultWidget *> vaultCards() const;
   void showOpenVaults(); // tells the browser tabs

@@ -1,7 +1,9 @@
 // Cryptomator vaults: the windows that open one, and its card on the
 // Transfers page. See vault_session.h for how it works.
 #include "main_window.h"
+#include "mirror_tools.h"
 #include "notifier.h"
+#include "remote_folder_dialog.h"
 #include "remote_widget.h"
 #include "theme.h"
 #include "utils.h"
@@ -48,6 +50,56 @@ void MainWindow::showOpenVaults() {
   }
 }
 
+void MainWindow::vaultFromHome() {
+  RemoteFolderDialog dialog(QString(), this);
+  dialog.setPurpose(
+      tr("Open a vault"),
+      tr("Choose the folder of your Cryptomator vault. It has the file "
+         "<b>vault.cryptomator</b> in it.<br><br>No vault yet? Make one in the free "
+         "<a href=\"https://cryptomator.org/downloads/\">Cryptomator app</a>, upload its folder "
+         "to a cloud, then come back here."),
+      tr("Next"));
+  dialog.setCheck([&dialog](const QString &spec, const RemoteFolderDialog::Answer &answer) {
+    MirrorUtil::runRclone(
+        &dialog, GetDriveSharedWithMe() + QStringList{"lsf", "--files-only", spec},
+        [answer](int code, const QByteArray &out, const QString &err) {
+          if (code != 0) {
+            answer(tr("Could not list this folder. %1").arg(MirrorUtil::lastError(err)));
+            return;
+          }
+          switch (Vault::kindOf(QString::fromUtf8(out).split('\n', Qt::SkipEmptyParts))) {
+          case Vault::Kind::Vault:
+            answer(QString());
+            break;
+          case Vault::Kind::Old:
+            answer(tr("This vault was made with an old version. Open it once in the Cryptomator "
+                      "app, which can update it."));
+            break;
+          case Vault::Kind::None:
+            answer(tr("There is no vault in this folder. Choose the folder that has the file "
+                      "vault.cryptomator in it."));
+            break;
+          }
+        });
+  });
+  if (dialog.exec() != QDialog::Accepted) {
+    return;
+  }
+  const QString spec = dialog.selected();
+  const QString remote = spec.section(':', 0, 0);
+  QString type;
+  for (int i = 0; i < ui.remotes->count(); ++i) {
+    const QListWidgetItem *item = ui.remotes->item(i);
+    if (item->text() == remote) {
+      type = item->data(Qt::UserRole).toString();
+    }
+  }
+  unlockVault(remote, type, spec.section(':', 1));
+  if (vaultCard(spec)) {
+    showPage(1); // where it is locked again
+  }
+}
+
 void MainWindow::unlockVault(const QString &remote, const QString &type, const QString &path) {
   VaultSession::Request r;
   r.remote = remote + ":" + path;
@@ -84,6 +136,7 @@ void MainWindow::unlockVault(const QString &remote, const QString &type, const Q
   }
   auto *card = new VaultWidget(dialog.takeSession());
   card->setProperty("homeTitle", r.name);
+  GetSettings()->setValue("Home/usedVault", true); // Home's Get started stops offering it
   auto *line = new QFrame;
   line->setFrameShape(QFrame::HLine);
   line->setFrameShadow(QFrame::Sunken);

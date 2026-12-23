@@ -497,7 +497,7 @@ void PreferencesDialog::buildAppearance() {
 
   card = section(page, tr("Home"));
   mHomeGetStarted = toggleRow(card, "home", tr("Get started cards"),
-                              tr("Shortcuts to add a cloud, mirror a folder, use a drive "
+                              tr("Shortcuts to mirror a folder, use a drive, open a vault "
                                  "and schedule a task, under your remotes."),
                               settings->value("Settings/homeGetStarted", true).toBool(),
                               tr("home page start shortcuts"));

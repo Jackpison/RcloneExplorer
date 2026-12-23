@@ -93,7 +93,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 
 **Drives and media**
 - **Mount** a remote as a drive (a drive letter on Windows, a folder on Linux) with a choice of cache mode. Drives can **mount again by themselves** when the app starts.
-- **Cryptomator vaults**: open a vault that is on any of your clouds as a normal drive (a folder on Linux). Open the vault's folder, click **Unlock vault…** and type its password. Cryptomator's own tool does the work and is downloaded with one click the first time. **Lock** waits until every file is uploaded.
+- **Cryptomator vaults**: open a vault that is on any of your clouds as a normal drive (a folder on Linux). Choose **Open a vault** on Home, or open the vault's folder and click **Unlock vault…**, and type its password. Cryptomator's own tool does the work and is downloaded with one click the first time. **Lock** waits until every file is uploaded.
 - **Stream** media to a player such as [VLC](https://www.videolan.org/).
 
 **On your desktop**

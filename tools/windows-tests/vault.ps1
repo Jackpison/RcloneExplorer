@@ -28,6 +28,12 @@ $vault = "C:\clouds\Docs\Private"
 Expand-Archive "$PSScriptRoot\vault.zip" -DestinationPath $vault
 $script:p = Start-Process "$app\Rclone Explorer.exe" -PassThru
 Start-Sleep -Seconds 10
+# from Home: a folder without a vault is refused, the right one asks for the tool
+Front; Click "Open a vault"; Find "Top level" | Out-Null
+[System.Windows.Forms.SendKeys]::SendWait("Docs"); Find "Private" | Out-Null
+Click "Next"; Find "There is no vault in this folder. Choose the folder that has the file vault.cryptomator in it." | Out-Null
+Click "Private"; Check "00-from-home" 2
+Click "Next"; Find "Get WinFsp" | Out-Null; Click "Cancel"; Start-Sleep -Seconds 1
 Front; Click "Docs"; Start-Sleep -Seconds 3
 Click "Private" -Double
 Find "This folder is a Cryptomator vault" | Out-Null; Check "01-vault" 1

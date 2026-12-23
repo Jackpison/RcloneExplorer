@@ -21,6 +21,11 @@ RemoteFolderDialog::RemoteFolderDialog(const QString &start, QWidget *parent) : 
   resize(480, 520);
 
   auto *layout = new QVBoxLayout(this);
+  mPurpose = new QLabel;
+  mPurpose->setWordWrap(true);
+  mPurpose->setOpenExternalLinks(true);
+  mPurpose->hide();
+  layout->addWidget(mPurpose);
 
   mRemote = new QComboBox;
   auto *form = new QFormLayout;
@@ -49,7 +54,11 @@ RemoteFolderDialog::RemoteFolderDialog(const QString &start, QWidget *parent) : 
       new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
   mOk = buttons->button(QDialogButtonBox::Ok);
   mOk->setText(tr("Select"));
-  QObject::connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+  mOk->setProperty("accent", true);
+  mOk->setDefault(true);
+  buttons->button(QDialogButtonBox::Cancel)->setAutoDefault(false); // Enter never cancels
+  QObject::connect(buttons, &QDialogButtonBox::accepted, this,
+                   &RemoteFolderDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
   layout->addWidget(buttons);
 
@@ -86,6 +95,45 @@ RemoteFolderDialog::RemoteFolderDialog(const QString &start, QWidget *parent) : 
   mHint->setText(tr("Loading remotes…"));
   ListRemoteNames(this, [this, start](const QStringList &remotes, const QString &error) {
     showRemotes(remotes, error, start);
+  });
+}
+
+void RemoteFolderDialog::setPurpose(const QString &title, const QString &text,
+                                    const QString &button) {
+  setWindowTitle(title);
+  mPurpose->setText(text);
+  mPurpose->show();
+  mOk->setText(button);
+}
+
+void RemoteFolderDialog::setCheck(
+    std::function<void(const QString &spec, const Answer &answer)> check) {
+  mCheck = std::move(check);
+}
+
+void RemoteFolderDialog::accept() {
+  if (!mCheck) {
+    QDialog::accept();
+    return;
+  }
+  const QList<QWidget *> inputs{mRemote, mTree, mPath, mOk};
+  if (!mOk->isEnabled()) {
+    return; // being checked
+  }
+  for (QWidget *w : inputs) {
+    w->setEnabled(false);
+  }
+  mHint->setText(tr("Looking into the folder…"));
+  mCheck(selected(), [this, inputs](const QString &problem) {
+    for (QWidget *w : inputs) {
+      w->setEnabled(true);
+    }
+    mHint->setText(problem);
+    if (problem.isEmpty()) {
+      QDialog::accept();
+    } else {
+      mOk->setFocus();
+    }
   });
 }
 

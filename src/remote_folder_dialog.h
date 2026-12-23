@@ -14,10 +14,22 @@ public:
   explicit RemoteFolderDialog(const QString &start, QWidget *parent = nullptr);
   ~RemoteFolderDialog() override;
 
+  // Says above the folders what the chosen one is for (`text` may hold a link:
+  // only text of our own), and names the button.
+  void setPurpose(const QString &title, const QString &text, const QString &button);
+  // Asked about the chosen folder before the window closes. `answer` takes what
+  // is wrong with it, or nothing when it is right.
+  using Answer = std::function<void(const QString &problem)>;
+  void setCheck(std::function<void(const QString &spec, const Answer &answer)> check);
+
+  void accept() override;
+
   // "remote:folder" (just "remote:" for the top level)
   QString selected() const;
 
 private:
+  QLabel *mPurpose = nullptr;
+  std::function<void(const QString &, const Answer &)> mCheck;
   QComboBox *mRemote = nullptr;
   QTreeWidget *mTree = nullptr;
   QLineEdit *mPath = nullptr;
