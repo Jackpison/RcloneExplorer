@@ -127,6 +127,18 @@ if ($Part -eq "run") {
     Click "Sync"; Says 'already up to date'
     if (@(Get-ChildItem $pc -File).Count -ne @(Get-ChildItem $cloud -File).Count) { throw "not the same: $(Tree $pc) // $(Tree $cloud)" }
   }
+  Scenario "a whole cloud, from its top level" { # issue #6
+    Fresh $both.Replace('"path":"Work"', '"path":""')
+    $top = "C:\clouds\Music"; Remove-Item $top -Recurse -Force; New-Item -ItemType Directory "$top\Taxes" | Out-Null
+    Files $pc 1 3 "pc"; Set-Content "$top\budget.txt" "cloud"; Set-Content "$top\Taxes\2025.txt" "cloud"
+    Start-App; Says 'Everything'; Click "Sync"; Says 'In sync'
+    Until "both sides hold all five" { (Tree $pc) -eq (Tree $top) -and (Tree $pc) -eq "budget.txt | file1.txt | file2.txt | file3.txt | Taxes\2025.txt" }
+    Remove-Item "$pc\file2.txt"; Set-Content "$top\Taxes\new.txt" "from the web"; Click "Sync"
+    Until "changes went both ways" { (Test-Path "$pc\Taxes\new.txt") -and -not (Test-Path "$top\file2.txt") }
+    if (-not (Get-ChildItem "$top\_SyncTrash" -Recurse -Filter file2.txt)) { throw "the removed file is not in the trash" }
+    Click "Sync"; Says 'up to date'
+    if (Test-Path "$pc\_SyncTrash") { throw "the trash was copied to the PC" }
+  }
   Scenario "schedule runs by itself" {
     Fresh $both; Files $pc 1 6 "pc"
     Start-App "`n[MirrorSchedules]`n$id=interval|1|00:00|127"; Says 'Every minute'; Snap "chip"
