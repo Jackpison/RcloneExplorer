@@ -131,6 +131,8 @@ private:
   void scheduleRebuild() { mRebuild.start(); }
   void updateBanner();
   void forgetResult(const QUuid &id); // of a mirror that was removed or changed
+  void forgetSizes(const Mirror::Plan &p);
+  TwoWay::RunOptions bothWaysOptions(const Pair &pair, const Mirror::Plan &plan) const;
   QWidget *planCard(const Mirror::Plan &p);
   QWidget *placeBox(const QString &remote, const QString &path, const QString &meta,
                     QLabel *badge = nullptr);

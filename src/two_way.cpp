@@ -152,10 +152,15 @@ bool releaseLock(const QString &dir) {
       f.close();
     }
     const qint64 pid = lock.value("PID").toString().toLongLong();
+    // rclone renews its lock every minute (--max-lock 2m). One that ran out
+    // long ago was left by a crash, even if another program has that number now.
+    const auto expires =
+        QDateTime::fromString(lock.value("TimeExpires").toString(), Qt::ISODateWithMs);
+    const bool old = expires.isValid() && expires.secsTo(QDateTime::currentDateTime()) > 300;
     // an unreadable lock is half written, or left by a power cut
     const bool held = lock.isEmpty()
                           ? info.lastModified().secsTo(QDateTime::currentDateTime()) < 120
-                          : alive(pid);
+                          : !old && alive(pid);
     if (held) {
       free = false;
       continue;

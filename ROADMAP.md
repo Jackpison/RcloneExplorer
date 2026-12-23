@@ -100,6 +100,12 @@ stay on hold. On `dev` since 22 December 2026, together with the fixes of
   `tests/test_two_way.cpp` (Linux and Windows) and with real clicks on Windows
   (`windows-tests.yml`). The owner tried it with Google Drive, also with a Google Sheet,
   and with the top level of Dropbox (issue #6), on Windows.
+- Final audit before the release (23 December 2026): all code changed since
+  5.6.0 read once more, unit tests and a click-through under ASan. Fixed: a
+  schedule could start while a mirror was being edited or removed; an old lock
+  could block a two-way mirror when another program had the same number;
+  S3-type storage used another trash path in the first look; clearing the folder
+  in the picker selects "Top level"; an edited mirror counts its files again.
 - For the release: new Mirror screenshots (README, guide, website).
 
 ### 2. Back up and restore your setup

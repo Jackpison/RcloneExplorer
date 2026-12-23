@@ -655,6 +655,23 @@ private slots:
     QCOMPARE(names("pc/docs"), QStringList{"other.txt"});
   }
 
+  // left by a crash, and another program has rclone's number since
+  void oldLock() {
+    QVERIFY(QDir().mkpath(state()));
+    const QString file = state() + "/a..b.lck";
+    const auto lock = [&file](const char *expires) {
+      QFile f(file);
+      QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+      f.write(QString(R"({"Session":"x","PID":"%1","TimeRenewed":"2026-12-23T05:04:52.606095529Z",)"
+                      R"("TimeExpires":"%2"})")
+                  .arg(QCoreApplication::applicationPid()).arg(expires).toUtf8());
+    };
+    lock("2099-12-23T05:06:52.606095616Z");
+    QVERIFY(!TwoWay::releaseLock(state())); // in use
+    lock("2026-12-22T05:06:52.606095616Z"); // as rclone writes it: nanoseconds
+    QVERIFY(TwoWay::releaseLock(state()));
+  }
+
   // the computer crashed, or the app was closed by force
   void killedHalfWay() {
     if (mRclone.isEmpty()) QSKIP("no rclone here");

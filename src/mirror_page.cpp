@@ -271,6 +271,13 @@ void MirrorPage::forgetResult(const QUuid &id) {
   updateBanner();
 }
 
+void MirrorPage::forgetSizes(const Mirror::Plan &p) {
+  mSizes->forget(Mirror::remotePath(p.sourceRemote, p.sourcePath));
+  for (const Mirror::Target &t : p.targets) {
+    mSizes->forget(Mirror::targetPath(t));
+  }
+}
+
 void MirrorPage::save() {
   if (!MirrorStore::savePlans(mPlans)) {
     Theme::warn(this, tr("Mirrors not saved"), tr("Your mirrors could not be saved."),
@@ -382,13 +389,17 @@ void MirrorPage::editPlan(const QUuid &id, const QString &presetRemote,
   } else if (!existing && !presetRemote.isEmpty()) {
     dialog.presetSource(presetRemote, presetPath);
   }
-  if (dialog.exec() != QDialog::Accepted) {
+  mConfirming = true; // a schedule waits until the mirror is saved
+  const bool accepted = dialog.exec() == QDialog::Accepted;
+  mConfirming = false;
+  if (!accepted) {
     return;
   }
   const Mirror::Plan p = dialog.plan();
   bool replaced = false;
   for (auto &x : mPlans) {
     if (x.id == p.id) {
+      forgetSizes(x);
       x = p;
       replaced = true;
     }
@@ -412,11 +423,16 @@ void MirrorPage::removePlan(const QUuid &id) {
   // a long path cannot wrap: shorten it in the middle, on a line of its own
   const QString what = p->localSource() ? p->title() : Mirror::remotePath(p->sourceRemote, p->sourcePath);
   const QString shown = fontMetrics().elidedText(what, Qt::ElideMiddle, 440);
-  if (!Theme::confirm(this, tr("Remove mirror"), tr("Remove this mirror?"),
-                      shown + "\n\n" + tr("Files already copied stay where they are."),
-                      tr("Remove"), tr("Keep"))) {
+  mConfirming = true;
+  const bool yes = Theme::confirm(this, tr("Remove mirror"), tr("Remove this mirror?"),
+                                  shown + "\n\n" + tr("Files already copied stay where they are."),
+                                  tr("Remove"), tr("Keep"));
+  mConfirming = false;
+  p = find(id);
+  if (!yes || !p) {
     return;
   }
+  forgetSizes(*p);
   mPlans.removeIf([&](const Mirror::Plan &x) { return x.id == id; });
   TwoWay::forget(MirrorStore::dataDir(), id);
   GetSettings()->remove(scheduleKey(id));
@@ -762,10 +778,8 @@ void MirrorPage::startBoth(int i, const Mirror::Plan &plan) {
   // looking).
   const int files = TwoWay::remembered(pair.state);
   if (mSync && !pair.force && files >= 0 && files <= 20) {
-    TwoWay::RunOptions o;
+    TwoWay::RunOptions o = bothWaysOptions(pair, plan);
     o.dryRun = true;
-    o.stamp = mStamp;
-    o.stateDir = pair.state;
     pair.proc = MirrorUtil::runRclone(
         this, TwoWay::args(plan, o), [this, i, run, plan](int, const QByteArray &, const QString &err) {
           if (run != mRun) {
@@ -786,6 +800,18 @@ void MirrorPage::startBoth(int i, const Mirror::Plan &plan) {
   runBoth(i, pair.force);
 }
 
+TwoWay::RunOptions MirrorPage::bothWaysOptions(const Pair &pair, const Mirror::Plan &plan) const {
+  const Mirror::Target &target = plan.targets.first();
+  TwoWay::RunOptions o;
+  o.dryRun = !mSync;
+  o.first = pair.first;
+  o.stamp = mStamp;
+  o.stateDir = pair.state;
+  o.buckets1 = !plan.localSource() && Mirror::bucketStorage(mRemotes.value(plan.sourceRemote));
+  o.buckets2 = !target.local() && Mirror::bucketStorage(mRemotes.value(target.remote));
+  return o;
+}
+
 void MirrorPage::runBoth(int i, bool force) {
   Pair &pair = mPairs[i];
   const Mirror::Plan *plan = find(pair.plan);
@@ -793,15 +819,8 @@ void MirrorPage::runBoth(int i, bool force) {
     pairDone(i, -1, tr("This mirror was changed or removed."));
     return;
   }
-  TwoWay::RunOptions o;
-  o.dryRun = !mSync;
-  o.first = pair.first;
+  TwoWay::RunOptions o = bothWaysOptions(pair, *plan);
   o.force = force || (!mSync && !pair.first); // a check lists what a safety stop is about
-  o.stamp = mStamp;
-  o.stateDir = pair.state;
-  o.buckets1 = !plan->localSource() && Mirror::bucketStorage(mRemotes.value(plan->sourceRemote));
-  o.buckets2 = !plan->targets.first().local() &&
-               Mirror::bucketStorage(mRemotes.value(plan->targets.first().remote));
   const QStringList args = TwoWay::args(*plan, o);
   pair.log = std::make_shared<TwoWay::LogReader>();
   if (mSync) {

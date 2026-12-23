@@ -73,7 +73,9 @@ RemoteFolderDialog::RemoteFolderDialog(const QString &start, QWidget *parent) : 
   QObject::connect(mPath, &QLineEdit::textChanged, this, [this]() { updateHint(); });
   QObject::connect(mPath, &QLineEdit::textEdited, this, [this](const QString &typed) {
     const auto *item = mTree->currentItem();
-    if (item && item->data(0, PathRole).toString() != typed) {
+    if (typed.isEmpty()) {
+      mTree->setCurrentItem(mTree->topLevelItem(0)); // the whole remote
+    } else if (item && item->data(0, PathRole).toString() != typed) {
       mTree->setCurrentItem(nullptr); // so a click on it counts again
     }
   });
