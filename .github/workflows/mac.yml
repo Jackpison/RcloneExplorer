@@ -17,8 +17,12 @@ concurrency:
 jobs:
   build:
     name: Build
-    runs-on: macos-15
-    timeout-minutes: 45
+    # makes the app for both kinds of Mac; GitHub often has no Apple-chip
+    # machine free
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    outputs:
+      image: ${{ steps.image.outputs.made }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,7 +39,10 @@ jobs:
           cmake --build build
 
       - name: Disk image
-        run: packaging/macos/make-dmg.sh
+        id: image
+        run: |
+          packaging/macos/make-dmg.sh
+          echo "made=yes" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -51,7 +58,7 @@ jobs:
   use:
     name: Use it (${{ matrix.mac }})
     needs: build
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.build.outputs.image == 'yes' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
