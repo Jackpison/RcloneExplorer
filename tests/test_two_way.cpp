@@ -680,7 +680,11 @@ private slots:
     write("pc/docs/big.bin", QByteArray(30 * 1024 * 1024, 'x'));
     write("cloud/pc2.txt", "edited in the cloud");
     QProcess p;
-    p.start(mRclone, command() + QStringList{"--bwlimit", "2M"});
+    QStringList slowly{"--bwlimit", "2M"};
+#ifdef Q_OS_MACOS
+    slowly << "--local-no-clone"; // not an instant copy of the whole file
+#endif
+    p.start(mRclone, command() + slowly);
     QVERIFY(p.waitForStarted());
     const auto halves = [this]() {
       return QDir(path("cloud")).entryList({"*.partial"}, QDir::Files).size();

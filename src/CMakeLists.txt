@@ -42,6 +42,7 @@ set(SOURCES
   app_updater.cpp app_updater.h
   stop_rclone.cpp stop_rclone.h
   utils.cpp utils.h
+  exact_names.cpp exact_names.h
   safe_file.cpp safe_file.h
   data_store.cpp data_store.h
   command_args.h elided_label.h
@@ -183,18 +184,19 @@ if(RB_BUILD_TESTS)
     rb_test(drop_upload drop_upload)
     rb_test(open_file open_file plurals)
     rb_test(start_and_mounts autostart_exec remembered_mounts rclone_commands)
-    rb_test(remote_setup remote_setup)
+    rb_test(remote_setup remote_setup exact_names)
     rb_test(safe_file safe_file)
     rb_test(encryption encryption)
     rb_test(home_rules home_rules)
     rb_test(transfer_history transfer_history)
     rb_test(schedule schedule)
+    rb_test(exact_names exact_names)
 
     # these need the graphics part of Qt too
-    rb_test(job_options job_options list_of_job_options data_store safe_file utils legacy_ini)
-    rb_test(rclone_rc rclone_rc remote_setup utils legacy_ini)
-    rb_test(item_model item_model file_icons rclone_output theme utils legacy_ini)
-    rb_test(file_icons file_icons theme utils legacy_ini)
+    rb_test(job_options job_options list_of_job_options data_store safe_file utils exact_names legacy_ini)
+    rb_test(rclone_rc rclone_rc remote_setup utils exact_names legacy_ini)
+    rb_test(item_model item_model file_icons rclone_output theme utils exact_names legacy_ini)
+    rb_test(file_icons file_icons theme utils exact_names legacy_ini)
     add_icons(test_file_icons)
     foreach(name job_options rclone_rc item_model file_icons)
       target_link_libraries(test_${name} PRIVATE Qt::Gui Qt::Widgets Qt::Network Qt::Svg)

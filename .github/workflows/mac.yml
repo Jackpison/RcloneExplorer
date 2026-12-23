@@ -37,20 +37,21 @@ jobs:
       - name: Disk image
         run: packaging/macos/make-dmg.sh
 
-      - name: Unit tests with the shipped rclone
-        run: |
-          mkdir -p tools-bin && cp "mac-app/Rclone Explorer.app/Contents/MacOS/rclone" tools-bin/
-          PATH="$PWD/tools-bin:$PATH" ctest --test-dir build --output-on-failure -j3
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-mac
           path: dist/*.dmg
           if-no-files-found: error
 
+      - name: Unit tests with the shipped rclone
+        run: |
+          mkdir -p tools-bin && cp "mac-app/Rclone Explorer.app/Contents/MacOS/rclone" tools-bin/
+          PATH="$PWD/tools-bin:$PATH" ctest --test-dir build --output-on-failure -j3
+
   use:
     name: Use it (${{ matrix.mac }})
     needs: build
+    if: ${{ !cancelled() }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:

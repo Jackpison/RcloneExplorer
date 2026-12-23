@@ -1,4 +1,5 @@
 #include "utils.h"
+#include "exact_names.h"
 #include "legacy_ini.h"
 
 #include <QCryptographicHash>
@@ -425,6 +426,9 @@ QString ForMessage(const QString &text) {
 }
 
 void UseRclonePassword(QProcess *process) {
+#ifdef Q_OS_MACOS
+  KeepExactArguments(process);
+#endif
   if (!gRclonePassword.isEmpty()) {
     QProcessEnvironment env = process->processEnvironment().isEmpty()
                                   ? QProcessEnvironment::systemEnvironment()

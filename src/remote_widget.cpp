@@ -1972,6 +1972,10 @@ void RemoteWidget::uploadDropped(const QStringList &localPaths, const QString &f
     for (int i = 0; i < run.filters.size(); ++i) {
       args.insert(args.size() - 2, run.filters[i]); // before source and destination
     }
+#ifdef Q_OS_MACOS
+    // names on this Mac are compared and uploaded with "ü" as one character
+    args.insert(args.size() - 2, "--local-unicode-normalization");
+#endif
     const int files = int(run.filters.size() / 2) - 1;
     const QString what =
         run.filters.isEmpty()
