@@ -75,7 +75,13 @@ class TestTwoWay : public QObject {
     o.first = TwoWay::needsFirstSync(state());
     o.stamp = QString("2026-12-22_1600%1").arg(++mStamp, 2, 10, QChar('0'));
     o.stateDir = state();
-    return QStringList{"--config", path("rclone.conf")} + TwoWay::args(mPlan, o);
+    QStringList config{"--config", path("rclone.conf")};
+#ifdef Q_OS_MACOS
+    // a real copy, not an instant "clone" of the file. In every run: rclone
+    // keeps another memory for other options.
+    config << "--local-no-clone";
+#endif
+    return config + TwoWay::args(mPlan, o);
   }
   // one sync or check; returns what the app would show
   TwoWay::Result run(bool dry = false, bool force = false, int *code = nullptr) {
@@ -680,11 +686,7 @@ private slots:
     write("pc/docs/big.bin", QByteArray(30 * 1024 * 1024, 'x'));
     write("cloud/pc2.txt", "edited in the cloud");
     QProcess p;
-    QStringList slowly{"--bwlimit", "2M"};
-#ifdef Q_OS_MACOS
-    slowly << "--local-no-clone"; // not an instant copy of the whole file
-#endif
-    p.start(mRclone, command() + slowly);
+    p.start(mRclone, command() + QStringList{"--bwlimit", "2M"});
     QVERIFY(p.waitForStarted());
     const auto halves = [this]() {
       return QDir(path("cloud")).entryList({"*.partial"}, QDir::Files).size();
