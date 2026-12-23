@@ -152,7 +152,7 @@ EncryptionPage::EncryptionPage(std::function<QString(const QString &)> typeOf, Q
   mScroll = new QScrollArea;
   mScroll->setWidgetResizable(true);
   mScroll->setFrameShape(QFrame::NoFrame);
-  Motion::smoothWheel(mScroll);
+  Motion::smoothWheel(mScroll, this);
   mScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   auto *body = new QWidget;
   mBody = new QVBoxLayout(body);

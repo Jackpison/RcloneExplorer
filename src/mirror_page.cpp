@@ -148,7 +148,7 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
   mScroll = new QScrollArea;
   mScroll->setWidgetResizable(true);
   mScroll->setFrameShape(QFrame::NoFrame);
-  Motion::smoothWheel(mScroll);
+  Motion::smoothWheel(mScroll, this);
   mScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   v->addWidget(mScroll, 1);
 

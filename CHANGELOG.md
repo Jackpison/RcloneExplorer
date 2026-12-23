@@ -13,7 +13,7 @@
 -   **A few short lines say what will happen** in the Upload and Download windows (for Copy, Move and Sync), Mount, Two-way sync and New encrypted folder, like in New mirror
 
 ### Changed
--   **Smoother scrolling** with the mouse wheel on Home, Mirror, Encryption, Settings and in the details pane. Home uses the whole height of the window, and its cards line up
+-   **Smoother scrolling** with the mouse wheel on Home, Mirror, Encryption, Settings and in the details pane. It also works beside the list and over the page's title. Home uses the whole height of the window, and its cards line up
 -   **Several files or folders open the full transfer window**, like a single one: copy, move or sync, limits, excludes, a dry run, another cloud as the destination (`remote:folder`) and saving it as a task. The upload window can also take several files
 -   The sidebar order is now Home, Mirror, Encryption, Transfers, Saved tasks
 -   Removing an encrypted remote now says that its files can't be opened again without the password

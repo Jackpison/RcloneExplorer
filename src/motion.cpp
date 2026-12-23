@@ -73,8 +73,12 @@ private:
 
 class WheelGlide : public QObject {
 public:
-  explicit WheelGlide(QAbstractScrollArea *area) : QObject(area), mBar(area->verticalScrollBar()) {
+  WheelGlide(QAbstractScrollArea *area, QWidget *page)
+      : QObject(area), mPage(page), mBar(area->verticalScrollBar()) {
     area->viewport()->installEventFilter(this);
+    if (page) {
+      page->installEventFilter(this);
+    }
     mAnim.setDuration(kWheelMs);
     mAnim.setEasingCurve(QEasingCurve::OutCubic);
     QObject::connect(&mAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant &v) {
@@ -83,8 +87,8 @@ public:
   }
 
 protected:
-  bool eventFilter(QObject *, QEvent *e) override {
-    if (e->type() != QEvent::Wheel) {
+  bool eventFilter(QObject *on, QEvent *e) override {
+    if (e->type() != QEvent::Wheel || mPassing) {
       return false;
     }
     auto *we = static_cast<QWheelEvent *>(e);
@@ -93,6 +97,11 @@ protected:
         we->modifiers() != Qt::NoModifier || mBar->minimum() == mBar->maximum() ||
         !Motion::wanted()) {
       mAnim.stop();
+      if (on == mPage) {
+        // comes back here when the bar is at its end
+        const QScopedValueRollback<bool> passing(mPassing, true);
+        QCoreApplication::sendEvent(mBar, e);
+      }
       return false;
     }
     // turning on goes further from where the last turn was heading, unless
@@ -115,7 +124,9 @@ protected:
   }
 
 private:
+  QWidget *mPage;
   QScrollBar *mBar;
+  bool mPassing = false;
   QVariantAnimation mAnim;
   int mTarget = 0;
   int mLast = 0;
@@ -158,6 +169,6 @@ void animate(QStackedWidget *stack, const char *ground) {
                    [stack, ground]() { enter(stack->currentWidget(), ground); }, Qt::QueuedConnection);
 }
 
-void smoothWheel(QAbstractScrollArea *area) { new WheelGlide(area); }
+void smoothWheel(QAbstractScrollArea *area, QWidget *page) { new WheelGlide(area, page); }
 
 } // namespace Motion

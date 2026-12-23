@@ -44,7 +44,7 @@ FeaturesPage::FeaturesPage(const QList<Feature> &missing, QWidget *parent) : QWi
   mScroll->setWidgetResizable(true);
   mScroll->setFrameShape(QFrame::NoFrame);
   mScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-  Motion::smoothWheel(mScroll);
+  Motion::smoothWheel(mScroll, this);
   auto *body = new QWidget;
   auto *b = new QVBoxLayout(body);
   b->setContentsMargins(0, 0, 32, 8);

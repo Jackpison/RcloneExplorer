@@ -665,7 +665,7 @@ void MainWindow::buildShell() {
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    Motion::smoothWheel(scroll);
+    Motion::smoothWheel(scroll, v->parentWidget());
     auto *body = new QWidget;
     auto *bv = new QVBoxLayout(body);
     bv->setContentsMargins(0, 0, 0, 0);
