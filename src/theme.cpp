@@ -427,10 +427,13 @@ QPushButton#SegmentLeft { border-top-right-radius: 0; border-bottom-right-radius
 QPushButton#SegmentRight { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; padding: 6px 22px; font-weight: 600; }
 QPushButton#SegmentLeft:checked, QPushButton#SegmentRight:checked { background: @accentBtn; color: @onAccent;
   border-color: @accentBtn; }
+QDialog#TransferDialog QScrollArea > QWidget > QWidget,
 QScrollArea > QWidget > QWidget#MirrorForm { background: transparent; }
 QLabel#MirrorArrow { background: @tile; border-radius: 18px; }
 QLabel#MirrorArrow[both="true"] { background: @accentBtn; }
 QLabel[badge] { border-radius: 9px; padding: 2px 10px; font-weight: 600; font-size: 10.5pt; }
+QLabel[tick="true"] { color: @success; font-weight: 700; }
+QLabel[tick="false"] { color: @text2; font-weight: 700; }
 QLabel[badge="ok"] { color: @success; background: @successTint; }
 QLabel[badge="warn"] { color: @accentText; background: @accentTint; }
 QLabel[badge="new"] { color: @text2; background: @tile; }

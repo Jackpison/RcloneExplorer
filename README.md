@@ -79,7 +79,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 - Upload, download, create folders, rename, move and delete, one item or many. Every transfer opens the same window: copy, move or sync, a folder on this computer or another cloud, limits, excludes and a dry run. **Drag files and folders** from your file manager onto the list or onto a folder.
 - **Pause and resume** transfers, with live progress, speed and time left, and an optional **speed limit** (`10M`, or a timetable such as `08:00,2M 19:00,off`).
 - **Transfer history**: **Transfers → History** lists finished transfers, also from earlier days, with **Clear history**. A failed transfer has a **Retry** button that runs it again.
-- **Encrypted uploads**: choose *Store as: Encrypted* when uploading, and the files (names too, if you like) are scrambled before they leave your computer, using rclone's own crypt. Right-click a remote → *Set up encryption…* to turn it on in a few clicks.
+- **Encrypted uploads**: choose *Store as: Encrypted* when uploading, and the files (names too, if you like) are scrambled before they leave your computer, using rclone's own crypt. Turn it on in a few clicks on the **Encryption** page. It works right away, and the files open in the app like any other remote.
 - **Saved tasks**: store a transfer once, run it again with one click or as a dry run, or **schedule** it (every N minutes or hours, daily, or on chosen weekdays).
 - **Tools** on every remote: compare folders, copy to another remote, two-way sync (bisync), remove duplicates, empty the trash.
 
@@ -93,7 +93,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 
 **Drives and media**
 - **Mount** a remote as a drive (a drive letter on Windows, a folder on Linux) with a choice of cache mode. Drives can **mount again by themselves** when the app starts.
-- **Cryptomator vaults**: an encrypted folder on any of your clouds, opened as a normal drive (a folder on Linux). The **Vaults** page takes you through it: download Cryptomator's own tool with one click, then **create** a vault or **open** one you have. After that your vaults are listed there, ready to unlock (the app remembers where they are, never the password). **Lock** waits until every file is uploaded.
+- **Cryptomator vaults**: an encrypted folder on any of your clouds, opened as a normal drive (a folder on Linux). The **Encryption** page takes you through it: download Cryptomator's own tool with one click, then **create** a vault or **open** one you have. Your vaults are listed there, ready to unlock (the app remembers where they are, never the password). **Lock** waits until every file is uploaded.
 - **Stream** media to a player such as [VLC](https://www.videolan.org/).
 
 **On your desktop**
@@ -258,7 +258,7 @@ Rclone Explorer has no account, no telemetry, no analytics and no ads. It connec
 - **Adding a remote:** rclone itself sets up the remote and, for services you sign in to in the browser, talks to that service's sign-in page. While the *Add a remote* or *Set up encryption* window is open, the app talks to rclone through a private helper (`rclone rcd`) that listens only on this computer (127.0.0.1) and only answers the app. After setup, the app lists the new remote's top folder once to check that it works.
 - **Rclone Explorer updates:** about once a day it asks `api.github.com` for the newest release, and when you install an update it downloads it from `github.com`. Nothing about you or your files is sent. (The Flatpak doesn't check: Flathub updates it.)
 - **rclone updates:** about once a day it asks `downloads.rclone.org` for the newest rclone version number, and when you install an update it downloads rclone from `downloads.rclone.org`, or `github.com/rclone/rclone` as a fallback. Nothing about you or your files is sent.
-- **Cryptomator vaults:** when you click **Download** on the *Vaults* page, the app downloads Cryptomator's own command-line tool once from `github.com/cryptomator/cli`. Nothing about you or your files is sent. While a vault is unlocked, rclone reads and writes its encrypted files on your storage, through a helper that listens only on this computer.
+- **Cryptomator vaults:** when you click **Download** in the vault setup, the app downloads Cryptomator's own command-line tool once from `github.com/cryptomator/cli`. Nothing about you or your files is sent. While a vault is unlocked, rclone reads and writes its encrypted files on your storage, through a helper that listens only on this computer.
 - **Links:** the website, GitHub and user-guide links open in your browser only when you click them.
 
 Both update checks can be turned off in **Settings → Updates**. Settings, saved tasks, mirrors and their history are stored only on your computer.

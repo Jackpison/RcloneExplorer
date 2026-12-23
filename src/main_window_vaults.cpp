@@ -1,5 +1,5 @@
-// Cryptomator vaults: the windows that open one, and its card on the
-// Transfers page. See vault_session.h for how it works.
+// The Encryption page, and the windows that make and open Cryptomator vaults.
+// See vault_session.h for how a vault works.
 #include "main_window.h"
 #include "mirror_tools.h"
 #include "nav_delegate.h"
@@ -10,49 +10,70 @@
 #include "utils.h"
 #include "vault_create_dialog.h"
 #include "vault_dialogs.h"
-#include "vault_page.h"
+#include "encryption_page.h"
 #include "vault_setup.h"
 #include "vault_widget.h"
 
 // The page, and what its buttons do.
-void MainWindow::buildVaultsPage() {
-  mVaults = new VaultPage;
-  mPages->addWidget(mVaults);
-  QObject::connect(mVaults, &VaultPage::openAnother, this, &MainWindow::chooseVault);
-  QObject::connect(mVaults, &VaultPage::createOne, this, &MainWindow::createVault);
-  // "remote:folder" with the type of the remote; false when it is gone
-  auto find = [this](const QString &vault, QString *remote, QString *type) {
-    *remote = vault.section(':', 0, 0);
+void MainWindow::buildEncryptionPage() {
+  mEncryption = new EncryptionPage([this](const QString &remote) { return remoteType(remote); });
+  mPages->addWidget(mEncryption);
+  QObject::connect(mEncryption, &EncryptionPage::chooseVault, this, &MainWindow::chooseVault);
+  QObject::connect(mEncryption, &EncryptionPage::createVault, this, &MainWindow::createVault);
+  QObject::connect(mEncryption, &EncryptionPage::newFolder, this, [this]() {
+    QStringList clouds;
     for (int i = 0; i < ui.remotes->count(); ++i) {
-      if (ui.remotes->item(i)->text() == *remote) {
-        *type = ui.remotes->item(i)->data(Qt::UserRole).toString();
-        return true;
+      const QListWidgetItem *item = ui.remotes->item(i);
+      if (item->data(Qt::UserRole).toString() != QLatin1String("crypt")) { // not twice
+        clouds << item->text();
       }
     }
-    Theme::warn(this, tr("Vaults"),
-                tr("There is no remote named %1 any more.").arg(ForMessage(*remote)),
-                tr("Add it again under the same name, or remove the vault from this list."));
+    if (clouds.isEmpty()) {
+      Theme::warn(this, tr("New encrypted folder"), tr("Add a cloud first."),
+                  tr("The encrypted folder is kept on one of your clouds. Click New remote on "
+                     "Home."));
+      return;
+    }
+    setUpEncryption(clouds);
+  });
+  QObject::connect(mEncryption, &EncryptionPage::openRemote, this, [this](const QString &name) {
+    openRemote(name, QStringLiteral("crypt"));
+  });
+  QObject::connect(mEncryption, &EncryptionPage::mountRemote, this, &MainWindow::mountRemote);
+  QObject::connect(mEncryption, &EncryptionPage::removeRemote, this, &MainWindow::removeRemote);
+  // "remote:folder" whose remote is still there
+  auto exists = [this](const QString &spec) {
+    const QString remote = spec.section(':', 0, 0);
+    if (!remoteType(remote).isEmpty()) {
+      return true;
+    }
+    Theme::warn(this, tr("Encryption"),
+                tr("There is no remote named %1 any more.").arg(ForMessage(remote)),
+                tr("Add it again under the same name, or remove the folder from this list."));
     return false;
   };
-  QObject::connect(mVaults, &VaultPage::unlock, this, [this, find](const QString &vault) {
-    QString remote, type;
-    if (find(vault, &remote, &type)) {
-      unlockVault(remote, type, vault.section(':', 1));
-    }
-  });
-  QObject::connect(mVaults, &VaultPage::showFolder, this, [this, find](const QString &vault) {
-    QString remote, type;
-    if (find(vault, &remote, &type)) {
-      openRemote(remote, type);
-      if (auto *w = qobject_cast<RemoteWidget *>(ui.tabs->currentWidget())) {
-        w->openPath(vault.section(':', 1));
-      }
-    }
-  });
+  QObject::connect(mEncryption, &EncryptionPage::unlockVault, this,
+                   [this, exists](const QString &vault) {
+                     if (exists(vault)) {
+                       const QString remote = vault.section(':', 0, 0);
+                       unlockVault(remote, remoteType(remote), vault.section(':', 1));
+                     }
+                   });
+  QObject::connect(mEncryption, &EncryptionPage::showFolder, this,
+                   [this, exists](const QString &spec) {
+                     if (!exists(spec)) {
+                       return;
+                     }
+                     const QString remote = spec.section(':', 0, 0);
+                     openRemote(remote, remoteType(remote));
+                     if (auto *w = qobject_cast<RemoteWidget *>(ui.tabs->currentWidget())) {
+                       w->openPath(spec.section(':', 1));
+                     }
+                   });
 }
 
 QList<VaultWidget *> MainWindow::vaultCards() const {
-  return mVaults ? mVaults->cards() : QList<VaultWidget *>();
+  return mEncryption ? mEncryption->cards() : QList<VaultWidget *>();
 }
 
 int MainWindow::openVaultCount() const {
@@ -89,13 +110,18 @@ void MainWindow::showOpenVaults() {
       w->setOpenVaults(open);
     }
   }
-  if (mNavVaults) {
-    mNavVaults->setData(BadgeRole, openVaultCount());
-  }
+  mNavEncryption->setData(BadgeRole, openVaultCount());
   updateHomeActivity();
 }
 
+bool MainWindow::vaultToolReady() {
+  return !VaultSetup::isNeeded() || VaultSetupDialog(this).exec() == QDialog::Accepted;
+}
+
 void MainWindow::chooseVault() {
+  if (!vaultToolReady()) {
+    return;
+  }
   RemoteFolderDialog dialog(QString(), this);
   dialog.setPurpose(
       tr("Open a vault"),
@@ -130,27 +156,16 @@ void MainWindow::chooseVault() {
   }
   const QString spec = dialog.selected();
   const QString remote = spec.section(':', 0, 0);
-  QString type;
-  for (int i = 0; i < ui.remotes->count(); ++i) {
-    const QListWidgetItem *item = ui.remotes->item(i);
-    if (item->text() == remote) {
-      type = item->data(Qt::UserRole).toString();
-    }
-  }
-  unlockVault(remote, type, spec.section(':', 1));
+  unlockVault(remote, remoteType(remote), spec.section(':', 1));
 }
 
 void MainWindow::unlockVault(const QString &remote, const QString &type, const QString &path) {
   const VaultSession::Request r = VaultRequest(remote, type, path);
   if (vaultCard(r.remote)) {
-    showPage(VaultsPage); // open, or still uploading after it was locked
+    showPage(EncryptionTab); // open, or still uploading after it was locked
     return;
   }
-  if (mVaults->isDownloading()) {
-    showPage(VaultsPage); // the tool is on its way
-    return;
-  }
-  if (VaultSetup::isNeeded() && VaultSetupDialog(this).exec() != QDialog::Accepted) {
+  if (!vaultToolReady()) {
     return;
   }
   UnlockVaultDialog dialog(r, usedVaultPlaces(), this);
@@ -186,6 +201,9 @@ void MainWindow::createVault() {
                 tr("A vault is a folder on one of your clouds. Click New remote on Home."));
     return;
   }
+  if (!vaultToolReady()) {
+    return;
+  }
   CreateVaultDialog dialog(remotes, usedVaultPlaces(), this);
   if (dialog.exec() != QDialog::Accepted) {
     return;
@@ -194,7 +212,7 @@ void MainWindow::createVault() {
     showUnlocked(session);
     return;
   }
-  mVaults->remember(dialog.made());
+  mEncryption->remember(dialog.made());
   if (!dialog.problem().isEmpty()) {
     Theme::warn(this, tr("Create a vault"),
                 tr("The vault was made, but it could not be opened."), dialog.problem());
@@ -211,7 +229,7 @@ void MainWindow::showUnlocked(VaultSession *session) {
   }
   auto *card = new VaultWidget(session);
   GetSettings()->setValue("Home/usedVault", true); // Home's Get started stops offering it
-  mVaults->addCard(card);
+  mEncryption->addCard(card);
   QObject::connect(card, &VaultWidget::stateChanged, this, &MainWindow::showOpenVaults);
   QObject::connect(card, &VaultWidget::finished, this, &MainWindow::showOpenVaults);
   QObject::connect(card, &VaultWidget::failed, this, [this, r](const QString &error) {

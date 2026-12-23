@@ -51,9 +51,9 @@ QLabel *readyBadge() {
   l->setProperty("badge", "ok");
   return l;
 }
-} // namespace
 
-QLabel *VaultSetup::stepNumber(int number) {
+// The round number in front of a step; a tick once it is `done`.
+QLabel *stepNumber(int number) {
   auto *l = new QLabel(QString::number(number));
   l->setObjectName("VaultStep");
   l->setProperty("number", number);
@@ -62,7 +62,7 @@ QLabel *VaultSetup::stepNumber(int number) {
   return l;
 }
 
-void VaultSetup::setStepDone(QLabel *step, bool done) {
+void setStepDone(QLabel *step, bool done) {
   step->setText(done ? QStringLiteral("✓") : step->property("number").toString());
   if (step->property("done").toBool() != done) {
     step->setProperty("done", done);
@@ -70,6 +70,7 @@ void VaultSetup::setStepDone(QLabel *step, bool done) {
     step->style()->polish(step);
   }
 }
+} // namespace
 
 bool VaultSetup::isNeeded() {
   return VaultTool::program().isEmpty() || !drivesWork() ||
@@ -77,8 +78,6 @@ bool VaultSetup::isNeeded() {
 }
 
 bool VaultSetup::isReady() const { return !mTool->isBusy() && !isNeeded(); }
-
-bool VaultSetup::isDownloading() const { return mTool->isBusy(); }
 
 void VaultSetup::cancel() { mTool->cancel(); }
 
@@ -88,7 +87,8 @@ VaultSetup::VaultSetup(QWidget *parent) : QWidget(parent), mTool(new VaultTool(t
   v->setSpacing(12);
 
   QHBoxLayout *right = nullptr;
-  mToolStep = stepNumber(++mSteps);
+  int steps = 0;
+  mToolStep = stepNumber(++steps);
   mToolText = plainLabel(QString());
   v->addWidget(stepCard(mToolStep, tr("Get Cryptomator's tool"), mToolText, &right));
   mHave = new QPushButton(tr("I already have it…"));
@@ -115,7 +115,7 @@ VaultSetup::VaultSetup(QWidget *parent) : QWidget(parent), mTool(new VaultTool(t
       !drivesWork();
 #endif
   if (showDrive) {
-    mDriveStep = stepNumber(++mSteps);
+    mDriveStep = stepNumber(++steps);
 #ifdef Q_OS_WIN
     const QString name = tr("Get WinFsp");
     const QString text = tr("Shows clouds and vaults as drives. Also used by Mount.");
@@ -216,7 +216,6 @@ void VaultSetup::refresh() {
 #endif
   }
   {
-    // the page and the window show the same answer
     const QSignalBlocker quiet(mUnderstood);
     mUnderstood->setChecked(GetSettings()->value(kUnderstood).toBool());
   }

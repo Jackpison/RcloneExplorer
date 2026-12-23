@@ -47,7 +47,7 @@ set(SOURCES
   vault_maker.cpp vault_maker.h
   vault_create_dialog.cpp vault_create_dialog.h
   vault_dialogs.cpp vault_dialogs.h
-  vault_page.cpp vault_page.h
+  encryption_page.cpp encryption_page.h
   vault_setup.cpp vault_setup.h
   vault_widget.cpp vault_widget.h
   unzip.cpp unzip.h

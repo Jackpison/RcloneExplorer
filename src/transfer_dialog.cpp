@@ -37,6 +37,30 @@ QString downloadFolder(QSettings *settings) {
   }
   return QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
 }
+
+// A tab page that is as tall as it needs, or scrolls on a screen so small that
+// the buttons under it would end up below its edge.
+class TabScroll : public QScrollArea {
+public:
+  explicit TabScroll(QWidget *page) {
+    setWidgetResizable(true);
+    setFrameShape(QFrame::NoFrame);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setWidget(page);
+  }
+  QSize minimumSizeHint() const override { return fit(widget()->minimumSizeHint()); }
+  QSize sizeHint() const override { return fit(widget()->sizeHint()); }
+
+private:
+  QSize fit(QSize need) const {
+    constexpr int around = 320; // the title bar, the paths, the tabs and the buttons
+    const int room = screen() ? qMax(160, screen()->availableGeometry().height() - around) : 600;
+    if (need.height() > room) {
+      need = QSize(need.width() + verticalScrollBar()->sizeHint().width(), room);
+    }
+    return need;
+  }
+};
 } // namespace
 
 TransferDialog::TransferDialog(bool isDownload, bool isDrop,
@@ -46,6 +70,13 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
     : QDialog(parent), mIsDownload(isDownload), mIsFolder(isFolder),
       mIsEditMode(editMode), mJobOptions(task) {
   ui.setupUi(this);
+  for (int i = 0; i < ui.tabWidget->count(); ++i) {
+    const QString name = ui.tabWidget->tabText(i);
+    QWidget *page = ui.tabWidget->widget(i);
+    ui.tabWidget->removeTab(i);
+    ui.tabWidget->insertTab(i, new TabScroll(page), name);
+  }
+  ui.tabWidget->setCurrentIndex(0);
   resize(0, 0);
   setWindowTitle(isDownload ? "Download" : "Upload");
 
@@ -560,7 +591,7 @@ void TransferDialog::addStoreAs() {
     Encryption::Link link;
     if (index == 1 && !Encryption::pick(Encryption::links(), destRemote, destPath, &link)) {
       // none yet: set one up first
-      EncryptionDialog d(destRemote, Encryption::remoteNames(), this);
+      EncryptionDialog d({destRemote}, Encryption::remoteNames(), this);
       if (d.exec() != QDialog::Accepted) {
         mStoreAs->setCurrentIndex(0);
       }

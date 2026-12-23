@@ -753,11 +753,17 @@ void MainWindow::signInAgain(const QString &name, const QString &type) {
 }
 
 void MainWindow::removeRemote(const QString &name) {
+  const bool encrypted = remoteType(name) == QLatin1String("crypt");
   if (!Theme::confirm(this, tr("Remove remote"),
                       tr("Remove the remote \u201C%1\u201D?").arg(name),
-                      tr("This only removes it from rclone.conf. The files stored there are "
-                         "not touched, and you can add it again later. Tasks, mirrors and "
-                         "drives that use it stop working."),
+                      encrypted
+                          ? tr("The encrypted files stay on the cloud, but the app forgets their "
+                               "password. Without it nobody can open them again, so make sure you "
+                               "have it written down. Tasks, mirrors and drives that use this "
+                               "remote stop working.")
+                          : tr("This only removes it from rclone.conf. The files stored there are "
+                               "not touched, and you can add it again later. Tasks, mirrors and "
+                               "drives that use it stop working."),
                       tr("Remove"), tr("Cancel"))) {
     return;
   }
@@ -811,7 +817,7 @@ void MainWindow::addRemoteActions(QMenu *menu, const QString &name, const QStrin
     }
     menu->addAction(Theme::icon("t_lock"),
                     on.isEmpty() ? tr("Set up encryption…") : tr("Set up another encrypted folder…"),
-                    this, [=, this]() { setUpEncryption(name); });
+                    this, [=, this]() { setUpEncryption({name}); });
   }
   menu->addAction(Theme::icon("edit"), tr("Edit in rclone config"), this,
                   &MainWindow::rcloneConfig);
@@ -819,12 +825,12 @@ void MainWindow::addRemoteActions(QMenu *menu, const QString &name, const QStrin
                   [=, this]() { removeRemote(name); });
 }
 
-void MainWindow::setUpEncryption(const QString &remote) {
+void MainWindow::setUpEncryption(const QStringList &clouds) {
   QStringList names;
   for (int i = 0; i < ui.remotes->count(); ++i) {
     names << ui.remotes->item(i)->text();
   }
-  auto *d = new EncryptionDialog(remote, names, this);
+  auto *d = new EncryptionDialog(clouds, names, this);
   d->setAttribute(Qt::WA_DeleteOnClose);
   QObject::connect(d, &QDialog::accepted, this, [this, d]() {
     const QString crypt = d->cryptName();
@@ -1022,7 +1028,7 @@ bool MainWindow::canClose() {
 
   bool wasVisible = isVisible();
 
-  showPage(mJobCount == 0 ? VaultsPage : TransfersPage);
+  showPage(mJobCount == 0 ? EncryptionTab : TransfersPage);
   showNormal();
 
   bool remembered = false;

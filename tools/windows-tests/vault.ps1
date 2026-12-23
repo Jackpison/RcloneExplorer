@@ -28,17 +28,19 @@ $vault = "C:\clouds\Docs\Private"
 Expand-Archive "$PSScriptRoot\vault.zip" -DestinationPath $vault
 $script:p = Start-Process "$app\Rclone Explorer.exe" -PassThru
 Start-Sleep -Seconds 10
-# the Vaults page, step by step
-Front; Click "Vaults"; Find "Open the WinFsp page" | Out-Null; Check "01-vaults-page" 1
+# the Encryption page; the first time, what is needed comes step by step
+Front; Click "Encryption"; Find "Needs Cryptomator's tool (one click) and WinFsp" | Out-Null
+Check "01-encryption-page" 1
+Click "Open a vault$([char]0x2026)"; Find "Open the WinFsp page" | Out-Null; Check "01a-setup" 2
 choco install winfsp -y --no-progress | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "WinFsp could not be installed" }
 Front; Click "Download"; Start-Sleep -Milliseconds 700; Shot "02-downloading"
 WaitFor "the tool was downloaded" { @(Get-ChildItem $app -Recurse -Filter cryptomator-cli.exe).Count -eq 1 } 90
 Get-ChildItem $app -Recurse -Filter cryptomator-cli.exe | ForEach-Object { Write-Host "  $($_.FullName)" }
 Start-Sleep -Seconds 3
-Click "I understand"; Check "03-ready" 1
+Click "I understand"; Check "03-ready" 2
+Click "Continue"; Find "Top level" | Out-Null
 # a folder without a vault is refused, the right one asks for the password
-Click "Open a vault$([char]0x2026)"; Find "Top level" | Out-Null
 [System.Windows.Forms.SendKeys]::SendWait("Docs"); Find "Private" | Out-Null
 Click "Next"; Find "There is no vault in this folder. Choose the folder that has the file vault.cryptomator in it." | Out-Null
 Click "Private"; Check "04-choose" 2
@@ -101,7 +103,7 @@ Click "Unlock vault$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $password; Cl
 WaitFor "V: a third time" { Test-Path "V:\renamed.txt" }
 Get-Process cryptomator-cli | Stop-Process -Force
 WaitFor "V: is gone after the tool was killed" { -not (Test-Path V:\) -and (Running) -eq 0 }
-AppFront; Click "Vaults"; Find "Private is locked" | Out-Null; Check "14-tool-killed" 1
+AppFront; Click "Encryption"; Find "Private is locked" | Out-Null; Check "14-tool-killed" 1
 Click "Close"; Find "Unlock$([char]0x2026)" | Out-Null; Check "15-in-the-list" 1
 
 # a new vault, made in the app; a second one of that name is refused
@@ -125,6 +127,19 @@ Click "Cancel"
 Click "Unlock$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $new; Click "Unlock"
 WaitFor "the new vault opens again" { Test-Path "V:\first.txt" }
 if ((Get-Content "V:\first.txt") -ne "in a new vault") { throw "first.txt is wrong" }
+AppFront; Click "Lock"; Start-Sleep -Seconds 1
+if ((Get-Texts) -match 'still uploading') { Click "Lock when done" }
+WaitFor "it is locked again" { -not (Test-Path V:\) -and (Running) -eq 0 } 90
+
+# rclone's own encryption: a new folder on the second cloud, opened from the list
+AppFront; Click "New encrypted folder$([char]0x2026)"; Find "Password again" | Out-Null
+[System.Windows.Forms.SendKeys]::SendWait($new); [System.Windows.Forms.SendKeys]::SendWait("{TAB}$new")
+Click "I have written the password down somewhere safe"; Check "19-rclone-encryption" 2
+Click "Turn on encryption"; Click "Close"; Start-Sleep -Seconds 2
+Find "Photos-encrypted" | Out-Null; Check "20-both-kinds" 1
+WaitFor "its folder was made" { Test-Path "C:\clouds\Photos\Encrypted" }
+Click "Open"; Start-Sleep -Seconds 3; Check "21-opened" 1
+if ((Get-Content "$app\rclone\rclone.conf" -Raw) -match [regex]::Escape($new)) { throw "the password can be read in rclone.conf" }
 Stop-Process -Id $script:p.Id -Force
 if ($script:problems) { $script:problems | ForEach-Object { Write-Host "PROBLEM $_" }; throw "stray or missing windows" }
 Write-Host "VAULT OK"

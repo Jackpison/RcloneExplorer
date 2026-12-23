@@ -18,8 +18,8 @@
 #include "theme.h"
 #include "theme_reveal.h"
 #include "utils.h"
-#include "vault_page.h"
-#include "vault_tool.h"
+#include "encryption.h"
+#include "encryption_page.h"
 #include "vault_widget.h"
 #include "transfer_history.h"
 #include "add_remote_dialog.h"
@@ -244,12 +244,11 @@ void MainWindow::buildShell() {
     return it;
   };
   addPage("home", tr("Home"), HomePage);
-  mNavTransfers = addPage("transfers", tr("Transfers"), TransfersPage);
+  // what people set up, then what comes of it
   addPage("mirror", tr("Mirror"), MirrorTab);
+  mNavEncryption = addPage("lock", tr("Encryption"), EncryptionTab);
+  mNavTransfers = addPage("transfers", tr("Transfers"), TransfersPage);
   addPage("tasks", tr("Saved tasks"), TasksPage);
-  if (VaultTool::isSupported()) {
-    mNavVaults = addPage("lock", tr("Vaults"), VaultsPage);
-  }
   mNav->setFixedHeight(mNav->count() * 42 + 4);
   mNav->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   navLayout->addWidget(mNav);
@@ -432,7 +431,7 @@ void MainWindow::buildShell() {
              const QStringList &args) { return addTransfer(message, source, dest, args, false); },
       [this]() { showPage(TransfersPage); });
   mPages->addWidget(mMirror);
-  buildVaultsPage();
+  buildEncryptionPage();
   QObject::connect(mMirror, &MirrorPage::runFinished, this,
                    [this](const QString &title, const QString &text, bool problem, bool sync) {
                      if (mNotifier && mNotifyFinishedTransfers) {
@@ -730,10 +729,8 @@ void MainWindow::buildShell() {
 #endif
             [this]() { mountFromHome(); });
       }
-      if (VaultTool::isSupported()) {
-        add("vault", "lock", tr("Open a vault"), tr("Use your encrypted Cryptomator files."),
-            [this]() { showPage(VaultsPage); });
-      }
+      add("encrypt", "lock", tr("Encrypt files"), tr("Keep private files unreadable on your cloud."),
+          [this]() { showPage(EncryptionTab); });
       add("schedule", "tasks", tr("Schedule a task"), tr("Copy or sync every day, week or hour."),
           [this]() { showPage(TasksPage); });
       // the cards not used yet, in one row on a wide window and two on a
@@ -1401,7 +1398,8 @@ void MainWindow::updateHome() {
   const QHash<QString, bool> used{
       {"mirror", mMirror && mMirror->planCount() > 0},
       {"drive", GetSettings()->value("Home/usedDrive", false).toBool()},
-      {"vault", GetSettings()->value("Home/usedVault", false).toBool()},
+      {"encrypt", !Encryption::links().isEmpty() ||
+                      GetSettings()->value("Home/usedVault", false).toBool()},
       {"schedule", anyScheduled},
   };
   bool anyLeft = false;
@@ -1432,7 +1430,7 @@ void MainWindow::updateHome() {
 
 // Where the bar at the bottom of Home leads.
 int MainWindow::homeActivityPage() const {
-  return mJobCount == 0 && openVaultCount() > 0 ? VaultsPage : TransfersPage;
+  return mJobCount == 0 && openVaultCount() > 0 ? EncryptionTab : TransfersPage;
 }
 
 void MainWindow::updateHomeActivity() {
@@ -1465,7 +1463,7 @@ void MainWindow::updateHomeActivity() {
     }
   }
   const QString drivesText = open.join(QStringLiteral(" · "));
-  mHomeActivity->setLink(homeActivityPage() == VaultsPage ? tr("Vaults ›") : tr("Transfers ›"));
+  mHomeActivity->setLink(homeActivityPage() == EncryptionTab ? tr("Encryption ›") : tr("Transfers ›"));
   if (!transfers.isEmpty()) {
     mHomeActivity->set(Home::Activity::Running,
                        transfers.size() == 1
@@ -1808,13 +1806,9 @@ void MainWindow::homeCardClicked(const QModelIndex &index, int button) {
     showPage(MirrorTab);
     mMirror->newMirrorOf(name, QString());
     break;
-  case Home::RemoteCards::Drive: {
-    MountDialog dialog(name + ":", this);
-    if (dialog.exec() == QDialog::Accepted) {
-      addMount(name + ":", dialog.target(), dialog.options(), dialog.remount());
-    }
+  case Home::RemoteCards::Drive:
+    mountRemote(name);
     break;
-  }
   case Home::RemoteCards::Reconnect: {
     auto *d = new AddRemoteDialog(name, type, this);
     d->setAttribute(Qt::WA_DeleteOnClose);
@@ -1832,13 +1826,17 @@ void MainWindow::homeCardClicked(const QModelIndex &index, int button) {
   }
 }
 
-void MainWindow::uploadToRemote(const QString &name, const QStringList &paths) {
-  QString type;
+QString MainWindow::remoteType(const QString &name) const {
   for (int i = 0; i < ui.remotes->count(); ++i) {
     if (ui.remotes->item(i)->text() == name) {
-      type = ui.remotes->item(i)->data(Qt::UserRole).toString();
+      return ui.remotes->item(i)->data(Qt::UserRole).toString();
     }
   }
+  return QString();
+}
+
+void MainWindow::uploadToRemote(const QString &name, const QStringList &paths) {
+  const QString type = remoteType(name);
   if (type.isEmpty()) {
     return; // removed meanwhile
   }
@@ -1905,17 +1903,19 @@ void MainWindow::fitHomeRemotes() {
   }
 }
 
+void MainWindow::mountRemote(const QString &name) {
+  MountDialog dialog(name + ":", this);
+  if (dialog.exec() == QDialog::Accepted) {
+    addMount(name + ":", dialog.target(), dialog.options(), dialog.remount());
+  }
+}
+
 void MainWindow::mountFromHome() {
   QMenu menu(this);
   for (int i = 0; i < ui.remotes->count(); ++i) {
     QListWidgetItem *it = ui.remotes->item(i);
     const QString name = it->text();
-    menu.addAction(it->icon(), name, this, [this, name]() {
-      MountDialog dialog(name + ":", this);
-      if (dialog.exec() == QDialog::Accepted) {
-        addMount(name + ":", dialog.target(), dialog.options(), dialog.remount());
-      }
-    });
+    menu.addAction(it->icon(), name, this, [this, name]() { mountRemote(name); });
   }
   if (menu.isEmpty()) {
     addRemote(); // nothing to mount yet

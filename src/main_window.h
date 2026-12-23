@@ -13,7 +13,7 @@ class AppUpdater;
 
 class JobWidget;
 class MirrorPage;
-class VaultPage;
+class EncryptionPage;
 class VaultSession;
 class VaultWidget;
 
@@ -38,7 +38,9 @@ private slots:
   void removeRemote(const QString &name);
   // Sign in again / Edit in rclone config / Remove, for a remote's menu
   void addRemoteActions(QMenu *menu, const QString &name, const QString &type);
-  void setUpEncryption(const QString &remote);
+  // on one of these remotes
+  void setUpEncryption(const QStringList &clouds);
+  QString remoteType(const QString &name) const; // "" when there is no such remote
   void readEncryptionLinks(bool any);
   void rcloneListRemotes();
   void listTasks();
@@ -67,9 +69,10 @@ private:
                   const RcloneCommands::MountOptions &options, bool driveShared,
                   bool atStart = false);
   // Cryptomator vaults (main_window_vaults.cpp)
-  void buildVaultsPage();
+  void buildEncryptionPage();
   void unlockVault(const QString &remote, const QString &type, const QString &path);
   void openVault(const QString &spec);
+  bool vaultToolReady(); // asks to set it up the first time
   void chooseVault(); // its folder, then unlock it
   void createVault();
   void showUnlocked(VaultSession *session);
@@ -175,16 +178,16 @@ private:
   // Windows 11 shell (main_window_shell.cpp)
   QListWidget *mNav = nullptr;
   QListWidgetItem *mNavTransfers = nullptr;
-  QListWidgetItem *mNavVaults = nullptr; // null where vaults can't be opened
+  QListWidgetItem *mNavEncryption = nullptr; // its number: unlocked vaults
   QWidget *mNavRemotesHeader = nullptr;
   QListWidget *mNavRemotes = nullptr;
   QLabel *mNavRemoteCount = nullptr;
   QToolButton *mThemeButton = nullptr;
   // in the order of mPages
-  enum Page { HomePage, TransfersPage, TasksPage, BrowserPage, MirrorTab, VaultsPage };
+  enum Page { HomePage, TransfersPage, TasksPage, BrowserPage, MirrorTab, EncryptionTab };
   QStackedWidget *mPages = nullptr;
   MirrorPage *mMirror = nullptr;
-  VaultPage *mVaults = nullptr;
+  EncryptionPage *mEncryption = nullptr;
   void showPage(int page);
   QToolButton *mNewTab = nullptr;
   void updateNewTabButton();
@@ -221,6 +224,7 @@ private:
   void updateHomeActivity();
   void fitHomeRemotes();
   void mountFromHome();
+  void mountRemote(const QString &name);
   bool mSyncingNav = false;
   void buildShell();
   int remoteTab(const QString &name) const;

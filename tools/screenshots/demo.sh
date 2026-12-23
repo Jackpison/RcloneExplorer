@@ -183,7 +183,7 @@ capture() {
   mkdir -p "$D/out"
   park() { xdotool mousemove 1390 810; sleep 1; }
   run 2
-  xdotool mousemove 120 361 click 1; sleep 2; xdotool mousemove 120 319 click 1; sleep 3
+  xdotool mousemove 120 403 click 1; sleep 2; xdotool mousemove 120 361 click 1; sleep 3
   xdotool mousemove 508 240 click --repeat 2 --delay 90 1; sleep 2.5; park # Documents
   shot "$D/out/browser.png"
   xdotool mousemove 261 36 click 1; sleep 2; park
@@ -201,7 +201,7 @@ capture() {
   import -window "$search" "$D/out/search-light.png"
   # Details view in dark
   run 2
-  xdotool mousemove 120 319 click 1; sleep 3; xdotool key ctrl+shift+2; sleep 1.5
+  xdotool mousemove 120 361 click 1; sleep 3; xdotool key ctrl+shift+2; sleep 1.5
   xdotool mousemove 430 358 click 1; park; sleep 3
   shot "$D/out/details.png"
   echo "Screenshots in $D/out"
@@ -218,12 +218,12 @@ capture_activity() {
     WITH_MIRRORS=1 WITH_ACTIVITY=1 run "$t"; park
     shot "$D/out/home$suffix.png"
     rm -rf /home/alex/Downloads/Music /home/alex/Downloads/Videos; mkdir -p /home/alex/Downloads
-    click 120 319 2.5; xdotool mousemove 390 397 click --repeat 2 --delay 90 1; sleep 2 # Videos
+    click 120 361 2.5; xdotool mousemove 390 397 click --repeat 2 --delay 90 1; sleep 2 # Videos
     click 1140 303 2; click 860 699 2 # Download, Run
     click 427 116 2 # Up
     xdotool mousemove 629 245 click --repeat 2 --delay 90 1; sleep 2 # Music
     click 1140 303 2; click 860 699 2
-    click 100 134 6; click 400 206 1; click 400 137 2; park # show both cards' details
+    click 100 218 6; click 400 206 1; click 400 137 2; park # show both cards' details
     shot "$D/out/transfers${suffix:--dark}.png"
   done
   echo "Screenshots in $D/out"
@@ -237,7 +237,7 @@ capture_mirrors() {
   park() { xdotool mousemove 1390 810; sleep 1; }
   part() { import -window "$(xdotool search --onlyvisible --name "$1" | head -1)" "$D/out/$2"; }
   WITH_MIRRORS=1 run 2
-  click 93 176 2.5
+  click 93 134 2.5
   click 1195 276 5 # the first sync of the work folder
   # then changes on both sides
   truncate -s 49000 "$pc/Budget 2026.xlsx"; truncate -s 171000 "$pc/Invoices/Invoice 2026-19.pdf"

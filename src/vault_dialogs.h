@@ -13,8 +13,8 @@ VaultSession::Request VaultRequest(const QString &remote, const QString &type,
 // The drive (Windows) or folder a vault is opened at unless the user chooses.
 QString DefaultVaultPlace(const QString &name, const QStringList &used);
 
-// "Get Cryptomator": the steps of the Vaults page in a window, for someone who
-// found a vault while browsing before setting this up.
+// "Get Cryptomator": what opening vaults needs, step by step. Shown the first
+// time someone makes or opens one.
 class VaultSetupDialog : public QDialog {
   Q_OBJECT
 

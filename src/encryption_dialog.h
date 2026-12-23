@@ -12,7 +12,10 @@ class EncryptionDialog : public QDialog {
   Q_OBJECT
 
 public:
-  EncryptionDialog(const QString &remote, const QStringList &existing, QWidget *parent = nullptr);
+  // On one of `clouds`, to choose when there are several. `existing`: every
+  // remote's name, so the new one gets its own.
+  EncryptionDialog(const QStringList &clouds, const QStringList &existing,
+                   QWidget *parent = nullptr);
 
   QString cryptName() const { return mMade; }
 
@@ -26,6 +29,9 @@ private:
   RcloneRc *mRc = nullptr;
   bool mWaiting = false;
 
+  QLabel *mIntro = nullptr;
+  QComboBox *mCloud = nullptr;
+  QLabel *mFolderLabel = nullptr;
   QLineEdit *mFolder = nullptr;
   QLineEdit *mName = nullptr;
   QLineEdit *mPassword = nullptr;
@@ -35,6 +41,7 @@ private:
   QLabel *mProblem = nullptr;
   QPushButton *mCreate = nullptr;
 
+  void setRemote(const QString &remote);
   QString check() const;
   void refresh();
   void create();

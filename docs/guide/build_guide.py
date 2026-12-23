@@ -305,10 +305,12 @@ shot("home.png", "The Home page: a card for each remote with its storage, pinned
 table(["Area", "What it does"], [
     ["Sidebar: **Home**", "All remotes as cards, pinned folders, recent activity and what runs "
      "next. Double-click a card to browse it."],
+    ["Sidebar: **Mirror**", "Folders kept identical on your other remotes (see *Mirror*)."],
+    ["Sidebar: **Encryption**", "Folders on your clouds that only you can read (see *Encryption*). "
+     "The number shows how many vaults are unlocked."],
     ["Sidebar: **Transfers**", "Running and finished copies, syncs, mounts and streams. The "
      "number shows how many are running."],
     ["Sidebar: **Saved tasks**", "Transfers you saved to run again, by hand or on a schedule."],
-    ["Sidebar: **Mirror**", "Folders kept identical on your other remotes (see *Mirror*)."],
     ["Sidebar: **Remotes**", "Every remote with its logo. Click to open it; right-click for "
      "*Open in new tab*, *Close all tabs*, *Sign in again*, *Edit in rclone config*, *Remove* "
      "and *Reload remotes*. **+** adds a remote, the sort "
@@ -512,10 +514,11 @@ p("**Settings → Transfers → Limit the speed** sets one limit for every trans
   "and turn on *Only during these hours* to limit it only during the day, for example. Other "
   "rclone limits, such as `10M:2M`, can be typed under **Settings → Advanced**. A saved task "
   "with its own `--bwlimit` keeps it.")
-h2("Encrypted uploads")
+h2("Encryption")
 p("Files can be scrambled on your computer before they go to the cloud, so the service only "
-  "ever stores encrypted data. Right-click a remote and choose **Set up encryption…**: pick a "
-  "folder on that remote, a name for the new encrypted remote and a password, and choose "
+  "ever stores encrypted data. The **Encryption** page offers two ways and lists all your "
+  "encrypted folders. For rclone's own encryption click **New encrypted folder…** (or "
+  "right-click a remote and choose **Set up encryption…**): pick a cloud, a folder on it, a name for the new encrypted remote and a password, and choose "
   "whether file and folder names are hidden too. This uses rclone's own crypt, so the files "
   "can also be opened with rclone on any computer.")
 p("After that, the upload window has **Store as: Normal / Encrypted**. *Encrypted* sends the "
@@ -525,9 +528,10 @@ p("After that, the upload window has **Store as: Normal / Encrypted**. *Encrypte
 p("Keep the password safe: without it nobody can open the files again. It is also stored in "
   "rclone.conf, so protect that file too (see *A password-protected configuration*).")
 h2("Cryptomator vaults")
-p("If you keep a Cryptomator vault on a cloud, open the **Vaults** page. The first time, it "
+p("If you keep a Cryptomator vault on a cloud, click **Open a vault…** on the **Encryption** page. "
+  "The first time, it "
   "shows what is needed step by step, such as downloading Cryptomator's own tool, which does the "
-  "encryption. Then click **Open a vault…**, choose the vault's folder, type its password and "
+  "encryption. Then choose the vault's folder, type its password and "
   "choose a drive letter (on Linux, a folder), and use the files as usual. While browsing, a "
   "line above the files says when a folder is a vault, with **Unlock vault…** next to it.")
 p("No vault yet? Click **Create a vault…**, give it a name, choose a cloud and a password, and "
