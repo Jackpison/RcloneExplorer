@@ -13,7 +13,7 @@ shot() { screencapture -x "$root/shots/$1.png" || true; }
 swiftc -O -o work/ui "$here/ui.swift" || exit 1
 ui() { "$root/work/ui" "$pid" "$@"; }
 click() { ui click "$@" || bad "could not click $1"; sleep 1.2; }
-sees() { if ui find "$@"; then ok "shows \"$1\""; else bad "does not show \"$1\""; fi; }
+sees() { if ui find "$@"; then ok "shows \"$1\""; else bad "does not show \"$1\""; return 1; fi; }
 # until <seconds> <what> <command...>
 until_() {
   local n=$1 what=$2; shift 2
@@ -78,8 +78,10 @@ sleep 1; click "Sync"
 until_ 30 "a change went to the cloud" grep -q "changed on the mac" "$c/Music/Work/mac1.txt"
 until_ 30 "a removal came to the mac" test ! -e "$HOME/twoway/mac2.txt"
 shot 03-mirror-done
-click "Docs"; sleep 2; sees "hello.txt"; count 04-remote 1
+click "Docs"; sleep 2; sees "hello.txt" || ui dump | tail -40; count 04-remote 1
 click "hello.txt"; count 05-file-selected 1
+ui key 13 cmd; sleep 1.5; running && ok "Command+W closes the tab, not the app" || { bad "Command+W on a tab ended the app"; start; }
+count 05-tab-closed 1
 click "Settings"; count 06-settings 2
 ui key 53; sleep 1; count 07-settings-closed 1
 ui key 43 cmd; sleep 1.5; count 08-settings-with-command-comma 2
@@ -118,8 +120,10 @@ running && ok "still running after closing the window" || bad "closing the windo
 count 12-closed-to-menu-bar 0
 open -a "/Applications/Rclone Explorer.app"; sleep 2; count 13-opened-again 1
 ui key 12 cmd; until_ 10 "it quits" gone
-start --args --tray; count 14-started-in-the-menu-bar 0
+LOG="qt.qpa.window=true" start --args --tray; count 14-started-in-the-menu-bar 0
 open -a "/Applications/Rclone Explorer.app"; sleep 2; count 15-opened-from-the-menu-bar 1
+size=$(ui windows | sed -E 's/.*, ([0-9]+)\.0, ([0-9]+)\.0\)"\]$/\1/')
+[ "${size:-0}" -ge 900 ] && ok "at its usual size" || bad "the window is only $size wide"
 osascript -e 'tell application "Rclone Explorer" to quit' || true
 until_ 10 "it quits when macOS asks" gone
 

@@ -929,9 +929,11 @@ QString root = isLocal ? "/" : QString();
     navigateTo(model->addRoot(remote, root), false);
   }
 
+#ifndef Q_OS_MACOS // there it is in the File menu, for the tab or the window
   QShortcut *close = new QShortcut(QKeySequence::Close, this);
   QObject::connect(close, &QShortcut::activated, this,
                    &RemoteWidget::closeRequested);
+#endif
 }
 
 RemoteWidget::~RemoteWidget() {}

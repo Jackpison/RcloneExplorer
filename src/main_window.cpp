@@ -1414,6 +1414,11 @@ JobWidget *MainWindow::addTransfer(const QString &message,
 }
 
 void MainWindow::bringToFront() {
+  // Started in the tray, the window has never been shown. Changing its state
+  // first would create it with a size of Qt's own instead of the last one.
+  if (!testAttribute(Qt::WA_WState_Created)) {
+    show();
+  }
   setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
   show();
   raise();

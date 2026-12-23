@@ -158,6 +158,19 @@ void MainWindow::buildShell() {
   ui.preferences->setShortcut(QKeySequence::Preferences);
   QObject::connect(ui.menuFile->addAction(tr("New remote…")), &QAction::triggered, ui.config,
                    &QPushButton::click);
+  // Command+W closes the tab in front, else the window; Command+M minimizes
+  QAction *close = ui.menuFile->addAction(tr("Close"));
+  close->setShortcut(QKeySequence::Close);
+  QObject::connect(close, &QAction::triggered, this, [this]() {
+    if (mPages->currentIndex() == BrowserPage && ui.tabs->currentWidget()) {
+      closeRemoteWidget(ui.tabs->currentWidget());
+    } else {
+      this->close();
+    }
+  });
+  QAction *minimize = ui.menuFile->addAction(tr("Minimize"));
+  minimize->setShortcut(QKeySequence("Ctrl+M"));
+  QObject::connect(minimize, &QAction::triggered, this, &QWidget::showMinimized);
   QObject::connect(ui.menuHelp->addAction(tr("User guide")), &QAction::triggered, this,
                    []() { openUserGuide(); });
   QObject::connect(ui.menuHelp->addAction(tr("Keyboard shortcuts")), &QAction::triggered, this,
