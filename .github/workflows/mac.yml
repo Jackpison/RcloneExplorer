@@ -1,9 +1,9 @@
 name: Mac
 
-# Builds, tests and uses the Mac version. On its own branch until it is ready.
+# Builds, tests and uses the Mac version. Releases do not contain it yet.
 on:
   push:
-    branches: [mac]
+    branches: [dev]
     paths-ignore: ["**.md", "site/**"]
   workflow_dispatch:
 

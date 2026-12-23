@@ -4,33 +4,16 @@ Ideas for future updates. They are collected here and shipped together in one
 release rather than one at a time. Tick an item off (or remove it) once it is
 in a release, and mention it in `CHANGELOG.md`.
 
-## Next: Cryptomator vaults (decided 23 December 2026, after the Mac version)
-
-Rclone Explorer is only the front end, as it is for rclone: Cryptomator's own
-command-line tool opens the vault.
-
-- One click downloads the official tool (about 41 MB, checksum verified), or the
-  user chooses a copy they have. Not shipped inside the app: its licence is AGPL.
-- First step: notice a vault, unlock it as a drive, lock it. The password goes to
-  the tool over stdin, is never saved, logged or put on a command line.
-- Locking and quitting wait until every file has been uploaded.
-- A notice with a box to tick before the first unlock: keep the password and the
-  recovery key safe, nobody can get the files back without them.
-- Later: *Store as: Cryptomator vault* when uploading.
-- The tool cannot make vaults: that stays in the Cryptomator app.
-- Update the privacy statement in the README first (a new download).
-- The owner chose the design on 23 December 2026 (notice, get, unlock, card in
-  Transfers, lock waits).
-- Tried on Linux with tool 0.7.0 and a made-up vault on an rclone mount: the
-  password works over stdin, a wrong one is recognised (exit code 1,
-  `InvalidPassphraseException`), the vault opens in 2 s and SIGINT locks it. rclone's
-  `vfs/stats` still showed 5 files waiting after the lock: that is what to wait for.
-  To find out: the unmount error it logs, stopping it on Windows, no checksum file in
-  its releases (only `.asc` signatures), and clear `JAVA_TOOL_OPTIONS` for it.
-
 ## Planned for the next release
 
 Collected until there is enough for a release.
+
+- [ ] Mac version: in `dev` since 23 December 2026. `mac.yml` builds one app for
+  Apple and Intel chips (macOS 13 or later) and uses it on both
+  (`tools/mac-tests/walk.sh`). Left for the release: the disk image among the
+  release files and in the app's updater, README, website and guide.
+
+- [ ] Cryptomator vaults: on the branch `cryptomator`, with its own notes.
 
 - [ ] A real expired Google Drive or OneDrive sign-in, to confirm *Sign-in
   expired* and *Reconnect* on Windows.
