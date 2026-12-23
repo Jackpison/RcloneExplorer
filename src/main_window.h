@@ -69,6 +69,7 @@ private:
   bool mRemountDone = false;
   bool mQuitting = false; // mounts ended by quitting stay remembered
   bool mQuitRequested = false;
+  QByteArray mHiddenGeometry; // started in the tray: the window as it was before it was shown
   bool mConfirmingClose = false;
   int mListRemotesGen = 0;
   bool mPasswordTried = false; // a password for rclone.conf was entered, but not accepted yet
