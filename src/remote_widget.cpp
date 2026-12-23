@@ -78,7 +78,7 @@ public:
     auto it = mSizes.constFind(name);
     if (it == mSizes.cend()) {
       mMeasuring = true;
-      it = mSizes.insert(name, QStyledItemDelegate::sizeHint(option, index));
+      it = mSizes.insert(name, withRoom(QStyledItemDelegate::sizeHint(option, index), option));
       mMeasuring = false;
     }
     return *it;
@@ -119,6 +119,18 @@ protected:
   }
 
 private:
+  // A name that Qt measured on one line, a few pixels wider than the cell, has
+  // to wrap; without room for a second line it was shown as "file …".
+  static QSize withRoom(QSize size, const QStyleOptionViewItem &option) {
+    auto *view = qobject_cast<const QListView *>(option.widget);
+    const int line = option.fontMetrics.lineSpacing();
+    if (view && size.width() > view->gridSize().width() &&
+        size.height() < option.decorationSize.height() + 2 * line) {
+      size.rheight() += line;
+    }
+    return size;
+  }
+
   ItemModel *mModel;
   std::function<QString(const QModelIndex &)> mSpec;
   mutable QCache<QString, QPixmap> mScaled;

@@ -162,7 +162,6 @@ MainWindow::MainWindow() {
       settings->setValue("Settings/showFolderIcons",
                          dialog.getShowFolderIcons());
       settings->setValue("Settings/showFileIcons", dialog.getShowFileIcons());
-      FileIcons::setStyle(dialog.getFileIconStyle()); // drawn by Theme::apply below
       settings->setValue("Settings/rowColors", dialog.getRowColors());
       settings->setValue("Settings/showHidden", dialog.getShowHidden());
       settings->setValue("Settings/homeGetStarted", dialog.getHomeGetStarted());
@@ -170,9 +169,18 @@ MainWindow::MainWindow() {
       if (dialog.getPhotoPreviews() != Thumbnails::enabled()) {
         Thumbnails::setEnabled(dialog.getPhotoPreviews());
       }
-      Theme::save(dialog.getTheme());
-      Theme::apply();
-      updateThemeButton();
+      const bool newIcons = dialog.getFileIconStyle() != FileIcons::style();
+      if (newIcons) {
+        FileIcons::setStyle(dialog.getFileIconStyle());
+      }
+      if (dialog.getTheme() != Theme::load()) {
+        Theme::save(dialog.getTheme());
+        Theme::apply(); // styles every widget again: only when it is needed
+        updateThemeButton();
+      } else if (newIcons) {
+        emit Theme::notifier()->changed(); // icons in labels
+        update();                          // and in the lists
+      }
       settings->setValue("Settings/iconSize", dialog.getIconSize().trimmed());
 
       settings->setValue("Settings/useProxy", dialog.getUseProxy());
