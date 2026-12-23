@@ -88,6 +88,32 @@ private slots:
     QCOMPARE(s.state(), VaultSession::Idle);
   }
 
+  void settingsFileComesLate() {
+    if (mVault.isEmpty()) {
+      QSKIP("needs Cryptomator's tool");
+    }
+    const QString file = mVault + "/vault.cryptomator", away = mDir.path() + "/away";
+    VaultSession::Request r = request();
+    r.localFolder = mVault;
+    {
+      VaultSession s(r, mTool);
+      QVERIFY(QFile::rename(file, away));
+      QTimer::singleShot(1500, this, [file, away]() { QFile::rename(away, file); });
+      QVERIFY(unlock(&s, mPassword));
+      s.lock();
+      QVERIFY(waitEnd(&s));
+    }
+    // it is not there at all: the app says so, and the next try works
+    VaultSession s(request(), mTool);
+    QVERIFY(QFile::rename(file, away));
+    QVERIFY(!unlock(&s, mPassword));
+    QCOMPARE(s.state(), VaultSession::Idle);
+    QVERIFY(QFile::rename(away, file));
+    QVERIFY(unlock(&s, mPassword));
+    s.lock();
+    QVERIFY(waitEnd(&s));
+  }
+
   void unlockUseLock() {
     if (mTool.isEmpty()) {
       QSKIP("RB_CRYPTOMATOR is not set");

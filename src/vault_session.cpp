@@ -6,6 +6,7 @@
 
 namespace {
 constexpr int kMountWaitMs = 90000;  // a slow cloud
+constexpr int kReadWaitMs = 10000;   // for the vault's settings file
 constexpr int kToolGraceMs = 15000;  // to close the vault's files
 constexpr qsizetype kKeepOutput = 16000;
 
@@ -45,6 +46,9 @@ VaultSession::VaultSession(const Request &request, const QString &program, QObje
 
 VaultSession::~VaultSession() {
   blockSignals(true);
+  if (mStopReading) {
+    *mStopReading = true;
+  }
   closeNow();
 }
 
@@ -102,7 +106,7 @@ void VaultSession::unlock(const QString &password) {
   }
   if (!mConfigRead) {
     // a vault on this computer is used where it is; only "read only" needs rclone
-    if (!mRequest.localFolder.isEmpty() && !mRequest.readOnly) {
+    if (mCloudMounted || (!mRequest.localFolder.isEmpty() && !mRequest.readOnly)) {
       readConfig();
     } else {
       mRequest.localFolder.clear();
@@ -215,23 +219,41 @@ void VaultSession::mountCloud() {
 }
 
 void VaultSession::readConfig() {
-  // in the background: the file comes from the cloud
+  // in the background: the file comes from the cloud. Windows can need a moment
+  // more until the folder that was just mounted can be used, so it looks again.
   auto token = std::make_shared<QByteArray>();
+  auto error = std::make_shared<QString>();
+  auto stop = mStopReading = std::make_shared<std::atomic_bool>(false);
   const QString path = QDir(vaultFolder()).filePath("vault.cryptomator");
-  QThread *worker = QThread::create([path, token]() {
-    QFile f(path);
-    if (f.open(QIODevice::ReadOnly)) {
-      *token = f.read(64 * 1024);
-    }
+  QThread *worker = QThread::create([path, token, error, stop]() {
+    QElapsedTimer waited;
+    waited.start();
+    do {
+      QFile f(path);
+      if (f.open(QIODevice::ReadOnly)) {
+        *token = f.read(64 * 1024);
+      }
+      if (!token->isEmpty()) {
+        return;
+      }
+      *error = f.errorString();
+      QThread::msleep(200);
+    } while (!*stop && waited.elapsed() < kReadWaitMs);
   });
   connect(worker, &QThread::finished, worker, &QObject::deleteLater);
-  connect(worker, &QThread::finished, this, [this, token]() {
-    if (mState != Connecting) {
+  connect(worker, &QThread::finished, this, [this, token, error, stop]() {
+    if (mState != Connecting || *stop) {
       return;
     }
     const Vault::Config c = Vault::readConfig(*token);
     if (token->isEmpty()) {
-      refuse(Vault::Problem::Other, tr("The vault's settings file could not be read."));
+      if (mRc) { // the next try connects again
+        mRc->stopGently(2000);
+        mRc->deleteLater();
+        mRc = nullptr;
+        removeFolders();
+      }
+      refuse(Vault::Problem::Other, tr("The vault's settings file could not be read. %1").arg(*error));
     } else if (!c.ok) {
       refuse(Vault::Problem::Damaged, explain(Vault::Problem::Damaged, QString()));
     } else if (c.hub) {

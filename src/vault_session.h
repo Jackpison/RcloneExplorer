@@ -93,6 +93,7 @@ private:
   QString mHidden;      // where rclone shows the scrambled files
   bool mCloudMounted = false;
   bool mConfigRead = false;
+  std::shared_ptr<std::atomic_bool> mStopReading;
   QString mMounter;
   QString mOutput; // the tool's last lines
   bool mAsked = false;       // locking was asked for
