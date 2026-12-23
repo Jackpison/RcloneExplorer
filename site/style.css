@@ -137,20 +137,27 @@ code { font-family: "Cascadia Mono", Consolas, monospace; font-size: .92em; back
   border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
 .faq details[open] summary::after { transform: translateY(4px) rotate(225deg); }
 .faq details p { margin: 10px 0 0; color: var(--text2); font-size: 15.5px; }
-.docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
-.doc { display: flex; gap: 14px; background: var(--card); border: 1px solid var(--stroke); border-radius: 14px; padding: 18px;
-  color: var(--text2); font-size: 15px; line-height: 1.5; }
-.doc:hover { background: var(--card-hover); text-decoration: none; }
-.doc .ic { color: var(--gold); margin-top: 1px; }
-.doc strong { display: block; color: var(--text); font-size: 16.5px; }
-
-footer { border-top: 1px solid var(--stroke); padding: 34px 0 48px; color: var(--text2); font-size: 14.5px; }
-footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space-between; }
+footer { background: var(--surface); border-top: 1px solid var(--stroke); color: var(--text2); font-size: 15px; }
+.foot { display: grid; grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr)); gap: 40px; padding-top: 52px; padding-bottom: 44px; }
+.foot-brand p { margin: 14px 0 20px; max-width: 320px; }
+.foot-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn.small { height: 40px; padding: 0 14px; gap: 8px; border-radius: 10px; font-size: 15px; font-weight: 600; }
+.btn.small .ic { width: 18px; height: 18px; }
+.btn.sponsor:hover { border-color: var(--heart); }
+.btn.sponsor:hover .heart { fill: var(--heart); }
+.foot h2 { margin: 6px 0 10px; font-size: 15px; font-weight: 700; color: var(--text); }
+.foot nav a { display: block; width: fit-content; padding: 5px 0; color: var(--text2); }
+.foot nav a:hover { color: var(--gold); text-decoration: none; }
+.foot-end { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; padding-top: 20px; padding-bottom: 28px;
+  font-size: 14px; }
+.foot-end::before { content: ""; flex: 0 0 100%; border-top: 1px solid var(--stroke); margin-bottom: 14px; }
 
 @media (max-width: 960px) {
   .row, .row.flip { grid-template-columns: 1fr; gap: 24px; margin-bottom: 60px; }
   .row.flip .row-text { order: 0; }
   .minis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .foot { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 24px; }
+  .foot-brand { grid-column: 1 / -1; }
 }
 @media (max-width: 940px) {
   .menu-btn { display: grid; }
@@ -166,12 +173,13 @@ footer .wrap { display: flex; gap: 18px; flex-wrap: wrap; justify-content: space
   .hero { padding-top: 44px; }
   .pill { font-size: 11.5px; letter-spacing: .08em; padding: 6px 12px; }
   .cta { margin-top: 28px; }
-  .btn { width: 100%; max-width: 330px; justify-content: center; }
+  .btn:not(.small) { width: 100%; max-width: 330px; justify-content: center; }
   section { padding: 48px 0; }
   .logos { gap: 12px 20px; }
   .after { display: none; }
 }
 @media (max-width: 480px) {
+  .foot { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 40px; }
   .mini { padding: 16px; }
   .minis { gap: 12px; }
 }
