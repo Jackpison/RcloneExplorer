@@ -29,7 +29,10 @@ The next release, agreed with the owner on 23 December 2026.
   ones with a real vault) and `tools/windows-tests/vault.ps1`.
   `src/vault_maker.cpp` makes a new one here and copies it to the cloud.
   Later: *Store as: Cryptomator vault* when uploading.
-  Not on the Mac yet: the download, mounting and the test are missing there.
+  On the Mac the drive needs nothing extra (`tools/mac-tests/walk.sh` tries it).
+- [ ] Mac with an Intel chip: now and then macOS doesn't tell screen readers which
+  files are in a tab, though they are on the screen (error -25202 for the list;
+  seen in the Mac test, never on Apple chips so far).
 
 - [x] Asked for by a user, in `dev`: arrows that unfold folders in the list
   view, off by default (issue 8), and the full transfer window for several files

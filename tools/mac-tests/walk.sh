@@ -89,9 +89,13 @@ if ! ui find "hello.txt"; then
   echo "NOTE: macOS did not report the files in the tab"
   click "Home"; click "Docs"; sleep 1
 fi
-sees "hello.txt" || ui dump | tail -60
-count 04-remote 1
-click "hello.txt"; count 05-file-selected 1
+if ui find "hello.txt" 3; then
+  ok 'shows "hello.txt"'; count 04-remote 1
+  click "hello.txt"; count 05-file-selected 1
+else # the app itself did list them: see the picture too
+  echo "NOTE: nor the second time; choosing a file was not tried"
+  sees "2 items  ·  1 folder"; count 04-remote 1
+fi
 ui key 13 cmd; sleep 1.5; running && ok "Command+W closes the tab, not the app" || { bad "Command+W on a tab ended the app"; start; }
 count 05-tab-closed 1
 click "Features"; sees "Speed limit"; count 05-features 1; click "Home"
