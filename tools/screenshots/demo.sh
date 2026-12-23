@@ -1,6 +1,6 @@
 #!/bin/bash
 # Demo set-up for the README and website screenshots: see README.md here.
-#   demo.sh setup | run <1 light, 2 dark> | mirrors <1|2> | capture | capture-activity | capture-mirrors
+#   demo.sh setup | run <1 light, 2 dark> | mirrors <1|2> | capture | capture-activity | capture-mirrors | capture-encryption
 set -e
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 D=${SHOTS:-/tmp/rclone-explorer-shots}
@@ -150,6 +150,25 @@ JSON
 JSON
 }
 
+# Demo encrypted folders: two Cryptomator vaults and one of rclone's own.
+encryption() {
+  cat >> "$D/home/.config/rclone/rclone.conf" <<CONF
+
+[Dropbox-encrypted]
+type = crypt
+remote = Dropbox:Encrypted
+password = $("$REAL" obscure "only for the picture")
+CONF
+  printf '#!/bin/sh\n' > "$D/bin/cryptomator-cli"; chmod +x "$D/bin/cryptomator-cli"
+  cat >> "$D/home/.config/rclone-browser/rclone-browser.conf" <<CONF
+
+[Vault]
+program=$D/bin/cryptomator-cli
+understood=true
+list=Google Drive:Private, OneDrive:Family/Papers
+CONF
+}
+
 window() { xdotool search --name "^Rclone Explorer" | head -1; }
 shot() { import -window "$(window)" "$1"; }
 
@@ -173,6 +192,7 @@ showFolderSizes=true
 CONF
   if [ -n "${WITH_MIRRORS:-}" ]; then mirrors; fi
   if [ -n "${WITH_ACTIVITY:-}" ]; then activity; fi
+  if [ -n "${WITH_ENCRYPTION:-}" ]; then encryption; fi
   (cd "$D/home" && HOME="$D/home" XDG_CONFIG_HOME="$D/home/.config" XDG_RUNTIME_DIR="$D/runtime" \
     QT_QPA_PLATFORMTHEME= nohup "$APP" > "$D/app.log" 2>&1 &) </dev/null >/dev/null 2>&1
   sleep 4
@@ -254,12 +274,26 @@ capture_mirrors() {
   echo "Screenshots in $D/out"
 }
 
+# The Encryption page, in dark and in light.
+capture_encryption() {
+  mkdir -p "$D/out"
+  local t suffix
+  for t in ${THEMES:-2 1}; do
+    suffix=; [ "$t" = 1 ] && suffix=-light
+    setup; WITH_ENCRYPTION=1 run "$t"
+    xdotool mousemove 100 176 click 1; sleep 1.5; xdotool mousemove 1390 810; sleep 1
+    shot "$D/out/encryption$suffix.png"
+  done
+  echo "Screenshots in $D/out"
+}
+
 case "$1" in
   setup) setup ;;
   run) run "$2" ;;
   mirrors) WITH_MIRRORS=1 run "${2:-2}" ;; # run, with the demo mirrors
   capture) setup; capture ;;
   capture-activity) setup; capture_activity ;;
+  capture-encryption) capture_encryption ;;
   capture-mirrors) setup; capture_mirrors ;;
   *) echo "usage: $0 setup | run <1 light, 2 dark> | mirrors <1|2> | capture | capture-activity | capture-mirrors" >&2; exit 1 ;;
 esac

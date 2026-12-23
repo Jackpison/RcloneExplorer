@@ -42,6 +42,25 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 | **Dark and light** | Black and gold, with five styles of file icons. |
 | **Updates itself** | The app and rclone, every download checked first. |
 
+### Works with Cryptomator
+
+<table>
+  <tr>
+    <td align="center" width="150"><a href="https://cryptomator.org/"><img src="docs/cryptomator-logo.svg" width="84" alt="Cryptomator logo"></a><br><b>Cryptomator</b></td>
+    <td>Keep private files in an encrypted <a href="https://cryptomator.org/">Cryptomator</a> vault on any of your clouds.<br>
+    • <b>Create or open</b> a vault in the app, step by step<br>
+    • Use it as <b>a normal drive</b> (a folder on Linux)<br>
+    • The same vault opens in Cryptomator's <b>phone and desktop apps</b><br>
+    • Your password is <b>never saved</b></td>
+  </tr>
+</table>
+
+![The Encryption page: two Cryptomator vaults and a folder encrypted by rclone](docs/encryption.png)
+
+<sub>Cryptomator is made by Skymatic GmbH and not connected with this project. Its [logo](https://cryptomator.org/presskit/) is by Katharina Hagemann, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).</sub>
+
+### Screenshots
+
 <table>
   <tr>
     <td><img src="docs/home.png" alt="The Home page: storage of every remote, pinned folders and recent activity"></td>

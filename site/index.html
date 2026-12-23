@@ -274,7 +274,27 @@
           <img class="only-light" src="img/mirror-light.png" alt="The Mirror page in light mode: a work folder kept the same both ways with OneDrive, and a photo folder copied to pCloud and Google Drive" width="1400" height="820" loading="lazy">
         </div>
       </article>
-      <article class="row">
+      <article class="row" id="encrypt">
+        <div class="row-text">
+          <span class="kicker"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>Encrypt</span>
+          <h3>Private files stay private</h3>
+          <p>Your cloud only ever sees scrambled files. Use rclone's own encryption, or a Cryptomator vault.</p>
+          <div class="partner">
+            <img src="img/cryptomator-logo.svg" alt="Cryptomator logo" width="47" height="40" loading="lazy">
+            <div><b>Works with <a href="https://cryptomator.org/">Cryptomator</a></b><span>Create or open vaults on any of your clouds</span></div>
+          </div>
+          <ul>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Opens as a drive</b>, for every program on your PC</span></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>The same vault</b> opens in Cryptomator's phone apps</span></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Your password</b> is never saved</span></li>
+          </ul>
+        </div>
+        <div class="shot">
+          <img class="only-dark" src="img/encryption.png" alt="The Encryption page in dark mode: two Cryptomator vaults and a folder encrypted by rclone" width="1400" height="820" loading="lazy">
+          <img class="only-light" src="img/encryption-light.png" alt="The Encryption page in light mode: two Cryptomator vaults and a folder encrypted by rclone" width="1400" height="820" loading="lazy">
+        </div>
+      </article>
+      <article class="row flip">
         <div class="row-text">
           <span class="kicker"><svg class="ic" aria-hidden="true"><use href="#i-transfer"/></svg>Transfer</span>
           <h3>Big uploads without the worry</h3>
@@ -290,7 +310,7 @@
           <img class="only-light" src="img/transfers-light.png" alt="Two running rclone transfers in light mode with progress, speed and time left" width="1400" height="820" loading="lazy">
         </div>
       </article>
-      <article class="row flip">
+      <article class="row">
         <div class="row-text">
           <span class="kicker"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Home</span>
           <h3>Everything at a glance</h3>
@@ -388,6 +408,7 @@
   <div class="wrap foot-end">
     <span>© 2026 <a href="https://github.com/Jackpison">Jackpison</a></span>
     <span>An improved fork of <a href="rclone-browser.html">Rclone Browser</a> · Powered by <a href="https://rclone.org/">rclone</a></span>
+    <span class="credit">Cryptomator is made by Skymatic GmbH and not connected with this project. Its <a href="https://cryptomator.org/presskit/">logo</a> is by Katharina Hagemann, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</span>
   </div>
 </footer>
 

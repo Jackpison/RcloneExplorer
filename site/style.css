@@ -110,6 +110,10 @@ section { padding: 64px 0; }
 .row p { margin: 0; color: var(--text2); }
 .row ul { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; }
 .row li { display: flex; gap: 10px; }
+.partner { display: flex; align-items: center; gap: 14px; margin: 18px 0 0; padding: 12px 16px; border: 1px solid var(--stroke); border-radius: 12px; background: var(--card); }
+.partner img { flex: none; }
+.partner b, .partner span { display: block; }
+.partner span { color: var(--text2); font-size: 15px; }
 .row li .ic { width: 20px; height: 20px; margin-top: 3px; color: var(--gold); }
 .sub { text-align: center; font-size: 26px; margin: 0 0 26px; }
 .minis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
@@ -149,6 +153,7 @@ footer { background: var(--surface); border-top: 1px solid var(--stroke); color:
 .foot nav a { display: block; width: fit-content; padding: 5px 0; color: var(--text2); }
 .foot nav a:hover { color: var(--gold); text-decoration: none; }
 .foot-end { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; padding-top: 20px; padding-bottom: 28px;
+.foot-end .credit { flex-basis: 100%; font-size: 13px; }
   font-size: 14px; }
 .foot-end::before { content: ""; flex: 0 0 100%; border-top: 1px solid var(--stroke); margin-bottom: 14px; }
 
