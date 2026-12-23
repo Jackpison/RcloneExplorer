@@ -1028,6 +1028,10 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   ui.upload->setShortcut(QKeySequence(tr("Ctrl+U")));
   ui.download->setShortcut(QKeySequence(tr("Ctrl+D")));
   ui.refresh->setShortcut(QKeySequence::Refresh);
+#ifdef Q_OS_MACOS
+  // MacBooks have no Del key: Command+Backspace deletes, as in the Finder
+  ui.purge->setShortcuts({QKeySequence(Qt::Key_Delete), QKeySequence(Qt::CTRL | Qt::Key_Backspace)});
+#endif
   ui.upload->setIcon(Theme::icon("upload", Theme::color("onAccent")));
   ui.purge->setIcon(Theme::icon("delete", Theme::color("critical")));
   for (const A &x : actions) {
@@ -1569,6 +1573,20 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
         previewItem(sel.front());
       }
     });
+#ifdef Q_OS_MACOS
+    // Qt leaves Return to renaming here, as the Finder does; this app opens
+    // with it everywhere
+    for (const auto key : {Qt::Key_Return, Qt::Key_Enter}) {
+      auto *open = new QShortcut(QKeySequence(key), view);
+      open->setContext(Qt::WidgetShortcut);
+      QObject::connect(open, &QShortcut::activated, this, [this]() {
+        const QModelIndexList sel = selectedItems();
+        if (sel.size() == 1) {
+          openItem(sel.front());
+        }
+      });
+    }
+#endif
     // Del and F2 come with the Delete and Rename actions themselves (a
     // second shortcut for the same key would make Qt ignore both)
   }

@@ -77,6 +77,8 @@ static QString GetIniFilename() {
 #ifdef Q_OS_WIN
   QFileInfo applicationPath(qApp->applicationFilePath());
   return applicationPath.dir().filePath(applicationPath.baseName() + ".ini");
+#elif defined(Q_OS_MACOS)
+  return QString(); // an app bundle is not a folder to keep settings in
 #else
   // Portable mode on Linux: the AppImage runtime sets XDG_CONFIG_HOME to
   // "<AppImage>.config" when that folder exists next to the AppImage.

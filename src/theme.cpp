@@ -22,9 +22,17 @@ QColor gAccentText; // accent used for text, indicators, focus
 // One definition of the app's text, used for the application font, the
 // style sheet, and anything painted by hand: Segoe UI Variable / Segoe UI on
 // Windows 10 and 11, with similar sans fonts as fallback elsewhere.
-const QStringList kFamilies = {"Segoe UI Variable Text", "Segoe UI", "Selawik", "Noto Sans",
+const QStringList kFamilies = {
+#ifdef Q_OS_MACOS
+    ".AppleSystemUIFont", // San Francisco
+#endif
+    "Segoe UI Variable Text", "Segoe UI", "Selawik", "Noto Sans",
                                "Ubuntu", "DejaVu Sans", "Sans Serif"};
-const QStringList kMonoFamilies = {"Cascadia Mono", "Cascadia Code", "Consolas",
+const QStringList kMonoFamilies = {
+#ifdef Q_OS_MACOS
+    "Menlo",
+#endif
+    "Cascadia Mono", "Cascadia Code", "Consolas",
                                    "DejaVu Sans Mono", "Liberation Mono", "Monospace"};
 constexpr qreal kBasePt = 12.0;
 constexpr qreal kListPt = 12.5;  // file names, sizes and dates
@@ -883,6 +891,12 @@ static void recolorLinks() {
 static void applyMode(Mode mode) {
   colorCache().clear();
   gApplying = true;
+#ifdef Q_OS_MACOS
+  // title bars and the system's own dialogs are light or dark with the app
+  QGuiApplication::styleHints()->setColorScheme(mode == Dark    ? Qt::ColorScheme::Dark
+                                                : mode == Light ? Qt::ColorScheme::Light
+                                                                : Qt::ColorScheme::Unknown);
+#endif
   gDark = mode == Dark || (mode == System && systemIsDark());
   computeAccent();
 
@@ -910,7 +924,7 @@ static void applyMode(Mode mode) {
   if (!gWatching) {
     gWatching = true;
     QObject::connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, qApp, [] {
-      if (load() == System) {
+      if (!gApplying && load() == System) {
         apply();
       }
     });
@@ -1105,7 +1119,11 @@ static QIcon buildRemoteIcon(const QString &type) {
   }
   dirs << QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation))
               .filePath("icons/remotes");
+#ifdef Q_OS_MACOS
+  dirs << QDir(qApp->applicationDirPath()).filePath("../Resources/icons/remotes");
+#else
   dirs << QDir(qApp->applicationDirPath()).filePath("../share/rclone-browser/icons/remotes");
+#endif
   dirs << QDir(qApp->applicationDirPath()).filePath("icons/remotes");
 #endif
   for (const QString &d : dirs) {

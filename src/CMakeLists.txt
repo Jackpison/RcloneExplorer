@@ -77,9 +77,18 @@ if(WIN32)
     "RB_VERSION_COMMA=${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0;RB_VERSION_STR=\"${RCLONE_BROWSER_VERSION}\"")
 else()
   set(TARGET_NAME rclone-explorer)
+  if(APPLE)
+    list(APPEND SOURCES mac_app.cpp mac_app.h)
+  endif()
 endif()
 
 add_executable(${TARGET_NAME} WIN32 ${SOURCES})
+if(APPLE) # "Rclone Explorer.app"; packaging/macos/make-dmg.sh completes it
+  set_target_properties(${TARGET_NAME} PROPERTIES
+    MACOSX_BUNDLE TRUE
+    OUTPUT_NAME "Rclone Explorer"
+    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/packaging/macos/Info.plist.in")
+endif()
 
 target_compile_definitions(${TARGET_NAME} PRIVATE
   RCLONE_BROWSER_VERSION="${RCLONE_BROWSER_VERSION}"
@@ -136,8 +145,9 @@ endif()
 
 target_link_libraries(${TARGET_NAME} PRIVATE
   Qt::Core Qt::Gui Qt::Widgets Qt::Network Qt::Svg)
-if(NOT WIN32)
+if(RB_DBUS)
   target_link_libraries(${TARGET_NAME} PRIVATE Qt::DBus)
+  target_compile_definitions(${TARGET_NAME} PRIVATE RB_DBUS)
 endif()
 
 if(WIN32)

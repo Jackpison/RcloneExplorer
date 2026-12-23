@@ -35,6 +35,15 @@ int main(int argc, char *argv[]) {
   }
 #endif
 
+#if defined(Q_OS_MACOS)
+  // Text sizes are given in points of 1/96 inch steps, as on Windows and most
+  // Linux desktops. macOS counts 72 to the inch, which would make all text a
+  // quarter smaller than the layout expects.
+  if (!qEnvironmentVariableIsSet("QT_FONT_DPI")) {
+    qputenv("QT_FONT_DPI", "96");
+  }
+#endif
+
   // The app reads rclone's log to show progress: settings from a power user's
   // own scripts that hide or reshape it would make every transfer look empty.
   for (const char *name : {"RCLONE_LOG_LEVEL", "RCLONE_QUIET", "RCLONE_LOG_FORMAT",
@@ -156,7 +165,11 @@ int main(int argc, char *argv[]) {
   QString lockDir = QDir::tempPath();
   bool usingSharedTemp = true;
 #ifndef Q_OS_WIN
+#ifdef Q_OS_MACOS // its "runtime" folder is Application Support itself: use ours in there
+  const QString runtime = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+#else
   const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+#endif
   if (!runtime.isEmpty() && QDir().mkpath(runtime)) {
     lockDir = runtime;
     usingSharedTemp = false;

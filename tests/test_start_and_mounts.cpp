@@ -38,6 +38,20 @@ private slots:
     QVERIFY(desktopExec("", {}).isEmpty());
   }
 
+  void launchAgent() {
+    const QByteArray text = Autostart::launchAgent("/Applications/A & B <x>.app", {"--tray"});
+    QVERIFY(text.contains("<string>/Applications/A &amp; B &lt;x&gt;.app</string>"));
+    QVERIFY(text.contains("<string>--args</string>\n    <string>--tray</string>"));
+#ifdef Q_OS_MACOS
+    QTemporaryDir dir;
+    const QString path = dir.filePath("agent.plist");
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::WriteOnly) && f.write(text) == text.size());
+    f.close();
+    QCOMPARE(QProcess::execute("/usr/bin/plutil", {"-lint", path}), 0);
+#endif
+  }
+
   void roundTrip() {
     Entry e = good();
     e.readOnly = true;

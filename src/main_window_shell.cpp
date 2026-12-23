@@ -152,6 +152,19 @@ void MainWindow::buildShell() {
 
   // The classic menu bar is replaced by the navigation pane footer.
   ui.menuBar->hide();
+#ifdef Q_OS_MACOS
+  // The bar at the top of the screen stays: every Mac app has one. macOS moves
+  // About, Settings and Quit into the app's own menu.
+  ui.preferences->setShortcut(QKeySequence::Preferences);
+  QObject::connect(ui.menuFile->addAction(tr("New remote…")), &QAction::triggered, ui.config,
+                   &QPushButton::click);
+  QObject::connect(ui.menuHelp->addAction(tr("User guide")), &QAction::triggered, this,
+                   []() { openUserGuide(); });
+  QObject::connect(ui.menuHelp->addAction(tr("Keyboard shortcuts")), &QAction::triggered, this,
+                   [this]() { ShowShortcutsDialog(this); });
+  QObject::connect(ui.menuHelp->addAction(tr("Check for updates…")), &QAction::triggered, this,
+                   [this]() { checkAllUpdates(); });
+#endif
 
   // ---------------------------------------------------- navigation pane --
   auto *nav = new QWidget;
@@ -366,7 +379,9 @@ void MainWindow::buildShell() {
   ui.quit->setIcon(Theme::icon("quit"));
   // The menu bar is hidden, which also switches off its shortcuts: Ctrl+Q
   // works through the window instead.
+#ifndef Q_OS_MACOS
   QWidget::addAction(ui.quit);
+#endif
   ui.preferences->setIcon(Theme::icon("settings"));
 
   // ------------------------------------------------------ content area --

@@ -39,7 +39,13 @@ void ShowShortcutsDialog(QWidget *parent) {
         {QObject::tr("Upload here"), {K(QObject::tr("Ctrl+U"))}},
         {QObject::tr("Rename"), {K(Qt::Key_F2)}},
         {QObject::tr("New folder"), {K(Qt::Key_F7)}},
-        {QObject::tr("Delete"), {K(Qt::Key_Delete)}},
+        {QObject::tr("Delete"), {
+#ifdef Q_OS_MACOS
+                                      K(Qt::CTRL | Qt::Key_Backspace)
+#else
+                                      K(Qt::Key_Delete)
+#endif
+                                  }},
         {QObject::tr("Clear the selection"), {K(Qt::Key_Escape)}}}},
       {QObject::tr("Moving around"),
        {{QObject::tr("Back"), {K(Qt::ALT | Qt::Key_Left)}},

@@ -1,0 +1,79 @@
+name: Mac
+
+# Builds, tests and uses the Mac version. On its own branch until it is ready.
+on:
+  push:
+    branches: [mac]
+    paths-ignore: ["**.md", "site/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Qt
+        uses: ./.github/actions/qt
+
+      - name: Build
+        run: |
+          # one app for Apple and Intel Macs
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRB_WERROR=ON \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+          cmake --build build
+
+      - name: Disk image
+        run: packaging/macos/make-dmg.sh
+
+      - name: Unit tests with the shipped rclone
+        run: |
+          mkdir -p tools-bin && cp "mac-app/Rclone Explorer.app/Contents/MacOS/rclone" tools-bin/
+          PATH="$PWD/tools-bin:$PATH" ctest --test-dir build --output-on-failure -j3
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-mac
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  use:
+    name: Use it (${{ matrix.mac }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mac: Apple chip, os: macos-15 }
+          - { mac: Intel, os: macos-15-intel }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-mac
+          path: dist
+
+      - name: Use the app
+        run: tools/mac-tests/walk.sh
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-shots-${{ matrix.os }}
+          path: shots
