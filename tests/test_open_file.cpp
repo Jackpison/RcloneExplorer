@@ -98,7 +98,7 @@ private slots:
     QFile f(path);
     QVERIFY(f.open(QIODevice::WriteOnly) && f.write("x") == 1);
     f.close();
-    markAsDownloaded(path);
+    OpenLocally::markAsDownloaded(path);
     QProcess p;
     p.start("/usr/bin/xattr", {"-p", "com.apple.quarantine", path});
     QVERIFY(p.waitForFinished());
