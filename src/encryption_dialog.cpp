@@ -78,8 +78,7 @@ EncryptionDialog::EncryptionDialog(const QString &remote, const QStringList &exi
   v->addWidget(mUnderstood);
 
   mProblem = new QLabel;
-  mProblem->setTextFormat(Qt::PlainText);
-  mProblem->setWordWrap(true);
+  Theme::showOutsideText(mProblem);
   mProblem->setProperty("secondary", true);
   v->addWidget(mProblem);
 

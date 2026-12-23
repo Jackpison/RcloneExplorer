@@ -40,6 +40,7 @@ set(SOURCES
   theme_reveal.cpp theme_reveal.h
   app_update.cpp app_update.h
   app_updater.cpp app_updater.h
+  stop_rclone.cpp stop_rclone.h
   utils.cpp utils.h
   safe_file.cpp safe_file.h
   data_store.cpp data_store.h
@@ -50,12 +51,17 @@ set(SOURCES
   search_dialog.cpp search_dialog.h
   rclone_commands.cpp rclone_commands.h
   mirror.cpp mirror.h
+  two_way.cpp two_way.h
   mirror_tools.cpp mirror_tools.h
   quick_look.cpp quick_look.h
   shortcuts_dialog.cpp shortcuts_dialog.h
   transfer_history.cpp transfer_history.h transfer_history_dialog.cpp transfer_history_dialog.h
   mirror_dialog.cpp mirror_dialog.h
-  mirror_page.cpp mirror_page.h
+  mirror_place.cpp mirror_place.h
+  motion.cpp motion.h
+  file_icons.cpp file_icons.h
+  mirror_sizes.cpp mirror_sizes.h
+  mirror_page.cpp mirror_cards.cpp mirror_page.h
   schedule.cpp schedule.h
   job_options.cpp job_options.h
   list_of_job_options.cpp list_of_job_options.h
@@ -86,19 +92,22 @@ endif()
 
 target_precompile_headers(${TARGET_NAME} PRIVATE pch.h)
 
-# Every SVG in icons/fluent is compiled in automatically as :/fluent/<name>.svg
-file(GLOB FLUENT_ICONS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/fluent/*.svg")
-qt_add_resources(${TARGET_NAME} "fluent_icons"
-  PREFIX "/fluent"
-  BASE "${CMAKE_CURRENT_SOURCE_DIR}/icons/fluent"
-  FILES ${FLUENT_ICONS})
-
-# Folder icon, pre-rendered at each size the app uses (crisp outline)
-file(GLOB FOLDER_ICONS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/folder/*.png")
-qt_add_resources(${TARGET_NAME} "folder_icons"
-  PREFIX "/folder"
-  BASE "${CMAKE_CURRENT_SOURCE_DIR}/icons/folder"
-  FILES ${FOLDER_ICONS})
+# The icons, compiled in automatically: :/glyphs/<name>.svg from Lucide (buttons
+# and menus) and Fluent (remotes, Classic file icons), :/glyphs/<style>/<kind>.svg
+# for the file icon styles (file_icons.cpp), and the folder of the Classic style,
+# pre-rendered at each size the app uses (crisp outline).
+function(add_icons target)
+  set(ICONS "${CMAKE_CURRENT_SOURCE_DIR}/icons")
+  foreach(set lucide fluent)
+    file(GLOB GLYPHS CONFIGURE_DEPENDS "${ICONS}/${set}/*.svg")
+    qt_add_resources(${target} "${set}_icons" PREFIX "/glyphs" BASE "${ICONS}/${set}" FILES ${GLYPHS})
+  endforeach()
+  file(GLOB FILE_ICONS CONFIGURE_DEPENDS "${ICONS}/files/*/*.svg")
+  qt_add_resources(${target} "file_icons" PREFIX "/glyphs" BASE "${ICONS}/files" FILES ${FILE_ICONS})
+  file(GLOB FOLDER_ICONS CONFIGURE_DEPENDS "${ICONS}/folder/*.png")
+  qt_add_resources(${target} "folder_icons" PREFIX "/folder" BASE "${ICONS}/folder" FILES ${FOLDER_ICONS})
+endfunction()
+add_icons(${TARGET_NAME})
 file(GLOB DRIVE_ICONS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/drive/*.png")
 qt_add_resources(${TARGET_NAME} "drive_icons"
   PREFIX "/drive"
@@ -141,136 +150,51 @@ if(RB_BUILD_TESTS)
   find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Test)
   if(Qt${QT_VERSION_MAJOR}Test_FOUND)
     enable_testing()
-    add_executable(test_rclone_output ../tests/test_rclone_output.cpp rclone_output.cpp rclone_output.h)
-    target_include_directories(test_rclone_output PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_rclone_output PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_rclone_output PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME rclone_output COMMAND test_rclone_output)
+    # rb_test(name parts of the app...): tests/test_<name>.cpp with those
+    # .cpp files of this folder, as program tests/test_<name>
+    add_custom_target(unit_tests)
+    function(rb_test name)
+      list(TRANSFORM ARGN APPEND ".cpp" OUTPUT_VARIABLE sources)
+      add_executable(test_${name} ../tests/test_${name}.cpp ${sources})
+      target_include_directories(test_${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+      target_link_libraries(test_${name} PRIVATE Qt::Core Qt::Test)
+      set_target_properties(test_${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
+      add_test(NAME ${name} COMMAND test_${name})
+      add_dependencies(unit_tests test_${name})
+    endfunction()
+    rb_test(rclone_output rclone_output)
+    rb_test(legacy_ini legacy_ini)
+    rb_test(natural_sort)
+    rb_test(commands rclone_commands schedule)
+    rb_test(mirror mirror rclone_commands)
+    rb_test(two_way two_way mirror rclone_commands)
+    rb_test(stop_rclone stop_rclone)
+    rb_test(app_update app_update)
+    rb_test(drop_upload drop_upload)
+    rb_test(open_file open_file plurals)
+    rb_test(start_and_mounts autostart_exec remembered_mounts rclone_commands)
+    rb_test(remote_setup remote_setup)
+    rb_test(safe_file safe_file)
+    rb_test(encryption encryption)
+    rb_test(home_rules home_rules)
+    rb_test(transfer_history transfer_history)
+    rb_test(schedule schedule)
 
-    add_executable(test_legacy_ini ../tests/test_legacy_ini.cpp legacy_ini.cpp legacy_ini.h)
-    target_include_directories(test_legacy_ini PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_legacy_ini PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_legacy_ini PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME legacy_ini COMMAND test_legacy_ini)
-
-    add_executable(test_natural_sort ../tests/test_natural_sort.cpp natural_sort.h)
-    target_include_directories(test_natural_sort PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_natural_sort PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_natural_sort PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME natural_sort COMMAND test_natural_sort)
-
-    add_executable(test_commands ../tests/test_commands.cpp rclone_commands.cpp rclone_commands.h schedule.cpp schedule.h command_args.h)
-    target_include_directories(test_commands PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_commands PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_commands PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME commands COMMAND test_commands)
-
-    add_executable(test_mirror ../tests/test_mirror.cpp mirror.cpp mirror.h rclone_commands.cpp rclone_commands.h command_args.h)
-    target_include_directories(test_mirror PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_mirror PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_mirror PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME mirror COMMAND test_mirror)
-
-    add_executable(test_app_update ../tests/test_app_update.cpp app_update.cpp app_update.h)
-    target_include_directories(test_app_update PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_app_update PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_app_update PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME app_update COMMAND test_app_update)
-
-    add_executable(test_drop_upload ../tests/test_drop_upload.cpp drop_upload.cpp drop_upload.h)
-    target_include_directories(test_drop_upload PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_drop_upload PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_drop_upload PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME drop_upload COMMAND test_drop_upload)
-
-    add_executable(test_open_file ../tests/test_open_file.cpp open_file.cpp open_file.h plurals.cpp plurals.h)
-    target_include_directories(test_open_file PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_open_file PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_open_file PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME open_file COMMAND test_open_file)
-
-    add_executable(test_start_and_mounts ../tests/test_start_and_mounts.cpp autostart_exec.cpp autostart.h remembered_mounts.cpp remembered_mounts.h rclone_commands.cpp rclone_commands.h)
-    target_include_directories(test_start_and_mounts PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_start_and_mounts PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_start_and_mounts PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME start_and_mounts COMMAND test_start_and_mounts)
-
-    add_executable(test_remote_setup ../tests/test_remote_setup.cpp remote_setup.cpp remote_setup.h)
-    target_include_directories(test_remote_setup PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_remote_setup PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_remote_setup PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME remote_setup COMMAND test_remote_setup)
-
-    add_executable(test_safe_file ../tests/test_safe_file.cpp safe_file.cpp safe_file.h)
-    target_include_directories(test_safe_file PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_safe_file PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_safe_file PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME safe_file COMMAND test_safe_file)
-
-    add_executable(test_encryption ../tests/test_encryption.cpp encryption.cpp encryption.h)
-    target_include_directories(test_encryption PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_encryption PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_encryption PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME encryption COMMAND test_encryption)
-
-    add_executable(test_home_rules ../tests/test_home_rules.cpp home_rules.cpp home_rules.h)
-    target_include_directories(test_home_rules PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_home_rules PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_home_rules PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME home_rules COMMAND test_home_rules)
-
-    add_executable(test_transfer_history ../tests/test_transfer_history.cpp transfer_history.cpp transfer_history.h)
-    target_include_directories(test_transfer_history PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_transfer_history PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_transfer_history PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME transfer_history COMMAND test_transfer_history)
-
-    add_executable(test_schedule ../tests/test_schedule.cpp schedule.cpp schedule.h)
-    target_include_directories(test_schedule PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_schedule PRIVATE Qt::Core Qt::Test)
-    set_target_properties(test_schedule PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME schedule COMMAND test_schedule)
-
-    add_executable(test_job_options ../tests/test_job_options.cpp
-      job_options.cpp job_options.h
-      list_of_job_options.cpp list_of_job_options.h
-      data_store.cpp data_store.h
-      safe_file.cpp safe_file.h
-      utils.cpp utils.h
-      legacy_ini.cpp legacy_ini.h
-      command_args.h)
-    target_include_directories(test_job_options PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_job_options PRIVATE Qt::Core Qt::Gui Qt::Widgets Qt::Network Qt::Test)
-    set_target_properties(test_job_options PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME job_options COMMAND test_job_options)
-
-    add_executable(test_rclone_rc ../tests/test_rclone_rc.cpp
-      rclone_rc.cpp rclone_rc.h
-      remote_setup.cpp remote_setup.h
-      utils.cpp utils.h
-      legacy_ini.cpp legacy_ini.h)
-    target_include_directories(test_rclone_rc PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_rclone_rc PRIVATE Qt::Core Qt::Gui Qt::Widgets Qt::Network Qt::Test)
-    set_target_properties(test_rclone_rc PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME rclone_rc COMMAND test_rclone_rc)
-
-    add_executable(test_item_model ../tests/test_item_model.cpp
-      item_model.cpp item_model.h
-      rclone_output.cpp rclone_output.h
-      theme.cpp theme.h
-      utils.cpp utils.h
-      legacy_ini.cpp legacy_ini.h
-      natural_sort.h command_args.h)
-    target_include_directories(test_item_model PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(test_item_model PRIVATE Qt::Core Qt::Gui Qt::Widgets Qt::Network Qt::Svg Qt::Test)
+    # these need the graphics part of Qt too
+    rb_test(job_options job_options list_of_job_options data_store safe_file utils legacy_ini)
+    rb_test(rclone_rc rclone_rc remote_setup utils legacy_ini)
+    rb_test(item_model item_model file_icons rclone_output theme utils legacy_ini)
+    rb_test(file_icons file_icons theme utils legacy_ini)
+    add_icons(test_file_icons)
+    foreach(name job_options rclone_rc item_model file_icons)
+      target_link_libraries(test_${name} PRIVATE Qt::Gui Qt::Widgets Qt::Network Qt::Svg)
+      if(NOT WIN32)
+        set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+      endif()
+    endforeach()
     if(WIN32)
       target_link_libraries(test_item_model PRIVATE dwmapi)
-    endif()
-    set_target_properties(test_item_model PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
-    add_test(NAME item_model COMMAND test_item_model)
-    if(NOT WIN32)
-      set_tests_properties(job_options rclone_rc item_model PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+      target_link_libraries(test_file_icons PRIVATE dwmapi)
     endif()
   endif()
 endif()

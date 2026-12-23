@@ -92,20 +92,14 @@ private slots:
     QCOMPARE(s.value("Settings/theme").toInt(), 2);
   }
   void copyFailureKeepsCurrentIni() {
-#ifdef Q_OS_WIN
-    QSKIP("POSIX permissions used to fail legacy read");
-#else
     QTemporaryDir d;
     QVERIFY(d.isValid());
     const QString cur = d.filePath("RcloneExplorer.ini");
     const QString leg = d.filePath("RcloneBrowser.ini");
     QVERIFY(write(cur, shippedText));
-    QVERIFY(write(leg, legacyText));
-    QFile::setPermissions(leg, QFileDevice::Permissions());
+    QVERIFY(QDir().mkpath(leg)); // a folder can't be copied as a file, for any user
     QVERIFY(!MigrateLegacyIni(d.filePath("RcloneExplorer.exe")));
     QCOMPARE(read(cur), shippedText);
-    QFile::setPermissions(leg, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-#endif
   }
 };
 

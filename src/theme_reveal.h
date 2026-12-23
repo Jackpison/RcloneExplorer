@@ -15,7 +15,4 @@ void run(QWidget *from, const std::function<void()> &change);
 // The button's new icon turns in by a quarter turn while it grows to full size.
 void spinIcon(QToolButton *button, int ms = 400);
 
-// False when the user turned animations off in the system settings.
-bool animationsWanted();
-
 } // namespace ThemeReveal

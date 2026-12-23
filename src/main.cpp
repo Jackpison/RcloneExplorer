@@ -5,10 +5,14 @@
 #include "plurals.h"
 #include "open_file.h"
 #include "thumbnails.h"
+#include "stop_rclone.h"
 #include "theme.h"
 #include "utils.h"
 
 int main(int argc, char *argv[]) {
+  if (StopRcloneHelper(argc, argv)) {
+    return 0;
+  }
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
   // Qt 6 always enables per-monitor high-DPI scaling.
@@ -30,6 +34,13 @@ int main(int argc, char *argv[]) {
     qputenv("QT_QPA_PLATFORMTHEME", "xdgdesktopportal");
   }
 #endif
+
+  // The app reads rclone's log to show progress: settings from a power user's
+  // own scripts that hide or reshape it would make every transfer look empty.
+  for (const char *name : {"RCLONE_LOG_LEVEL", "RCLONE_QUIET", "RCLONE_LOG_FORMAT",
+                           "RCLONE_USE_JSON_LOG", "RCLONE_LOG_FILE"}) {
+    qunsetenv(name);
+  }
 
   QApplication app(argc, argv);
   // English plurals: tr("%n file(s)", nullptr, n) reads "1 file" / "2 files"

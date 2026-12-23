@@ -6,6 +6,7 @@
 #include "remote_setup.h"
 #include "natural_sort.h"
 #include <algorithm>
+#include "file_icons.h"
 #include "theme.h"
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -168,9 +169,18 @@ MainWindow::MainWindow() {
       if (dialog.getPhotoPreviews() != Thumbnails::enabled()) {
         Thumbnails::setEnabled(dialog.getPhotoPreviews());
       }
-      Theme::save(dialog.getTheme());
-      Theme::apply();
-      updateThemeButton();
+      const bool newIcons = dialog.getFileIconStyle() != FileIcons::style();
+      if (newIcons) {
+        FileIcons::setStyle(dialog.getFileIconStyle());
+      }
+      if (dialog.getTheme() != Theme::load()) {
+        Theme::save(dialog.getTheme());
+        Theme::apply(); // styles every widget again: only when it is needed
+        updateThemeButton();
+      } else if (newIcons) {
+        emit Theme::notifier()->changed(); // icons in labels
+        update();                          // and in the lists
+      }
       settings->setValue("Settings/iconSize", dialog.getIconSize().trimmed());
 
       settings->setValue("Settings/useProxy", dialog.getUseProxy());
@@ -877,6 +887,7 @@ void MainWindow::rcloneListRemotes() {
           item->setToolTip(tooltip);
           ui.remotes->addItem(item);
         }
+        mPasswordTried = mConfigLocked = false;
         rebuildNavRemotes();
         readEncryptionLinks(anyCrypt);
         mLastListError.clear();
@@ -888,7 +899,11 @@ void MainWindow::rcloneListRemotes() {
         QString why;
         if (getConfigPassword(p, &why)) {
           rcloneListRemotes();
-        } else if (!why.isEmpty()) {
+        } else if (why.isEmpty()) {
+          mPasswordTried = false;
+          mConfigLocked = true; // cancelled: Home says how to go on
+          updateHomeActivity();
+        } else {
           // for example a mistake in rclone.conf: the list stays as it was,
           // and the reason is shown once (and in the status bar until fixed)
           static const QRegularExpression stamp(
@@ -939,10 +954,12 @@ bool MainWindow::getConfigPassword(QProcess *p, QString *why) {
     bool ok;
     QString password = QInputDialog::getText(
         this, tr("Rclone Explorer"),
-        "Enter password for .rclone.conf configuration file:",
+        mPasswordTried ? tr("That password didn't open rclone.conf. Please try again:")
+                       : tr("Your rclone.conf is locked. Enter its password:"),
         QLineEdit::Password, QString(), &ok);
     if (ok) {
       SetRclonePassword(password);
+      mPasswordTried = true;
       return true;
     }
   } else if (output.contains("unknown command \"listremotes\"")) {
@@ -1016,6 +1033,7 @@ bool MainWindow::canClose() {
         stream->cancel();
       }
     }
+    hide(); // rclone may need a moment to clean up, see ~JobWidget
     return true;
   }
 
@@ -1285,12 +1303,13 @@ JobWidget *MainWindow::addTransfer(const QString &message,
       widget, &JobWidget::finished, this,
       [=, this](const QString &info, bool success) {
         releasePower();
-        if (mPlaySounds) {
+        // a mirror says it once for the whole run (MirrorPage::runFinished)
+        const bool ofMirror = widget->property("partOfMirror").toBool();
+        if (mPlaySounds && !ofMirror) {
           SoundPlayer::play(success ? SoundPlayer::Finished
                                     : SoundPlayer::Failed);
         }
-        // a mirror says it once for the whole run (MirrorPage::runFinished)
-        if (mNotifyFinishedTransfers && !widget->property("partOfMirror").toBool()) {
+        if (mNotifyFinishedTransfers && !ofMirror) {
           qApp->alert(this);
           mLastFinished = widget;
           mNotifier->notify(success ? tr("Transfer finished") : tr("Transfer failed"), info,
@@ -1299,7 +1318,7 @@ JobWidget *MainWindow::addTransfer(const QString &message,
 
         widget->setProperty("finishedCard", true);
         // a mirror keeps its own history (Mirror → History)
-        if (!widget->property("partOfMirror").toBool()) {
+        if (!ofMirror) {
           TransferHistory::Entry e;
           e.finished = QDateTime::currentDateTime();
           e.title = info;
@@ -2148,6 +2167,7 @@ void MainWindow::offerRcloneDownload() {
   QMessageBox box(this);
   box.setIcon(QMessageBox::Question);
   box.setWindowTitle(tr("rclone not found"));
+  box.setTextFormat(Qt::RichText);
   box.setText(tr("<b>Rclone Explorer needs rclone to work.</b>"));
   box.setInformativeText(
       IsPortableMode()

@@ -1,0 +1,100 @@
+# Opens the portable build and walks through Home, Transfers, Mirror, Saved
+# tasks, a remote tab, Settings, closing to the tray and starting again. After
+# every step the app's visible windows are counted, so a stray window (a widget
+# shown without a parent) fails the test.
+$ErrorActionPreference = "Stop"
+. "$PSScriptRoot/helpers.ps1"
+
+$app = New-App
+foreach ($d in "Photos", "Docs", "Music") {
+  New-Item -ItemType Directory -Force "C:\clouds\$d\Folder A" | Out-Null
+  Set-Content "C:\clouds\$d\hello.txt" "hello from $d"
+}
+Add-Content "$app\Rclone Explorer.ini" "closeToTray=true`nalwaysShowInTray=true"
+
+# a mirror both ways: a folder on this PC and one on the "cloud" Music
+New-Item -ItemType Directory -Force "C:\twoway", "C:\clouds\Music\Work" | Out-Null
+1..8 | ForEach-Object { Set-Content "C:\twoway\pc$_.txt" "pc $_" }
+Set-Content "C:\clouds\Music\Work\cloud1.txt" "cloud 1"
+Set-Content "$app\mirrors.json" '[{"id":"{6f1d2f0e-6c0b-4d55-9f6e-0a1b2c3d4e5f}","sourceRemote":"","sourcePath":"C:/twoway","targets":[],"bothWaysWith":[{"remote":"Music","path":"Work"}],"exclude":[],"mode":"trash","exportGoogleDocs":false}]'
+
+$script:p = Start-Process "$app\Rclone Explorer.exe" -PassThru
+Start-Sleep -Seconds 12
+Check "01-start-home" 1
+Front; Click "Transfers"; Check "02-transfers" 1
+Click "Mirror"; Check "03-mirror" 1
+# ---- two-way sync, with real clicks and real files
+function Names($dir) { (Get-ChildItem $dir -File | Sort-Object Name | ForEach-Object Name) -join ' ' }
+function WaitFor($what, [scriptblock]$ok) {
+  for ($i = 0; $i -lt 40; $i++) { if (& $ok) { Write-Host "$what : ok"; return }; Start-Sleep -Milliseconds 500 }
+  Shot "failed-two-way"
+  Write-Host "PC:    $(Names C:\twoway)"; Write-Host "Cloud: $(Names C:\clouds\Music\Work)"
+  throw "$what : did not happen"
+}
+$pc = "C:\twoway"; $cloud = "C:\clouds\Music\Work"
+Click "Sync"
+WaitFor "first sync combined both sides" { (Test-Path "$pc\cloud1.txt") -and (Get-ChildItem $cloud -File).Count -eq 9 }
+Find "✓ In sync" | Out-Null; Check "03a-first-sync" 1
+Set-Content "$pc\pc1.txt" "edited on the pc"; Set-Content "$cloud\pc2.txt" "edited in the cloud"
+Set-Content "$pc\pc3.txt" "changed on the pc"; Start-Sleep -Seconds 2; Set-Content "$cloud\pc3.txt" "changed in the cloud, later"
+Remove-Item "$cloud\pc4.txt"
+Click "Sync"
+WaitFor "changes went both ways" {
+  (Get-Content "$cloud\pc1.txt") -eq "edited on the pc" -and (Get-Content "$pc\pc2.txt") -eq "edited in the cloud" -and
+  -not (Test-Path "$pc\pc4.txt") -and (Get-Content "$pc\pc3.txt") -eq "changed in the cloud, later" -and
+  (Test-Path "$pc\pc3.conflict1.txt") -and (Test-Path "$cloud\pc3.conflict1.txt") }
+Find "1 kept twice" | Out-Null
+if (-not (Get-ChildItem C:\_SyncTrash -Recurse -File -Filter pc4.txt)) { throw "pc4.txt is not in the trash folder" }
+Click "Show files"; Check "03b-both-ways" 1
+1..3 + 5..8 | ForEach-Object { Remove-Item "$pc\pc$_.txt" }
+Click "Sync"
+Find "Stopped for safety: 7 of 9 files missing on this PC" | Out-Null
+if ((Get-ChildItem $cloud -File).Count -ne 9) { throw "files were removed after all" }
+Check "03c-stopped-for-safety" 1
+Write-Host "TWO-WAY OK"
+Click "Saved tasks"; Check "04-saved-tasks" 1
+Click "Home"; Check "05-home-again" 1
+Click "Docs"; Start-Sleep -Seconds 3; Check "06-remote-tab" 1
+Click "Home"; Check "07-home-after-tab" 1
+Click "Settings"; Start-Sleep -Seconds 2; Check "08-settings-open" 2
+[System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Check "09-settings-closed" 1
+# close the window: it goes to the tray
+Front; [W]::SendMessage($script:p.MainWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+Check "10-closed-to-tray" 0
+# starting it again brings the running window back
+Start-Process "$app\Rclone Explorer.exe" | Out-Null
+Start-Sleep -Seconds 4
+Check "11-reopened" 1
+Front; Click "Mirror"; Click "Home"; Check "12-home-after-reopen" 1
+# quit and start fresh
+Front; [System.Windows.Forms.SendKeys]::SendWait("^q"); Start-Sleep -Seconds 4
+if (-not $script:p.HasExited) { Shot "13-quit-question"; Stop-Process -Id $script:p.Id -Force }
+Start-Sleep -Seconds 2
+$script:p = Start-Process "$app\Rclone Explorer.exe" -PassThru
+Start-Sleep -Seconds 12
+Check "14-second-start" 1
+
+# Get started hidden, and a start in the tray (as at login): nothing
+# may show up then either
+Stop-Process -Id $script:p.Id -Force; Start-Sleep -Seconds 2
+(Get-Content "$app\Rclone Explorer.ini") -replace '^\[Settings\]$', "[Settings]`nhomeGetStarted=false" | Set-Content "$app\Rclone Explorer.ini"
+Get-Content "$app\Rclone Explorer.ini" | Select-Object -First 6 | Write-Host
+$script:p = Start-Process "$app\Rclone Explorer.exe" -PassThru
+Start-Sleep -Seconds 12
+Check "15-get-started-hidden" 1
+Stop-Process -Id $script:p.Id -Force; Start-Sleep -Seconds 2
+(Get-Content "$app\Rclone Explorer.ini") -replace 'homeGetStarted=false', '' | Set-Content "$app\Rclone Explorer.ini"
+$script:p = Start-Process "$app\Rclone Explorer.exe" -ArgumentList "--tray" -PassThru
+Start-Sleep -Seconds 12
+Check "16-started-in-tray" 0
+Start-Process "$app\Rclone Explorer.exe" | Out-Null
+Start-Sleep -Seconds 4
+Check "17-opened-from-tray" 1
+
+Stop-Process -Id $script:p.Id -Force -ErrorAction SilentlyContinue
+Get-Process rclone -ErrorAction SilentlyContinue | Stop-Process -Force
+if ($script:problems.Count -gt 0) {
+  Write-Host "PROBLEMS:"; $script:problems | ForEach-Object { Write-Host "  $_" }
+  throw "$($script:problems.Count) step(s) had unexpected windows"
+}
+Write-Host "Every step showed only the expected windows."

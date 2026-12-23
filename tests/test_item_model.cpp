@@ -1,8 +1,10 @@
 #include "item_model.h"
+#include "theme.h"
 #include "utils.h"
 
 #include <climits>
 #include <QFile>
+#include <QLabel>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -15,6 +17,38 @@ private slots:
     QStandardPaths::setTestModeEnabled(true);
     QCoreApplication::setOrganizationName("RcloneExplorerTestItemModel");
     QCoreApplication::setApplicationName("RcloneExplorerTestItemModel");
+  }
+
+  // Links in a label follow a switch between light and dark.
+  void linkColours() {
+    Theme::save(Theme::Light);
+    Theme::apply();
+    QLabel link("<a href=\"#\">Work it out</a>");
+    link.resize(200, 30);
+    const auto strongest = [&link]() {
+      const QImage i = link.grab().toImage();
+      const QColor back = i.pixelColor(199, 29);
+      QColor best = back;
+      int most = 0;
+      for (int y = 0; y < i.height(); ++y) {
+        for (int x = 0; x < i.width(); ++x) {
+          const QColor c = i.pixelColor(x, y);
+          const int d = qAbs(c.lightness() - back.lightness());
+          if (d > most) {
+            most = d;
+            best = c;
+          }
+        }
+      }
+      return best;
+    };
+    const QColor light = strongest();
+    Theme::save(Theme::Dark);
+    Theme::apply();
+    const QColor dark = strongest();
+    QVERIFY2(dark.lightness() > light.lightness() + 40,
+             qPrintable(light.name() + " -> " + dark.name()));
+    QCOMPARE(link.text(), QString("<a href=\"#\">Work it out</a>"));
   }
 
   void invalidIndexGuards() {

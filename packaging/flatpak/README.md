@@ -11,7 +11,7 @@ flatpak-builder --user --install --install-deps-from=flathub --force-clean build
 flatpak run io.github.jackpison.RcloneExplorer
 ```
 
-The **Flatpak** job of the Update workflow does the same on every push and
+The **Flatpak** job of the *Build and release* workflow does the same on every push and
 starts the app once (`--selftest`).
 
 ## In the sandbox

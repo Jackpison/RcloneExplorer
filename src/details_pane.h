@@ -3,6 +3,8 @@
 #include "pch.h"
 
 class ItemModel;
+class ContentsChart;
+struct Item;
 
 // The pane at the right of a remote's list: what is selected (or the folder
 // you are in), with a photo preview, its details and a few buttons. Anything
@@ -26,14 +28,23 @@ signals:
   void downloadRequested();
   void linkRequested();
   void newTabRequested();
+  void mirrorRequested();
+  void pinRequested();
 
 private:
   QString specOf(const QModelIndex &index) const;
   void clearRows();
   QLabel *addRow(const QString &key, const QString &value);
-  QLabel *addLinkRow(const QString &key, const QString &button);
-  static void setLink(QLabel *l, const QString &text);
-  static void setNote(QLabel *l, const QString &text);
+  void addWhere(const QString &spec);
+  // a row with a button; once clicked, its label takes the button's place
+  void addButtonRow(const QString &key, const QString &button,
+                    std::function<void(QLabel *answer)> clicked);
+  void addSize(const QModelIndex &folder);
+  void addChecksum();
+  void showContents(const Item *folder);
+  void showActions(std::initializer_list<QToolButton *> buttons);
+  void updatePin();
+  void setIcon(const QIcon &icon);
   void runRclone(const QStringList &args, std::function<void(bool ok, const QByteArray &out)> done);
   void stopJobs();
   void showStorage();
@@ -47,17 +58,25 @@ private:
   QPersistentModelIndex mPreviewIndex;
   QString mShown; // what the pane shows now: unchanged updates are skipped
 
-  QLabel *mPreview;
+  QLabel *mPreview; // a photo
+  QLabel *mIcon;    // anything else: small, next to the name
   QLabel *mName;
   QLabel *mKind;
   QGridLayout *mRows;
+  QWidget *mInfo;
+  QWidget *mContents;
+  ContentsChart *mChart;
   QWidget *mStorage;
   QProgressBar *mStorageBar;
+  QLabel *mStorageShare;
   QLabel *mStorageText;
-  QPushButton *mOpen;
-  QPushButton *mDownload;
-  QPushButton *mLink;
-  QPushButton *mNewTab;
+  QToolButton *mOpen;
+  QToolButton *mDownload;
+  QToolButton *mLink;
+  QToolButton *mNewTab;
+  QToolButton *mMirror;
+  QToolButton *mPin;
+  QString mPinPath; // the folder that Pin is about
   QList<QProcess *> mJobs;
   quint64 mGeneration = 0;
   QProcess *mStorageJob = nullptr; // `rclone about`, kept across updates

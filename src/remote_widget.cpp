@@ -63,10 +63,34 @@ public:
     mScaled.setMaxCost(400);
   }
 
+  // The view asks for every item of the folder whenever its width changes.
+  // Measuring a name is slow, and looking at the picture would ask for the
+  // previews of the whole folder: names are measured once, without a picture.
+  QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override {
+    if (option.font != mFont || option.rect.size() != mCell || option.decorationSize != mIcon ||
+        mSizes.size() > 50000) {
+      mSizes.clear();
+      mFont = option.font;
+      mCell = option.rect.size();
+      mIcon = option.decorationSize;
+    }
+    const QString name = index.data(Qt::DisplayRole).toString();
+    auto it = mSizes.constFind(name);
+    if (it == mSizes.cend()) {
+      mMeasuring = true;
+      it = mSizes.insert(name, withRoom(QStyledItemDelegate::sizeHint(option, index), option));
+      mMeasuring = false;
+    }
+    return *it;
+  }
+
 protected:
   void initStyleOption(QStyleOptionViewItem *opt, const QModelIndex &index) const override {
     QStyledItemDelegate::initStyleOption(opt, index);
-    if (!Thumbnails::enabled() || index.column() != 0) {
+    if (auto *view = qobject_cast<const QListView *>(opt->widget)) {
+      opt->text = Theme::breakable(opt->text, opt->fontMetrics, view->gridSize().width() - 16, 2);
+    }
+    if (mMeasuring || !Thumbnails::enabled() || index.column() != 0) {
       return;
     }
     const Item *it = mModel->item(index);
@@ -98,9 +122,25 @@ protected:
   }
 
 private:
+  // A name that Qt measured on one line, a few pixels wider than the cell, has
+  // to wrap; without room for a second line it was shown as "file …".
+  static QSize withRoom(QSize size, const QStyleOptionViewItem &option) {
+    auto *view = qobject_cast<const QListView *>(option.widget);
+    const int line = option.fontMetrics.lineSpacing();
+    if (view && size.width() > view->gridSize().width() &&
+        size.height() < option.decorationSize.height() + 2 * line) {
+      size.rheight() += line;
+    }
+    return size;
+  }
+
   ItemModel *mModel;
   std::function<QString(const QModelIndex &)> mSpec;
   mutable QCache<QString, QPixmap> mScaled;
+  mutable QHash<QString, QSize> mSizes; // for this font, cell and icon size:
+  mutable QFont mFont;
+  mutable QSize mCell, mIcon;
+  mutable bool mMeasuring = false;
 };
 } // namespace
 
@@ -422,6 +462,7 @@ QString root = isLocal ? "/" : QString();
     if (names.size() > shown) {
       listText += "<br>" + tr("… and %n more", nullptr, int(names.size() - shown)).toHtmlEscaped();
     }
+    confirm.setTextFormat(Qt::RichText); // names are escaped above
     confirm.setInformativeText(listText + "<br><br>" + why.toHtmlEscaped());
     QPushButton *del = confirm.addButton(tr("Delete"), QMessageBox::DestructiveRole);
     del->setProperty("destructive", true);
@@ -871,7 +912,7 @@ QString root = isLocal ? "/" : QString();
         if (!name.isEmpty()) {
           QString path = volume.rootPath();
           QString item =
-              QString("%1 (%2)").arg(QDir::toNativeSeparators(path)).arg(name);
+              QString("%1 (%2)").arg(QDir::toNativeSeparators(path), name);
           QTimer::singleShot(0, this,
                              [=]() { model->rename(drives[path], item); });
         }
@@ -932,9 +973,7 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
 
   // a folder rclone could not list: said here, without a dialog per folder
   mLoadError = new QLabel;
-  mLoadError->setTextFormat(Qt::PlainText); // remote names are never HTML
-  mLoadError->setWordWrap(true);
-  mLoadError->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  Theme::showOutsideText(mLoadError);
   Theme::setStatus(mLoadError, "error");
   mLoadError->hide();
   v->insertWidget(1, mLoadError);
@@ -1036,7 +1075,7 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
       emit openInNewTab(p == "." ? QString() : p);
     }
   });
-  mMirror = new QAction(Theme::icon("transfers"), tr("Mirror this folder…"), this);
+  mMirror = new QAction(Theme::icon("mirror"), tr("Mirror this folder…"), this);
   mMirror->setToolTip(tr("Keep copies of this folder on other remotes, up to date"));
   QObject::connect(mMirror, &QAction::triggered, this, [this]() {
     const QModelIndex f = targetFolder();
@@ -1320,7 +1359,7 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   QObject::connect(mViewDetails, &QToolButton::clicked, this, [this]() { setIconView(false); });
 
   mPaneButton = new QToolButton;
-  mPaneButton->setIcon(Theme::icon("info"));
+  mPaneButton->setIcon(Theme::icon("details"));
   mPaneButton->setIconSize(QSize(18, 18));
   mPaneButton->setCheckable(true);
   mPaneButton->setToolTip(tr("Details pane (Alt+P)"));
@@ -1547,6 +1586,8 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   QObject::connect(mPane, &DetailsPane::downloadRequested, ui.download, &QAction::trigger);
   QObject::connect(mPane, &DetailsPane::linkRequested, ui.link, &QAction::trigger);
   QObject::connect(mPane, &DetailsPane::newTabRequested, mNewTab, &QAction::trigger);
+  QObject::connect(mPane, &DetailsPane::mirrorRequested, mMirror, &QAction::trigger);
+  QObject::connect(mPane, &DetailsPane::pinRequested, mPin, &QAction::trigger);
   const bool paneOn = GetSettings()->value("Settings/detailsPane", true).toBool();
   mPaneButton->setChecked(paneOn);
   mPane->setVisible(paneOn);
@@ -1671,6 +1712,7 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
                    [this, addrIcon, isLocal]() {
                      addrIcon->setPixmap(Theme::icon(isLocal ? "f_drive" : "cloud").pixmap(16, 16));
                      updateBreadcrumbs();
+                     mSelectionTimer->start(); // the big icon in the details pane
                    });
 
   mSelectionTimer = new QTimer(this);
@@ -1936,7 +1978,7 @@ void RemoteWidget::addPinAction(QMenu *menu) {
 }
 
 void RemoteWidget::openPath(const QString &pathIn) {
-  QString path = QDir::fromNativeSeparators(pathIn.trimmed());
+  QString path = QDir::fromNativeSeparators(pathIn); // may end in a space, on a cloud
   QStringList parts;
   for (const QString &p : path.split('/', Qt::SkipEmptyParts)) {
     if (p == ".") {
@@ -2477,9 +2519,9 @@ void RemoteWidget::updateCommandBar() {
     }
   }
   auto labelWidth = [](QToolButton *b) {
-    return b->fontMetrics().horizontalAdvance(b->text()) + b->iconSize().width() + 32;
+    return b->fontMetrics().horizontalAdvance(b->text()) + b->iconSize().height() + 36;
   };
-  auto iconWidth = [](QToolButton *b) { return b->iconSize().width() + 22; };
+  auto iconWidth = [](QToolButton *b) { return b->iconSize().height() + 22; };
   // badge, ⋯, ×, Tools, Search, view switch, pane button and gaps
   const int fixed = (mCount && mCount->isVisible() ? mCount->sizeHint().width() + 8 : 0) +
                     3 * 40 + 130 + 90 + labelWidth(mToolsButton);
@@ -2494,11 +2536,13 @@ void RemoteWidget::updateCommandBar() {
     QToolButton *b = shown[i];
     const bool text = i < labelled;
     b->setToolButtonStyle(text ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
+    Theme::iconGap(b, text);
     b->setMinimumWidth(text ? labelWidth(b) : 0);
   }
   // Tools keeps its label unless even the first buttons had to lose theirs
-  mToolsButton->setToolButtonStyle(labelled > 0 || shown.isEmpty() ? Qt::ToolButtonTextBesideIcon
-                                                                   : Qt::ToolButtonIconOnly);
+  const bool toolsText = labelled > 0 || shown.isEmpty();
+  mToolsButton->setToolButtonStyle(toolsText ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
+  Theme::iconGap(mToolsButton, toolsText);
 }
 
 void RemoteWidget::applyIconSize(int px) {

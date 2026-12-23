@@ -257,18 +257,13 @@ private slots:
   }
 
   void leftoversRewriteEndsWithNewline() {
-#ifdef Q_OS_WIN
-    QSKIP("POSIX folder permissions used to keep .old file in place");
-#else
     QTemporaryDir root;
     QVERIFY(root.isValid());
-    write(root.filePath("a.dll.old"), "old");
+    // a folder with something in it can't be removed as a file, for any user
+    QVERIFY(QDir(root.path()).mkpath("a.dll.old/in use"));
     write(root.filePath("update-leftovers.txt"), "a.dll.old\n");
-    QFile::setPermissions(root.path(), QFileDevice::ReadOwner | QFileDevice::ExeOwner);
     removeLeftovers(root.path());
-    QFile::setPermissions(root.path(), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     QCOMPARE(read(root.filePath("update-leftovers.txt")), QByteArray("a.dll.old\n"));
-#endif
   }
 
   void foreignUpdatesAreRefused() {

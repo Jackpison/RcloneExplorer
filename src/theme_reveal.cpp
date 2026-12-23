@@ -1,8 +1,5 @@
 #include "theme_reveal.h"
-
-#ifdef Q_OS_WIN
-#include <windows.h>
-#endif
+#include "motion.h"
 
 namespace {
 
@@ -98,19 +95,8 @@ private:
 
 namespace ThemeReveal {
 
-bool animationsWanted() {
-#ifdef Q_OS_WIN
-  // Settings, Accessibility, Visual effects, "Animation effects"
-  BOOL on = TRUE;
-  if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &on, 0)) {
-    return on != FALSE;
-  }
-#endif
-  return !qEnvironmentVariableIsSet("RCLONE_EXPLORER_NO_ANIMATIONS");
-}
-
 void spinIcon(QToolButton *button, int ms) {
-  if (!button || !animationsWanted()) {
+  if (!button || !Motion::wanted()) {
     return;
   }
   const auto existing = button->findChildren<QObject *>(
@@ -162,7 +148,7 @@ void spinIcon(QToolButton *button, int ms) {
 
 void run(QWidget *from, const std::function<void()> &change) {
   QWidget *window = from ? from->window() : nullptr;
-  if (!window || !window->isVisible() || window->isMinimized() || !animationsWanted()) {
+  if (!window || !window->isVisible() || window->isMinimized() || !Motion::wanted()) {
     change();
     return;
   }

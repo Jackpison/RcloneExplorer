@@ -1,12 +1,19 @@
-name: Update
+name: Build and release
 
+# Builds and tests everything on each change. On dev, the Windows build is then
+# opened and used like a person would (windows-tests.yml). A tag that matches
+# VERSION publishes the release, which is then installed and updated through
+# Scoop and winget (packages.yml).
 on:
   push:
     # dev is the test branch: app changes are built and tried there, and
     # reach main only with a release.
     branches: [main, dev]
     tags: ["v*"]
+    # nothing to build when only these change (a tag always builds)
+    paths-ignore: ["**.md", "site/**", ".github/workflows/pages.yml"]
   pull_request:
+    paths-ignore: ["**.md", "site/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 # Least privilege: read-only unless a step needs more.
@@ -31,155 +38,32 @@ jobs:
         with:
           persist-credentials: false
 
-      # aqtinstall (used to install Qt) needs compression libraries that may not
-      # have packages for the very newest Python yet, so pin a known-good one.
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.14"
+      - name: Qt
+        uses: ./.github/actions/qt
 
-      - name: Install Qt
-        uses: jurplel/install-qt-action@a9c63c7c123f3069cff414e7e482d95dfa9d8125 # v4.4.1
-        with:
-          # Exact version for reproducible builds. 6.10.3 is the newest Qt the
-          # installer (aqtinstall 3.3) can read; 6.11+ metadata is not
-          # supported by it yet.
-          version: "6.10.3"
-          arch: win64_msvc2022_64
-          setup-python: false
-          cache: true
-
-      - name: Configure, build and test
+      - name: Build and test
         shell: cmd
         run: |
-          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
-          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          call packaging\windows\vcvars.cmd || exit /b 1
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
           cmake --build build || exit /b 1
           ctest --test-dir build --output-on-failure || (ctest --test-dir build --rerun-failed -V & exit /b 1)
 
-      - name: Assemble app folder
+      - name: App folder and portable zip
         shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $ver = (Get-Content VERSION -First 1).Trim()
-          $dir = "dist\Rclone Explorer"
-          New-Item -ItemType Directory -Force $dir | Out-Null
-          Copy-Item build\build\RcloneExplorer.exe "$dir\Rclone Explorer.exe"
-          # Properties > Details of the exe must show this version too
-          $fv = (Get-Item "$dir\Rclone Explorer.exe").VersionInfo
-          if ($fv.ProductVersion -ne $ver -or $fv.FileVersion -ne $ver) {
-            throw "exe version is $($fv.ProductVersion)/$($fv.FileVersion), expected $ver"
-          }
+        run: ./packaging/windows/make-folder.ps1
 
-          # Qt plugins go into qt\plugins (found via qt.conf) instead of seven
-          # folders next to the exe; plugin types the app does not use are
-          # skipped. Qt and VC++ DLLs must stay next to the exe: Windows loads
-          # them before any app code runs.
-          windeployqt --release --no-translations --no-system-d3d-compiler `
-                      --no-opengl-sw --no-compiler-runtime `
-                      --skip-plugin-types styles,generic,networkinformation `
-                      --plugindir "$dir\qt\plugins" "$dir\Rclone Explorer.exe"
-          @(
-            "[Paths]"
-            "Plugins = qt/plugins"
-          ) | Set-Content -Encoding ascii "$dir\qt.conf"
+      - name: Tests with the shipped rclone
+        shell: pwsh
+        run: ./tools/windows-tests/rclone.ps1
 
-          # App-local VC++ runtime: the folder runs on a clean Windows install.
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
-          $redist = Get-ChildItem "$vs\VC\Redist\MSVC" -Directory | Where-Object { $_.Name -match '^\d' } | Sort-Object Name -Descending | Select-Object -First 1
-          $crt = Get-ChildItem "$($redist.FullName)\x64" -Directory -Filter "Microsoft.VC*.CRT" | Select-Object -First 1
-          Copy-Item "$($crt.FullName)\*.dll" $dir
+      - name: Scoop install script
+        shell: pwsh
+        run: ./packaging/scoop/test_install_script.ps1
 
-          # Bundle the latest official rclone, checksum-verified.
-          $tag = (Invoke-WebRequest -Uri https://downloads.rclone.org/version.txt -UseBasicParsing).Content.Trim() -replace '^rclone\s+',''
-          $zip = "rclone-$tag-windows-amd64.zip"
-          Invoke-WebRequest "https://downloads.rclone.org/$tag/$zip" -OutFile $zip
-          Invoke-WebRequest "https://downloads.rclone.org/$tag/SHA256SUMS" -OutFile SHA256SUMS
-          $expected = (Select-String -Path SHA256SUMS -Pattern "^([0-9a-f]{64})\s+$([regex]::Escape($zip))$").Matches[0].Groups[1].Value
-          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-          if ($expected -ne $actual) { throw "rclone checksum mismatch" }
-          Expand-Archive $zip -DestinationPath rclone-x
-          New-Item -ItemType Directory -Force "$dir\rclone" | Out-Null
-          Copy-Item (Get-ChildItem rclone-x -Recurse -Filter rclone.exe).FullName "$dir\rclone\"
-
-          # Presence of "Rclone Explorer.ini" switches on portable mode. Paths are
-          # relative to the exe, so the folder can live anywhere (USB stick...).
-          @(
-            "[Settings]"
-            "rclone=rclone/rclone.exe"
-            "checkRcloneUpdates=true"
-          ) | Set-Content -Encoding ascii "$dir\Rclone Explorer.ini"
-
-          # remote logos shipped by default (users can add or replace files)
-          New-Item -ItemType Directory -Force "$dir\icons\remotes" | Out-Null
-          Copy-Item icons\remotes\*.png "$dir\icons\remotes\"
-          Copy-Item docs\remote-icons.md "$dir\icons\remotes\README.md"
-          New-Item -ItemType Directory -Force "$dir\docs" | Out-Null
-          Copy-Item README.md, LICENSE, CHANGELOG.md, docs\Rclone-Explorer-Guide.pdf "$dir\docs\"
-
-          # Smoke test of the packaged folder: the app must start with this
-          # layout (platform plugin via qt.conf, image formats, TLS).
-          $p = Start-Process -FilePath "$dir\Rclone Explorer.exe" -ArgumentList "--selftest" `
-                 -PassThru -NoNewWindow -RedirectStandardOutput selftest.txt
-          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "self-test timed out" }
-          $out = (Get-Content selftest.txt -Raw)
-          Write-Host $out
-          if ($p.ExitCode -ne 0) { throw "self-test failed ($($p.ExitCode)): $($out -replace '\s+',' ')" }
-          # The list of the app's files: the next in-app update puts aside the
-          # files a newer version no longer ships (see AppUpdate::apply).
-          $root = (Resolve-Path $dir).Path
-          Get-ChildItem $dir -Recurse -File |
-            ForEach-Object { $_.FullName.Substring($root.Length + 1).Replace('\', '/') } |
-            Where-Object { $_ -ne 'app-files.txt' } | Sort-Object |
-            Set-Content -Encoding utf8NoBOM "$dir\app-files.txt"
-          Compress-Archive "$dir" "dist\RcloneExplorer-$ver-windows-x64-portable.zip"
-          "VERSION=$ver" | Out-File -Append $env:GITHUB_ENV
-
-          # Scoop's install script (pre_install of the generated manifest) on a
-          # fake Scoop layout: mirrors of the previous version are carried over
-          # into the new folder, missing files are created empty.
-          # in a scope of its own: $dir means the app folder in the rest of this step
-          & {
-            python packaging/scoop/make_manifest.py $ver 0000000000000000000000000000000000000000000000000000000000000000 | Out-Null
-            $script = (Get-Content bucket\rclone-explorer.json -Raw | ConvertFrom-Json).pre_install
-            git checkout -- bucket/rclone-explorer.json
-            $apps = "$env:RUNNER_TEMP\scoop\apps\rclone-explorer"
-            New-Item -ItemType Directory -Force "$apps\5.4.2", "$apps\$ver", "$env:RUNNER_TEMP\scoop\persist\rclone-explorer" | Out-Null
-            Set-Content "$apps\5.4.2\mirrors.json" '[{"kept":true}]'
-            $dir = "$apps\$ver"; $persist_dir = "$env:RUNNER_TEMP\scoop\persist\rclone-explorer"
-            Invoke-Expression $script
-            if ((Get-Content "$dir\mirrors.json" -Raw) -notmatch 'kept') { throw "Scoop: mirrors.json was not carried over" }
-            if (-not (Test-Path "$dir\tasks.bin" -PathType Leaf)) { throw "Scoop: tasks.bin was not created" }
-            if (-not (Test-Path "$dir\mirror_history.json" -PathType Leaf)) { throw "Scoop: mirror_history.json was not created" }
-          }
-
-          # Setup (.exe) built from the same folder with Inno Setup, pinned and
-          # checksum-verified like everything else.
-          $inno = "innosetup-6.7.4.exe"
-          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/$inno" -OutFile $inno
-          if ((Get-FileHash $inno -Algorithm SHA256).Hash.ToLower() -ne "a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c") { throw "Inno Setup checksum mismatch" }
-          $isdir = "$env:RUNNER_TEMP\inno"
-          $p = Start-Process -FilePath ".\$inno" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=$isdir" -PassThru -Wait
-          if ($p.ExitCode -ne 0) { throw "Inno Setup could not be installed ($($p.ExitCode))" }
-          & "$isdir\ISCC.exe" "/DMyVersion=$ver" "/DSource=$((Resolve-Path $dir).Path)" "/O$((Resolve-Path dist).Path)" packaging\windows\installer.iss
-          if ($LASTEXITCODE -ne 0) { throw "building the setup failed" }
-          $setup = "dist\RcloneExplorer-$ver-windows-x64-setup.exe"
-
-          # Smoke test of the setup: install silently, the installed app must
-          # start (in normal mode, finding its rclone), then uninstall cleanly.
-          $target = "$env:RUNNER_TEMP\re-installed"
-          $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$target","/MERGETASKS=!desktopicon","/NOLAUNCH" -PassThru -Wait
-          if ($p.ExitCode -ne 0) { throw "setup failed ($($p.ExitCode))" }
-          Get-Process -Name "Rclone Explorer" -ErrorAction SilentlyContinue | Stop-Process -Force
-          if (Test-Path "$target\Rclone Explorer.ini") { throw "the setup installed the portable ini" }
-          if (-not (Test-Path "$target\rclone\rclone.exe")) { throw "the setup did not install rclone" }
-          $p = Start-Process -FilePath "$target\Rclone Explorer.exe" -ArgumentList "--selftest" `
-                 -PassThru -NoNewWindow -RedirectStandardOutput selftest-setup.txt
-          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "installed self-test timed out" }
-          if ($p.ExitCode -ne 0) { throw "installed self-test failed: $(Get-Content selftest-setup.txt -Raw)" }
-          $p = Start-Process -FilePath "$target\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -PassThru -Wait
-          Start-Sleep -Seconds 3
-          if (Test-Path "$target\Rclone Explorer.exe") { throw "uninstall left the app behind" }
+      - name: Installer
+        shell: pwsh
+        run: ./packaging/windows/make-setup.ps1
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -205,127 +89,18 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.14"
+      - name: Qt
+        uses: ./.github/actions/qt
 
-      - name: Install Qt
-        uses: jurplel/install-qt-action@a9c63c7c123f3069cff414e7e482d95dfa9d8125 # v4.4.1
-        with:
-          version: "6.10.3"
-          host: linux
-          target: desktop
-          arch: linux_gcc_64
-          setup-python: false
-          cache: true
-
-      - name: Build dependencies
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q ninja-build libgl1-mesa-dev libegl1 libxkbcommon-x11-0 \
-            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
-            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libfontconfig1 \
-            libdbus-1-3 xvfb file appstream
-
-      - name: Configure, build and test
+      - name: Build and test
         run: |
           # warnings are errors here, so no new one slips in
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRB_WERROR=ON
           cmake --build build
           ctest --test-dir build --output-on-failure
-          # the unit tests again under AddressSanitizer and UndefinedBehaviorSanitizer:
-          # memory errors and undefined behaviour fail the build
-          cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all" \
-            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
-          cmake --build build-asan --target test_mirror test_app_update test_commands test_rclone_output test_natural_sort test_legacy_ini test_safe_file test_drop_upload test_open_file test_start_and_mounts test_remote_setup test_encryption test_transfer_history test_home_rules test_schedule test_job_options test_rclone_rc test_item_model
-          QT_QPA_PLATFORM=offscreen ctest --test-dir build-asan --output-on-failure
 
-      - name: Build AppImage
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: "1"
-        run: |
-          set -euo pipefail
-          ver=$(head -1 VERSION | tr -d '[:space:]')
-          echo "VERSION=$ver" >> "$GITHUB_ENV"
-
-          # AppImage tooling, pinned to releases and verified by checksum
-          curl -fsSLo linuxdeploy https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
-          curl -fsSLo linuxdeploy-plugin-qt https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage
-          echo "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  linuxdeploy" | sha256sum -c -
-          echo "15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724  linuxdeploy-plugin-qt" | sha256sum -c -
-          mv linuxdeploy linuxdeploy-x86_64.AppImage
-          mv linuxdeploy-plugin-qt linuxdeploy-plugin-qt-x86_64.AppImage
-          chmod +x linuxdeploy*.AppImage
-
-          # app files
-          mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/metainfo \
-                   AppDir/usr/share/icons/hicolor/256x256/apps AppDir/usr/share/rclone-browser
-          cp build/build/rclone-explorer AppDir/usr/bin/
-          cp packaging/linux/rclone-explorer.desktop AppDir/usr/share/applications/
-          cp packaging/linux/rclone-explorer.png AppDir/usr/share/icons/hicolor/256x256/apps/
-          # this version's release entry is added to the AppStream metadata
-          python3 packaging/linux/metainfo.py "$ver" AppDir/usr/share/metainfo/io.github.jackpison.RcloneExplorer.metainfo.xml
-          appstreamcli validate --no-net AppDir/usr/share/metainfo/io.github.jackpison.RcloneExplorer.metainfo.xml
-          mkdir -p AppDir/usr/share/rclone-browser/icons/remotes
-          cp icons/remotes/*.png AppDir/usr/share/rclone-browser/icons/remotes/
-
-          # latest official rclone, checksum-verified
-          tag=$(curl -fsSL https://downloads.rclone.org/version.txt | sed 's/^rclone //' | tr -d '[:space:]')
-          zip="rclone-$tag-linux-amd64.zip"
-          curl -fsSLO "https://downloads.rclone.org/$tag/$zip"
-          curl -fsSLO "https://downloads.rclone.org/$tag/SHA256SUMS"
-          grep -E "^[0-9a-f]{64}  $zip\$" SHA256SUMS | sha256sum -c -
-          python3 -m zipfile -e "$zip" rclone-x
-          install -m 755 "$(find rclone-x -name rclone -type f | head -1)" AppDir/usr/bin/rclone
-
-          # desktop portal theme: GNOME/KDE file dialogs and the system light/dark
-          # setting (main.cpp selects it). linuxdeploy bundles what it needs.
-          install -D -m 644 "$QT_ROOT_DIR/plugins/platformthemes/libqxdgdesktopportal.so" \
-            AppDir/usr/plugins/platformthemes/libqxdgdesktopportal.so
-
-          # Final file name set here (not renamed afterwards) so the .zsync file
-          # refers to the right AppImage. The update information lets
-          # AppImageUpdate and similar tools fetch new releases.
-          app="RcloneExplorer-$ver-x86_64.AppImage"
-          QMAKE="$QT_ROOT_DIR/bin/qmake" LINUXDEPLOY_OUTPUT_VERSION="$ver" \
-          LDAI_OUTPUT="$app" \
-          LDAI_UPDATE_INFORMATION="gh-releases-zsync|Jackpison|RcloneExplorer|latest|RcloneExplorer-*-x86_64.AppImage.zsync" \
-            ./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin qt --output appimage
-          mkdir -p dist
-          mv "$app" "$app.zsync" dist/
-          chmod +x "dist/$app"
-
-          # update information must be embedded and the .zsync must match
-          if ! grep -aq 'gh-releases-zsync|Jackpison|RcloneExplorer|latest|' "dist/$app"; then
-            echo "::error::update information missing from the AppImage"
-            exit 1
-          fi
-          if ! head -c 512 "dist/$app.zsync" | grep -aq "^URL: $app\$"; then
-            echo "::error::.zsync file does not refer to $app"
-            exit 1
-          fi
-
-          if [ ! -f AppDir/usr/plugins/platformthemes/libqxdgdesktopportal.so ]; then
-            echo "::error::desktop portal theme plugin missing from the AppImage"
-            exit 1
-          fi
-
-          # compatibility guard: nothing bundled may need a newer glibc than 2.35
-          max=$(find AppDir -type f -exec sh -c 'file -b "$1" | grep -q ELF && objdump -T "$1" 2>/dev/null' _ {} \; \
-                | grep -o 'GLIBC_[0-9][0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
-          echo "highest glibc symbol version used: $max"
-          if [ "$(printf '%s\n2.35\n' "$max" | sort -V | tail -1)" != "2.35" ]; then
-            echo "::error::AppImage needs glibc $max, more than 2.35 (Ubuntu 22.04)"
-            exit 1
-          fi
-
-          # smoke test of the finished AppImage on an X11 display
-          if ! out=$(xvfb-run -a "dist/RcloneExplorer-$ver-x86_64.AppImage" --selftest 2>&1); then
-            echo "::error::self-test failed: $(echo "$out" | tr '\n' ' ')"
-            exit 1
-          fi
-          echo "$out"
+      - name: AppImage
+        run: packaging/linux/make-appimage.sh
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -334,6 +109,30 @@ jobs:
             dist/*.AppImage
             dist/*.AppImage.zsync
           if-no-files-found: error
+
+  memory:
+    name: Memory checks
+    # The unit tests again under AddressSanitizer and UndefinedBehaviorSanitizer:
+    # memory errors and undefined behaviour fail the build.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Qt
+        uses: ./.github/actions/qt
+
+      - name: Build and test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          cmake --build build --target unit_tests
+          ctest --test-dir build --output-on-failure
 
   flatpak:
     name: Flatpak
@@ -365,10 +164,20 @@ jobs:
           echo "$out"
           flatpak run --command=rclone "$app" version | sed -n 1p  # reads it all: head would cut rclone off (exit 141)
 
+  windows-tests:
+    name: Windows tests
+    needs: windows
+    # main and release tags hold what was already tried on dev
+    if: github.ref != 'refs/heads/main' && github.ref_type != 'tag'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/windows-tests.yml
+
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux]
+    needs: [windows, linux, memory]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -396,23 +205,9 @@ jobs:
           fi
           echo "VERSION=$ver" >> "$GITHUB_ENV"
           (cd dist && sha256sum *.zip *-setup.exe *.AppImage *.zsync > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          python3 - "$ver" <<'PY'
-          import re, sys
-          ver = sys.argv[1]
-          log = open("CHANGELOG.md", encoding="utf-8").read()
-          m = re.search(r"(?ms)^## \[" + re.escape(ver) + r"\][^\n]*\n(.*?)(?=^## |\Z)", log)
-          notes = m.group(1).strip() if m else "See CHANGELOG.md for details."
-          notes += (
-              "\n\n---\n**Downloads**\n\n"
-              f"- **Windows 10/11, installer:** `RcloneExplorer-{ver}-windows-x64-setup.exe`, installs for you only or for everyone on the PC, with a Start menu entry; updates keep your settings.\n"
-              f"- **Windows 10/11, portable:** `RcloneExplorer-{ver}-windows-x64-portable.zip`, extract anywhere and run `Rclone Explorer.exe`.\n"
-              f"- **Linux (x86_64):** `RcloneExplorer-{ver}-x86_64.AppImage`, make it executable (`chmod +x`) and run it.\n\n"
-              "SHA-256 checksums are in `SHA256SUMS.txt`."
-          )
-          open("dist/release-notes.md", "w", encoding="utf-8").write(notes)
-          PY
+          python3 packaging/release_notes.py "$ver" dist/release-notes.md
 
-      - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           name: Rclone Explorer ${{ env.VERSION }}
           body_path: dist/release-notes.md
@@ -422,18 +217,6 @@ jobs:
             dist/*.AppImage
             dist/*.zsync
             dist/SHA256SUMS.txt
-
-      # winget manifests for this release (submitted to microsoft/winget-pkgs by hand)
-      - name: winget manifests
-        run: |
-          set -euo pipefail
-          sha=$(grep -- '-windows-x64-setup.exe$' dist/SHA256SUMS.txt | cut -d' ' -f1)
-          python3 packaging/winget/make_manifests.py "$VERSION" "$sha" winget
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: winget-manifests-${{ env.VERSION }}
-          path: winget
 
       # Flathub copy of the Flatpak manifest, building this release's tag
       # (submitted to github.com/flathub by hand, see packaging/flatpak/README.md)
@@ -462,3 +245,8 @@ jobs:
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -m "Scoop: rclone-explorer $VERSION [skip ci]"
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" main
+
+  packages:
+    name: Packages
+    needs: release
+    uses: ./.github/workflows/packages.yml

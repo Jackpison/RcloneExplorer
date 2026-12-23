@@ -129,6 +129,9 @@ private:
   void relayout();
 };
 
+// "just now", "10 min ago", "3 h ago", "yesterday", or the date
+QString ago(const QDateTime &when);
+
 // Calls `f` whenever `watched` is resized.
 void onResize(QWidget *watched, std::function<void()> f);
 

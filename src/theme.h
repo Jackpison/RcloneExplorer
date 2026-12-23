@@ -38,6 +38,11 @@ void apply();
 
 // True when the dark variant is active right now.
 bool isDark();
+// Qt puts the icon of a button right against its text: a little room between
+// them. Buttons get it by themselves when they are first shown.
+void iconGap(QAbstractButton *button, bool on);
+// An icon in the accent colour on a soft square, for cards.
+QLabel *iconTile(const QString &name, int side);
 
 
 QString displayName(Mode mode);
@@ -53,7 +58,8 @@ QFont monoFont();
 // Accent colour as used for text/indicators in the current mode.
 QColor accent();
 
-// A Fluent UI System icon from :/fluent (see src/icons/fluent). The icon is
+// An icon from src/icons/lucide or src/icons/fluent, by file name (files and
+// folders in lists: see file_icons.h). The icon is
 // re-tinted automatically for light/dark and disabled state. Pass a colour to
 // force one (e.g. on accent-coloured buttons).
 QIcon icon(const QString &name, const QColor &color = QColor());
@@ -61,9 +67,6 @@ QIcon icon(const QString &name, const QColor &color = QColor());
 // A design-token colour for custom painting, e.g. "card", "cardHover",
 // "cardStroke", "text", "text2", "accentText".
 QColor color(const char *token);
-
-// Colour-coded file type icon (folders, images, video, audio, archives...).
-QIcon fileIcon(const QString &fileName, bool isFolder);
 
 // Colour-coded tile identifying a remote's storage service. Users can
 // override any type with icons\remotes\<type>.png|svg|ico next to the exe.
@@ -73,6 +76,17 @@ void clearRemoteIconCache();
 
 // Status text styling for job cards: "running", "done" or "error".
 void setStatus(QWidget *w, const char *status);
+// For text from outside (file names, paths, rclone's errors): shown as typed,
+// can be selected and copied, and a long name without spaces never pushes the
+// window or a card wider.
+void showOutsideText(QLabel *label);
+
+// Qt wraps text only between words. `breakable` also lets a word that is wider
+// than a line break before its extension, or else where the line is full, with
+// zero-width spaces (for drawing only, never for copying). `showName` shows a
+// name that way in at most about `lines` lines, whole in the tooltip.
+QString breakable(const QString &text, const QFontMetrics &fm, int width, int lines);
+void showName(QLabel *label, const QString &name, int width, int lines);
 
 // Warning with a short bold line and the details (a path, an error) below it.
 // The details wrap; the first line should stay short, as message boxes do not

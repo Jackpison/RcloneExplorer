@@ -71,6 +71,8 @@ private:
   bool mQuitRequested = false;
   bool mConfirmingClose = false;
   int mListRemotesGen = 0;
+  bool mPasswordTried = false; // a password for rclone.conf was entered, but not accepted yet
+  bool mConfigLocked = false;  // ... and none was given: the remotes can't be read
   QString mLastListError; // rclone's last "can't list remotes" reason, shown once
 
   QSystemTrayIcon mSystemTray;
@@ -192,6 +194,8 @@ private:
   // greeting, subtitle, storage bars and the activity bar; cheap, and only
   // asks rclone anything while Home is showing
   void updateHome();
+  bool homeWaitsForClick();
+  bool mHomeWaits = false;
   void updateHomeActivity();
   void fitHomeRemotes();
   void mountFromHome();

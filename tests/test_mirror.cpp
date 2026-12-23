@@ -32,6 +32,7 @@ private slots:
     QCOMPARE(cleanPath(" /Gallery\\Trips//Paris/ "), QString("Gallery/Trips/Paris"));
     QCOMPARE(cleanPath(""), QString());
     QCOMPARE(cleanPath("./a/./b"), QString("a/b"));
+    QCOMPARE(cleanPath("Work /in"), QString("Work /in")); // another folder than "Work"
     bool ok = true;
     QCOMPARE(cleanPath("a/../b", &ok), QString());
     QVERIFY(!ok);
@@ -75,6 +76,18 @@ private slots:
     QVERIFY(!validate(plan("g", "A", {}), {}).isEmpty());                          // no target
     QVERIFY(!validate(plan("g", "A", {{"p", ""}}), {}).isEmpty());                 // target root
     QVERIFY(!validate(plan("g", "A", {{"p", "_SyncTrash/x"}}), {}).isEmpty());     // into trash
+    Plan top = plan("g", "A", {{"p", ""}});
+    top.mode = DeleteMode::Delete;
+    QVERIFY(!validate(top, {}).isEmpty());
+    top.mode = DeleteMode::Keep; // removes nothing: the top level is fine
+    QVERIFY(validate(top, {}).isEmpty());
+    QCOMPARE(syncArgs(top, top.targets[0], {}).mid(0, 3), QStringList({"copy", "g:A", "p:"}));
+    QVERIFY(!syncArgs(top, top.targets[0], {}).contains("--backup-dir"));
+    QVERIFY(!validate(top, {plan("g", "B", {{"p", "B"}})}).isEmpty()); // another mirror inside it
+    top.targets[0].remote = "g";
+    QVERIFY(!validate(top, {}).isEmpty()); // into its own source
+    top.targets[0] = {QString(), QString()};
+    QVERIFY(!validate(top, {}).isEmpty()); // this PC: still a folder
     QVERIFY(!validate(plan("g", "_synctrash", {{"p", "X"}}), {}).isEmpty());       // from trash
     QVERIFY(!validate(plan("g", "Photos", {{"g", "Photos/Backup"}}), {}).isEmpty()); // into itself
     QVERIFY(validate(plan("g", "Photos", {{"g", "Backup/Photos"}}), {}).isEmpty());  // same remote, apart
@@ -123,6 +136,8 @@ private slots:
 #endif
     QCOMPARE(cleanLocalPath("/home/me//Backups/"), QString("/home/me/Backups"));
     QCOMPARE(cleanLocalPath(""), QString());
+    QCOMPARE(cleanLocalPath("  "), QString());
+    QCOMPARE(cleanLocalPath("/home/me/Work "), QString("/home/me/Work "));
     const Target t{QString(), P("/data/Backups/Paris")};
     QVERIFY(t.local());
     QCOMPARE(targetPath(t), P("/data/Backups/Paris"));
@@ -130,6 +145,33 @@ private slots:
     QCOMPARE(trashFor(t, "2026-11-13_094600"), P("/data/Backups/_SyncTrash/2026-11-13_094600/Paris"));
     const Target r{"pCloud", "Backups/Paris"};
     QCOMPARE(trashRoot(r), QString("pCloud:_SyncTrash"));
+  }
+
+  void bucketTrash() {
+    QVERIFY(bucketStorage("s3"));
+    QVERIFY(bucketStorage("b2"));
+    QVERIFY(bucketStorage("combine")); // only holds the folders it was given
+    QVERIFY(!bucketStorage("drive"));
+    QVERIFY(!bucketStorage("crypt")); // its names are encrypted
+    QVERIFY(!bucketStorage(QString()));
+    const Target deep{"s3", "my-bucket/Backups/Paris"}, whole{"s3", "my-bucket"};
+    QCOMPARE(trashRoot(deep, true), QString("s3:my-bucket/_SyncTrash"));
+    QCOMPARE(trashFor(deep, "2026-11-13_094600", true),
+             QString("s3:my-bucket/_SyncTrash/2026-11-13_094600/Backups/Paris"));
+    QCOMPARE(trashFor(whole, "2026-11-13_094600", true),
+             QString("s3:my-bucket/_SyncTrash/2026-11-13_094600"));
+
+    Plan p = plan("s3", "", {{"b2", "all-of-it"}});
+    RunOptions o;
+    o.stamp = "2026-11-13_094600";
+    o.sourceBuckets = o.targetBuckets = true;
+    const QStringList a = syncArgs(p, p.targets[0], o);
+    QCOMPARE(a.at(a.indexOf("--backup-dir") + 1),
+             QString("b2:all-of-it/_SyncTrash/2026-11-13_094600"));
+    QVERIFY(a.contains("--exclude=/_SyncTrash/**"));
+    QVERIFY(a.contains("--exclude=/*/_SyncTrash/**")); // the trash in each source bucket
+    p.sourcePath = "my-bucket";
+    QVERIFY(!filterArgs(p, true).contains("--exclude=/*/_SyncTrash/**"));
   }
 
   void localFolderArgs() {

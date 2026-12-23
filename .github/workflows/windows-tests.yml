@@ -1,0 +1,132 @@
+name: Windows tests
+
+# Opens the Windows build on real Windows machines and uses it like a person
+# would, one machine per test (tools/windows-tests/). Runs by itself after every
+# build of dev and of a pull request. By hand: Actions → Windows tests → Run
+# workflow. Screenshots of each test are an artifact of the run.
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "What to test"
+        type: choice
+        default: everything
+        options:
+          - everything
+          - walk # every page, stray windows, tray, starting again
+          - mirror # one way and both ways, also when things go wrong
+          - setup # every page of the installer, and uninstalling
+          - update # from the latest release, like "Update now"
+          - drives # mounting again after a restart; importing saved tasks
+          - speed # next to the latest release
+          - profile # finds out what keeps the window busy (its own build)
+      run_id:
+        description: "Build to test: the number in its URL (empty: the newest of this branch)"
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  choose:
+    name: Choose
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.choose.outputs.tests }}
+      run: ${{ steps.choose.outputs.run }}
+    steps:
+      - id: choose
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WHAT: ${{ inputs.what || 'everything' }}
+          RUN: ${{ inputs.run_id }}
+          BY_HAND: ${{ inputs.what != '' }}
+        run: |
+          set -euo pipefail
+          all="walk mirror-make mirror-run mirror-trouble mirror-large setup update drives speed-1 speed-1.5"
+          tests=$(for t in $all; do
+            if [ "$WHAT" = everything ] || [ "${t%%-*}" = "$WHAT" ]; then echo "$t"; fi
+          done | jq -Rcn '[inputs]')
+          if [ "$BY_HAND" != true ]; then
+            RUN=$GITHUB_RUN_ID # part of a build: test that one
+          elif [ -z "$RUN" ]; then
+            RUN=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/update.yml/runs" \
+              -f branch="$GITHUB_REF_NAME" -f event=push -f per_page=20 \
+              --jq '[.workflow_runs[] | select(.status == "completed" and .conclusion != "cancelled")][0].id')
+          fi
+          [[ "$RUN" =~ ^[0-9]+$ ]] || { echo "::error::no build to test: '$RUN'"; exit 1; }
+          echo "build $RUN: $tests"
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: ${{ matrix.test }}
+    needs: choose
+    if: needs.choose.outputs.tests != '[]'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        test: ${{ fromJSON(needs.choose.outputs.tests) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-windows
+          path: dist
+          run-id: ${{ needs.choose.outputs.run }}
+          github-token: ${{ github.token }}
+
+      # "mirror-run" is mirror.ps1 with "run"
+      - name: Test
+        shell: pwsh
+        env:
+          TEST: ${{ matrix.test }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $script, $part = $env:TEST -split '-', 2
+          if ($part) { & "./tools/windows-tests/$script.ps1" $part } else { & "./tools/windows-tests/$script.ps1" }
+          exit 0 # a failed test has thrown
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-test-${{ matrix.test }}
+          path: shots
+          if-no-files-found: ignore
+
+  # A build of this branch with tools/windows-tests/profile.h in it, and debug
+  # information, so the names of the app's own functions are known.
+  profile:
+    name: profile
+    if: inputs.what == 'profile'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Qt
+        uses: ./.github/actions/qt
+
+      - name: Build
+        shell: cmd
+        run: |
+          call packaging\windows\vcvars.cmd || exit /b 1
+          powershell -Command "$m = Get-Content -Raw src/main.cpp; $n = $m.Replace('w.show();', 'w.show(); Profile::start(&w);'); if ($n -eq $m) { throw 'main.cpp has changed' }; Set-Content src/main.cpp ($n.Replace('#include \"main_window.h\"', '#include \"main_window.h\"' + [Environment]::NewLine + '#include \"../tools/windows-tests/profile.h\"'))" || exit /b 1
+          set "CXXFLAGS=/Z7"
+          set "LDFLAGS=/DEBUG"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRB_BUILD_TESTS=OFF || exit /b 1
+          cmake --build build || exit /b 1
+
+      - name: Measure
+        shell: pwsh
+        run: ./tools/windows-tests/profile.ps1

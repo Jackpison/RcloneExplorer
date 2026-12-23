@@ -12,6 +12,7 @@ Needs Linux with `Xvfb`, `xdotool` and ImageMagick (`import`), a built
 ```bash
 tools/screenshots/demo.sh setup     # demo files and rclone.conf
 tools/screenshots/demo.sh capture   # home, browser, browser-light, details-light, search-light
+tools/screenshots/demo.sh capture-mirrors # mirror, mirror-light, mirror-new, mirror-new-light, mirror-pick
 tools/screenshots/demo.sh run 2     # start the app (1 = light, 2 = dark) for other shots
 tools/screenshots/demo.sh mirrors 2 # the same, with four demo mirrors (Mirror page shots)
 ```
@@ -23,3 +24,11 @@ repository and your own settings: the app runs with a separate home folder.
 The Transfers shot needs a running transfer: `run 2`, open Google Drive →
 Videos, select a video, **Download**, set the destination and **Run**
 (the demo's speed limit is 4 MB/s, so the card stays on screen).
+
+## The promo picture (`docs/promo.png`)
+
+`promo/promo.html` holds the text and layout. It needs two pictures of the app
+next to it, taken at double size (`QT_SCALE_FACTOR=2`, window 2800 x 1640):
+`browser.png` and `light.png` (the Icons view of a folder in dark and in light
+mode). Then `node promo/promo.js` writes `docs/promo.png` (Playwright and
+the Inter font are needed).

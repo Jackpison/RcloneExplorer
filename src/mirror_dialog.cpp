@@ -1,42 +1,8 @@
 #include "mirror_dialog.h"
-#include "elided_label.h"
+#include "mirror_place.h"
 #include "mirror_tools.h"
-#include "natural_sort.h"
-#include "rclone_output.h"
 #include "remote_folder_dialog.h"
 #include "theme.h"
-
-namespace {
-enum { PathRole = Qt::UserRole, PlaceholderRole = Qt::UserRole + 1 };
-
-QString joinPath(const QString &parent, const QString &name) {
-  return parent.isEmpty() ? name : parent + "/" + name;
-}
-
-// The cleaned folder of a destination card: a remote path, or a full path on
-// this PC (empty remote).
-QString cleanFor(const QString &remote, const QString &text, bool *ok = nullptr) {
-  if (remote.isEmpty()) {
-    if (ok) {
-      *ok = true;
-    }
-    return Mirror::cleanLocalPath(text);
-  }
-  return Mirror::cleanPath(text, ok);
-}
-
-QTreeWidgetItem *folderItem(const QString &name, const QString &path, const QIcon &icon) {
-  auto *item = new QTreeWidgetItem;
-  item->setText(0, name);
-  item->setIcon(0, icon);
-  item->setData(0, PathRole, path);
-  auto *placeholder = new QTreeWidgetItem(item); // shows the arrow until listed
-  placeholder->setText(0, QObject::tr("Loading…"));
-  placeholder->setData(0, PlaceholderRole, true);
-  placeholder->setFlags(Qt::NoItemFlags);
-  return item;
-}
-} // namespace
 
 MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringList &order,
                            const QList<Mirror::Plan> &all, const Mirror::Plan *existing,
@@ -50,477 +16,105 @@ MirrorDialog::MirrorDialog(const QMap<QString, QString> &remotes, const QStringL
   mEditing = existing != nullptr;
   if (existing) {
     mPlan = *existing;
-    mSourcePath = mPlan.sourcePath;
-    mWalk = !mPlan.sourcePath.isEmpty();
   } else {
     mPlan.id = QUuid::createUuid();
   }
   setWindowTitle(mEditing ? tr("Edit mirror") : tr("New mirror"));
-  resize(720, 680);
 
-  auto *v = new QVBoxLayout(this);
-  v->setSpacing(10);
-  mSteps = new QLabel;
-  v->addWidget(mSteps);
-
-  // Created before buildFolderStep(), which calls setSource().
-  mError = new QLabel;
-  mError->setTextFormat(Qt::PlainText); // messages quote folder names
-  mError->setWordWrap(true);
-  mError->setStyleSheet(QString("color: %1;").arg(Theme::color("critical").name()));
-  mError->hide();
-
-  mPages = new QStackedWidget;
-  mPages->addWidget(buildFolderStep());
-  mPages->addWidget(buildDestinationStep());
-  v->addWidget(mPages, 1);
-
-  v->addWidget(mError);
-
-  auto *bar = new QHBoxLayout;
-  mBack = new QPushButton(tr("Back"));
-  bar->addWidget(mBack);
-  bar->addStretch(1);
-  auto *cancel = new QPushButton(tr("Cancel"));
-  bar->addWidget(cancel);
-  mNext = new QPushButton;
-  mNext->setProperty("accent", true);
-  mNext->setDefault(true);
-  bar->addWidget(mNext);
-  v->addLayout(bar);
-
-  QObject::connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
-  QObject::connect(mBack, &QPushButton::clicked, this, [this]() { showStep(0); });
-  QObject::connect(mNext, &QPushButton::clicked, this, [this]() {
-    if (mPages->currentIndex() == 0) {
-      if (mTyping && mTyping->isActive()) {
-        mTyping->stop();
-        folderSelected();
-        if (mNext && !mNext->isEnabled()) {
-          return;
-        }
-      }
-      fillDestinations();
-      showStep(1);
-    } else {
-      save();
-    }
-  });
-
-  if (mEditing) {
-    const int i = mSource->findData(mPlan.sourceRemote);
-    if (i >= 0) {
-      mSource->setCurrentIndex(i);
-    } else {
-      mSource->addItem(tr("%1 (missing remote)").arg(mPlan.sourceRemote), mPlan.sourceRemote);
-      mSource->setCurrentIndex(mSource->count() - 1);
-      mSourcePath = mPlan.sourcePath;
-      mError->setText(tr("The source remote %1 is no longer configured. Choose a new source before saving.")
-                          .arg(mPlan.sourceRemote));
-      mError->show();
-    }
-    fillDestinations();
-    showStep(1);
-  } else {
-    showStep(0);
-  }
-}
-
-MirrorDialog::~MirrorDialog() { stopLoading(true); }
-
-void MirrorDialog::presetSource(const QString &remote, const QString &path) {
-  const int i = mSource->findData(remote);
-  if (i < 0 || mEditing) {
-    return;
-  }
-  mPlan.sourceRemote = remote;
-  mPlan.sourcePath = path;
-  mSourcePath = path;
-  mWalk = !path.isEmpty(); // the tree opens down to it as it is listed
-  if (mSource->currentIndex() == i) {
-    setSource();
-  } else {
-    mSource->setCurrentIndex(i);
-  }
-}
-
-void MirrorDialog::presetLocal(const QString &path) {
-  if (mEditing) {
-    return;
-  }
-  mLocalPath->setText(QDir::toNativeSeparators(path));
-  const int i = mSource->count() - 1; // "This PC" is always the last
-  if (mSource->currentIndex() == i) {
-    setSource();
-  } else {
-    mSource->setCurrentIndex(i);
-  }
-  mLocalPath->setFocus();
-}
-
-QString MirrorDialog::sourceRemote() const { return mSource->currentData().toString(); }
-
-QString MirrorDialog::selectedPath() const { return mSourcePath; }
-
-void MirrorDialog::showStep(int step) {
-  mPages->setCurrentIndex(step);
-  const QString on = QString("color: %1; font-weight: 600;").arg(Theme::accent().name());
-  const QString off = QString("color: %1;").arg(Theme::color("text3").name());
-  mSteps->setText(QString("<span style='%1'>%2</span>&nbsp;&nbsp;&nbsp;<span style='%3'>%4</span>")
-                      .arg(step == 0 ? on : off, step == 0 ? tr("① Folder") : tr("✓ Folder"),
-                           step == 1 ? on : off, tr("② Destinations")));
-  mBack->setVisible(step == 1);
-  mNext->setText(step == 0 ? tr("Next  →") : tr("Save mirror"));
-  mNext->setIcon(step == 0 ? QIcon() : Theme::icon("checkmark", QColor("#1A1405")));
-  const QString src = sourceRemote();
-  if (src.isEmpty() || mRemotes.contains(src)) {
-    mError->hide();
-  }
-  if (step == 0) {
-    folderSelected();
-  }
-}
-
-// ------------------------------------------------------------ step 1 --
-
-QWidget *MirrorDialog::buildFolderStep() {
-  auto *page = new QWidget;
-  auto *v = new QVBoxLayout(page);
-  v->setContentsMargins(0, 0, 0, 0);
-  auto *hint = new QLabel(tr("Choose the folder to mirror: any folder or sub-folder of a remote "
-                             "(open folders with the arrow), a whole remote, or a folder on "
-                             "this PC."));
-  hint->setWordWrap(true);
-  hint->setProperty("secondary", true);
-  v->addWidget(hint);
-
-  auto *form = new QFormLayout;
-  mSource = new QComboBox;
-  for (const QString &name : std::as_const(mOrder)) {
-    mSource->addItem(Theme::remoteIcon(mRemotes.value(name)), name, name);
-  }
-  mSource->addItem(Theme::remoteIcon("local"), tr("This PC"), QString());
-  form->addRow(tr("Source"), mSource);
-  v->addLayout(form);
-
-  // a folder on this PC: typed or picked, no tree
-  mLocalRow = new QWidget;
-  auto *lv = new QVBoxLayout(mLocalRow);
-  lv->setContentsMargins(0, 0, 0, 0);
-  auto *localLabel = new QLabel(tr("Folder on this PC"));
-  localLabel->setProperty("secondary", true);
-  lv->addWidget(localLabel);
-  auto *lrow = new QHBoxLayout;
-  mLocalPath = new QLineEdit;
-#ifdef Q_OS_WIN
-  mLocalPath->setPlaceholderText(tr("for example: C:\\Users\\you\\Pictures"));
-#else
-  mLocalPath->setPlaceholderText(tr("for example: /home/you/Pictures"));
-#endif
-  lrow->addWidget(mLocalPath, 1);
-  auto *localBrowse = new QPushButton(Theme::icon("folder"), tr("Browse…"));
-  lrow->addWidget(localBrowse);
-  lv->addLayout(lrow);
-  lv->addStretch(1);
-  v->addWidget(mLocalRow, 1);
-  mLocalRow->hide();
-  // checked while typing, once the typing pauses
-  mTyping = new QTimer(this);
-  mTyping->setSingleShot(true);
-  mTyping->setInterval(350);
-  QObject::connect(mTyping, &QTimer::timeout, this, [this]() { folderSelected(); });
-  QObject::connect(mLocalPath, &QLineEdit::textEdited, mTyping, qOverload<>(&QTimer::start));
-  QObject::connect(mLocalPath, &QLineEdit::editingFinished, this, [this]() {
-    mTyping->stop();
-    folderSelected();
-  });
-  QObject::connect(localBrowse, &QPushButton::clicked, this, [this]() {
-    const QString current = Mirror::cleanLocalPath(mLocalPath->text());
-    const QString picked = QFileDialog::getExistingDirectory(
-        this, tr("Choose the folder to mirror"), current.isEmpty() ? QDir::homePath() : current);
-    if (!picked.isEmpty()) {
-      mLocalPath->setText(QDir::toNativeSeparators(picked));
-      folderSelected();
-    }
-  });
-
-  mTree = new QTreeWidget;
-  mTree->setColumnCount(2);
-  mTree->setHeaderHidden(true);
-  mTree->header()->setStretchLastSection(false);
-  mTree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-  mTree->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-  mTree->setUniformRowHeights(true);
-  v->addWidget(mTree, 1);
-
-  mSelected = new QLabel;
-  mSelected->setWordWrap(true);
-  v->addWidget(mSelected);
-
-  QObject::connect(mSource, &QComboBox::currentIndexChanged, this, [this]() {
-    if (sourceRemote() != mPlan.sourceRemote) {
-      mWalk = false; // another remote: start from its top
-    }
-    setSource();
-  });
-  QObject::connect(mTree, &QTreeWidget::itemExpanded, this, [this](QTreeWidgetItem *item) {
-    if (item->childCount() == 1 && item->child(0)->data(0, PlaceholderRole).toBool()) {
-      loadFolder(item);
-    }
-  });
-  QObject::connect(mTree, &QTreeWidget::currentItemChanged, this,
-                   [this](QTreeWidgetItem *) { folderSelected(); });
-  setSource();
-  return page;
-}
-
-void MirrorDialog::stopLoading(bool wait) {
-  const auto running = mRunning;
-  mRunning.clear();
-  for (QProcess *p : running) {
-    p->disconnect(this);
-    if (p->state() != QProcess::NotRunning) {
-      p->kill();
-      if (wait) {
-        p->waitForFinished(2000);
-        delete p;
-        continue;
-      }
-    }
-    p->deleteLater();
-  }
-}
-
-void MirrorDialog::setSource() {
-  stopLoading();
-  mTree->clear();
-  const QString remote = sourceRemote();
-  const bool local = remote.isEmpty();
-  const bool missing = !local && !mRemotes.contains(remote);
-  if (missing) {
-    mError->setText(tr("The source remote %1 is no longer configured. Choose a new source before saving.")
-                        .arg(remote));
-    mError->show();
-  } else {
-    mError->hide();
-  }
-  mTree->setVisible(!local);
-  mLocalRow->setVisible(local);
-  if (local) {
-    if (mEditing && mPlan.localSource() && mLocalPath->text().isEmpty()) {
-      mLocalPath->setText(QDir::toNativeSeparators(mPlan.sourcePath));
-    }
-    folderSelected();
-    return;
-  }
-  auto *root = folderItem(tr("%1 (whole remote)").arg(remote), QString(),
-                          Theme::remoteIcon(mRemotes.value(remote)));
-  mTree->addTopLevelItem(root);
-  root->setExpanded(true);
-  // When editing, the tree opens down to the mirrored folder as it is listed
-  // (see loadFolder); until then the saved folder stays chosen.
-  if (mTyping) {
-    mTyping->stop();
-  }
-  if (mWalk && remote == mPlan.sourceRemote) {
-    mSourcePath = mPlan.sourcePath;
-  } else {
-    mSourcePath.clear();
-    mTree->setCurrentItem(root);
-  }
-}
-
-void MirrorDialog::loadFolder(QTreeWidgetItem *item) {
-  const QString remote = sourceRemote();
-  const QString path = item->data(0, PathRole).toString();
-  const QPersistentModelIndex where(mTree->indexFromItem(item));
-  QProcess *p = MirrorUtil::runRclone(
-      this, {"lsjson", "--dirs-only", "--no-mimetype", Mirror::remotePath(remote, path)},
-      [this, where, path, remote](int code, const QByteArray &out, const QString &err) {
-        QTreeWidgetItem *node = mTree->itemFromIndex(where);
-        if (!node || remote != sourceRemote()) {
-          return;
-        }
-        qDeleteAll(node->takeChildren());
-        bool ok = false;
-        const auto entries = RcloneOutput::parseLsJson(out, &ok);
-        if (code != 0 || !ok) {
-          auto *e = new QTreeWidgetItem(node, {tr("Could not list this folder: %1")
-                                                   .arg(MirrorUtil::lastError(err))});
-          e->setFlags(Qt::NoItemFlags);
-          return;
-        }
-        QStringList names;
-        for (const auto &e : entries) {
-          if (e.isDir && e.name != Mirror::trashDir()) {
-            names << e.name;
-          }
-        }
-        std::stable_sort(names.begin(), names.end(),
-                         [](const QString &a, const QString &b) { return naturalCompare(a, b) < 0; });
-        for (const QString &name : names) {
-          const QString child = joinPath(path, name);
-          auto *ci = folderItem(name, child, Theme::icon("folder"));
-          ci->setText(1, mSizes.value(Mirror::remotePath(remote, child)));
-          node->addChild(ci);
-        }
-        if (names.isEmpty()) {
-          node->setChildIndicatorPolicy(QTreeWidgetItem::DontShowIndicator);
-        }
-        // when editing, walk down to the mirrored folder
-        if (mWalk && remote == mPlan.sourceRemote) {
-          const QString target = mPlan.sourcePath;
-          for (int i = 0; i < node->childCount(); ++i) {
-            QTreeWidgetItem *c = node->child(i);
-            const QString cp = c->data(0, PathRole).toString();
-            if (cp == target) {
-              mWalk = false;
-              mTree->setCurrentItem(c);
-            } else if (target.startsWith(cp + "/")) {
-              c->setExpanded(true);
-            }
-          }
-        }
-      });
-  mRunning << p;
-  QObject::connect(p, &QObject::destroyed, this, [this, p]() { mRunning.removeAll(p); });
-}
-
-void MirrorDialog::folderSelected() {
-  if (sourceRemote().isEmpty()) { // a folder on this PC
-    const QString p = Mirror::cleanLocalPath(mLocalPath->text());
-    const bool valid = Mirror::isLocalPath(p) && !QDir(p).isRoot();
-    mSourcePath = valid ? p : QString();
-    if (mNext) {
-      mNext->setEnabled(valid || mPages->currentIndex() == 1);
-    }
-    if (!valid) {
-      mSelected->setText(tr("Choose a folder on this PC."));
-      return;
-    }
-    const QString shown = "<b>" + QDir::toNativeSeparators(p).toHtmlEscaped() + "</b>";
-    if (mSizes.contains(p)) {
-      mSelected->setText(tr("Mirror %1 · %2").arg(shown, mSizes.value(p)));
-      return;
-    }
-    mSelected->setText(tr("Mirror %1 · counting…").arg(shown));
-    QProcess *proc = MirrorUtil::runRclone(
-        this, {"size", "--json", p}, [this, p, shown](int code, const QByteArray &out, const QString &err) {
-          QString text = err.contains("not found", Qt::CaseInsensitive) ? tr("folder not found")
-                                                                        : tr("size unavailable");
-          if (code == 0) {
-            const QJsonObject o = QJsonDocument::fromJson(out).object();
-            text = MirrorUtil::niceSize(o.value("bytes").toInteger()) + " · " +
-                   MirrorUtil::countText(o.value("count").toInteger());
-            mSizes.insert(p, text);
-          }
-          if (sourceRemote().isEmpty() && mSourcePath == p) {
-            const bool missing = code != 0 && err.contains("not found", Qt::CaseInsensitive);
-            mSelected->setText(missing ? tr("%1 was not found on this PC.").arg(shown)
-                                       : tr("Mirror %1 · %2").arg(shown, text));
-            if (missing && mNext && mPages->currentIndex() == 0) {
-              mNext->setEnabled(false);
-            }
-          }
-        });
-    mRunning << proc;
-    QObject::connect(proc, &QObject::destroyed, this, [this, proc]() { mRunning.removeAll(proc); });
-    return;
-  }
-  QTreeWidgetItem *it = mTree->currentItem();
-  const bool valid = it && !it->data(0, PlaceholderRole).toBool();
-  if (mNext) { // not created yet while the dialog is being built
-    mNext->setEnabled(valid || mPages->currentIndex() == 1);
-  }
-  if (!valid) {
-    mSelected->setText(tr("Select a folder."));
-    return;
-  }
-  const QString remote = sourceRemote();
-  const QString path = it->data(0, PathRole).toString();
-  mSourcePath = path;
-  const QString key = Mirror::remotePath(remote, path);
-  const QString shown = path.isEmpty() ? tr("the whole remote") : "<b>" + path.toHtmlEscaped() + "</b>";
-  if (mSizes.contains(key)) {
-    mSelected->setText(tr("Mirror %1 of %2 · %3").arg(shown, remote.toHtmlEscaped(), mSizes.value(key)));
-    return;
-  }
-  mSelected->setText(tr("Mirror %1 of %2 · counting…").arg(shown, remote.toHtmlEscaped()));
-  const QPersistentModelIndex where(mTree->indexFromItem(it));
-  QProcess *p = MirrorUtil::runRclone(
-      this, {"size", "--json", "--drive-skip-gdocs", key},
-      [this, key, where, shown, remote](int code, const QByteArray &out, const QString &) {
-        QString text = tr("size unavailable");
-        if (code == 0) {
-          const QJsonObject o = QJsonDocument::fromJson(out).object();
-          text = MirrorUtil::niceSize(o.value("bytes").toInteger()) + " · " +
-                 MirrorUtil::countText(o.value("count").toInteger());
-          mSizes.insert(key, text);
-        }
-        if (QTreeWidgetItem *item = mTree->itemFromIndex(where)) {
-          item->setText(1, text);
-          if (item == mTree->currentItem()) {
-            if (code == 0) {
-              folderSelected();
-            } else {
-              mSelected->setText(tr("Mirror %1 of %2 · %3")
-                                     .arg(shown, remote.toHtmlEscaped(), text));
-            }
-          }
-        }
-      });
-  mRunning << p;
-  QObject::connect(p, &QObject::destroyed, this, [this, p]() { mRunning.removeAll(p); });
-}
-
-// ------------------------------------------------------------ step 2 --
-
-QWidget *MirrorDialog::buildDestinationStep() {
-  auto *page = new QWidget;
-  auto *v = new QVBoxLayout(page);
-  v->setContentsMargins(0, 0, 0, 0);
-  v->setSpacing(10);
-
-  auto *src = new QWidget;
-  src->setProperty("card", true);
-  src->setAttribute(Qt::WA_StyledBackground);
-  auto *sh = new QHBoxLayout(src);
-  sh->setContentsMargins(12, 10, 12, 10);
-  sh->setSpacing(12);
-  mSourceIcon = new QLabel;
-  sh->addWidget(mSourceIcon);
-  auto *texts = new QVBoxLayout;
-  texts->setSpacing(1);
-  mSourceText = new QLabel;
-  mSourceText->setTextFormat(Qt::PlainText);
-  texts->addWidget(mSourceText);
-  auto *name = new ElidedLabel; // a long path is shortened in the middle
-  name->setAutoToolTip(true);
-  name->setStyleSheet("font-weight: 700;");
-  mSourceName = name;
-  texts->addWidget(mSourceName);
-  sh->addLayout(texts, 1);
-  auto *change = new QPushButton(tr("Change"));
-  QObject::connect(change, &QPushButton::clicked, this, [this]() { showStep(0); });
-  sh->addWidget(change);
-  v->addWidget(src);
-
-  auto *hint = new QLabel(tr("Switch on the remotes that should get a copy and choose the folder "
-                             "on each. It starts as the same path; change it if you like."));
-  hint->setWordWrap(true);
-  hint->setProperty("secondary", true);
-  v->addWidget(hint);
-
-  auto *list = new QWidget;
-  mDestLayout = new QVBoxLayout(list);
-  mDestLayout->setContentsMargins(0, 0, 4, 0);
-  mDestLayout->setSpacing(8);
+  auto *outer = new QVBoxLayout(this);
+  outer->setSpacing(10);
+  // everything but the buttons scrolls, for many destinations or a low screen
+  auto *body = new QWidget;
+  auto *v = new QVBoxLayout(body);
+  v->setContentsMargins(4, 4, 4, 4);
+  v->setSpacing(12);
   auto *scroll = new QScrollArea;
+  scroll->setFrameShape(QFrame::NoFrame);
   scroll->setWidgetResizable(true);
-  scroll->setWidget(list);
-  v->addWidget(scroll, 1);
+  scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  scroll->setWidget(body);
+  scroll->viewport()->setAutoFillBackground(false);
+  body->setObjectName("MirrorForm"); // the window's own background
+  outer->addWidget(scroll, 1);
 
-  // files to skip
+  // ---- the two sides
+  const auto caption = [](const QString &text) {
+    auto *l = new QLabel(text);
+    l->setProperty("secondary", true);
+    return l;
+  };
+  auto *sides = new QGridLayout;
+  sides->setHorizontalSpacing(14);
+  sides->setVerticalSpacing(6);
+  sides->setColumnStretch(0, 1);
+  sides->setColumnStretch(2, 1);
+  sides->addWidget(caption(tr("From")), 0, 0);
+  sides->addWidget(caption(tr("To")), 0, 2);
+  buildPlace(mSource, body);
+  sides->addWidget(mSource.widget, 1, 0, Qt::AlignTop);
+  mArrow = new MirrorArrow(mPlan.twoWay);
+  auto *middle = new QVBoxLayout; // level with the boxes
+  middle->addSpacing(14);
+  middle->addWidget(mArrow);
+  middle->addStretch(1);
+  sides->addLayout(middle, 1, 1);
+  mDestLayout = new QVBoxLayout;
+  mDestLayout->setSpacing(12);
+  mAddDest = new QPushButton(Theme::icon("add"), tr("Add another destination"));
+  mAddDest->setAutoDefault(false);
+  QObject::connect(mAddDest, &QPushButton::clicked, this, [this]() {
+    addDest();
+    choose(mDests.last().get());
+  });
+  mDestLayout->addWidget(mAddDest);
+  mDestLayout->addStretch(1);
+  sides->addLayout(mDestLayout, 1, 2);
+  v->addLayout(sides);
+
+  // ---- one way or both ways
+  mOneWay = new QPushButton(tr("One way"));
+  mBothWays = new QPushButton(tr("Both ways"));
+  auto *way = new QHBoxLayout;
+  way->setSpacing(0);
+  way->addStretch(1);
+  auto *group = new QButtonGroup(this);
+  for (QPushButton *b : {mOneWay, mBothWays}) {
+    b->setObjectName(b == mOneWay ? "SegmentLeft" : "SegmentRight");
+    b->setCheckable(true);
+    b->setAutoDefault(false);
+    group->addButton(b);
+    way->addWidget(b);
+  }
+  way->addStretch(1);
+  v->addSpacing(4);
+  v->addLayout(way);
+  mWayText = new QLabel;
+  mWayText->setAlignment(Qt::AlignCenter);
+  mWayText->setWordWrap(true);
+  mWayText->setProperty("secondary", true);
+  v->addWidget(mWayText);
+  v->addSpacing(4);
+
+  // ---- what happens to removed files, Google Docs, files to skip
+  auto *form = new QHBoxLayout;
+  form->setSpacing(12);
+  auto *modeLabel = new QLabel(tr("Removed or changed files"));
+  mMode = new QComboBox;
+  modeLabel->setBuddy(mMode);
+  form->addWidget(modeLabel);
+  form->addWidget(mMode, 1);
+  v->addLayout(form);
+  mDocs = new QCheckBox(tr("Copy Google Docs, Sheets and Slides as Office files"));
+  mDocs->setToolTip(tr("They are not real files, so copying them is slow and they can look "
+                       "changed on every run. Off: they are skipped."));
+  v->addWidget(mDocs);
+  mDocsNote = new QLabel(
+      tr("Think twice with both ways: when you change such an Office file, it replaces the "
+         "online document, which can lose formatting and comments."));
+  mDocsNote->setWordWrap(true);
+  mDocsNote->setStyleSheet(QString("color: %1;").arg(Theme::color("accentText").name()));
+  v->addWidget(mDocsNote);
+
   mSkipToggle = new QToolButton;
   mSkipToggle->setText(tr("Skip some files (optional)"));
   mSkipToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
@@ -528,8 +122,392 @@ QWidget *MirrorDialog::buildDestinationStep() {
   mSkipToggle->setArrowType(Qt::RightArrow);
   mSkipToggle->setAutoRaise(true);
   v->addWidget(mSkipToggle);
-  mSkipBox = new QWidget;
-  auto *sv = new QVBoxLayout(mSkipBox);
+  mSkipBox = buildSkipBox();
+  mSkipBox->hide();
+  v->addWidget(mSkipBox);
+  QObject::connect(mSkipToggle, &QToolButton::toggled, this, [this, scroll](bool on) {
+    mSkipBox->setVisible(on);
+    mSkipToggle->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
+    if (on && isVisible()) {
+      QTimer::singleShot(0, this, [this, scroll]() { scroll->ensureWidgetVisible(mSkipBox); });
+    }
+  });
+  v->addStretch(1);
+
+  mError = new QLabel;
+  Theme::showOutsideText(mError); // messages quote folder names
+  mError->setStyleSheet(QString("color: %1;").arg(Theme::color("critical").name()));
+  mError->hide();
+  outer->addWidget(mError);
+
+  auto *bar = new QHBoxLayout;
+  bar->addStretch(1);
+  auto *cancel = new QPushButton(tr("Cancel"));
+  cancel->setAutoDefault(false);
+  bar->addWidget(cancel);
+  auto *saveButton = new QPushButton(Theme::icon("checkmark", QColor("#1A1405")), tr("Save mirror"));
+  saveButton->setProperty("accent", true);
+  saveButton->setDefault(true);
+  bar->addWidget(saveButton);
+  outer->addLayout(bar);
+  QObject::connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
+  QObject::connect(saveButton, &QPushButton::clicked, this, [this]() { save(); });
+
+  // ---- the values of the mirror being edited, or those of a new one
+  (mPlan.twoWay ? mBothWays : mOneWay)->setChecked(true);
+  fillModes();
+  mMode->setCurrentIndex(qMax(0, mMode->findData(int(mPlan.mode))));
+  mDocs->setChecked(mPlan.exportGoogleDocs);
+  mExclude->setPlainText(mPlan.exclude.join('\n'));
+  mSkipToggle->setChecked(!mPlan.exclude.isEmpty());
+  if (mEditing) {
+    setPlace(&mSource, mPlan.sourceRemote, mPlan.sourcePath);
+  }
+  for (const Mirror::Target &t : std::as_const(mPlan.targets)) {
+    addDest(&t);
+  }
+  if (mDests.isEmpty()) {
+    addDest();
+  }
+  QObject::connect(mBothWays, &QPushButton::toggled, this, [this](bool on) { setBothWays(on); });
+  QObject::connect(mMode, &QComboBox::currentIndexChanged, this, [this]() { updateAll(); });
+  QObject::connect(mDocs, &QCheckBox::toggled, this, [this]() { updateAll(); });
+  updateAll();
+  const int room = screen() ? screen()->availableGeometry().height() - 80 : 600;
+  resize(760, qMin(room, qBound(570, body->sizeHint().height() + 90, 700)));
+}
+
+MirrorDialog::~MirrorDialog() {
+  const auto running = mRunning;
+  mRunning.clear();
+  for (QProcess *p : running) {
+    p->disconnect(this);
+    if (p->state() != QProcess::NotRunning) {
+      p->kill();
+      p->waitForFinished(2000);
+    }
+    delete p;
+  }
+}
+
+void MirrorDialog::presetSource(const QString &remote, const QString &path) {
+  if (!mEditing && mRemotes.contains(remote)) {
+    setPlace(&mSource, remote, path);
+  }
+}
+
+void MirrorDialog::presetLocal(const QString &path) {
+  if (!mEditing && !path.isEmpty()) {
+    setPlace(&mSource, QString(), Mirror::cleanLocalPath(path));
+  }
+}
+
+// ---------------------------------------------------- one or both ways --
+
+bool MirrorDialog::bothWays() const { return mBothWays->isChecked(); }
+
+Mirror::DeleteMode MirrorDialog::mode() const {
+  return Mirror::DeleteMode(mMode->currentData().toInt());
+}
+
+void MirrorDialog::setBothWays(bool) {
+  const int before = mMode->currentData().toInt();
+  fillModes();
+  const int i = mMode->findData(before);
+  mMode->setCurrentIndex(i >= 0 ? i : 0); // "leave alone" does not exist both ways
+  updateAll();
+}
+
+void MirrorDialog::fillModes() {
+  const QSignalBlocker quiet(mMode);
+  mMode->clear();
+  mMode->addItem(tr("Keep the old copy in a trash folder (safest)"), int(Mirror::DeleteMode::Trash));
+  if (bothWays()) {
+    mMode->addItem(tr("Delete it on the other side too"), int(Mirror::DeleteMode::Delete));
+  } else {
+    mMode->addItem(tr("Delete it from the destination"), int(Mirror::DeleteMode::Delete));
+    mMode->addItem(tr("Leave the destination alone (never remove)"), int(Mirror::DeleteMode::Keep));
+  }
+}
+
+bool MirrorDialog::isDrive(const Place &p) const {
+  return p.chosen && !p.remote.isEmpty() && mRemotes.value(p.remote) == "drive";
+}
+
+// Everything that depends on another choice.
+void MirrorDialog::updateAll() {
+  const bool both = bothWays();
+  mArrow->setBoth(both);
+  mWayText->setText(
+      both ? tr("A change on either side is copied to the other. The first sync only adds and "
+                "updates; after that, removing a file on one side removes it on the other.")
+           : tr("The second folder follows the first. Changes made there are not copied back."));
+  mDocs->setVisible(isDrive(mSource) || (both && isDrive(*mDests.first())));
+  mDocsNote->setVisible(both && !mDocs->isHidden() && mDocs->isChecked());
+  mAddDest->setVisible(!both && mDests.first()->chosen);
+  for (int i = 0; i < mDests.size(); ++i) {
+    Place &d = *mDests[i];
+    d.widget->setVisible(!both || i == 0);
+    d.remove->setVisible(!both && mDests.size() > 1);
+    showInfo(d);
+  }
+  showInfo(mSource);
+  mError->hide(); // an old complaint
+}
+
+// ----------------------------------------------------------- the sides --
+
+void MirrorDialog::buildPlace(Place &p, QWidget *parent) {
+  p.widget = new QWidget(parent);
+  auto *v = new QVBoxLayout(p.widget);
+  v->setContentsMargins(0, 0, 0, 0);
+  v->setSpacing(8);
+  p.box = new MirrorPlaceBox(true);
+  v->addWidget(p.box);
+  auto *row = new QHBoxLayout;
+  row->setSpacing(6);
+  p.change = new QPushButton(Theme::icon("folder"), QString());
+  p.change->setAutoDefault(false);
+  QObject::connect(p.change, &QPushButton::clicked, this, [this, place = &p]() { choose(place); });
+  row->addWidget(p.change, 1);
+  p.remove = new QToolButton;
+  p.remove->setIcon(Theme::icon("close"));
+  p.remove->setToolTip(tr("Remove this destination"));
+  p.remove->setAccessibleName(p.remove->toolTip());
+  p.remove->setAutoRaise(true);
+  p.remove->hide();
+  row->addWidget(p.remove);
+  v->addLayout(row);
+  p.info = new QLabel;
+  p.info->setTextFormat(Qt::PlainText);
+  p.info->setWordWrap(true);
+  v->addWidget(p.info);
+  showPlace(p);
+}
+
+void MirrorDialog::addDest(const Mirror::Target *t) {
+  auto p = std::make_shared<Place>();
+  mDests << p;
+  buildPlace(*p, mAddDest->parentWidget());
+  mDestLayout->insertWidget(int(mDests.size()) - 1, p->widget);
+  QObject::connect(p->remove, &QToolButton::clicked, this, [this, place = p.get()]() {
+    for (int i = 0; i < mDests.size(); ++i) {
+      if (mDests[i].get() == place && mDests.size() > 1) {
+        place->widget->hide();
+        place->widget->deleteLater();
+        mDests.removeAt(i);
+        break;
+      }
+    }
+    updateAll();
+  });
+  if (t) {
+    setPlace(p.get(), t->remote, t->path);
+  }
+  p->widget->show();
+}
+
+// First where (this PC or a remote), then the folder there.
+void MirrorDialog::choose(Place *p) {
+  QMenu menu(this);
+  menu.addAction(Theme::remoteIcon("local"), tr("This PC"))->setData(QString());
+  for (const QString &name : std::as_const(mOrder)) {
+    if (mRemotes.contains(name)) {
+      menu.addAction(Theme::remoteIcon(mRemotes.value(name)), QString(name).replace('&', "&&"))
+          ->setData(name);
+    }
+  }
+  menu.setMinimumWidth(p->change->width());
+  if (const QAction *a = menu.exec(p->change->mapToGlobal(QPoint(0, p->change->height() + 2)))) {
+    pick(p, a->data().toString());
+  } else if (!p->chosen && p != &mSource && mDests.size() > 1) {
+    p->remove->click(); // "Add another destination", then changed their mind
+  }
+}
+
+void MirrorDialog::pick(Place *p, const QString &remote) {
+  const bool same = p->chosen && p->remote == remote;
+  if (remote.isEmpty()) {
+    const QString start = same && QDir(p->path).exists() ? p->path : QDir::homePath();
+    const QString folder =
+        QFileDialog::getExistingDirectory(this, tr("Choose a folder on this PC"), start);
+    if (!folder.isEmpty()) {
+      setPlace(p, QString(), Mirror::cleanLocalPath(folder));
+    }
+    return;
+  }
+  // a copy goes to a folder with the same name, unless another is chosen
+  QString folder = same ? p->path : QString();
+  if (!same && p != &mSource && mSource.chosen) {
+    folder = mSource.remote.isEmpty() ? QFileInfo(mSource.path).fileName()
+             : mSource.path.isEmpty() ? mSource.remote
+                                      : mSource.path;
+  }
+  RemoteFolderDialog dialog(Mirror::remotePath(remote, folder), this);
+  if (dialog.exec() != QDialog::Accepted) {
+    return;
+  }
+  const QString sel = dialog.selected();
+  bool ok = false;
+  const QString path = Mirror::cleanPath(sel.section(':', 1), &ok);
+  if (!ok) {
+    mError->setText(tr("The folder on %1 is not valid.").arg(sel.section(':', 0, 0)));
+    mError->show();
+    return;
+  }
+  setPlace(p, sel.section(':', 0, 0), path);
+}
+
+void MirrorDialog::setPlace(Place *p, const QString &remote, const QString &path) {
+  p->chosen = true;
+  p->remote = remote;
+  p->path = path;
+  showPlace(*p);
+  lookInside(p);
+  if (!mDests.isEmpty()) { // not while the window is being built
+    updateAll();
+  }
+}
+
+void MirrorDialog::showPlace(const Place &p) {
+  if (!p.chosen) {
+    p.box->setPlace(QString(), tr("Choose a folder"), tr("On this PC or a cloud"));
+    p.change->setText(tr("Choose…"));
+    return;
+  }
+  const bool local = p.remote.isEmpty();
+  p.box->setPlace(local ? QStringLiteral("local") : mRemotes.value(p.remote, "alias"),
+                  local ? tr("This PC") : p.remote, MirrorPlaceBox::folderText(p.remote, p.path));
+  p.change->setText(tr("Change"));
+}
+
+// Counts what the folder holds now.
+void MirrorDialog::lookInside(Place *p) {
+  p->serial = ++mSerial;
+  p->files = p->bytes = 0;
+  if (p->remote.isEmpty() ? !Mirror::isLocalPath(p->path) : !mRemotes.contains(p->remote)) {
+    p->state = Place::Unknown;
+    return;
+  }
+  p->state = Place::Loading;
+  QProcess *proc = MirrorUtil::runRclone(
+      this, {"size", "--json", "--drive-skip-gdocs", Mirror::remotePath(p->remote, p->path)},
+      [this, serial = p->serial](int code, const QByteArray &out, const QString &err) {
+        Place *place = mSource.serial == serial ? &mSource : nullptr;
+        for (const auto &d : std::as_const(mDests)) {
+          if (d->serial == serial) {
+            place = d.get();
+          }
+        }
+        if (!place) {
+          return; // changed or removed meanwhile
+        }
+        if (code == 0) {
+          const QJsonObject o = QJsonDocument::fromJson(out).object();
+          place->files = o.value("count").toInteger();
+          place->bytes = o.value("bytes").toInteger();
+          place->state = place->files == 0 ? Place::Empty : Place::Holds;
+        } else {
+          place->state = err.contains("not found", Qt::CaseInsensitive) ? Place::Missing
+                                                                       : Place::Failed;
+        }
+        showInfo(*place);
+      });
+  mRunning << proc;
+  QObject::connect(proc, &QObject::destroyed, this, [this, proc]() { mRunning.removeAll(proc); });
+}
+
+// The line under a side: what is there, and what the mirror will do to it.
+void MirrorDialog::showInfo(const Place &p) {
+  const bool source = &p == &mSource;
+  const bool both = bothWays();
+  const QString what = MirrorUtil::niceSize(p.bytes) + " · " + MirrorUtil::countText(p.files);
+  QString text, bad;
+  const char *color = "text2";
+  if (!p.chosen) {
+    p.info->clear();
+    p.info->hide();
+    return;
+  }
+  if (!p.remote.isEmpty() && !mRemotes.contains(p.remote)) {
+    bad = tr("%1 is no longer configured. Choose another folder.").arg(p.remote);
+  } else if (!p.remote.isEmpty() && p.path.isEmpty() && (both || !source) &&
+             Mirror::bucketStorage(mRemotes.value(p.remote))) {
+    bad = tr("Files can't be kept at the top level of %1. Choose a folder in it.")
+              .arg(p.remote);
+  } else if (!source && !p.remote.isEmpty() && p.path.isEmpty() && !both &&
+             mode() != Mirror::DeleteMode::Keep) {
+    bad = tr("At the top level, one way could remove everything else there. Choose a folder, use "
+             "both ways, or leave the destination alone.");
+  } else if (p.remote.isEmpty() && (both || !source)) {
+    const QString guarded = Mirror::protectedFolder(p.path, both);
+    if (!guarded.isEmpty()) {
+      bad = both ? tr("%1 cannot be kept the same both ways. Choose or create a folder inside it.")
+                       .arg(guarded)
+                 : tr("%1 cannot be a mirror destination: everything else in it would be removed. "
+                      "Choose a folder inside it.").arg(guarded);
+    }
+  }
+  if (bad.isEmpty()) {
+    switch (p.state) {
+    case Place::Unknown:
+      break;
+    case Place::Loading:
+      text = tr("Looking inside…");
+      break;
+    case Place::Missing:
+      if (source) {
+        bad = tr("This folder was not found.");
+      } else {
+        text = tr("✓ New folder, created on the first sync.");
+        color = "success";
+      }
+      break;
+    case Place::Empty:
+      text = tr("Empty folder.");
+      break;
+    case Place::Failed:
+      text = source ? tr("Size unavailable.")
+                    : tr("Could not look inside yet; it is created if needed.");
+      break;
+    case Place::Holds: {
+      bool current = false; // a copy this mirror already keeps
+      for (const Mirror::Target &t : std::as_const(mPlan.targets)) {
+        current = current || (mEditing && mPlan.twoWay == both && t.remote == p.remote &&
+                              t.path == p.path && mSource.remote == mPlan.sourceRemote &&
+                              mSource.path == mPlan.sourcePath);
+      }
+      if (source || current) {
+        text = what;
+      } else if (both) {
+        text = tr("Already holds %1. Both folders are combined.").arg(what);
+      } else if (mode() == Mirror::DeleteMode::Keep) {
+        text = tr("Already holds %1. Files that aren't in the first folder are left alone; "
+                  "changed ones are replaced.").arg(what);
+      } else {
+        text = (mode() == Mirror::DeleteMode::Trash
+                    ? tr("Already holds %1. Files that aren't in the first folder will be moved "
+                         "to the trash folder.")
+                    : tr("Already holds %1. Files that aren't in the first folder will be "
+                         "deleted.")).arg(what);
+        color = "accentText";
+      }
+      break;
+    }
+    }
+  }
+  if (!bad.isEmpty()) {
+    text = bad;
+    color = "critical";
+  }
+  p.info->setStyleSheet(QString("color: %1;").arg(Theme::color(color).name()));
+  p.info->setText(text);
+  p.info->setVisible(!text.isEmpty());
+}
+
+QWidget *MirrorDialog::buildSkipBox() {
+  auto *box = new QWidget;
+  auto *sv = new QVBoxLayout(box);
   sv->setContentsMargins(0, 0, 0, 0);
   auto *skipHint = new QLabel(tr("One pattern per line. <b>*</b> matches any characters: "
                                  "<b>*.tmp</b> skips every .tmp file, <b>node_modules/**</b> a "
@@ -559,277 +537,7 @@ QWidget *MirrorDialog::buildDestinationStep() {
   mExclude->setPlaceholderText(tr("for example: *.tmp"));
   mExclude->setFixedHeight(90);
   sv->addWidget(mExclude);
-  v->addWidget(mSkipBox);
-  QObject::connect(mSkipToggle, &QToolButton::toggled, this, [this](bool on) {
-    mSkipBox->setVisible(on);
-    mSkipToggle->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
-  });
-  mSkipBox->hide();
-
-  auto *form = new QFormLayout;
-  mMode = new QComboBox;
-  mMode->addItem(tr("Keep the old copy in a trash folder (safest)"), int(Mirror::DeleteMode::Trash));
-  mMode->addItem(tr("Delete it from the destination"), int(Mirror::DeleteMode::Delete));
-  mMode->addItem(tr("Leave the destination alone (never remove)"), int(Mirror::DeleteMode::Keep));
-  form->addRow(tr("Removed or changed files"), mMode);
-  mDocs = new QCheckBox(tr("Copy Google Docs, Sheets and Slides as Office files"));
-  mDocs->setToolTip(tr("They are not real files, so copying them is slow and they can look "
-                       "changed on every run. Off: they are skipped."));
-  form->addRow(QString(), mDocs);
-  v->addLayout(form);
-  QObject::connect(mMode, &QComboBox::currentIndexChanged, this, [this]() {
-    for (int i = 0; i < mDests.size(); ++i) {
-      showDestInfo(i);
-    }
-  });
-
-  // values of the mirror being edited
-  mExclude->setPlainText(mPlan.exclude.join('\n'));
-  if (!mPlan.exclude.isEmpty()) {
-    mSkipToggle->setChecked(true);
-  }
-  mMode->setCurrentIndex(mMode->findData(int(mPlan.mode)));
-  mDocs->setChecked(mPlan.exportGoogleDocs);
-  return page;
-}
-
-void MirrorDialog::fillDestinations() {
-  const QString remote = sourceRemote();
-  const QString path = selectedPath();
-  const bool localSource = remote.isEmpty();
-  mSourceIcon->setPixmap(
-      Theme::remoteIcon(localSource ? QStringLiteral("local") : mRemotes.value(remote)).pixmap(36, 36));
-  mSourceText->setStyleSheet(QString("color: %1;").arg(Theme::color("text2").name()));
-  mSourceText->setText(tr("Source · %1").arg(localSource ? tr("This PC") : remote));
-  mSourceName->setText(localSource      ? QDir::toNativeSeparators(path)
-                       : path.isEmpty() ? tr("whole remote")
-                                        : path);
-  mDocs->setVisible(mRemotes.value(remote) == "drive");
-
-  // keep what was typed for remotes that stay in the list
-  QHash<QString, QPair<bool, QString>> previous;
-  for (const Dest &d : std::as_const(mDests)) {
-    previous.insert(d.remote, {d.on->isChecked(), d.path->text()});
-  }
-  if (previous.isEmpty()) {
-    for (const Mirror::Target &t : std::as_const(mPlan.targets)) {
-      previous.insert(t.remote, {true, t.local() ? QDir::toNativeSeparators(t.path) : t.path});
-    }
-  }
-  while (QLayoutItem *item = mDestLayout->takeAt(0)) {
-    delete item->widget();
-    delete item;
-  }
-  mDests.clear();
-
-  // a cloud copy of C:\\Users\\you\\Pictures goes to "Pictures" by default
-  const QString defaultPath = localSource ? QFileInfo(path).fileName() : path.isEmpty() ? remote : path;
-  // the other remotes, then a folder on this PC (empty name)
-  struct Entry {
-    QString name, type, title;
-  };
-  QList<Entry> entries;
-  for (const QString &rname : std::as_const(mOrder)) {
-    if (mRemotes.contains(rname) && rname != remote) {
-      entries << Entry{rname, mRemotes.value(rname), rname};
-    }
-  }
-  entries << Entry{QString(), QStringLiteral("local"), tr("This PC")};
-  for (const Entry &entry : std::as_const(entries)) {
-    const bool local = entry.name.isEmpty();
-    Dest d;
-    d.remote = entry.name;
-    auto *card = new QWidget;
-    card->setProperty("card", true);
-    card->setAttribute(Qt::WA_StyledBackground);
-    auto *cv = new QVBoxLayout(card);
-    cv->setContentsMargins(12, 10, 12, 10);
-    cv->setSpacing(6);
-    auto *top = new QHBoxLayout;
-    d.on = new QCheckBox;
-    top->addWidget(d.on);
-    auto *icon = new QLabel;
-    icon->setPixmap(Theme::remoteIcon(entry.type).pixmap(30, 30));
-    top->addWidget(icon);
-    auto *name = new QLabel(QString("<b>%1</b>").arg(entry.title.toHtmlEscaped()));
-    top->addWidget(name, 1);
-    cv->addLayout(top);
-
-    d.body = new QWidget;
-    auto *bv = new QVBoxLayout(d.body);
-    bv->setContentsMargins(36, 0, 0, 0);
-    bv->setSpacing(4);
-    auto *label = new QLabel(local ? tr("Folder on this PC")
-                                   : tr("Destination folder on %1").arg(entry.name));
-    label->setProperty("secondary", true);
-    bv->addWidget(label);
-    auto *row = new QHBoxLayout;
-    d.path = new QLineEdit;
-#ifdef Q_OS_WIN
-    d.path->setPlaceholderText(local ? tr("for example: C:\\Backups\\Photos")
-                                     : tr("for example: Backups/Photos"));
-#else
-    d.path->setPlaceholderText(local ? tr("for example: /home/you/Backups/Photos")
-                                     : tr("for example: Backups/Photos"));
-#endif
-    row->addWidget(d.path, 1);
-    auto *browse = new QPushButton(local ? tr("Browse…") : tr("Remote…"));
-    browse->setIcon(Theme::icon("folder"));
-    row->addWidget(browse);
-    bv->addLayout(row);
-    d.info = new QLabel;
-    d.info->setTextFormat(Qt::PlainText);
-    d.info->setWordWrap(true);
-    bv->addWidget(d.info);
-    cv->addWidget(d.body);
-    mDestLayout->addWidget(card);
-
-    const auto prev = previous.value(entry.name, {false, QString()});
-    d.on->setChecked(prev.first);
-    d.path->setText(!prev.second.isEmpty() ? prev.second : local ? QString() : defaultPath);
-    d.body->setVisible(prev.first);
-    const int i = int(mDests.size());
-    mDests << d;
-
-    QObject::connect(d.on, &QCheckBox::toggled, this, [this, i, local, browse](bool on) {
-      mDests[i].body->setVisible(on);
-      if (on && local && mDests[i].path->text().trimmed().isEmpty()) {
-        browse->click(); // nothing chosen yet: open the folder picker straight away
-      } else if (on && mDests[i].state == Dest::Unknown) {
-        checkDest(i);
-      }
-    });
-    QObject::connect(d.path, &QLineEdit::editingFinished, this, [this, i]() { checkDest(i); });
-    QObject::connect(d.path, &QLineEdit::textChanged, mError, &QWidget::hide); // an old complaint
-    QObject::connect(browse, &QPushButton::clicked, this, [this, i]() {
-      Dest &dest = mDests[i];
-      if (dest.remote.isEmpty()) { // a folder on this PC
-        const QString current = Mirror::cleanLocalPath(dest.path->text());
-        const QString picked = QFileDialog::getExistingDirectory(
-            this, tr("Choose a folder on this PC"),
-            current.isEmpty() ? QDir::homePath() : current);
-        if (!picked.isEmpty()) {
-          dest.path->setText(QDir::toNativeSeparators(picked));
-          checkDest(i);
-        }
-        return;
-      }
-      RemoteFolderDialog pick(Mirror::remotePath(dest.remote, dest.path->text()), this);
-      if (pick.exec() != QDialog::Accepted) {
-        return;
-      }
-      const QString sel = pick.selected();
-      const QString pickedRemote = sel.section(':', 0, 0);
-      const QString folder = sel.section(':', 1);
-      for (int k = 0; k < mDests.size(); ++k) {
-        if (mDests[k].remote == pickedRemote) {
-          mDests[k].on->setChecked(true);
-          mDests[k].path->setText(folder);
-          checkDest(k);
-        }
-      }
-    });
-    if (prev.first) {
-      checkDest(i);
-    }
-  }
-  if (mDests.isEmpty()) {
-    auto *none = new QLabel(tr("Add another remote first: a mirror needs somewhere to copy to."));
-    none->setProperty("secondary", true);
-    mDestLayout->addWidget(none);
-  }
-  mDestLayout->addStretch(1);
-}
-
-void MirrorDialog::checkDest(int i) {
-  Dest &d = mDests[i];
-  bool ok = true;
-  const QString path = cleanFor(d.remote, d.path->text(), &ok);
-  const int gen = ++mSerial;
-  d.generation = gen;
-  if (!ok || path.isEmpty() || (d.remote.isEmpty() && !Mirror::isLocalPath(path))) {
-    d.state = Dest::Unknown;
-    showDestInfo(i);
-    return;
-  }
-  d.state = Dest::Loading;
-  showDestInfo(i);
-  QProcess *p = MirrorUtil::runRclone(
-      this, {"size", "--json", Mirror::remotePath(d.remote, path)},
-      [this, i, gen](int code, const QByteArray &out, const QString &err) {
-        if (i >= mDests.size() || mDests[i].generation != gen) {
-          return;
-        }
-        Dest &dest = mDests[i];
-        if (code == 0) {
-          const QJsonObject o = QJsonDocument::fromJson(out).object();
-          dest.files = o.value("count").toInteger();
-          dest.bytes = o.value("bytes").toInteger();
-          dest.state = dest.files == 0 ? Dest::Empty : Dest::Holds;
-        } else {
-          dest.state = err.contains("not found", Qt::CaseInsensitive) ? Dest::Missing
-                                                                     : Dest::Failed;
-        }
-        showDestInfo(i);
-      });
-  mRunning << p;
-  QObject::connect(p, &QObject::destroyed, this, [this, p]() { mRunning.removeOne(p); });
-}
-
-void MirrorDialog::showDestInfo(int i) {
-  const Dest &d = mDests[i];
-  const auto mode = Mirror::DeleteMode(mMode->currentData().toInt());
-  QString text, color = Theme::color("text2").name();
-  switch (d.state) {
-  case Dest::Unknown:
-    text = tr("Choose a folder.");
-    break;
-  case Dest::Loading:
-    text = tr("Looking inside…");
-    break;
-  case Dest::Missing:
-    text = tr("✓ New folder, created on the first sync.");
-    color = Theme::color("success").name();
-    break;
-  case Dest::Empty:
-    text = tr("Empty folder.");
-    break;
-  case Dest::Failed:
-    text = tr("Could not look inside yet; it is created if needed.");
-    break;
-  case Dest::Holds: {
-    const QString what = MirrorUtil::niceSize(d.bytes) + " · " + MirrorUtil::countText(d.files);
-    bool current = false; // the copy this mirror already keeps
-    for (const Mirror::Target &t : std::as_const(mPlan.targets)) {
-      current = current || (mEditing && t.remote == d.remote &&
-                            t.path == cleanFor(d.remote, d.path->text()) &&
-                            mPlan.sourceRemote == sourceRemote() && mPlan.sourcePath == mSourcePath);
-    }
-    if (current) {
-      text = tr("The current copy: %1.").arg(what);
-    } else if (mode == Mirror::DeleteMode::Keep) {
-      text = tr("Already holds %1. Files that aren't in the source are left alone.").arg(what);
-    } else {
-      text = mode == Mirror::DeleteMode::Trash
-                 ? tr("Already holds %1. Files that aren't in the source will be moved to the "
-                      "trash folder.").arg(what)
-                 : tr("Already holds %1. Files that aren't in the source will be deleted.").arg(what);
-      color = Theme::accent().name();
-    }
-    break;
-  }
-  }
-  if (d.remote.isEmpty()) {
-    bool ok = false;
-    const QString guarded = Mirror::protectedFolder(cleanFor(d.remote, d.path->text(), &ok));
-    if (ok && !guarded.isEmpty()) {
-      text = tr("%1 cannot be a mirror destination: everything else in it would be removed. "
-                "Choose a folder inside it.").arg(guarded);
-      color = Theme::color("critical").name();
-    }
-  }
-  d.info->setStyleSheet(QString("color: %1;").arg(color));
-  d.info->setText(text);
+  return box;
 }
 
 void MirrorDialog::save() {
@@ -837,34 +545,47 @@ void MirrorDialog::save() {
     mError->setText(msg);
     mError->show();
   };
-  Mirror::Plan p = mPlan;
-  const QString src = sourceRemote();
-  if (!src.isEmpty() && !mRemotes.contains(src)) {
-    fail(tr("The source remote %1 is no longer configured. Go back and choose another source.")
-             .arg(src));
-    return;
+  if (!mSource.chosen) {
+    return fail(tr("Choose the folder to mirror, under From."));
   }
-  p.sourceRemote = src;
-  p.sourcePath = selectedPath();
+  Mirror::Plan p = mPlan;
+  p.sourceRemote = mSource.remote;
+  p.sourcePath = mSource.path;
+  p.twoWay = bothWays();
+  if (mSource.state == Place::Missing &&
+      !(mEditing && p.sourceRemote == mPlan.sourceRemote && p.sourcePath == mPlan.sourcePath)) {
+    return fail(tr("The folder under From was not found. Choose another one."));
+  }
   p.targets.clear();
-  for (const Dest &d : std::as_const(mDests)) {
-    if (!d.on->isChecked()) {
+  for (int i = 0; i < mDests.size() && !(p.twoWay && i > 0); ++i) {
+    if (mDests[i]->chosen) {
+      p.targets << Mirror::Target{mDests[i]->remote, mDests[i]->path};
+    }
+  }
+  if (p.targets.isEmpty()) {
+    return fail(tr("Choose where the copy goes, under To."));
+  }
+  QList<Mirror::Target> sides = p.targets;
+  sides.prepend({p.sourceRemote, p.sourcePath});
+  for (int i = 0; i < sides.size(); ++i) {
+    const Mirror::Target &t = sides[i];
+    if (t.local()) {
       continue;
     }
-    bool ok = true;
-    const QString path = cleanFor(d.remote, d.path->text(), &ok);
-    if (!ok) {
-      return fail(tr("The folder on %1 is not valid.").arg(d.remote));
+    if (!mRemotes.contains(t.remote)) {
+      return fail(tr("%1 is no longer configured. Choose another folder.").arg(t.remote));
     }
-    p.targets << Mirror::Target{d.remote, path};
+    if (t.path.isEmpty() && (i > 0 || p.twoWay) && Mirror::bucketStorage(mRemotes.value(t.remote))) {
+      return fail(tr("Files can't be kept at the top level of %1. Choose a folder in it.").arg(t.remote));
+    }
   }
   QString err;
   p.exclude = Mirror::cleanExcludes(mExclude->toPlainText().split('\n'), &err);
   if (!err.isEmpty()) {
     return fail(err);
   }
-  p.mode = Mirror::DeleteMode(mMode->currentData().toInt());
-  p.exportGoogleDocs = mDocs->isVisible() && mDocs->isChecked();
+  p.mode = mode();
+  p.exportGoogleDocs = !mDocs->isHidden() && mDocs->isChecked();
   err = Mirror::validate(p, mAll);
   if (!err.isEmpty()) {
     return fail(err);

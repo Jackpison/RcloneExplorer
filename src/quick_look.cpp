@@ -47,8 +47,7 @@ QuickLook::QuickLook(const QString &spec, const QString &name, quint64 size, QWi
   mStack = new QStackedWidget;
   mMessage = new QLabel;
   mMessage->setAlignment(Qt::AlignCenter);
-  mMessage->setWordWrap(true);
-  mMessage->setTextFormat(Qt::PlainText);
+  Theme::showOutsideText(mMessage);
   mMessage->setProperty("secondary", true);
   mPicture = new QLabel;
   mPicture->setAlignment(Qt::AlignCenter);

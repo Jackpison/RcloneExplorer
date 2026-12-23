@@ -57,7 +57,7 @@ QByteArray svgSource(const QString &name) {
   if (it != cache.end()) {
     return it.value();
   }
-  QFile f(":/fluent/" + name + ".svg");
+  QFile f(":/glyphs/" + name + ".svg");
   QByteArray data = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
   cache.insert(name, data);
   return data;
@@ -139,9 +139,19 @@ public:
 
   QPixmap scaledPixmap(const QSize &size, QIcon::Mode mode, QIcon::State,
                        qreal scale) override {
-    QPixmap pm = glyphPixmap(mName, colorFor(mode), size * scale);
+    const int side = qMin(size.width(), size.height());
+    QPixmap pm = glyphPixmap(mName, colorFor(mode), QSize(side, side) * scale);
     pm.setDevicePixelRatio(scale);
-    return pm;
+    if (size.width() <= size.height()) {
+      return pm;
+    }
+    // room between the icon and the text of a button (see iconGap)
+    QPixmap wide(size * scale);
+    wide.setDevicePixelRatio(scale);
+    wide.fill(Qt::transparent);
+    QPainter p(&wide);
+    p.drawPixmap(0, 0, pm);
+    return wide;
   }
 
   QIconEngine *clone() const override {
@@ -305,11 +315,13 @@ QLabel#HomeMarkIdle { background: @track; border-radius: 12px; }
 QPushButton#HomePin { background: @card; border: 1px solid @cardStroke; border-radius: 9px; padding: 7px 12px; text-align: left; }
 QPushButton#HomePin:hover { background: @cardHover; border-color: @accentText; }
 QFrame#HomeCard { background: @card; border: 1px solid @cardStroke; border-radius: 12px; }
-QPushButton#HomeAction { background: @card; border: 1px solid @cardStroke; border-radius: 12px; padding: 0; text-align: left; }
-QPushButton#HomeAction:hover { background: @cardHover; }
-QPushButton#HomeAction:focus { border-color: @accentText; }
+QPushButton#HomeAction, QPushButton#RcloneConfigRow { background: @card; border: 1px solid @cardStroke; border-radius: 12px; padding: 0; text-align: left; }
+QPushButton#HomeAction:hover, QPushButton#RcloneConfigRow:hover { background: @cardHover; }
+QPushButton#HomeAction:focus, QPushButton#RcloneConfigRow:focus { border-color: @accentText; }
 QLabel#HomeCardTitle { font-weight: 700; background: transparent; }
 QLabel#HomeCardText { color: @text2; background: transparent; }
+QPushButton#RcloneConfigRow { min-height: 62px; max-height: 62px; }
+QLabel#RcloneConfigTitle { font-weight: 600; }
 QLabel#HomeIconTile { background: @accentTint; border-radius: 10px; }
 QLabel#HomeStep { background: @accentBtn; color: @onAccent; border-radius: 14px; font-weight: 700; }
 QLabel#HomeStepLater { background: @tile; color: @text2; border-radius: 14px; font-weight: 700; }
@@ -334,6 +346,10 @@ QPushButton[segment="last"] { border-top-right-radius: 8px; border-bottom-right-
 QPushButton[segment="first"]:checked, QPushButton[segment="middle"]:checked, QPushButton[segment="last"]:checked {
   background: @accentBtn; color: @onAccent; border-color: @accentBtn;
 }
+QToolButton#IconStyle { background: @ctrl; border: 1px solid @ctrlStroke; border-radius: 8px; padding: 9px 6px 7px 6px; }
+QToolButton#IconStyle:hover { background: @subtleHover; }
+QToolButton#IconStyle:focus { border-color: @text2; }
+QToolButton#IconStyle:checked { border: 2px solid @accentBtn; padding: 8px 5px 6px 5px; }
 QPushButton[destructive="true"]:hover { background: @criticalTint; }
 QLabel#noJobsAvailable { color: @text2; }
 QLabel#SectionHeader { font-weight: 600; padding-top: 4px; }
@@ -361,8 +377,15 @@ QFrame#DetailsPane QScrollArea, QFrame#DetailsPane QWidget#DetailsBody { backgro
 QLabel#DetailsPreview { background: @tile; border-radius: 10px; }
 QLabel#DetailsName { font-size: 13.5pt; font-weight: 700; }
 QLabel#DetailsHeading { font-weight: 600; }
-QFrame#DetailsDivider { background: @divider; border: none; }
-QFrame#DetailsPane QPushButton { padding: 5px 8px; }
+QFrame#PaneCard { background: @tile; border: 1px solid @cardStroke; border-radius: 10px; }
+QFrame#PaneCard QLabel, QFrame#PaneCard QPushButton, QWidget#PaneChart { font-size: 10pt; }
+QToolButton#PaneAction { background: @tile; border: 1px solid @cardStroke; border-radius: 9px; padding: 7px 1px 5px 1px; font-size: 9pt; }
+QToolButton#PaneAction:hover { background: @subtleHover; }
+QToolButton#PaneAction:pressed { background: @subtlePressed; }
+QToolButton#PaneCopy { background: transparent; border: none; border-radius: 6px; padding: 0; }
+QToolButton#PaneCopy:hover { background: @subtleHover; }
+QPushButton#PaneAsk { background: transparent; color: @accentText; border: 1px solid @cardStroke; border-radius: 7px; padding: 3px 10px; font-weight: 600; }
+QPushButton#PaneAsk:hover { background: @subtleHover; }
 QPlainTextEdit#Checksum { font-family: monospace; font-size: 10pt; background: @tile; border: none; border-radius: 8px; padding: 2px; }
 QProgressBar#StorageBar { min-height: 6px; max-height: 6px; border-radius: 3px; }
 QProgressBar#StorageBar::chunk { border-radius: 3px; }
@@ -384,9 +407,15 @@ QLabel[status="error"] { color: @critical; background: @criticalTint; border-rad
 QLabel[status="info"] { color: @text2; background: @tile; border-radius: 6px; padding: 6px 10px; }
 
 /* ---------- Mirror page ---------- */
-QWidget#MirrorDests { background: @headerBg; border: none; border-top: 1px solid @divider;
-  border-bottom-left-radius: 11px; border-bottom-right-radius: 11px; }
-QLabel#MirrorTitle { font-size: 13pt; }
+QWidget#MirrorBox { background: @layer; border: 1px solid @divider; border-radius: 10px; }
+QLabel#MirrorPlace { font-weight: 700; background: transparent; }
+QPushButton#SegmentLeft { border-top-right-radius: 0; border-bottom-right-radius: 0; padding: 6px 22px; font-weight: 600; }
+QPushButton#SegmentRight { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; padding: 6px 22px; font-weight: 600; }
+QPushButton#SegmentLeft:checked, QPushButton#SegmentRight:checked { background: @accentBtn; color: @onAccent;
+  border-color: @accentBtn; }
+QScrollArea > QWidget > QWidget#MirrorForm { background: transparent; }
+QLabel#MirrorArrow { background: @tile; border-radius: 18px; }
+QLabel#MirrorArrow[both="true"] { background: @accentBtn; }
 QLabel[badge] { border-radius: 9px; padding: 2px 10px; font-weight: 600; font-size: 10.5pt; }
 QLabel[badge="ok"] { color: @success; background: @successTint; }
 QLabel[badge="warn"] { color: @accentText; background: @accentTint; }
@@ -707,10 +736,18 @@ bool gApplying = false;
 
 // Re-pins the fonts if something outside this file resets them: a Windows
 // theme or accessibility change makes Qt rebuild its per-class font table.
-class FontGuard : public QObject {
+class WidgetGuard : public QObject {
 public:
   using QObject::QObject;
   bool eventFilter(QObject *o, QEvent *e) override {
+    if (e->type() == QEvent::Polish) {
+      auto *b = qobject_cast<QAbstractButton *>(o);
+      auto *t = qobject_cast<QToolButton *>(o);
+      if (b && !b->text().isEmpty() && !b->icon().isNull() &&
+          (t ? t->toolButtonStyle() == Qt::ToolButtonTextBesideIcon : qobject_cast<QPushButton *>(o) != nullptr)) {
+        iconGap(b, true);
+      }
+    }
     if (o == qApp && !gApplying && !mPending &&
         (e->type() == QEvent::ApplicationFontChange || e->type() == QEvent::ThemeChange)) {
       mPending = true;
@@ -736,7 +773,7 @@ void installGuards() {
   static bool done = false;
   if (!done) {
     done = true;
-    qApp->installEventFilter(new FontGuard(qApp));
+    qApp->installEventFilter(new WidgetGuard(qApp));
     installMessageBoxFix();
   }
 }
@@ -828,6 +865,21 @@ static QHash<QLatin1StringView, QColor> &colorCache() {
   return cache;
 }
 
+// A label works out its link colour once, when it reads its text: read it again.
+static void recolorLinks() {
+  const auto widgets = QApplication::allWidgets();
+  for (QWidget *w : widgets) {
+    auto *label = qobject_cast<QLabel *>(w);
+    if (!label || label->textFormat() == Qt::PlainText) {
+      continue;
+    }
+    if (const QString text = label->text(); text.contains("<a href")) {
+      label->clear(); // the same text again would be ignored
+      label->setText(text);
+    }
+  }
+}
+
 static void applyMode(Mode mode) {
   colorCache().clear();
   gApplying = true;
@@ -849,6 +901,7 @@ static void applyMode(Mode mode) {
   pinClassFonts(fluentFont());
   qApp->setPalette(buildPalette());
   qApp->setStyleSheet(buildStyleSheet());
+  recolorLinks();
   applyChromeToAllWindows();
   gApplying = false;
   installGuards();
@@ -877,6 +930,24 @@ Notifier *notifier() {
 
 bool isDark() { return gDark; }
 
+void iconGap(QAbstractButton *button, bool on) {
+  const int side = button->iconSize().height();
+  button->setIconSize(QSize(on ? side + 4 : side, side));
+}
+
+QLabel *iconTile(const QString &name, int side) {
+  auto *tile = new QLabel;
+  tile->setObjectName("HomeIconTile");
+  tile->setFixedSize(side, side);
+  tile->setAlignment(Qt::AlignCenter);
+  const int s = side * 11 / 20;
+  auto paint = [tile, name, s]() { tile->setPixmap(icon(name, color("accentText")).pixmap(s, s)); };
+  paint();
+  // drawn again in the new colour after a light/dark switch
+  QObject::connect(notifier(), &Notifier::changed, tile, paint);
+  return tile;
+}
+
 QFont uiFont(qreal scale) {
   QFont f = fluentFont();
   f.setPointSizeF(f.pointSizeF() * scale);
@@ -900,60 +971,6 @@ QColor accent() { return gAccentText; }
 
 QIcon icon(const QString &name, const QColor &color) {
   return QIcon(new FluentIconEngine(name, color));
-}
-
-// ------------------------------------------------- file type icons ----
-
-QIcon fileIcon(const QString &fileName, bool isFolder) {
-  static QHash<QString, QIcon> cache;
-  struct T { const char *icon; const char *color; };
-  static const QHash<QString, T> byExt = [] {
-    QHash<QString, T> m;
-    auto add = [&](std::initializer_list<const char *> exts, T t) {
-      for (auto e : exts) m.insert(e, t);
-    };
-    add({"jpg", "jpeg", "png", "gif", "bmp", "webp", "heic", "heif", "tif",
-         "tiff", "svg", "raw", "cr2", "nef", "arw", "dng", "ico", "avif"},
-        {"f_image", "#0E9F8F"});
-    add({"mp4", "mkv", "mov", "avi", "wmv", "webm", "m4v", "mpg", "mpeg",
-         "flv", "3gp", "ts"},
-        {"f_video", "#8E44C9"});
-    add({"mp3", "flac", "wav", "aac", "ogg", "m4a", "wma", "opus", "aiff"},
-        {"f_audio", "#E3711B"});
-    add({"zip", "7z", "rar", "tar", "gz", "bz2", "xz", "zst", "iso", "cab",
-         "tgz"},
-        {"f_archive", "#B8862B"});
-    add({"pdf"}, {"f_doc", "#D13438"});
-    add({"xls", "xlsx", "xlsm", "csv", "ods", "tsv"}, {"f_sheet", "#108A48"});
-    add({"ppt", "pptx", "odp", "key"}, {"f_slides", "#D0522B"});
-    add({"doc", "docx", "odt", "rtf", "pages"}, {"f_text", "#2B6CD8"});
-    add({"txt", "md", "log", "ini", "cfg", "conf", "nfo"}, {"f_text", "#7A8594"});
-    add({"c", "cpp", "h", "hpp", "cs", "py", "js", "ts", "tsx", "jsx", "java",
-         "go", "rs", "rb", "php", "html", "css", "json", "xml", "yml", "yaml",
-         "sh", "ps1", "bat", "cmd", "sql", "kt", "swift", "lua"},
-        {"f_code", "#5C6BC0"});
-    add({"exe", "msi", "msix", "appx", "apk", "dmg", "deb", "rpm"},
-        {"f_app", "#3F6FD8"});
-    return m;
-  }();
-
-  const QString key = isFolder ? QString("/folder")
-                               : fileExtension(fileName).toLower();
-  auto it = cache.find(key);
-  if (it != cache.end()) {
-    return it.value();
-  }
-  QIcon result;
-  if (isFolder) {
-    for (int px : {16, 20, 24, 32, 40, 48, 64, 96, 128, 256}) {
-      result.addFile(QString(":/folder/folder-%1.png").arg(px), QSize(px, px));
-    }
-  } else {
-    auto t = byExt.value(key, {"f_doc", "#8592A3"});
-    result = icon(t.icon, QColor(t.color));
-  }
-  cache.insert(key, result);
-  return result;
 }
 
 // ------------------------------------------------- remote type tiles ----
@@ -1210,9 +1227,17 @@ namespace {
 void polishText(QMessageBox &box) {
   for (QLabel *l : box.findChildren<QLabel *>()) {
     l->ensurePolished();
-    if (l->objectName() == "qt_msgbox_informativelabel" &&
-        box.textFormat() == Qt::PlainText) {
-      l->setTextFormat(Qt::PlainText); // whatever the Qt version does
+    if (l->objectName() == "qt_msgbox_informativelabel") {
+      // the informative line follows the box's format; Qt only guesses it
+      // (AutoText), and the guess shows <br> and links as raw text when the
+      // markup isn't at the start
+      if (box.textFormat() == Qt::PlainText) {
+        l->setTextFormat(Qt::PlainText);
+      } else if (box.textFormat() == Qt::RichText) {
+        l->setTextFormat(Qt::RichText);
+        l->setOpenExternalLinks(true);
+        l->setTextInteractionFlags(Qt::TextBrowserInteraction);
+      }
     }
     if (l->objectName() == "qt_msgbox_label" ||
         l->objectName() == "qt_msgbox_informativelabel") {
@@ -1290,10 +1315,68 @@ void warn(QWidget *parent, const QString &title, const QString &text, const QStr
   box.exec();
 }
 
+QString breakable(const QString &text, const QFontMetrics &fm, int width, int lines) {
+  if (width <= 0 || fm.horizontalAdvance(text) <= width) {
+    return text;
+  }
+  const QChar mayBreak(0x200B);
+  // fonts join "fi" and "ff" into one letter, which Qt could not break then
+  const QChar dontJoin(0x200C);
+  QStringList words = text.split(' ');
+  for (qsizetype i = 0; i < qMin<qsizetype>(words.size(), lines + 1); ++i) {
+    QString &word = words[i];
+    if (fm.horizontalAdvance(word) <= width) {
+      continue;
+    }
+    const qsizetype dot = word.lastIndexOf('.');
+    if (dot > 0 && fm.horizontalAdvance(word.left(dot)) <= width) {
+      word.insert(dot, mayBreak);
+      continue;
+    }
+    QTextBoundaryFinder letters(QTextBoundaryFinder::Grapheme, word);
+    QString out;
+    qsizetype start = 0, last = 0;
+    int breaks = 0;
+    for (qsizetype at = letters.toNextBoundary(); at > 0 && breaks < lines;
+         at = letters.toNextBoundary()) {
+      if (last > start && fm.horizontalAdvance(word.mid(start, at - start)) > width) {
+        out += word.mid(start, last - start) + dontJoin + mayBreak;
+        start = last;
+        ++breaks;
+      }
+      last = at;
+    }
+    word = out + word.mid(start);
+  }
+  return words.join(' ');
+}
+
+void showName(QLabel *label, const QString &name, int width, int lines) {
+  label->ensurePolished(); // the font of its style
+  const QFontMetrics fm = label->fontMetrics();
+  // a very long one loses its middle: the end tells the kind of file
+  const QString shown = fm.elidedText(name, Qt::ElideMiddle, width * lines * 9 / 10);
+  label->setTextInteractionFlags(Qt::NoTextInteraction); // the marks must not be copied
+  label->setText(breakable(shown, fm, width, lines));
+  label->setToolTip(label->text() == name ? QString() : PlainToolTip(name));
+}
+
+void showOutsideText(QLabel *label) {
+  label->setTextFormat(Qt::PlainText);
+  label->setWordWrap(true);
+  label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  label->setMinimumWidth(1);
+  QSizePolicy policy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  policy.setHeightForWidth(true);
+  label->setSizePolicy(policy);
+}
+
 void setStatus(QWidget *w, const char *status) {
   w->setProperty("status", status);
   w->style()->unpolish(w);
   w->style()->polish(w);
+  QEvent changed(QEvent::StyleChange); // a frame works out its padding again only then
+  QCoreApplication::sendEvent(w, &changed);
   w->update();
 }
 

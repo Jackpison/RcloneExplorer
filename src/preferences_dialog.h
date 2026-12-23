@@ -42,6 +42,7 @@ public:
   bool getShowFolderIcons() const;
   bool getShowFileIcons() const;
   bool getRowColors() const;
+  QString getFileIconStyle() const;
   bool getShowHidden() const;
   bool getHomeGetStarted() const;
   bool getPhotoPreviews() const;
@@ -118,7 +119,7 @@ private:
                   *mCloseToTray = nullptr, *mKeepAwake = nullptr;
   QLineEdit *mDownloadDir = nullptr, *mUploadDir = nullptr, *mStream = nullptr;
   // Appearance
-  QButtonGroup *mTheme = nullptr;
+  QButtonGroup *mTheme = nullptr, *mIconStyle = nullptr;
   QAbstractButton *mFileIcons = nullptr, *mFolderIcons = nullptr,
                   *mRowColors = nullptr, *mHidden = nullptr, *mPhotos = nullptr,
                   *mHomeGetStarted = nullptr;

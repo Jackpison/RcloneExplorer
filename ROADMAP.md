@@ -4,12 +4,129 @@ Ideas for future updates. They are collected here and shipped together in one
 release rather than one at a time. Tick an item off (or remove it) once it is
 in a release, and mention it in `CHANGELOG.md`.
 
-## Planned for 5.6.1
+## Planned for the next release
 
 Collected until there is enough for a release.
 
 - [ ] A real expired Google Drive or OneDrive sign-in, to confirm *Sign-in
   expired* and *Reconnect* on Windows.
+
+## Plan on hold
+
+**On hold** (owner, 20 December 2026): not to be built until users
+ask for these. The app is in a good place; keep this plan ready. Written with the
+owner on 20 December 2026. Order of work: 5, then 4 along the
+way, then 1, 2, 3, 6. Each item goes to `dev`, is tested here (build, tests,
+ASan, Linux walk, `windows-tests.yml`) and then by the owner on Windows before the
+next item starts. Mockups first for anything with new screens (1, 2, 3).
+
+### 1. Two-way sync, in Mirror
+
+Shipped in 5.7.0.
+
+### 2. Back up and restore your setup
+
+*What you'll see*: *Settings → Tasks & mirrors → Back up…* saves one
+`.rcebackup` file (a zip) with saved tasks, mirrors and their schedules,
+transfer history, pinned folders and app settings. A tick, off by default,
+adds your rclone remotes; then a password is required and that part is
+encrypted. *Restore…* shows what's inside and asks before replacing
+anything; remotes with a name you already have are skipped, never
+overwritten.
+
+*How it works*: the same files the import already reads (`tasks.bin`,
+`mirrors.json`, the settings file, `transfer_history.json`). Remotes go in
+as a copy of `rclone.conf` encrypted by rclone itself (`rclone config
+encryption set` on that copy, the password passed through the environment,
+never the command line), so restoring needs only rclone and the password.
+No home-made encryption. Every file read back is
+validated as the import does today (size caps, JSON checks, no paths
+outside the data folder).
+
+*Safety*: secrets never in plain text inside the backup; restore never
+deletes; the backup's version is checked so a newer backup can't half-load
+into an older app.
+
+*Tests*: round trip (back up, wipe, restore, compare), a damaged file, a
+wrong password, a backup from 5.6.0 restored into 5.7.0.
+
+### 3. Translations
+
+*What you'll see*: *Settings → Appearance → Language* ("System default" plus
+the languages that exist); the app restarts in that language. The website
+and README say which languages exist and how to help.
+
+*How it works*: the text already goes through `tr()` (about 1 300 strings).
+Add `qt_add_translations` with `.ts` files in `translations/`, load
+`QTranslator` for the app and Qt's own (buttons such as Cancel), keep
+`EnglishPlurals` for English. A CI step fails if new text is missing from
+the `.ts` files. Number, date and size formats follow the chosen language.
+
+*Decision for the owner*: which first languages, and who checks them.
+Machine-made translations need a native speaker to check before shipping;
+start with one or two, marked "help wanted" for the rest. Also check that
+long words (German) don't cut off buttons: the walk takes screenshots in
+each language.
+
+### 4. Keyboard and screen-reader pass
+
+*What you'll see*: every page usable with Tab, arrows, Enter, Space and Esc
+alone, with a visible focus ring; screen readers (Narrator, NVDA, Orca)
+read every button by name. Today only 13 widgets have accessible names, and
+icon-only buttons (Refresh, Pause, Close, the ⋯ menus) read as nothing.
+
+*How it works*: `setAccessibleName` on icon-only buttons and custom cards,
+a sensible tab order on Home, Mirror, the remote page and Settings, focus
+styles in `theme.cpp`, keyboard access to the hover-only buttons on Home
+cards. A test walks every page's widgets and fails on a visible button
+without a name or text; the Windows walk gains a UI Automation check.
+
+### 5. Windows check for Cancel
+
+Shipped in 5.7.0.
+
+### 6. More Linux packages
+
+- **AUR** (Arch): a `PKGBUILD` that installs the release AppImage or builds
+  from source, kept in a separate AUR git repository the owner owns.
+- **`.deb`** for Ubuntu/Debian: built in CI from the existing Linux build
+  (`cpack` or `dpkg-deb`), attached to the release with its checksum,
+  `rclone` as a recommended package. An `.rpm` (Fedora) the same way if it's
+  easy.
+- Before each submission, read that place's rules on AI help (lesson from
+  Flathub). AUR's rules and the Debian package page get checked first.
+
+### Decisions needed from the owner
+- Backup: include remotes as an option (password-protected), or never?
+- Translations: which languages first, and is there someone to check them?
+- Linux: AUR and `.deb` both, or `.deb` only?
+
+## Shipped in 5.7.0
+
+Mirrors **both ways** with rclone's `bisync` (`two_way.cpp`; asked for in issue
+#6): the newer file keeps its name, the other becomes `.conflict1`; trash on both
+sides; a stop when more than half the files (and more than five) are missing or a
+side is empty or gone; its memory is in `two-way/` next to `mirrors.json`. An
+older version of the app sees no destination in such a mirror and never runs it
+one way. A new Mirror page and one-window *New mirror*; copies to the top level of
+a remote; a trash folder that works on S3-type and joined storage; Lucide icons;
+five styles of file and folder icons (`file_icons.cpp`, `icons/files`);
+pages that fade in (`motion.cpp`); a lighter icon view and remembered folder
+counts (`mirror_sizes.cpp`), found with a profiler on Windows; no `.partial`
+file after Cancel on Windows (`stop_rclone.cpp`); five unneeded runtime DLLs
+gone; workflows rebuilt, with ten Windows tests after every `dev` build
+(`tools/windows-tests/`).
+
+Tested by the owner on Windows with Google Drive (also a Google Sheet) and the
+top level of Dropbox. Tested here as a heavy rclone user: encrypted
+`rclone.conf`, 60 remotes, odd and very long file names, 6,000 files in a
+folder, crypt, joined and unreachable remotes, log settings in the environment,
+rclone 1.60 to 1.76.
+
+Known limits: two spellings of one accented name (NFC and NFD) count as the same
+file; a 250-letter name changed on both sides can't get its `.conflict1` name and
+needs a first sync again; a cloud without file dates misses edits that keep the
+size (the card says so).
 
 ## Shipped in 5.6.0
 
@@ -80,7 +197,7 @@ which also hides the restyling pause; shadowed-name warnings tidied.
 
 - [ ] **winget** (`winget install Jackpison.RcloneExplorer`): the release
   workflow writes the files (manifest version 1.28.0), and the manual
-  *winget test* workflow checks them with the latest winget and installs and
+  *Scoop and winget* workflow checks them with the latest winget and installs and
   uninstalls through winget for both scopes on a real Windows machine (passed
   for 5.5.1). Submitted 17 December 2026 as microsoft/winget-pkgs#509122,
   waiting for Microsoft's checks. Later versions can be submitted with

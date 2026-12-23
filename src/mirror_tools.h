@@ -28,6 +28,10 @@ struct HistPair {
   int added = 0, updated = 0, removed = 0; // full counts (lists are capped)
   QStringList errors;
   QString trash;
+  // both ways: added = sent, updated = received, removed = to the trash
+  bool twoWay = false;
+  int kept = 0; // changed on both sides, so both versions were kept
+  QStringList keptFiles;
 };
 struct HistEntry {
   bool sync = true; // false: a check (dry run)

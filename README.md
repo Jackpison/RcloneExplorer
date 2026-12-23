@@ -21,7 +21,7 @@
   <a href="https://github.com/sponsors/Jackpison"><img alt="Sponsor" src="https://img.shields.io/badge/SPONSOR-SUPPORT_THE_PROJECT-F5B70A?style=for-the-badge&labelColor=1C1C1C&logo=githubsponsors&logoColor=EA4AAA"></a>
 </p>
 
-![Browsing a remote in dark mode, with the address bar and the details pane](docs/browser.png)
+![Rclone Explorer: all your clouds in one window. Browse, transfer, mirror and mount on Windows and Linux](docs/promo.png)
 
 **Contents:** [Features](#features) · [Download and install](#download-and-install) · [First steps](#first-steps) · [Updating](#updating) · [Mirror](#mirror) · [Keyboard shortcuts](#keyboard-shortcuts) · [Where things are stored](#where-things-are-stored) · [Removing](#removing-rclone-explorer) · [Upgrading from Rclone Browser](#upgrading-from-rclone-browser) · [Privacy](#privacy) · [Security](#security) · [FAQ](#faq) · [Building from source](#building-from-source) · [Support the project](#support-the-project)
 
@@ -38,10 +38,13 @@ Rclone Explorer gives rclone a complete graphical interface (a desktop rclone cl
 - **Get started** shows the features you haven't used yet, and **Hide** removes it.
 
 **Browse**
+
+![Browsing a remote in dark mode, with the address bar and the details pane](docs/browser.png)
+
 - File Explorer–style **tabs** (Ctrl+T): several remotes, or the same one twice.
 - **Back, Forward and Up** (Alt + arrow keys or the mouse's side buttons), an **address bar** you can type or paste a path into (Ctrl+L), and a **filter** for the current folder (Ctrl+F).
 - **Icons view** (extra large to small, Ctrl + mouse wheel) with **photo thumbnails**, or a sortable **Details view** with name, size, date, type, extension and path. **Folder sizes** can show in the Size column.
-- A **details pane** (ⓘ): photo preview, size, date, location, a checksum on request, folder size, and how full the remote is.
+- A **details pane** (ⓘ): photo preview, size, date and location; for a folder what is inside (photos, videos, docs…), its size and how full the remote is; a checksum on request, and buttons for Download, Mirror, Pin and Link.
 - **Search** a remote by name, subfolders included (Ctrl+Shift+F), and jump to any result.
 - **Open** a file in its usual app; it is downloaded to a private folder first, and programs and scripts are never opened.
 - **Preview** photos and text files with the space bar, without saving them anywhere: photos up to 25 MB, and the first 256 KB of a text file.
@@ -56,7 +59,8 @@ Rclone Explorer gives rclone a complete graphical interface (a desktop rclone cl
 - **Tools** on every remote: compare folders, copy to another remote, two-way sync (bisync), remove duplicates, empty the trash.
 
 **Mirror**
-- Keep a folder from this PC or a cloud identical on your other clouds or on this PC: click **From this PC…**, or just drag a folder onto the Mirror page. **Check** what would change first, then **sync** with one click or on a **schedule**. Removed files are kept in a trash folder on each copy. [More below](#mirror).
+- Keep a folder from this PC or a cloud identical on your other clouds or on this PC: click **New mirror**, or just drag a folder onto the Mirror page. **Check** what would change first, then **sync** with one click or on a **schedule**. Removed files are kept in a trash folder. [More below](#mirror).
+- **One way or both ways:** one folder follows the other, or a change on either side goes to the other.
 
 **Remotes**
 - **Add a remote** without the command line: pick the service, give it a name and sign in with your browser, or fill in a short form for servers such as SFTP, S3 or WebDAV. rclone's own `rclone config` is still one click away.
@@ -67,7 +71,7 @@ Rclone Explorer gives rclone a complete graphical interface (a desktop rclone cl
 - **Stream** media to a player such as [VLC](https://www.videolan.org/).
 
 **On your desktop**
-- **Light and dark** themes in black and gold, switched with one click next to the app name.
+- **Light and dark** themes in black and gold, switched with one click next to the app name, and five styles of file and folder icons.
 - **Start when you log in**, quietly in the system tray, so scheduled tasks, mirrors and drives are back after a restart.
 - **Notifications** when transfers and mirrors finish, an optional sound, and the computer is kept awake while transfers run.
 - **Updates itself**: Rclone Explorer and the included rclone, every download checksum-verified, with your settings, tasks and mirrors kept.
@@ -147,20 +151,36 @@ Coming from 5.4.2 portable? It can't update itself to 5.4.4 or later because the
 Keep a folder identical on your other clouds, each copy in a folder you choose: for example `Google Drive:Photos/Trips` → `pCloud:Backups/Trips` and `Koofr:Photos/Trips`. A folder on this PC works too, as the source (back up `D:\Photos` to your clouds) or as a copy (an offline copy of a cloud folder).
 
 1. Open **Mirror** in the sidebar and click **New mirror**.
-2. Pick the folder to mirror, on a remote or, with **This PC**, on your computer. Its size and file count show as you select it.
-3. Switch on the remotes that get a copy and choose the folder on each, typed or picked with **Remote…**. Switch on **This PC** for a copy on your computer. Your home, Desktop and Documents folders themselves are refused, because a mirror removes whatever is not in the source; folders inside them are fine.
-4. Click **Check** to list exactly what would be added, updated or removed, without changing anything, then **Apply these changes**. Or click **Sync** to go straight ahead; syncs run as normal transfers.
+2. Choose the folder under **From** and the folder under **To**, each on this PC or on a cloud. Their sizes and file counts are shown.
+3. Choose how they stay the same:
+   - **One way:** the second folder follows the first. A file you delete in the first is removed from the second, and so is a file that exists only in the second. You can add more destinations.
+   - **Both ways:** a change on either side goes to the other. See [below](#both-ways).
+4. Save it, then click **Check** to list exactly what would be added, updated or removed, without changing anything, then **Apply these changes**. Or click **Sync** to go straight ahead; syncs run as normal transfers.
 5. Leave the mirror on **Manual**, or click the chip on its card to run it on a schedule.
 
-Files the source removed or replaced are kept in `_SyncTrash/<date>/` on each copy (for a copy on this PC, in a `_SyncTrash` folder next to it) unless you choose otherwise. **Clean up trash** deletes old snapshots, and **History** lists every check and sync with the files that changed.
+With one way, your home, Desktop and Documents folders themselves are refused as a destination, because a mirror removes whatever is not in the first folder; folders inside them are fine.
+
+Removed and replaced files are kept in `_SyncTrash/<date>/` on the side they were on (for a folder on this PC, in a `_SyncTrash` folder next to it; on S3, B2 and similar storage, inside the same bucket; on a remote that joins others, inside the same one of them) unless you choose otherwise. With *Leave the destination alone (never remove)*, a mirror only adds and replaces files; only then can one way use the top level of a remote as its destination. **⋯ → Clean up trash** deletes old snapshots, and **History** lists every check and sync with the files that changed.
+
+### Both ways
+
+Links exactly two folders, and can use a whole cloud (choose *Top level*).
+
+- **The first sync** combines both folders and removes nothing. If a file differs, the newer one wins and the older one goes to the trash folder. A schedule starts after it.
+- **Changed on both sides:** both versions are kept. The newer keeps its name, the other becomes for example `Budget.conflict1.xlsx`.
+- **It stops instead of guessing** when more than half the files (and more than five) are missing on one side, or a folder is empty or gone (a drive that isn't connected?). It says why, and you decide.
+- **Google Docs, Sheets and Slides** are skipped unless you choose to copy them as Office files. Then a change to the Office file replaces the online document, which can lose formatting and comments.
+- **Clouds that don't store file dates** (some WebDAV and FTP servers): an edit that leaves a file at exactly the same size isn't noticed. The card tells you when this applies. Google Drive, OneDrive, Dropbox and pCloud do store them.
+- Don't let a second program, such as Syncthing or Google Drive for desktop, sync the same folder.
+- It uses rclone's `bisync` and needs rclone 1.66 or newer; the included rclone is.
 
 <table>
   <tr>
-    <td colspan="2"><img src="docs/mirror.png" alt="The Mirror page: a check found 41 changes; each copy shows its size, file count and a Matches or Differs badge"></td>
+    <td colspan="2"><img src="docs/mirror.png" alt="The Mirror page: a check of a work folder kept the same both ways with OneDrive lists what it would send, receive and move to the trash"></td>
   </tr>
   <tr>
-    <td><img src="docs/mirror-destinations.png" alt="New mirror: choosing the folder on pCloud and Koofr"></td>
-    <td><img src="docs/mirror-pc-destination.png" alt="New mirror: a folder on this PC as one of the copies"></td>
+    <td><img src="docs/mirror-new-light.png" alt="The mirror window: a folder on this PC and one on OneDrive, set to Both ways"></td>
+    <td><img src="docs/mirror-pick.png" alt="Choosing a folder on Google Drive, or its top level"></td>
   </tr>
 </table>
 
@@ -253,7 +273,7 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 
 Windows releases are not code-signed yet, so Windows may warn the first time `Rclone Explorer.exe` runs (see [Windows](#windows)). To check that a download is genuine, compare its SHA-256 checksum with `SHA256SUMS.txt` on the release page (in PowerShell: `Get-FileHash <file>`).
 
-- Every release is built from this repository by the [Update workflow](.github/workflows/update.yml) on GitHub Actions.
+- Every release is built from this repository by the [Build and release workflow](.github/workflows/update.yml) on GitHub Actions.
 - Committers, reviewers and release approvers: [Jackpison](https://github.com/Jackpison)
 - The download also contains files from other projects (the Qt libraries and rclone), as published by those projects.
 
@@ -282,7 +302,7 @@ Each copy keeps its own, and a portable copy keeps them in its own folder. **Set
 
 ## Building from source
 
-Every push is built and tested by GitHub Actions ([`update.yml`](.github/workflows/update.yml)) for Windows, Linux and the Flatpak. Pushing a tag that matches `VERSION`, such as `v5.5.0`, publishes a release with the Windows installer and portable zip, the AppImage and their checksums.
+Every push is built and tested by GitHub Actions ([`update.yml`](.github/workflows/update.yml)) for Windows, Linux and the Flatpak. Builds of `dev` are then opened and used like a person would on real Windows machines ([`windows-tests.yml`](.github/workflows/windows-tests.yml)). Pushing a tag that matches `VERSION`, such as `v5.5.0`, publishes a release with the Windows installer and portable zip, the AppImage and their checksums, which is then installed and updated through Scoop and winget ([`packages.yml`](.github/workflows/packages.yml)).
 
 **Windows:** Visual Studio 2022 or newer (C++ desktop development), CMake 3.21+, Ninja and Qt 6.10+ for MSVC 64-bit, including Qt SVG. From an *x64 Native Tools Command Prompt*:
 
@@ -313,4 +333,4 @@ Rclone Explorer is free and open source, with no ads, accounts or paid features.
 
 ## Credits
 
-Based on Rclone Browser by [mmozeiko](https://github.com/mmozeiko/RcloneBrowser), [DinCahill](https://github.com/DinCahill/RcloneBrowser) and [kapitainsky](https://github.com/kapitainsky/RcloneBrowser). Interface icons from [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft (MIT); the GitHub logo from GitHub's [Octicons](https://github.com/primer/octicons) (MIT). Licensed under the [MIT license](LICENSE).
+Based on Rclone Browser by [mmozeiko](https://github.com/mmozeiko/RcloneBrowser), [DinCahill](https://github.com/DinCahill/RcloneBrowser) and [kapitainsky](https://github.com/kapitainsky/RcloneBrowser). Interface icons from [Lucide](https://lucide.dev) (ISC) and [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft (MIT); the *Flat* file icons from [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) (MIT); the GitHub logo from GitHub's [Octicons](https://github.com/primer/octicons) (MIT). Licensed under the [MIT license](LICENSE).

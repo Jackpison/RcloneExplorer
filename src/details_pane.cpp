@@ -1,11 +1,14 @@
 #include "details_pane.h"
 #include "item_model.h"
+#include "file_icons.h"
+#include "home_page.h"
 #include "theme.h"
 #include "thumbnails.h"
 #include "utils.h"
 
 namespace {
 constexpr int kPaneWidth = 290;
+constexpr int kTextWidth = kPaneWidth - 32 - 12; // inside the margins, next to a scroll bar
 
 QString niceSize(qint64 bytes) { return NiceSize(bytes); }
 
@@ -20,7 +23,101 @@ QHash<QString, Storage> &storageCache() {
   static QHash<QString, Storage> c;
   return c;
 }
+
+QFrame *card(QVBoxLayout *into) {
+  auto *c = new QFrame;
+  c->setObjectName("PaneCard");
+  auto *v = new QVBoxLayout(c);
+  v->setContentsMargins(12, 11, 12, 12);
+  v->setSpacing(8);
+  into->addWidget(c);
+  return c;
+}
+
+QLabel *heading(const QString &text) {
+  auto *l = new QLabel(text);
+  l->setObjectName("DetailsHeading");
+  return l;
+}
 } // namespace
+
+// How many photos, videos, documents ... a folder holds: one bar in the colours
+// of the icons, and the numbers under it.
+class ContentsChart : public QWidget {
+public:
+  struct Part {
+    QString name;
+    QColor color;
+    int count;
+  };
+
+  ContentsChart() {
+    setObjectName("PaneChart");
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+  }
+
+  void setParts(const QList<Part> &parts) {
+    mParts = parts;
+    QStringList words;
+    for (const Part &p : parts) {
+      words << p.name + ' ' + QLocale().toString(p.count);
+    }
+    setAccessibleName(words.join(", "));
+    updateGeometry();
+    update();
+  }
+  QSize sizeHint() const override {
+    return {200, kBar + 10 + int((mParts.size() + 1) / 2) * lineHeight()};
+  }
+
+protected:
+  void paintEvent(QPaintEvent *) override {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    qint64 total = 0;
+    for (const Part &part : std::as_const(mParts)) {
+      total += part.count;
+    }
+    if (total <= 0) {
+      return;
+    }
+    QPainterPath bar;
+    bar.addRoundedRect(QRectF(0, 0, width(), kBar), 4, 4);
+    p.save();
+    p.setClipPath(bar);
+    const double gap = 2, least = 4; // the rarest kind can still be seen
+    const double room = width() - gap * double(mParts.size() - 1) - least * double(mParts.size());
+    double x = 0;
+    for (const Part &part : std::as_const(mParts)) {
+      const double w = least + room * double(part.count) / double(total);
+      p.fillRect(QRectF(x, 0, w, kBar), part.color);
+      x += w + gap;
+    }
+    p.restore();
+
+    const int line = lineHeight(), column = (width() - 14) / 2;
+    for (int i = 0; i < mParts.size(); ++i) {
+      const QRect cell((i % 2) * (column + 14), kBar + 10 + (i / 2) * line, column, line);
+      p.setPen(Qt::NoPen);
+      p.setBrush(mParts[i].color);
+      p.drawRoundedRect(QRectF(cell.x(), cell.center().y() - 4, 9, 9), 3, 3);
+      const QString count = QLocale().toString(mParts[i].count);
+      const int space = fontMetrics().horizontalAdvance(count);
+      p.setPen(Theme::color("text2"));
+      p.drawText(cell, Qt::AlignRight | Qt::AlignVCenter, count);
+      p.setPen(Theme::color("text"));
+      const QRect name = cell.adjusted(15, 0, -space - 5, 0);
+      p.drawText(name, Qt::AlignLeft | Qt::AlignVCenter,
+                 fontMetrics().elidedText(mParts[i].name, Qt::ElideRight, name.width()));
+    }
+  }
+
+private:
+  static constexpr int kBar = 10;
+  int lineHeight() const { return fontMetrics().height() + 5; }
+  QList<Part> mParts;
+};
 
 DetailsPane::DetailsPane(const QString &remote, bool isLocal, ItemModel *model, QWidget *parent)
     : QFrame(parent), mModel(model), mRemote(remote), mIsLocal(isLocal) {
@@ -51,76 +148,88 @@ DetailsPane::DetailsPane(const QString &remote, bool isLocal, ItemModel *model, 
   mPreview->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
   v->addWidget(mPreview);
 
+  auto *head = new QHBoxLayout;
+  head->setSpacing(12);
+  mIcon = new QLabel;
+  mIcon->setFixedSize(56, 56);
+  mIcon->setAlignment(Qt::AlignCenter);
+  head->addWidget(mIcon, 0, Qt::AlignTop);
+  auto *names = new QVBoxLayout;
+  names->setSpacing(3);
+  names->addStretch(1);
   mName = new QLabel;
   mName->setObjectName("DetailsName");
-  mName->setTextFormat(Qt::PlainText); // file names are never markup
-  mName->setWordWrap(true);
-  mName->setTextInteractionFlags(Qt::TextSelectableByMouse);
-  mName->setMinimumWidth(1); // long names wrap anywhere
-  mName->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-  v->addWidget(mName);
-
+  Theme::showOutsideText(mName);
+  names->addWidget(mName);
   mKind = new QLabel;
-  mKind->setTextFormat(Qt::PlainText);
+  Theme::showOutsideText(mKind);
   mKind->setProperty("secondary", true);
-  mKind->setWordWrap(true);
-  v->addWidget(mKind);
+  names->addWidget(mKind);
+  names->addStretch(1);
+  head->addLayout(names, 1);
+  v->addLayout(head);
 
   auto *buttons = new QHBoxLayout;
-  buttons->setSpacing(4);
-  auto make = [&](const QString &text, const char *icon) {
-    auto *b = new QPushButton(Theme::icon(icon), text);
+  buttons->setSpacing(6);
+  buttons->setContentsMargins(0, 4, 0, 0);
+  auto make = [&](const QString &text, const char *icon, const QString &tip,
+                  void (DetailsPane::*signal)()) {
+    auto *b = new QToolButton;
+    b->setObjectName("PaneAction");
+    b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    b->setIcon(Theme::icon(icon));
+    b->setIconSize(QSize(18, 18));
+    b->setText(text);
+    b->setToolTip(tip);
+    b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     b->setCursor(Qt::PointingHandCursor);
-    buttons->addWidget(b);
+    b->hide();
+    buttons->addWidget(b); // as wide as its word at least, then equal shares
+    connect(b, &QToolButton::clicked, this, signal);
     return b;
   };
-  mOpen = make(tr("Open"), "open");
-  mDownload = make(tr("Download"), "download");
-  mNewTab = make(QString(), "new_tab");
-  mNewTab->setToolTip(tr("Open in new tab"));
-  mNewTab->setAccessibleName(tr("Open in new tab"));
-  mLink = make(QString(), "link");
-  mLink->setToolTip(tr("Copy public link"));
-  mLink->setAccessibleName(tr("Copy public link"));
-  buttons->addStretch(1);
+  mOpen = make(tr("Open"), "open", tr("Open"), &DetailsPane::openRequested);
+  mNewTab = make(tr("New tab"), "new_tab", tr("Open in new tab"), &DetailsPane::newTabRequested);
+  mDownload = make(tr("Download"), "download", tr("Download"), &DetailsPane::downloadRequested);
+  mMirror = make(tr("Mirror"), "mirror", tr("Keep copies of this folder on other remotes, up to date"),
+                 &DetailsPane::mirrorRequested);
+  mPin = make(tr("Pin"), "pin", QString(), &DetailsPane::pinRequested);
+  mLink = make(tr("Link"), "link", tr("Copy public link"), &DetailsPane::linkRequested);
   v->addLayout(buttons);
-  connect(mOpen, &QPushButton::clicked, this, &DetailsPane::openRequested);
-  connect(mNewTab, &QPushButton::clicked, this, &DetailsPane::newTabRequested);
-  connect(mDownload, &QPushButton::clicked, this, &DetailsPane::downloadRequested);
-  connect(mLink, &QPushButton::clicked, this, &DetailsPane::linkRequested);
+  connect(static_cast<Home::PinsNotifier *>(Home::Pins::notifier()), &Home::PinsNotifier::changed,
+          this, &DetailsPane::updatePin);
 
-  auto *line = new QFrame;
-  line->setObjectName("DetailsDivider");
-  line->setFixedHeight(1);
-  v->addSpacing(4);
-  v->addWidget(line);
-  v->addSpacing(4);
-
+  mInfo = card(v);
   mRows = new QGridLayout;
-  mRows->setHorizontalSpacing(12);
+  mRows->setHorizontalSpacing(10);
   mRows->setVerticalSpacing(8);
   mRows->setColumnStretch(1, 1);
-  v->addLayout(mRows);
+  static_cast<QVBoxLayout *>(mInfo->layout())->addLayout(mRows);
 
-  mStorage = new QWidget;
-  auto *sv = new QVBoxLayout(mStorage);
-  sv->setContentsMargins(0, 12, 0, 0);
-  sv->setSpacing(6);
-  auto *st = new QLabel(tr("Storage"));
-  st->setObjectName("DetailsHeading");
-  sv->addWidget(st);
+  mContents = card(v);
+  mContents->layout()->addWidget(heading(tr("What's inside")));
+  mChart = new ContentsChart;
+  mContents->layout()->addWidget(mChart);
+  mContents->hide();
+
+  mStorage = card(v);
+  auto *title = new QHBoxLayout;
+  title->addWidget(heading(tr("Storage")), 1);
+  mStorageShare = new QLabel;
+  mStorageShare->setProperty("secondary", true);
+  title->addWidget(mStorageShare);
+  static_cast<QVBoxLayout *>(mStorage->layout())->addLayout(title);
   mStorageBar = new QProgressBar;
   mStorageBar->setObjectName("StorageBar");
   mStorageBar->setTextVisible(false);
   mStorageBar->setFixedHeight(6);
   mStorageBar->setRange(0, 1000);
-  sv->addWidget(mStorageBar);
+  mStorage->layout()->addWidget(mStorageBar);
   mStorageText = new QLabel;
   mStorageText->setProperty("secondary", true);
   mStorageText->setWordWrap(true);
-  sv->addWidget(mStorageText);
+  mStorage->layout()->addWidget(mStorageText);
   mStorage->hide();
-  v->addWidget(mStorage);
   v->addStretch(1);
 
   connect(Thumbnails::instance(), &Thumbnails::ready, this, [this](const QString &spec) {
@@ -214,55 +323,200 @@ QLabel *DetailsPane::addRow(const QString &key, const QString &value) {
   k->setProperty("secondary", true);
   k->setAlignment(Qt::AlignLeft | Qt::AlignTop);
   auto *val = new QLabel(value);
-  val->setTextFormat(Qt::PlainText);
-  val->setWordWrap(true);
-  val->setTextInteractionFlags(Qt::TextSelectableByMouse);
-  // long paths without spaces must still wrap inside the pane
-  val->setMinimumWidth(1);
-  val->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+  Theme::showOutsideText(val);
   mRows->addWidget(k, r, 0);
   mRows->addWidget(val, r, 1);
   return val;
 }
 
-QLabel *DetailsPane::addLinkRow(const QString &key, const QString &button) {
-  QLabel *l = addRow(key, QString());
-  setLink(l, button);
-  return l;
+void DetailsPane::addWhere(const QString &spec) {
+  QLabel *l = addRow(tr("Where"), spec);
+  const int r = mRows->rowCount() - 1;
+  mRows->removeWidget(l);
+  // the first line level with the button
+  const int down = qMax(0, (22 - l->fontMetrics().height()) / 2);
+  l->setContentsMargins(0, down, 0, 0);
+  l->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+  mRows->itemAtPosition(r, 0)->widget()->setContentsMargins(0, down, 0, 0);
+  auto *box = new QWidget;
+  auto *h = new QHBoxLayout(box);
+  h->setContentsMargins(0, 0, 0, 0);
+  h->setSpacing(4);
+  h->addWidget(l, 1);
+  auto *copy = new QToolButton;
+  copy->setObjectName("PaneCopy");
+  copy->setIcon(Theme::icon("copy"));
+  copy->setIconSize(QSize(14, 14));
+  copy->setFixedSize(22, 22);
+  copy->setCursor(Qt::PointingHandCursor);
+  copy->setToolTip(tr("Copy"));
+  copy->setAccessibleName(tr("Copy the location"));
+  h->addWidget(copy, 0, Qt::AlignTop);
+  connect(copy, &QToolButton::clicked, copy, [copy, spec]() {
+    QGuiApplication::clipboard()->setText(spec);
+    copy->setIcon(Theme::icon("checkmark", Theme::color("success")));
+    QTimer::singleShot(1200, copy, [copy]() { copy->setIcon(Theme::icon("copy")); });
+  });
+  mRows->addWidget(box, r, 1);
+  // in its place, so with the font it is drawn in
+  const int key = QFontMetrics(l->font()).horizontalAdvance(tr("Checksum"));
+  Theme::showName(l, spec, kTextWidth - 66 - key, 4);
 }
 
-void DetailsPane::setLink(QLabel *l, const QString &text) {
-  // a fixed word of ours (never a file name), shown as a link
-  l->setTextFormat(Qt::RichText);
-  l->setTextInteractionFlags(Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
-  l->setCursor(Qt::PointingHandCursor);
-  l->setText(QString("<a href=\"#\" style=\"color:%1; text-decoration:none;\">%2</a>")
-                 .arg(Theme::color("accentText").name(), text.toHtmlEscaped()));
+void DetailsPane::addButtonRow(const QString &key, const QString &button,
+                               std::function<void(QLabel *)> clicked) {
+  QLabel *answer = addRow(key, QString());
+  const int r = mRows->rowCount() - 1;
+  mRows->itemAtPosition(r, 0)->setAlignment(Qt::AlignVCenter);
+  answer->hide();
+  auto *b = new QPushButton(button);
+  b->setObjectName("PaneAsk");
+  b->setCursor(Qt::PointingHandCursor);
+  mRows->addWidget(b, r, 1, Qt::AlignLeft);
+  connect(b, &QPushButton::clicked, answer, [b, answer, clicked = std::move(clicked)]() {
+    b->hide();
+    answer->show();
+    clicked(answer);
+  });
 }
 
-void DetailsPane::setNote(QLabel *l, const QString &text) {
-  l->setTextFormat(Qt::PlainText);
-  l->setTextInteractionFlags(Qt::TextSelectableByMouse);
-  l->unsetCursor();
-  l->setText(text);
+void DetailsPane::showActions(std::initializer_list<QToolButton *> buttons) {
+  for (QToolButton *b : {mOpen, mNewTab, mDownload, mMirror, mPin, mLink}) {
+    b->setVisible(std::find(buttons.begin(), buttons.end(), b) != buttons.end());
+  }
+}
+
+void DetailsPane::updatePin() {
+  const bool pinned = !mPinPath.isEmpty() && Home::Pins::contains(mRemote, mPinPath);
+  mPin->setText(pinned ? tr("Unpin") : tr("Pin"));
+  mPin->setToolTip(pinned ? tr("Remove it from Pinned on Home")
+                          : tr("Show it under Pinned on Home, one click away"));
+}
+
+void DetailsPane::setIcon(const QIcon &icon) {
+  mPreview->hide();
+  mPreview->clear();
+  mIcon->setPixmap(icon.pixmap(mIcon->size(), devicePixelRatioF()));
+  mIcon->show();
 }
 
 void DetailsPane::setPreview(const QModelIndex &index) {
-  const int dpr = qMax(1, qCeil(devicePixelRatioF()));
   const Item *it = mModel->item(index);
-  QImage img;
-  if (it && !it->isFolder && Thumbnails::canPreview(it->name)) {
-    img = Thumbnails::instance()->get(mPreviewSpec, it->size, it->modified, true, true);
-  }
-  if (!img.isNull()) {
-    QPixmap pm = QPixmap::fromImage(img.scaled(QSize(kPaneWidth - 40, 166) * dpr,
-                                               Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    pm.setDevicePixelRatio(dpr);
-    mPreview->setPixmap(pm);
+  if (!it) {
     return;
   }
-  const QIcon icon = it ? Theme::fileIcon(it->name, it->isFolder) : Theme::fileIcon(QString(), true);
-  mPreview->setPixmap(icon.pixmap(QSize(96, 96)));
+  const QIcon icon = FileIcons::icon(it->name, it->isFolder);
+  if (it->isFolder || !Thumbnails::canPreview(it->name)) {
+    setIcon(icon);
+    return;
+  }
+  // a photo: large, and its icon until the picture is there
+  mIcon->hide();
+  mPreview->show();
+  const qreal dpr = devicePixelRatioF();
+  const QImage img = Thumbnails::instance()->get(mPreviewSpec, it->size, it->modified, true, true);
+  if (img.isNull()) {
+    mPreview->setPixmap(icon.pixmap(QSize(96, 96), dpr));
+    return;
+  }
+  QPixmap pm = QPixmap::fromImage(img.scaled((QSizeF(kPaneWidth - 40, 166) * dpr).toSize(),
+                                             Qt::KeepAspectRatio, Qt::SmoothTransformation));
+  pm.setDevicePixelRatio(dpr);
+  mPreview->setPixmap(pm);
+}
+
+void DetailsPane::showContents(const Item *folder) {
+  if (!folder || folder->state != Item::Ready) {
+    return;
+  }
+  const QList<FileIcons::Group> groups = FileIcons::groups();
+  QList<int> counts(groups.size());
+  int files = 0;
+  for (const Item *c : folder->childs) {
+    if (c->state != Item::Special && !c->isFolder) {
+      ++counts[FileIcons::groupOf(c->name)];
+      ++files;
+    }
+  }
+  if (files < 2) {
+    return;
+  }
+  // the five largest groups, and the rest as "Other"
+  QList<int> order;
+  for (int i = 0; i < groups.size() - 1; ++i) {
+    if (counts[i]) {
+      order << i;
+    }
+  }
+  std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return counts[a] > counts[b]; });
+  const int other = int(groups.size()) - 1;
+  while (order.size() > (counts[other] ? 5 : 6)) {
+    counts[other] += counts[order.takeLast()];
+  }
+  if (counts[other]) {
+    order << other;
+  }
+  QList<ContentsChart::Part> parts;
+  for (int i : std::as_const(order)) {
+    parts << ContentsChart::Part{groups[i].name, groups[i].color, counts[i]};
+  }
+  mChart->setParts(parts);
+  mContents->show();
+}
+
+void DetailsPane::addSize(const QModelIndex &index) {
+  // already worked out for the Size column (Show folder sizes)
+  if (const Item *known = mModel->item(index);
+      known && known->isFolder && known->sizeState == Item::SizeKnown) {
+    addRow(tr("Size"), niceSize(qint64(known->size)));
+    return;
+  }
+  const QString spec = specOf(index);
+  addButtonRow(tr("Size"), tr("Calculate"), [this, spec](QLabel *answer) {
+    answer->setText(tr("Counting…"));
+    runRclone({"size", "--json", spec}, [answer](bool ok, const QByteArray &out) {
+      const QJsonObject o = QJsonDocument::fromJson(out).object();
+      if (!ok || !o.value("bytes").isDouble()) {
+        answer->setText(tr("Couldn't count"));
+        return;
+      }
+      const int files = o.value("count").toInt();
+      answer->setText(tr("%1 · %2 file(s)", nullptr, files)
+                          .arg(niceSize(qint64(o.value("bytes").toDouble())),
+                               QLocale().toString(files)));
+    });
+  });
+}
+
+void DetailsPane::addChecksum() {
+  const QString spec = mPreviewSpec;
+  addButtonRow(tr("Checksum"), tr("Show"), [this, spec](QLabel *answer) {
+    answer->setText(tr("Working it out…"));
+    runRclone({"lsjson", "--hash", "--stat", spec}, [this, answer](bool ok, const QByteArray &out) {
+      const QJsonObject h = QJsonDocument::fromJson(out).object().value("Hashes").toObject();
+      // only hex or base64: never markup or anything long
+      static const QRegularExpression safe("^[A-Za-z0-9+/=]{4,128}$");
+      for (const char *k : {"md5", "sha1", "sha256", "quickxor", "dropbox", "whirlpool", "crc32"}) {
+        const QString v = h.value(k).toString();
+        if (ok && safe.match(v).hasMatch()) {
+          answer->setText(QString::fromLatin1(k).toUpper());
+          // the value on its own line, the full width of the pane: it
+          // wraps anywhere and copies exactly
+          auto *box = new QPlainTextEdit(v);
+          box->setObjectName("Checksum");
+          box->setReadOnly(true);
+          box->setFrameShape(QFrame::NoFrame);
+          box->setWordWrapMode(QTextOption::WrapAnywhere);
+          box->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+          box->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+          box->setFixedHeight(box->fontMetrics().lineSpacing() * 2 + 12);
+          mRows->addWidget(box, mRows->rowCount(), 0, 1, 2);
+          return;
+        }
+      }
+      answer->setText(tr("Not available"));
+    });
+  });
 }
 
 void DetailsPane::hideEvent(QHideEvent *e) {
@@ -301,7 +555,8 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
                        index.siblingAtColumn(3).data().toString()}
         .join('\x1f');
   };
-  QStringList shown{shared ? "shared" : "", sel.isEmpty() ? describe(folder) : QString()};
+  QStringList shown{FileIcons::style() + (Theme::isDark() ? "d" : "l"),
+                    shared ? "shared" : "", sel.isEmpty() ? describe(folder) : QString()};
   for (const QModelIndex &i : std::as_const(sel)) {
     shown << describe(i);
   }
@@ -319,57 +574,40 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
   clearRows();
   mStorageWanted = false;
   mStorage->hide();
+  mContents->hide();
+  mInfo->show();
   mPreviewSpec.clear();
   mPreviewIndex = QPersistentModelIndex();
-
-  mOpen->hide();
-  mNewTab->hide();
+  mPinPath.clear();
   mDownload->setText(tr("Download"));
-  mDownload->hide();
-  mLink->hide();
-
-  auto addSizeButton = [this](const QModelIndex &index) {
-    // already worked out for the Size column (Show folder sizes)
-    if (const Item *known = mModel->item(index);
-        known && known->isFolder && known->sizeState == Item::SizeKnown) {
-      addRow(tr("Size"), niceSize(qint64(known->size)));
-      return;
-    }
-    QLabel *b = addLinkRow(tr("Size"), tr("Work it out"));
-    const QString spec = specOf(index);
-    connect(b, &QLabel::linkActivated, this, [this, b, spec]() {
-      setNote(b, tr("Counting…"));
-      runRclone({"size", "--json", spec}, [b](bool ok, const QByteArray &out) {
-        const QJsonObject o = QJsonDocument::fromJson(out).object();
-        if (!ok || !o.value("bytes").isDouble()) {
-          setNote(b, tr("Couldn't count"));
-          return;
-        }
-        setNote(b, tr("%1 · %n file(s)", nullptr, o.value("count").toInt())
-                       .arg(niceSize(qint64(o.value("bytes").toDouble()))));
-      });
-    });
-  };
 
   if (sel.isEmpty()) {
     // the folder you are in
-    const bool top = !folder.isValid() || mModel->isTopLevel(folder);
-    const Item *it = folder.isValid() ? mModel->item(folder) : nullptr;
     if (!folder.isValid()) {
-      mPreview->setPixmap(Theme::icon("f_drive").pixmap(QSize(96, 96)));
+      setIcon(Theme::icon("f_drive"));
       mName->setText(tr("This PC"));
+      mName->setToolTip(QString());
       mKind->setText(tr("Drives on this computer"));
+      showActions({});
+      mInfo->hide();
       return;
     }
-    mPreview->setPixmap((top ? Theme::icon(mIsLocal ? "f_drive" : "t_cloud",
-                                           Theme::color("accentBtn"))
-                             : Theme::fileIcon(QString(), true))
-                            .pixmap(QSize(96, 96)));
-    mName->setText(top && !mIsLocal ? mRemote : (it ? it->name : QString()));
-    if (top && !mIsLocal) {
-      mKind->setText(shared ? tr("Files shared with me") : tr("Remote"));
-    } else {
+    const bool top = mModel->isTopLevel(folder);
+    const Item *it = mModel->item(folder);
+    setIcon(top ? Theme::icon(mIsLocal ? "f_drive" : "t_cloud", Theme::color("accentBtn"))
+                : FileIcons::icon(QString(), true));
+    Theme::showName(mName, top && !mIsLocal ? mRemote : (it ? it->name : QString()),
+                    kTextWidth - 72, 4);
+    if (mIsLocal) {
       mKind->setText(tr("Folder"));
+      showActions({mDownload});
+    } else {
+      mKind->setText(!top     ? tr("Folder on %1").arg(mRemote)
+                     : shared ? tr("Files shared with me")
+                              : tr("Remote"));
+      mPinPath = top ? QString() : mModel->path(folder).path();
+      updatePin();
+      showActions({mDownload, mMirror, top ? nullptr : mPin, shared ? nullptr : mLink});
     }
     if (it && it->state == Item::Ready) {
       int folders = 0;
@@ -378,12 +616,19 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
           ++folders;
         }
       }
-      const int all = int(it->childs.size());
-      addRow(tr("Contains"), tr("%n item(s)", nullptr, all) +
-                                 (folders ? tr(", %n folder(s)", nullptr, folders) : QString()));
+      const int files = int(it->childs.size()) - folders;
+      QStringList parts;
+      if (files || !folders) {
+        parts << tr("%1 file(s)", nullptr, files).arg(QLocale().toString(files));
+      }
+      if (folders) {
+        parts << tr("%1 folder(s)", nullptr, folders).arg(QLocale().toString(folders));
+      }
+      addRow(tr("Contains"), parts.join(", "));
     }
-    addRow(tr("Where"), specOf(folder));
-    addSizeButton(folder);
+    addWhere(specOf(folder));
+    addSize(folder);
+    showContents(it);
     if (!mIsLocal && !shared) {
       showStorage();
     }
@@ -397,19 +642,15 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
       return;
     }
     const bool top = mModel->isTopLevel(index);
-    mName->setText(it->name);
+    Theme::showName(mName, it->name, kTextWidth - (Thumbnails::canPreview(it->name) ? 4 : 72), 4);
     mKind->setText(index.siblingAtColumn(3).data().toString());
     mPreviewSpec = specOf(index);
     mPreviewIndex = index;
     setPreview(index);
     if (it->isFolder) {
-      mOpen->show();
-      mNewTab->show();
-      mDownload->show();
+      showActions({mOpen, mNewTab, mDownload, mIsLocal ? nullptr : mMirror});
     } else {
-      mOpen->show();
-      mDownload->show();
-      mLink->setVisible(!mIsLocal && !shared);
+      showActions({mOpen, mDownload, mIsLocal || shared ? nullptr : mLink});
       addRow(tr("Size"), niceSize(qint64(it->size)));
     }
     QString modified = index.siblingAtColumn(2).data().toString();
@@ -425,40 +666,13 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
       addRow(tr("Modified"), modified);
     }
     if (!top) {
-      addRow(tr("Where"), specOf(index.parent()));
+      addWhere(specOf(index.parent()));
     }
     if (it->isFolder) {
-      addSizeButton(index);
+      addSize(index);
+      showContents(it);
     } else if (!top) {
-      QLabel *b = addLinkRow(tr("Checksum"), tr("Show"));
-      const QString spec = mPreviewSpec;
-      connect(b, &QLabel::linkActivated, this, [this, b, spec]() {
-        setNote(b, tr("Working it out…"));
-        runRclone({"lsjson", "--hash", "--stat", spec}, [this, b](bool ok, const QByteArray &out) {
-          const QJsonObject h = QJsonDocument::fromJson(out).object().value("Hashes").toObject();
-          // only hex or base64: never markup or anything long
-          static const QRegularExpression safe("^[A-Za-z0-9+/=]{4,128}$");
-          for (const char *k : {"md5", "sha1", "sha256", "quickxor", "dropbox", "whirlpool", "crc32"}) {
-            const QString v = h.value(k).toString();
-            if (ok && safe.match(v).hasMatch()) {
-              setNote(b, QString::fromLatin1(k).toUpper());
-              // the value on its own line, the full width of the pane: it
-              // wraps anywhere and copies exactly
-              auto *box = new QPlainTextEdit(v);
-              box->setObjectName("Checksum");
-              box->setReadOnly(true);
-              box->setFrameShape(QFrame::NoFrame);
-              box->setWordWrapMode(QTextOption::WrapAnywhere);
-              box->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-              box->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-              box->setFixedHeight(box->fontMetrics().lineSpacing() * 2 + 12);
-              mRows->addWidget(box, mRows->rowCount(), 0, 1, 2);
-              return;
-            }
-          }
-          setNote(b, tr("Not available"));
-        });
-      });
+      addChecksum();
     }
     return;
   }
@@ -478,8 +692,9 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
     }
   }
   const int files = int(sel.size()) - folders;
-  mPreview->setPixmap(Theme::icon("copy", Theme::color("accentBtn")).pixmap(QSize(96, 96)));
+  setIcon(Theme::icon("copy", Theme::color("accentBtn")));
   mName->setText(tr("%n item(s) selected", nullptr, int(sel.size())));
+  mName->setToolTip(QString());
   QStringList parts;
   if (files) {
     parts << tr("%n file(s)", nullptr, files);
@@ -491,8 +706,9 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
   if (files) {
     addRow(folders ? tr("Files") : tr("Total"), niceSize(bytes));
   }
+  mInfo->setVisible(files > 0);
   mDownload->setText(tr("Download all"));
-  mDownload->show();
+  showActions({mDownload});
 }
 
 void DetailsPane::paintStorage() {
@@ -516,8 +732,9 @@ void DetailsPane::paintStorage() {
   mStorageBar->setProperty("full", ratio >= 0.9);
   mStorageBar->style()->unpolish(mStorageBar);
   mStorageBar->style()->polish(mStorageBar);
-  mStorageText->setText(tr("%1 of %2 used").arg(niceSize(used), niceSize(s.total)) +
-                        (s.free >= 0 ? "\n" + tr("%1 free").arg(niceSize(s.free)) : QString()));
+  mStorageShare->setText(tr("%1% used").arg(qRound(ratio * 100)));
+  mStorageText->setText(s.free >= 0 ? tr("%1 free of %2").arg(niceSize(s.free), niceSize(s.total))
+                                    : tr("%1 of %2 used").arg(niceSize(used), niceSize(s.total)));
   mStorage->show();
 }
 

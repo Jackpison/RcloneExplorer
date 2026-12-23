@@ -23,6 +23,8 @@
 #include "elided_label.h"
 #include "search_dialog.h"
 #include "remote_setup.h"
+#include "sound_player.h"
+#include "motion.h"
 
 namespace {
 
@@ -396,12 +398,16 @@ void MainWindow::buildShell() {
       [this]() { showPage(TransfersPage); });
   mPages->addWidget(mMirror);
   QObject::connect(mMirror, &MirrorPage::runFinished, this,
-                   [this](const QString &title, const QString &text, bool problem) {
+                   [this](const QString &title, const QString &text, bool problem, bool sync) {
                      if (mNotifier && mNotifyFinishedTransfers) {
                        mNotifier->notify(title, text, problem);
                      }
+                     if (mPlaySounds && sync) {
+                       SoundPlayer::play(problem ? SoundPlayer::Failed : SoundPlayer::Finished);
+                     }
                    });
   cl->addWidget(mPages);
+  Motion::animate(mPages, "layer");
 
   ui.tabs->setAttribute(Qt::WA_StyledBackground);
   ui.tabs->setDocumentMode(true);
@@ -1288,24 +1294,6 @@ void MainWindow::setJobsTabText(const QString &text) {
 // ---------------------------------------------------------------- Home --
 
 namespace {
-// "just now", "10 min ago", "3 h ago", "yesterday", or the date
-QString ago(const QDateTime &when) {
-  const qint64 s = when.secsTo(QDateTime::currentDateTime());
-  if (s < 90) {
-    return QObject::tr("just now");
-  }
-  if (s < 3600) {
-    return QObject::tr("%1 min ago").arg(s / 60);
-  }
-  if (s < 24 * 3600 && when.date() == QDate::currentDate()) {
-    return QObject::tr("%1 h ago").arg(s / 3600);
-  }
-  if (when.date() == QDate::currentDate().addDays(-1)) {
-    return QObject::tr("yesterday");
-  }
-  return QLocale().toString(when.date(), QLocale::ShortFormat);
-}
-
 // "today 02:00", "tomorrow 02:00", "Mon 02:00", or the date
 QString when(const QDateTime &at) {
   const QString time = QLocale().toString(at.time(), QLocale::ShortFormat);
@@ -1327,7 +1315,25 @@ QString clip(const QString &s, int n = 60) {
 }
 } // namespace
 
+// A click on a row that is replaced before the mouse button is up would be lost.
+bool MainWindow::homeWaitsForClick() {
+  if (QGuiApplication::mouseButtons() == Qt::NoButton) {
+    return false;
+  }
+  if (!mHomeWaits) {
+    mHomeWaits = true;
+    QTimer::singleShot(80, this, [this]() {
+      mHomeWaits = false;
+      updateHome();
+    });
+  }
+  return true;
+}
+
 void MainWindow::updateHome() {
+  if (homeWaitsForClick()) {
+    return;
+  }
   if (!mHomeTitle) {
     return;
   }
@@ -1379,6 +1385,9 @@ void MainWindow::updateHome() {
 }
 
 void MainWindow::updateHomeActivity() {
+  if (homeWaitsForClick()) {
+    return;
+  }
   if (!mHomeActivity) {
     return;
   }
@@ -1420,7 +1429,9 @@ void MainWindow::updateHomeActivity() {
                      : MirrorUtil::plural(transfers.size(), tr("%1 transfer running"),
                                           tr("%1 transfers running"));
   mHomeSubtitle->setText(
-      n == 0 ? tr("Browse, copy and sync all your clouds in one window. Three steps to get going:")
+      mConfigLocked
+          ? tr("Your rclone.conf is locked. Click Refresh to enter its password.")
+      : n == 0 ? tr("Browse, copy and sync all your clouds in one window. Three steps to get going:")
              : tr("%1 · %2").arg(MirrorUtil::plural(n, tr("%1 remote"), tr("%1 remotes")), busy));
 }
 
@@ -1522,6 +1533,10 @@ void MainWindow::updateHomeLower(const QStringList &runningTitles) {
     items << it;
   }
   const auto mirrors = MirrorStore::loadHistory();
+  // what a check found is still to be done
+  const auto waiting = [](int changes) {
+    return MirrorUtil::plural(changes, tr("%1 change waiting"), tr("%1 changes waiting"));
+  };
   for (int i = 0; i < mirrors.size() && i < 3; ++i) {
     const auto &e = mirrors.at(i);
     if (e.pairs.isEmpty()) {
@@ -1539,7 +1554,8 @@ void MainWindow::updateHomeLower(const QStringList &runningTitles) {
     it.title = clip(tr("Mirror · %1").arg(e.pairs.front().source), 70);
     it.text = problem ? tr("Had a problem, see Mirror › History")
               : e.sync ? MirrorUtil::plural(changes, tr("%1 change"), tr("%1 changes"))
-                       : tr("Checked, nothing changed yet");
+              : changes ? tr("Checked, %1").arg(waiting(changes))
+                        : tr("Checked, nothing changed yet");
     items << it;
   }
   std::sort(items.begin(), items.end(),
@@ -1581,7 +1597,7 @@ void MainWindow::updateHomeLower(const QStringList &runningTitles) {
         }
       });
     }
-    mHomeRecent->layout()->addWidget(homeRow(it.mark, it.title, it.text, ago(it.at), retry, i == 0));
+    mHomeRecent->layout()->addWidget(homeRow(it.mark, it.title, it.text, Home::ago(it.at), retry, i == 0));
   }
 
   // Next up: the next scheduled run, and how the mirrors are
@@ -1615,15 +1631,34 @@ void MainWindow::updateHomeLower(const QStringList &runningTitles) {
         homeRow(QString(), clip(nextTitle, 70), when(next), QString(), nullptr, first));
     first = false;
   }
-  if (!mirrors.isEmpty() && !mirrors.front().pairs.isEmpty()) {
-    const auto &e = mirrors.front();
+  // the newest run of a mirror that is still there
+  const auto current = [this](const MirrorStore::HistPair &p) {
+    return mMirror && mMirror->hasCopy(p.source, p.dest);
+  };
+  const auto last = std::find_if(mirrors.cbegin(), mirrors.cend(), [&](const MirrorStore::HistEntry &e) {
+    return std::any_of(e.pairs.cbegin(), e.pairs.cend(), current);
+  });
+  if (last != mirrors.cend()) {
+    const auto &e = *last;
     bool problem = false;
+    int changes = 0;
+    QString source;
     for (const auto &pair : e.pairs) {
+      if (!current(pair)) {
+        continue;
+      }
+      source = source.isEmpty() ? pair.source : source;
       problem = problem || pair.status != "done";
+      changes += e.sync ? 0 : pair.added + pair.updated + pair.removed;
     }
     mHomeNext->layout()->addWidget(homeRow(
-        problem ? "failed" : "done", problem ? tr("A mirror needs a look") : tr("Mirrors in sync"),
-        clip(tr("%1, %2").arg(e.pairs.front().source, ago(e.started)), 80), QString(), nullptr,
+        problem   ? "failed"
+        : changes ? "idle"
+                  : "done",
+        problem   ? tr("A mirror needs a look")
+        : changes ? tr("Mirror: %1").arg(waiting(changes))
+                  : tr("Mirrors in sync"),
+        clip(tr("%1, %2").arg(source, Home::ago(e.started)), 80), QString(), nullptr,
         first));
     first = false;
   } else if (mMirror && mMirror->planCount() > 0) {

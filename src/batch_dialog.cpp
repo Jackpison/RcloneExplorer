@@ -1,4 +1,5 @@
 #include "batch_dialog.h"
+#include "theme.h"
 #include "utils.h"
 
 BatchDialog::BatchDialog(const QString &title, const QString &verb,
@@ -12,9 +13,8 @@ BatchDialog::BatchDialog(const QString &title, const QString &verb,
   mText->setTextFormat(Qt::PlainText);
   v->addWidget(mText);
   mItem = new QLabel;
-  mItem->setTextFormat(Qt::PlainText); // file names are never markup
+  Theme::showOutsideText(mItem);
   mItem->setProperty("secondary", true);
-  mItem->setWordWrap(true);
   v->addWidget(mItem);
   mBar = new QProgressBar;
   mBar->setRange(0, int(mSteps.size()));

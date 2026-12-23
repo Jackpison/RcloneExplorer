@@ -27,7 +27,8 @@ QString stampFormat(); // "yyyy-MM-dd_HHmmss"
 // "/home/me/Backups", always with forward slashes).
 struct Target {
   QString remote; // without the colon; empty = this computer
-  QString path;   // folder on that remote, never empty
+  // Folder on that remote. Empty is its top level, only for DeleteMode::Keep.
+  QString path;
   bool local() const { return remote.isEmpty(); }
 };
 
@@ -45,6 +46,9 @@ struct Plan {
   QStringList exclude;  // rclone filter patterns, e.g. "*.tmp"
   DeleteMode mode = DeleteMode::Trash;
   bool exportGoogleDocs = false; // false: skip Docs/Sheets/Slides
+  // Changes on either side go to the other (two_way.h): exactly one target,
+  // and "keep" does not exist.
+  bool twoWay = false;
 
   // "Gallery/Trips/Paris", the remote name for a whole remote, or the full
   // path of a folder on this computer
@@ -62,9 +66,13 @@ QString cleanLocalPath(const QString &path);
 // Where a sync keeps the old versions of files it removes or replaces:
 // remote:_SyncTrash/<stamp>/<path> on a remote, or <parent>/_SyncTrash/<stamp>/<folder>
 // next to a folder on this computer (a drive's top level is not ours to fill).
-QString trashFor(const Target &t, const QString &stamp);
+// With `buckets` it is remote:<bucket>/_SyncTrash/<stamp>/<rest of the path>.
+QString trashFor(const Target &t, const QString &stamp, bool buckets = false);
 // The _SyncTrash folder that holds those snapshots.
-QString trashRoot(const Target &t);
+QString trashRoot(const Target &t, bool buckets = false);
+// True for storage whose top level holds buckets that can't be called
+// "_SyncTrash" (`type` is the remote's rclone type, e.g. "s3").
+bool bucketStorage(const QString &type);
 
 // "\a//b/ " -> "a/b"; ".." segments make it invalid (empty + *ok = false).
 QString cleanPath(const QString &path, bool *ok = nullptr);
@@ -79,7 +87,9 @@ QStringList cleanExcludes(const QStringList &in, QString *error);
 // A full path on a disk of this PC (C:/..., //server/share, or /...).
 bool isLocalPath(const QString &path);
 
-QString protectedFolder(const QString &localPath);
+// With `twoWay` Documents, Pictures and the like are allowed: both sides are
+// combined there, nothing is replaced as a whole.
+QString protectedFolder(const QString &localPath, bool twoWay = false);
 
 // Checks `plan` (already cleaned) against the other plans. Destinations that
 // overlap would delete each other's files, so they are refused. Returns an
@@ -96,11 +106,13 @@ struct RunOptions {
   bool dryRun = false;
   QString stamp;      // trash snapshot name, see stampFormat()
   QString reportFile; // rclone --combined report, optional
+  bool sourceBuckets = false; // see bucketStorage()
+  bool targetBuckets = false;
 };
 // Full argument list for one destination (without config options).
 QStringList syncArgs(const Plan &plan, const Target &target, const RunOptions &o);
 // Options that make "rclone size" count what the plan would copy.
-QStringList filterArgs(const Plan &plan);
+QStringList filterArgs(const Plan &plan, bool sourceBuckets = false);
 
 struct Changes {
   QStringList added, updated, removed;

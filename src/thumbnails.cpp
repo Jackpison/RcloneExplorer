@@ -46,11 +46,16 @@ bool Thumbnails::canPreview(const QString &name) {
   return exts.contains(QFileInfo(name).suffix().toLower());
 }
 
-bool Thumbnails::enabled() {
-  return GetSettings()->value("Settings/photoPreviews", true).toBool();
+// Asked for every picture that is drawn, so the settings file is read once.
+static bool &enabledNow() {
+  static bool on = GetSettings()->value("Settings/photoPreviews", true).toBool();
+  return on;
 }
 
+bool Thumbnails::enabled() { return enabledNow(); }
+
 void Thumbnails::setEnabled(bool on) {
+  enabledNow() = on;
   GetSettings()->setValue("Settings/photoPreviews", on);
   if (!on) {
     instance()->clearQueue();

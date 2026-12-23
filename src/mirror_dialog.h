@@ -3,11 +3,13 @@
 #include "mirror.h"
 #include "pch.h"
 
-// New / edit mirror, in two steps:
-//  1. the folder to mirror: a remote, then any folder or sub-folder (sizes
-//     and file counts are shown for the selected folder)
-//  2. the destinations: switch remotes on and choose the folder on each,
-//     plus files to skip and what happens to removed files.
+class MirrorArrow;
+class MirrorPlaceBox;
+
+// New / edit mirror: the folder it copies from and the folder it copies to
+// next to each other (sizes and file counts are looked up), one way or both
+// ways, what happens to removed files, and files to skip. One way can have
+// several destinations.
 class MirrorDialog : public QDialog {
   Q_OBJECT
 
@@ -31,58 +33,53 @@ private:
   Mirror::Plan mPlan;
   bool mEditing = false;
 
-  QLabel *mSteps = nullptr;
-  QStackedWidget *mPages = nullptr;
-  QPushButton *mBack = nullptr;
-  QPushButton *mNext = nullptr;
-
-  // step 1
-  QComboBox *mSource = nullptr;
-  QTreeWidget *mTree = nullptr;
-  QTimer *mTyping = nullptr;
-  QWidget *mLocalRow = nullptr;   // shown instead of the tree for a folder on this PC
-  QLineEdit *mLocalPath = nullptr;
-  QLabel *mSelected = nullptr;
-  QList<QProcess *> mRunning;
-  QHash<QString, QString> mSizes; // "remote:path" -> "1.4 GB · 214 files"
-  QString mSourcePath;             // the chosen folder ("" = whole remote)
-  bool mWalk = false;              // editing: open the tree down to mSourcePath
-  int mSerial = 0;                 // tells answers of older size checks apart
-
-  // step 2
-  QLabel *mSourceIcon = nullptr;
-  QLabel *mSourceText = nullptr;
-  QLabel *mSourceName = nullptr;
-  QVBoxLayout *mDestLayout = nullptr;
-  struct Dest {
-    QString remote;
-    QCheckBox *on = nullptr;
-    QWidget *body = nullptr;
-    QLineEdit *path = nullptr;
-    QLabel *info = nullptr;
+  // One side: the source, or a destination.
+  struct Place {
+    bool chosen = false;
+    QString remote; // empty = this PC
+    QString path;   // empty = the whole remote
     enum State { Unknown, Loading, Missing, Empty, Holds, Failed } state = Unknown;
     qint64 files = 0, bytes = 0;
-    int generation = 0;
+    int serial = 0; // tells the answers of older size checks apart
+
+    QWidget *widget = nullptr;
+    MirrorPlaceBox *box = nullptr;
+    QPushButton *change = nullptr;
+    QToolButton *remove = nullptr;
+    QLabel *info = nullptr;
   };
-  QList<Dest> mDests;
+  Place mSource;
+  QList<std::shared_ptr<Place>> mDests; // at least one; both ways uses the first
+  int mSerial = 0;
+  QList<QProcess *> mRunning;
+
+  MirrorArrow *mArrow = nullptr;
+  QVBoxLayout *mDestLayout = nullptr;
+  QPushButton *mAddDest = nullptr;
+  QPushButton *mOneWay = nullptr, *mBothWays = nullptr;
+  QLabel *mWayText = nullptr;
+  QComboBox *mMode = nullptr;
+  QCheckBox *mDocs = nullptr;
+  QLabel *mDocsNote = nullptr;
   QToolButton *mSkipToggle = nullptr;
   QWidget *mSkipBox = nullptr;
   QPlainTextEdit *mExclude = nullptr;
-  QComboBox *mMode = nullptr;
-  QCheckBox *mDocs = nullptr;
   QLabel *mError = nullptr;
 
-  QString sourceRemote() const;
-  QString selectedPath() const;
-  void showStep(int step);
-  QWidget *buildFolderStep();
-  QWidget *buildDestinationStep();
-  void setSource();
-  void loadFolder(QTreeWidgetItem *item);
-  void folderSelected();
-  void stopLoading(bool wait = false);
-  void fillDestinations();
-  void checkDest(int i);
-  void showDestInfo(int i);
+  bool bothWays() const;
+  Mirror::DeleteMode mode() const;
+  void setBothWays(bool on);
+  void fillModes();
+  QWidget *buildSkipBox();
+  void buildPlace(Place &p, QWidget *parent);
+  void addDest(const Mirror::Target *t = nullptr);
+  void choose(Place *p);
+  void pick(Place *p, const QString &remote);
+  void setPlace(Place *p, const QString &remote, const QString &path);
+  void showPlace(const Place &p);
+  void lookInside(Place *p);
+  void showInfo(const Place &p);
+  void updateAll();
+  bool isDrive(const Place &p) const;
   void save();
 };
