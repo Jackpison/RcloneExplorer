@@ -1320,6 +1320,8 @@ QString breakable(const QString &text, const QFontMetrics &fm, int width, int li
     return text;
   }
   const QChar mayBreak(0x200B);
+  // fonts join "fi" and "ff" into one letter, which Qt could not break then
+  const QChar dontJoin(0x200C);
   QStringList words = text.split(' ');
   for (qsizetype i = 0; i < qMin<qsizetype>(words.size(), lines + 1); ++i) {
     QString &word = words[i];
@@ -1338,13 +1340,8 @@ QString breakable(const QString &text, const QFontMetrics &fm, int width, int li
     for (qsizetype at = letters.toNextBoundary(); at > 0 && breaks < lines;
          at = letters.toNextBoundary()) {
       if (last > start && fm.horizontalAdvance(word.mid(start, at - start)) > width) {
-        // not after an "f": fonts join "fi" into one letter, and Qt can't break it
-        qsizetype end = last;
-        while (end > start + 1 && word[end - 1] == 'f') {
-          --end;
-        }
-        out += word.mid(start, end - start) + mayBreak;
-        start = end;
+        out += word.mid(start, last - start) + dontJoin + mayBreak;
+        start = last;
         ++breaks;
       }
       last = at;

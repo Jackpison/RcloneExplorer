@@ -9,32 +9,44 @@ class TestFileIcons : public QObject {
 private slots:
   // a long name wraps within the width it is given, and keeps every letter
   void longNamesWrap() {
-    const QFont font = QApplication::font();
-    const QFontMetrics fm(font);
-    const QChar mark(0x200B);
+    const QChar mark(0x200B), dontJoin(0x200C);
     QStringList names{"quarterly_report_final_version_3.docx", "Presentation.pptx", "a b c.txt",
                       QString(180, 'n') + ".txt", "ffffffffffffffffffffffffffffffff", "",
                       "no_dots_but_official_and_final_ffi_ffl", QString(40, QChar(0x65E5))};
     for (int i = 0; i < 40; ++i) { // every place where "fi" can meet the edge
       names << QString(i, 'a') + "fi_final_affix_office_flow.doc";
     }
-    for (const QString &name : std::as_const(names)) {
-      for (int width = 90; width < 190; width += 7) {
-        const QString text = Theme::breakable(name, fm, width, 60);
-        QCOMPARE(QString(text).remove(mark), name);
-        QTextLayout layout(text, font);
-        QTextOption option;
-        option.setWrapMode(QTextOption::WordWrap);
-        layout.setTextOption(option);
-        layout.beginLayout();
-        for (QTextLine line = layout.createLine(); line.isValid(); line = layout.createLine()) {
-          line.setLineWidth(width + 2);
-          QVERIFY2(line.naturalTextWidth() <= width + 2, qPrintable(name));
+    // fonts differ in the letters they join
+    QList<QFont> fonts{QApplication::font()};
+    for (const QString &family : QFontDatabase::families()) {
+      if (fonts.size() < 12 && QFontDatabase::isSmoothlyScalable(family) &&
+          !QFontDatabase::writingSystems(family).contains(QFontDatabase::Symbol) &&
+          !family.contains("Symbol") && !family.contains("Dingbats")) {
+        fonts << QFont(family, 11);
+      }
+    }
+    for (const QFont &font : std::as_const(fonts)) {
+      const QFontMetrics fm(font);
+      const int overhang = qMax(0, -fm.minRightBearing()); // of slanted letters
+      for (const QString &name : std::as_const(names)) {
+        for (int width = 90; width < 190; width += 7) {
+          const QString text = Theme::breakable(name, fm, width, 60);
+          QCOMPARE(QString(text).remove(mark).remove(dontJoin), name);
+          QTextLayout layout(text, font);
+          QTextOption option;
+          option.setWrapMode(QTextOption::WordWrap);
+          layout.setTextOption(option);
+          layout.beginLayout();
+          for (QTextLine line = layout.createLine(); line.isValid(); line = layout.createLine()) {
+            line.setLineWidth(width + 2);
+            QVERIFY2(line.naturalTextWidth() <= width + 2 + overhang, qPrintable(font.family() + ": " + name));
+          }
+          layout.endLayout();
         }
-        layout.endLayout();
       }
     }
     // only as many marks as lines can be seen, however long the name is
+    const QFontMetrics fm(QApplication::font());
     QVERIFY(Theme::breakable(QString(5000, 'n'), fm, 100, 2).count(mark) <= 2);
   }
 

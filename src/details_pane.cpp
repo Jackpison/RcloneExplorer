@@ -8,6 +8,7 @@
 
 namespace {
 constexpr int kPaneWidth = 290;
+constexpr int kTextWidth = kPaneWidth - 32 - 12; // inside the margins, next to a scroll bar
 
 QString niceSize(qint64 bytes) { return NiceSize(bytes); }
 
@@ -359,7 +360,7 @@ void DetailsPane::addWhere(const QString &spec) {
   mRows->addWidget(box, r, 1);
   // in its place, so with the font it is drawn in
   const int key = QFontMetrics(l->font()).horizontalAdvance(tr("Checksum"));
-  Theme::showName(l, spec, kPaneWidth - 100 - key, 4);
+  Theme::showName(l, spec, kTextWidth - 66 - key, 4);
 }
 
 void DetailsPane::addButtonRow(const QString &key, const QString &button,
@@ -596,7 +597,7 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
     setIcon(top ? Theme::icon(mIsLocal ? "f_drive" : "t_cloud", Theme::color("accentBtn"))
                 : FileIcons::icon(QString(), true));
     Theme::showName(mName, top && !mIsLocal ? mRemote : (it ? it->name : QString()),
-                    kPaneWidth - 106, 4);
+                    kTextWidth - 72, 4);
     if (mIsLocal) {
       mKind->setText(tr("Folder"));
       showActions({mDownload});
@@ -641,7 +642,7 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
       return;
     }
     const bool top = mModel->isTopLevel(index);
-    Theme::showName(mName, it->name, kPaneWidth - (Thumbnails::canPreview(it->name) ? 38 : 106), 4);
+    Theme::showName(mName, it->name, kTextWidth - (Thumbnails::canPreview(it->name) ? 4 : 72), 4);
     mKind->setText(index.siblingAtColumn(3).data().toString());
     mPreviewSpec = specOf(index);
     mPreviewIndex = index;
