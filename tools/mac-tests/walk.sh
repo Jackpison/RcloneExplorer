@@ -23,6 +23,8 @@ until_() {
 }
 running() { kill -0 "$pid" 2>/dev/null; }
 gone() { ! running; }
+# macOS keeps other programs from typing into a password field
+paste() { printf %s "$1" | pbcopy; ui key 9 cmd; }
 count() { # count <step> <expected windows>
   local w; w=$(ui windows)
   if [ "${w%% *}" = "$2" ]; then ok "$1: windows $w"; else bad "$1: expected $2 window(s), there are $w"; fi
@@ -141,7 +143,7 @@ defaults write $prefs Vault.list -string "Docs:Secret ü"
 defaults write $prefs Vault.understood -bool true
 start; ui front; sleep 1
 click "Encryption"; click "Unlock…"; sleep 1; count 11d-unlock 2
-ui type "$pass"; sleep 0.5; shot 11e-password; ui key 36
+paste "$pass"; sleep 0.5; shot 11e-password; ui key 36
 drive() { drv=$(mount | sed -nE 's/^http.* on (\/Volumes\/.*) \(webdav.*/\1/p' | head -1); [ -n "$drv" ]; }
 if until_ 60 "the vault is a drive" drive; then
   echo "at $drv"; mount | grep -v '/dev\|devfs\|map '
@@ -155,13 +157,13 @@ if until_ 60 "the vault is a drive" drive; then
   grep -rlq "secret" "$vault" && bad "a file in the cloud can be read" || ok "the cloud only has scrambled files"
   [ "$(find "$vault/d" -type f -size +2900k | wc -l)" -ge 1 ] && ok "the big file reached the cloud" || bad "the big file is not in the cloud"
   # unlocked again, and ejected as in Finder
-  click "Unlock…"; sleep 1; ui type "$pass"; sleep 0.5; ui key 36
+  click "Unlock…"; sleep 1; paste "$pass"; sleep 0.5; ui key 36
   until_ 60 "it opens again" drive
   cmp work/big.bin "$drv/big.bin" && ok "the file is still whole" || bad "the file changed"
   diskutil unmount "$drv" || umount "$drv"
   until_ 40 "ejecting the drive locks the vault" bash -c '! mount | grep -q rclone-explorer-vaults && ! pgrep -f "cryptomator-cli unlock"'
   # quitting with a vault open
-  sleep 2; ui front; click "Unlock…"; sleep 1; ui type "$pass"; sleep 0.5; ui key 36
+  sleep 2; ui front; click "Unlock…"; sleep 1; paste "$pass"; sleep 0.5; ui key 36
   until_ 60 "it opens once more" drive
   sleep 2; ui key 12 cmd; sleep 2; shot 11h-quit-with-vault
   running && ui click "Lock and quit" 3; running && ui click "Quit" 2
