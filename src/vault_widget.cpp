@@ -8,6 +8,8 @@ namespace {
 QString placeText(const QString &mountPoint) {
 #ifdef Q_OS_WIN
   return VaultWidget::tr("drive %1").arg(mountPoint);
+#elif defined(Q_OS_MACOS)
+  return VaultWidget::tr("drive %1").arg(QFileInfo(mountPoint).fileName());
 #else
   const QString home = QDir::homePath() + "/";
   return mountPoint.startsWith(home) ? "~/" + mountPoint.mid(home.size()) : mountPoint;
@@ -248,7 +250,7 @@ void VaultBanner::show(Vault::Kind kind, const QString &openAt, bool canOpen) {
   const bool isOpen = !openAt.isEmpty();
   if (isOpen) {
     mTitle->setText(tr("This vault is unlocked"));
-#ifdef Q_OS_WIN
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
     const QString where = tr("Use its files on %1.");
 #else
     const QString where = tr("Use its files in %1.");

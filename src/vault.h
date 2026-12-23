@@ -38,10 +38,21 @@ Package package(const QString &platform);
 // Where the program is inside the unpacked download.
 QString programInPackage();
 
-// The way to show the vault as a drive that Cryptomator itself puts first
-// (`list-mounters`); empty when only WebDAV is left, or nothing.
-QString mounterFrom(const QString &listOutput);
+// On a Mac the system shows the vault itself (WebDAV, no driver to install) and
+// chooses the place, /Volumes/<name>; elsewhere the user does.
+#ifdef Q_OS_MACOS
+inline constexpr bool kOnMac = true;
+#else
+inline constexpr bool kOnMac = false;
+#endif
 
+// The way to show the vault as a drive that Cryptomator itself puts first
+// (`list-mounters`); empty when there is none that works like a real drive.
+QString mounterFrom(const QString &listOutput, bool mac = kOnMac);
+// Where a Mac shows the vault, from the tool's output; empty until it says so.
+QString placeOnMac(const QString &output);
+
+// `mountPoint` empty: the system chooses.
 QStringList unlockArgs(const QString &mounter, const QString &mountPoint,
                        const QString &volumeName, const QString &vaultFolder);
 

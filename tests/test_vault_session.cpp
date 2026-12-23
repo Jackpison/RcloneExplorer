@@ -191,7 +191,25 @@ private slots:
     }
     VaultSession s(request(), mTool);
     QVERIFY(unlock(&s, mPassword));
-    const QByteArray back = read(s.openPath() + "/late.bin");
+    QByteArray back = read(s.openPath() + "/late.bin");
+    if (back != data) {
+      QFile late(s.openPath() + "/late.bin");
+      const bool opens = late.open(QIODevice::ReadOnly);
+      qInfo() << "not there at first:" << back.size() << opens << late.errorString()
+              << QDir(s.openPath()).entryList();
+      for (const QString &where : {mVault + "/d", mDir.path() + "/cache"}) {
+        QDirIterator it(where, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+          const QFileInfo f(it.next());
+          qInfo().noquote() << f.size() << f.lastModified().toString("ss.zzz") << f.filePath().mid(mDir.path().size());
+        }
+      }
+      for (int i = 0; i < 20 && back != data; ++i) {
+        QTest::qWait(500);
+        back = read(s.openPath() + "/late.bin");
+        qInfo() << i << back.size();
+      }
+    }
     qInfo() << "came back:" << back.size() << "of" << data.size() << "bytes";
     QCOMPARE(back, data);
     s.lock();

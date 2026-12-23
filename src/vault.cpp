@@ -46,6 +46,10 @@ Package package(const QString &platform) {
        "770338fea215c48a0e914a5d838054a55f74139867cef9e256e0f3800855480d", 45476543},
       {"linux-arm64", "linux-aarch64",
        "f55ec8b88b8d3dd3fe7487048059a7b57de0416dcf96de47e68a0ab67119192c", 44616213},
+      {"osx-amd64", "mac-x64",
+       "64ab9f9f4324652b55f6d34b2b879978f548a6c1fbda9b6e47e34b91719fbbcb", 41704771},
+      {"osx-arm64", "mac-arm64",
+       "bc70b0826f66059419ab60b79e7e3629459fae1fa39df0f8c0cf0f555a732a1e", 40674110},
   };
   for (const Row &r : rows) {
     if (platform == QLatin1String(r.platform)) {
@@ -59,14 +63,19 @@ Package package(const QString &platform) {
 QString programInPackage() {
 #ifdef Q_OS_WIN
   return QStringLiteral("cryptomator-cli/cryptomator-cli.exe");
+#elif defined(Q_OS_MACOS)
+  return QStringLiteral("cryptomator-cli.app/Contents/MacOS/cryptomator-cli");
 #else
   return QStringLiteral("cryptomator-cli/bin/cryptomator-cli");
 #endif
 }
 
-QString mounterFrom(const QString &listOutput) {
-  static const QRegularExpression name(
+QString mounterFrom(const QString &listOutput, bool mac) {
+  static const QRegularExpression fuse(
       QStringLiteral(R"(^org\.cryptomator\.frontend\.fuse\.mount\.[A-Za-z0-9]+$)"));
+  static const QRegularExpression webdav(
+      QStringLiteral(R"(^org\.cryptomator\.frontend\.webdav\.mount\.Mac[A-Za-z0-9]+$)"));
+  const QRegularExpression &name = mac ? webdav : fuse;
   for (const QString &line : listOutput.split('\n')) {
     if (name.match(line.trimmed()).hasMatch()) {
       return line.trimmed();
@@ -75,15 +84,21 @@ QString mounterFrom(const QString &listOutput) {
   return {};
 }
 
+QString placeOnMac(const QString &output) {
+  static const QRegularExpression said(
+      QStringLiteral(R"(mounted vault successfully to (file:/\S+)\s*\n)"));
+  const QString place = QDir::cleanPath(QUrl(said.match(output).captured(1)).toLocalFile());
+  return place.startsWith(QLatin1String("/Volumes/")) ? place : QString();
+}
+
 QStringList unlockArgs(const QString &mounter, const QString &mountPoint,
                        const QString &volumeName, const QString &vaultFolder) {
   // the vault's path is always absolute, so it is never read as an option
-  return {QStringLiteral("unlock"),
-          QStringLiteral("--password:stdin"),
-          QStringLiteral("--mounter=") + mounter,
-          QStringLiteral("--mountPoint=") + mountPoint,
-          QStringLiteral("--volumeName=") + volumeName,
-          vaultFolder};
+  QStringList args{"unlock", "--password:stdin", "--mounter=" + mounter};
+  if (!mountPoint.isEmpty()) {
+    args << "--mountPoint=" + mountPoint;
+  }
+  return args << "--volumeName=" + volumeName << vaultFolder;
 }
 
 QProcessEnvironment toolEnvironment(QProcessEnvironment env) {

@@ -140,14 +140,17 @@ function Get-Texts() {
 # a real mouse click in the middle of the element
 function Click($text, [switch]$Double, $hold = 0) { # hold: ms until the button is let go
   $r = (Find $text).Current.BoundingRectangle
-  # half in sight at the edge of a page: scrolled first, as a person would
-  for ($i = 0; $i -lt 3; $i++) {
+  # further down the page, or only half in sight: scrolled first, as a person would
+  for ($i = 0; ; $i++) {
     $at = $null
     try { $at = [System.Windows.Automation.AutomationElement]::FromPoint((New-Object System.Windows.Point(($r.X + $r.Width / 2), ($r.Y + $r.Height / 2)))) } catch {}
     $c = (Find $text).Current
     if ($c.ControlType -ne [System.Windows.Automation.ControlType]::Button -or ($at -and $at.Current.Name -eq $c.Name)) { break }
+    if ($i -eq 15) { Shot "missing"; throw "'$text' cannot be scrolled into sight" }
     Write-Host "  ('$text' is not all in sight: scrolling)"
-    Wheel -360; Start-Sleep -Milliseconds 900
+    $w = [System.Windows.Automation.AutomationElement]::FromHandle([W]::GetForegroundWindow()).Current.BoundingRectangle
+    if ($r.Y -lt $w.Y + $w.Height / 3) { Wheel 360 } else { Wheel -360 }
+    Start-Sleep -Milliseconds 900
     $r = (Find $text).Current.BoundingRectangle
   }
   [W]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null

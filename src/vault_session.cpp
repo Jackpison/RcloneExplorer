@@ -3,6 +3,9 @@
 #include "rclone_rc.h"
 #include "stop_rclone.h"
 #include "utils.h"
+#ifdef Q_OS_MACOS
+#include <sys/mount.h>
+#endif
 
 namespace {
 constexpr int kMountWaitMs = 90000;  // a slow cloud
@@ -16,8 +19,8 @@ constexpr qsizetype kKeepOutput = 16000;
 // The folder for the hidden folders, readable by this user only.
 QString hiddenBase() {
   QString base = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
-#ifdef Q_OS_WIN
-  base.clear(); // it is the whole user folder there
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
+  base.clear(); // it is not a folder of its own there
 #endif
   if (base.isEmpty()) {
     base = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
@@ -32,9 +35,46 @@ QString hiddenBase() {
 }
 
 #ifndef Q_OS_WIN
-QString fusermount() {
-  return QStandardPaths::findExecutable("fusermount3").isEmpty() ? QStringLiteral("fusermount")
-                                                                 : QStringLiteral("fusermount3");
+struct Command {
+  QString program;
+  QStringList args;
+};
+
+// Takes a mounted folder away: `Ask` says no while a file on it is open.
+enum class Unmount { Ask, Force };
+Command unmount(const QString &folder, Unmount how) {
+#ifdef Q_OS_MACOS
+  const QString program = QStringLiteral("/sbin/umount");
+  return {program, how == Unmount::Force ? QStringList{"-f", folder} : QStringList{folder}};
+#else
+  const QString program = QStandardPaths::findExecutable("fusermount3").isEmpty()
+                              ? QStringLiteral("fusermount")
+                              : QStringLiteral("fusermount3");
+  return {program, {how == Unmount::Force ? "-uz" : "-u", "--", folder}};
+#endif
+}
+
+void unmountNow(const QString &folder) {
+  const Command c = unmount(folder, Unmount::Force);
+  QProcess::execute(c.program, c.args);
+}
+#endif
+
+#ifdef Q_OS_MACOS
+// From the system's own list, so a slow drive can't hold it up.
+bool isMounted(const QString &folder) {
+  const int count = getfsstat(nullptr, 0, MNT_NOWAIT);
+  std::vector<struct statfs> all(size_t(qMax(count, 0)) + 8);
+  const int got = getfsstat(all.data(), int(all.size() * sizeof(struct statfs)), MNT_NOWAIT);
+  // the system may write é as one character or as two
+  const QString wanted = folder.normalized(QString::NormalizationForm_C);
+  for (int i = 0; i < got; ++i) {
+    if (wanted == QString::fromUtf8(all[size_t(i)].f_mntonname)
+                      .normalized(QString::NormalizationForm_C)) {
+      return true;
+    }
+  }
+  return got < 0; // not known
 }
 #endif
 } // namespace
@@ -139,6 +179,8 @@ void VaultSession::findMounter() {
     if (mMounter.isEmpty()) {
 #ifdef Q_OS_WIN
       failed(tr("Windows needs WinFsp to show the vault as a drive."));
+#elif defined(Q_OS_MACOS)
+      failed(tr("Cryptomator's tool found no way to show the vault as a drive."));
 #else
       failed(tr("Linux needs the package fuse3 to show the vault as a folder."));
 #endif
@@ -203,10 +245,15 @@ void VaultSession::mountCloud() {
   if (defaults.maxCacheGb > 0) {
     vfs.insert("CacheMaxSize", QStringLiteral("%1G").arg(defaults.maxCacheGb));
   }
-  mRc->call("mount/mount",
-            {{"fs", mRequest.remote},
-             {"mountPoint", QDir::toNativeSeparators(mHidden)},
-             {"vfsOpt", vfs}},
+  QJsonObject mount{{"fs", mRequest.remote},
+                    {"mountPoint", QDir::toNativeSeparators(mHidden)},
+                    {"vfsOpt", vfs}};
+#ifdef Q_OS_MACOS
+  // built into macOS, and not shown in Finder
+  mount.insert("mountType", "nfsmount");
+  mount.insert("mountOpt", QJsonObject{{"ExtraOptions", QJsonArray{"nobrowse"}}});
+#endif
+  mRc->call("mount/mount", mount,
             [this](const QJsonObject &answer, const QString &error) {
               const QString problem =
                   error.isEmpty() ? answer.value("error").toString() : error;
@@ -286,6 +333,8 @@ void VaultSession::startTool() {
   QString mountPoint = mRequest.mountPoint;
 #ifdef Q_OS_WIN
   mountPoint += "\\"; // "V:" alone means the current folder of that drive
+#elif defined(Q_OS_MACOS)
+  mountPoint.clear(); // the system chooses it
 #else
   const QFileInfo folder(mountPoint);
   if (!folder.exists()) {
@@ -314,6 +363,14 @@ void VaultSession::startTool() {
   connect(p, &QProcess::readyRead, this, [this, p]() {
     mOutput += QString::fromUtf8(p->readAll());
     if (mState == Unlocking && Vault::saysOpened(mOutput)) {
+#ifdef Q_OS_MACOS
+      const QString place = Vault::placeOnMac(mOutput);
+      if (place.isEmpty()) {
+        return; // the rest of the line is still to come
+      }
+      mRequest.mountPoint = place;
+      watchDrive();
+#endif
       mOutput.clear();
       setState(Open);
       if (mRc) {
@@ -437,9 +494,23 @@ void VaultSession::takeDriveAway() {
   });
   connect(p, &QProcess::finished, this,
           [done](int code, QProcess::ExitStatus s) { done(code == 0 && s == QProcess::NormalExit); });
-  p->start(fusermount(), {"-u", "--", mRequest.mountPoint}, QIODevice::ReadOnly);
+  const Command c = unmount(mRequest.mountPoint, Unmount::Ask);
+  p->start(c.program, c.args, QIODevice::ReadOnly);
 #endif
 }
+
+#ifdef Q_OS_MACOS
+// Ejected in Finder: the tool does not notice, so it is stopped here.
+void VaultSession::watchDrive() {
+  auto *timer = new QTimer(mTool);
+  connect(timer, &QTimer::timeout, this, [this]() {
+    if (mState == Open && !isMounted(mRequest.mountPoint)) {
+      stopTool();
+    }
+  });
+  timer->start(2000);
+}
+#endif
 
 void VaultSession::stopTool() {
   mAsked = true;
@@ -538,7 +609,7 @@ void VaultSession::removeFolders() {
   if (!mHidden.isEmpty()) {
 #ifndef Q_OS_WIN
     if (!QDir().rmdir(mHidden) && QFileInfo::exists(mHidden)) {
-      QProcess::execute(fusermount(), {"-uz", "--", mHidden});
+      unmountNow(mHidden);
       QDir().rmdir(mHidden);
     }
 #else
@@ -572,7 +643,9 @@ void VaultSession::closeNow() {
         QThread::msleep(kSettleMs);
       }
 #ifndef Q_OS_WIN
-      QProcess::execute(fusermount(), {"-uz", "--", mRequest.mountPoint});
+      if (!mRequest.mountPoint.isEmpty()) {
+        unmountNow(mRequest.mountPoint);
+      }
 #endif
       StopJavaTool(p, kToolGraceMs);
       if (!p->waitForFinished(8000)) {

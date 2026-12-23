@@ -59,13 +59,7 @@ void VaultTool::choose(const QString &program) {
   }
 }
 
-bool VaultTool::isSupported() {
-#ifdef Q_OS_MACOS
-  return false;
-#else
-  return !IsFlatpak();
-#endif
-}
+bool VaultTool::isSupported() { return !IsFlatpak(); }
 
 bool VaultTool::canDownload() { return ourPackage().isValid(); }
 qint64 VaultTool::downloadSize() { return ourPackage().size; }
@@ -186,7 +180,12 @@ void VaultTool::tryOut(const QString &folder) {
   const QString program = QDir(folder).filePath(Vault::programInPackage());
 #ifndef Q_OS_WIN
   // some extractors drop the permission to run
-  for (const QString &file : {program, folder + "/cryptomator-cli/lib/runtime/lib/jspawnhelper"}) {
+#ifdef Q_OS_MACOS
+  const QString helper = "/cryptomator-cli.app/Contents/runtime/Contents/Home/lib/jspawnhelper";
+#else
+  const QString helper = "/cryptomator-cli/lib/runtime/lib/jspawnhelper";
+#endif
+  for (const QString &file : {program, folder + helper}) {
     QFile::setPermissions(file, QFile::permissions(file) | QFileDevice::ExeOwner |
                                     QFileDevice::ExeGroup | QFileDevice::ExeOther);
   }

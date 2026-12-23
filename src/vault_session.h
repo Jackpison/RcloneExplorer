@@ -24,7 +24,7 @@ public:
     QString localFolder; // set instead of using rclone when the vault is on this computer
     QString name;        // "Private"
     QString place;       // "Google Drive › Private", for the user
-    QString mountPoint;  // "V:" or a folder
+    QString mountPoint;  // "V:" or a folder; on a Mac known once it is open
     bool readOnly = false;
     bool driveShared = false; // Google Drive "Shared with me": read only
   };
@@ -75,6 +75,9 @@ private:
   void toolFinished();
   void takeDriveAway();
   void stopTool();
+#ifdef Q_OS_MACOS
+  void watchDrive();
+#endif
   void poll();
   void disconnectCloud(int attempt = 0);
   void refuse(Vault::Problem problem, const QString &text);

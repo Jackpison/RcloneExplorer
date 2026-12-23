@@ -56,6 +56,18 @@ jobs:
           mkdir -p tools-bin && cp "mac-app/Rclone Explorer.app/Contents/MacOS/rclone" tools-bin/
           PATH="$PWD/tools-bin:$PATH" ctest --test-dir build --output-on-failure -j3
 
+      - name: Vaults with Cryptomator's own tool
+        timeout-minutes: 10
+        run: |
+          # the version and checksum the app uses
+          version=$(sed -nE 's/.*version = QStringLiteral\("([0-9.]+)"\).*/\1/p' src/vault.cpp)
+          sum=$(grep -A1 '"mac-x64"' src/vault.cpp | grep -oE '[0-9a-f]{64}')
+          curl -sSfL -o cryptomator.zip "https://github.com/cryptomator/cli/releases/download/$version/cryptomator-cli-$version-mac-x64.zip"
+          echo "$sum  cryptomator.zip" | shasum -a 256 -c
+          unzip -q cryptomator.zip -d cryptomator
+          RB_CRYPTOMATOR="$PWD/cryptomator/cryptomator-cli.app/Contents/MacOS/cryptomator-cli" \
+            PATH="$PWD/tools-bin:$PATH" build/tests/test_vault_session
+
   use:
     name: Use it (${{ matrix.mac }})
     needs: build

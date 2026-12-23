@@ -10,6 +10,8 @@ const char *kUnderstood = "Vault/understood";
 bool drivesWork() {
 #ifdef Q_OS_WIN
   return WinFspInstalled();
+#elif defined(Q_OS_MACOS)
+  return true; // built into macOS
 #else
   return !QStandardPaths::findExecutable("fusermount3").isEmpty();
 #endif

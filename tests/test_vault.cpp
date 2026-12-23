@@ -80,7 +80,7 @@ private slots:
   }
 
   void download() {
-    for (const char *platform : {"windows-amd64", "linux-amd64", "linux-arm64"}) {
+    for (const char *platform : {"windows-amd64", "linux-amd64", "linux-arm64", "osx-amd64", "osx-arm64"}) {
       const Package p = package(platform);
       QVERIFY(p.isValid());
       QVERIFY(QRegularExpression("^[0-9a-f]{64}$").match(QString::fromLatin1(p.sha256)).hasMatch());
@@ -94,23 +94,42 @@ private slots:
   }
 
   void mounters() {
+    const bool mac = true;
     QCOMPARE(mounterFrom("org.cryptomator.frontend.fuse.mount.WinFspNetworkMountProvider\r\n"
-                         "org.cryptomator.frontend.fuse.mount.WinFspMountProvider\r\n"),
+                         "org.cryptomator.frontend.fuse.mount.WinFspMountProvider\r\n", !mac),
              QString("org.cryptomator.frontend.fuse.mount.WinFspNetworkMountProvider"));
-    QCOMPARE(mounterFrom("org.cryptomator.frontend.webdav.mount.FallbackMounter\n"), QString());
-    QCOMPARE(mounterFrom("--x org.cryptomator.frontend.fuse.mount.A --y"), QString());
+    QCOMPARE(mounterFrom("org.cryptomator.frontend.webdav.mount.FallbackMounter\n", !mac), QString());
+    QCOMPARE(mounterFrom("--x org.cryptomator.frontend.fuse.mount.A --y", !mac), QString());
+    QCOMPARE(mounterFrom("org.cryptomator.frontend.fuse.mount.FuseTMountProvider\n"
+                         "org.cryptomator.frontend.webdav.mount.MacAppleScriptMounter\n"
+                         "org.cryptomator.frontend.webdav.mount.FallbackMounter\n", mac),
+             QString("org.cryptomator.frontend.webdav.mount.MacAppleScriptMounter"));
+    QCOMPARE(mounterFrom("org.cryptomator.frontend.webdav.mount.FallbackMounter\n", mac), QString());
   }
 
   void arguments() {
     const QStringList a = unlockArgs("m", "V:\\", "My Vault", "C:\\x y");
     QCOMPARE(a, QStringList({"unlock", "--password:stdin", "--mounter=m", "--mountPoint=V:\\",
                              "--volumeName=My Vault", "C:\\x y"}));
+    QCOMPARE(unlockArgs("m", QString(), "My Vault", "/x y"),
+             QStringList({"unlock", "--password:stdin", "--mounter=m", "--volumeName=My Vault",
+                          "/x y"}));
     QProcessEnvironment env;
     env.insert("JAVA_TOOL_OPTIONS", "-javaagent:evil.jar");
     env.insert("_JAVA_OPTIONS", "x");
     env.insert("PATH", "/bin");
     const QProcessEnvironment clean = toolEnvironment(env);
     QCOMPARE(clean.keys(), QStringList{"PATH"});
+  }
+
+  void placeOnAMac() {
+    const QString said = "[main] INFO  o.c.cli.Unlock - Unlocked and mounted vault successfully to ";
+    QCOMPARE(placeOnMac(said + "file:///Volumes/My%20Vault-1/ \n"), QString("/Volumes/My Vault-1"));
+    QCOMPARE(placeOnMac(said + "file:///Volumes/My%20Va"), QString()); // the rest is on its way
+    for (const char *bad : {"http://localhost:49180/x\n", "file:///Volumes/\n",
+                            "file:///Volumes/../etc/\n", "file:///etc/\n"}) {
+      QCOMPARE(placeOnMac(said + bad), QString());
+    }
   }
 
   void messages() {

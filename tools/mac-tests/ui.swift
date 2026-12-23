@@ -5,6 +5,7 @@
 //   ui <pid> find <text> [s]      waits up to s seconds until the text is there
 //   ui <pid> click <text> [s]     ... and clicks it
 //   ui <pid> key <code> [cmd,shift,alt]
+//   ui <pid> type <text>          into the field that has the cursor
 //   ui <pid> front                brings the app to the front
 //   ui <pid> dump                 every text on the screen
 import AppKit
@@ -103,6 +104,16 @@ case "key":
     e?.flags = flags
     e?.post(tap: .cghidEventTap)
     usleep(50_000)
+  }
+case "type":
+  for letter in a[3] {
+    let utf16 = Array(String(letter).utf16)
+    for down in [true, false] {
+      let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
+      e?.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: utf16)
+      e?.post(tap: .cghidEventTap)
+      usleep(30_000)
+    }
   }
 case "front":
   NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateAllWindows])

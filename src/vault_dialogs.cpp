@@ -57,6 +57,10 @@ QString DefaultVaultPlace(const QString &, const QStringList &used) {
   const QString last = GetSettings()->value("Vault/drive", "V:").toString();
   return drives.contains(last) || drives.isEmpty() ? last : drives.last();
 }
+#elif defined(Q_OS_MACOS)
+QString DefaultVaultPlace(const QString &, const QStringList &) {
+  return {}; // macOS shows it as a drive named like the vault
+}
 #else
 // ~/Vaults/<name>, made when needed and removed when it is locked
 QString DefaultVaultPlace(const QString &name, const QStringList &used) {
@@ -158,7 +162,7 @@ UnlockVaultDialog::UnlockVaultDialog(const VaultSession::Request &request,
   }
   mDrive->setCurrentIndex(mDrive->findData(DefaultVaultPlace(request.name, mUsed)));
   form->addRow(tr("Open as"), mDrive);
-#else
+#elif !defined(Q_OS_MACOS)
   mFolder = new QLineEdit(DefaultVaultPlace(request.name, mUsed));
   mBrowse = new QToolButton;
   mBrowse->setText(tr("Browse…"));
@@ -247,6 +251,9 @@ QString UnlockVaultDialog::chosenPlace() const {
   if (mDrive) {
     return mDrive->currentData().toString();
   }
+  if (!mFolder) {
+    return {}; // the system chooses
+  }
   QString folder = mFolder->text().trimmed();
   if (folder == QLatin1String("~") || folder.startsWith(QLatin1String("~/"))) {
     folder.replace(0, 1, QDir::homePath());
@@ -256,7 +263,8 @@ QString UnlockVaultDialog::chosenPlace() const {
 
 void UnlockVaultDialog::refresh() {
   const bool busy = mSession && mSession->state() != VaultSession::Idle;
-  mUnlock->setEnabled(!busy && !mPassword->text().isEmpty() && !chosenPlace().isEmpty());
+  mUnlock->setEnabled(!busy && !mPassword->text().isEmpty() &&
+                      (Vault::kOnMac || !chosenPlace().isEmpty()));
 }
 
 void UnlockVaultDialog::setBusy(bool on) {

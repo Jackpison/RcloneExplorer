@@ -182,7 +182,7 @@ EncryptionPage::EncryptionPage(std::function<QString(const QString &)> typeOf, Q
 
   if (VaultTool::isSupported()) {
     Choice vault("mount", tr("Cryptomator"));
-#ifdef Q_OS_WIN
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
     vault.line(true, tr("Opens as a drive, and asks for its password each time"));
 #else
     vault.line(true, tr("Opens as a folder, and asks for its password each time"));
