@@ -53,7 +53,7 @@ private:
   void setParentFolder(const QString &spec);
   void choose();
   void create();
-  void open();
+  void openVault();
   void setBusy(bool on);
   void showProblem(const QString &text);
   void refresh();

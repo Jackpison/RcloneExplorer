@@ -124,7 +124,7 @@ CreateVaultDialog::CreateVaultDialog(const QList<Remote> &remotes, const QString
     setBusy(false);
     showProblem(text);
   });
-  connect(mMaker, &VaultMaker::made, this, &CreateVaultDialog::open);
+  connect(mMaker, &VaultMaker::made, this, &CreateVaultDialog::openVault);
 
   setParentFolder(mRemotes.isEmpty() ? QString() : mRemotes.first().name + ":");
   mPassword->setFocus();
@@ -209,7 +209,7 @@ void CreateVaultDialog::create() {
   }
 }
 
-void CreateVaultDialog::open() {
+void CreateVaultDialog::openVault() {
   const QString name = mName->text().trimmed();
   mMade = VaultMaker::target(mParent, name);
   QString type;
