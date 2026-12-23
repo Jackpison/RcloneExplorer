@@ -15,6 +15,7 @@ QString EnglishPlurals::forMac(QString text) {
       {"this PC", "this Mac"},
       {"This PC", "This Mac"},
       {"File Explorer", "Finder"},
+      {"as a drive letter", "as a folder"},
       {"system tray", "menu bar"},
       {"in the tray", "in the menu bar"},
       {"Alt+Left", QStringLiteral("⌥←")},

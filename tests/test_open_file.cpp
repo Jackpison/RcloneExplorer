@@ -82,6 +82,7 @@ private slots:
     QCOMPARE(EnglishPlurals::forMac("Choose a folder on this PC"), QString("Choose a folder on this Mac"));
     QCOMPARE(EnglishPlurals::forMac("Shown in File Explorer"), QString("Shown in Finder"));
     QCOMPARE(EnglishPlurals::forMac("Close to the system tray"), QString("Close to the menu bar"));
+    QCOMPARE(EnglishPlurals::forMac("open a cloud as a drive letter."), QString("open a cloud as a folder."));
     // keys inside a text, but not a shortcut that QKeySequence reads
     QCOMPARE(EnglishPlurals::forMac("Search (Ctrl+Shift+F)"), QString::fromUtf8("Search (⇧⌘F)"));
     QCOMPARE(EnglishPlurals::forMac("Back (Alt+Left)"), QString::fromUtf8("Back (⌥←)"));
