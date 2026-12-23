@@ -386,6 +386,9 @@ void MainWindow::buildShell() {
                      }
                    });
   updateThemeButton();
+  // also when the app follows the system's light and dark
+  QObject::connect(Theme::notifier(), &Theme::Notifier::changed, this,
+                   &MainWindow::updateThemeButton);
 
   ui.about->setIcon(Theme::icon("info_filled"));
   ui.about->setText(tr("About Rclone Explorer"));
