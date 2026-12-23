@@ -12,20 +12,21 @@ struct Kind {
   const char *file;    // icons/files/<style>/<file>.svg
   const char *classic; // icons/fluent/<classic>.svg
   QRgb color;
+  int group = 0; // in FileIcons::groups()
 };
 constexpr Kind kFolder{"folder", nullptr, 0xFFF6B70B};
-constexpr Kind kImage{"image", "f_image", 0xFF0E9F8F};
-constexpr Kind kVideo{"video", "f_video", 0xFF8E44C9};
-constexpr Kind kAudio{"audio", "f_audio", 0xFFE3711B};
-constexpr Kind kArchive{"archive", "f_archive", 0xFFB8862B};
-constexpr Kind kPdf{"pdf", "f_doc", 0xFFD13438};
-constexpr Kind kSheet{"sheet", "f_sheet", 0xFF108A48};
-constexpr Kind kSlides{"slides", "f_slides", 0xFFD0522B};
-constexpr Kind kDocument{"doc", "f_text", 0xFF2B6CD8};
-constexpr Kind kText{"text", "f_text", 0xFF7A8594};
-constexpr Kind kCode{"code", "f_code", 0xFF5C6BC0};
-constexpr Kind kApp{"app", "f_app", 0xFF3F6FD8};
-constexpr Kind kOther{"file", "f_doc", 0xFF8592A3};
+constexpr Kind kImage{"image", "f_image", 0xFF0E9F8F, 0};
+constexpr Kind kVideo{"video", "f_video", 0xFF8E44C9, 1};
+constexpr Kind kAudio{"audio", "f_audio", 0xFFE3711B, 2};
+constexpr Kind kArchive{"archive", "f_archive", 0xFFB8862B, 5};
+constexpr Kind kPdf{"pdf", "f_doc", 0xFFD13438, 3};
+constexpr Kind kSheet{"sheet", "f_sheet", 0xFF108A48, 4};
+constexpr Kind kSlides{"slides", "f_slides", 0xFFD0522B, 4};
+constexpr Kind kDocument{"doc", "f_text", 0xFF2B6CD8, 4};
+constexpr Kind kText{"text", "f_text", 0xFF7A8594, 4};
+constexpr Kind kCode{"code", "f_code", 0xFF5C6BC0, 6};
+constexpr Kind kApp{"app", "f_app", 0xFF3F6FD8, 7};
+constexpr Kind kOther{"file", "f_doc", 0xFF8592A3, 8};
 
 const Kind *kindOf(const QString &extension) {
   static const QHash<QString, const Kind *> kinds = [] {
@@ -186,6 +187,23 @@ QIcon icon(const QString &fileName, bool isFolder) {
   }
   return icon;
 }
+
+QList<Group> groups() {
+  auto named = [](const char *name, const Kind &kind) {
+    return Group{QCoreApplication::translate("FileIcons", name), QColor::fromRgb(kind.color)};
+  };
+  return {named(QT_TRANSLATE_NOOP("FileIcons", "Photos"), kImage),
+          named(QT_TRANSLATE_NOOP("FileIcons", "Videos"), kVideo),
+          named(QT_TRANSLATE_NOOP("FileIcons", "Music"), kAudio),
+          named(QT_TRANSLATE_NOOP("FileIcons", "PDFs"), kPdf),
+          named(QT_TRANSLATE_NOOP("FileIcons", "Docs"), kDocument),
+          named(QT_TRANSLATE_NOOP("FileIcons", "Archives"), kArchive),
+          named(QT_TRANSLATE_NOOP("FileIcons", "Code"), kCode),
+          named(QT_TRANSLATE_NOOP("FileIcons", "Apps"), kApp),
+          named(QT_TRANSLATE_NOOP("FileIcons", "Other"), kOther)};
+}
+
+int groupOf(const QString &fileName) { return kindOf(fileExtension(fileName).toLower())->group; }
 
 QIcon preview(const QString &styleId) {
   return QIcon(new FileIconEngine({&kFolder, &kImage, &kPdf}, known(styleId)));

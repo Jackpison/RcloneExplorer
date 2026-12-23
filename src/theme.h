@@ -81,6 +81,13 @@ void setStatus(QWidget *w, const char *status);
 // window or a card wider.
 void showOutsideText(QLabel *label);
 
+// Qt wraps text only between words. `breakable` also lets a word that is wider
+// than a line break before its extension, or else where the line is full, with
+// zero-width spaces (for drawing only, never for copying). `showName` shows a
+// name that way in at most about `lines` lines, whole in the tooltip.
+QString breakable(const QString &text, const QFontMetrics &fm, int width, int lines);
+void showName(QLabel *label, const QString &name, int width, int lines);
+
 // Warning with a short bold line and the details (a path, an error) below it.
 // The details wrap; the first line should stay short, as message boxes do not
 // wrap it reliably with the app's fonts.

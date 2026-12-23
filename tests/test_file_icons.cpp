@@ -1,11 +1,63 @@
 // Every style must have a picture for every kind of file, and an icon handed
 // out earlier must follow a change of style.
 #include "file_icons.h"
+#include "theme.h"
 #include <QTest>
 
 class TestFileIcons : public QObject {
   Q_OBJECT
 private slots:
+  // a long name wraps within the width it is given, and keeps every letter
+  void longNamesWrap() {
+    const QFont font = QApplication::font();
+    const QFontMetrics fm(font);
+    const QChar mark(0x200B);
+    QStringList names{"quarterly_report_final_version_3.docx", "Presentation.pptx", "a b c.txt",
+                      QString(180, 'n') + ".txt", "ffffffffffffffffffffffffffffffff", "",
+                      "no_dots_but_official_and_final_ffi_ffl", QString(40, QChar(0x65E5))};
+    for (int i = 0; i < 40; ++i) { // every place where "fi" can meet the edge
+      names << QString(i, 'a') + "fi_final_affix_office_flow.doc";
+    }
+    for (const QString &name : std::as_const(names)) {
+      for (int width = 90; width < 190; width += 7) {
+        const QString text = Theme::breakable(name, fm, width, 60);
+        QCOMPARE(QString(text).remove(mark), name);
+        QTextLayout layout(text, font);
+        QTextOption option;
+        option.setWrapMode(QTextOption::WordWrap);
+        layout.setTextOption(option);
+        layout.beginLayout();
+        for (QTextLine line = layout.createLine(); line.isValid(); line = layout.createLine()) {
+          line.setLineWidth(width + 2);
+          QVERIFY2(line.naturalTextWidth() <= width + 2, qPrintable(name));
+        }
+        layout.endLayout();
+      }
+    }
+    // only as many marks as lines can be seen, however long the name is
+    QVERIFY(Theme::breakable(QString(5000, 'n'), fm, 100, 2).count(mark) <= 2);
+  }
+
+  // the groups of "What's inside" in the details pane
+  void groups() {
+    const QList<FileIcons::Group> all = FileIcons::groups();
+    auto name = [&](const char *file) { return all.value(FileIcons::groupOf(file)).name; };
+    QCOMPARE(name("a.JPG"), QString("Photos"));
+    QCOMPARE(name("film.mkv"), QString("Videos"));
+    QCOMPARE(name("song.flac"), QString("Music"));
+    QCOMPARE(name("x.pdf"), QString("PDFs"));
+    for (const char *doc : {"a.docx", "a.txt", "a.xlsx", "a.pptx"}) {
+      QCOMPARE(name(doc), QString("Docs"));
+    }
+    QCOMPARE(name("a.zip"), QString("Archives"));
+    QCOMPARE(name("a.py"), QString("Code"));
+    QCOMPARE(name("a.exe"), QString("Apps"));
+    QCOMPARE(all.last().name, QString("Other"));
+    for (const char *other : {"no extension", ".hidden", "", "a.xyz"}) {
+      QCOMPARE(name(other), QString("Other"));
+    }
+  }
+
   void initTestCase() {
     QStandardPaths::setTestModeEnabled(true);
     QCoreApplication::setOrganizationName("rclone-explorer-test");

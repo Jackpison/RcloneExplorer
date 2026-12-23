@@ -377,8 +377,15 @@ QFrame#DetailsPane QScrollArea, QFrame#DetailsPane QWidget#DetailsBody { backgro
 QLabel#DetailsPreview { background: @tile; border-radius: 10px; }
 QLabel#DetailsName { font-size: 13.5pt; font-weight: 700; }
 QLabel#DetailsHeading { font-weight: 600; }
-QFrame#DetailsDivider { background: @divider; border: none; }
-QFrame#DetailsPane QPushButton { padding: 5px 8px; }
+QFrame#PaneCard { background: @tile; border: 1px solid @cardStroke; border-radius: 10px; }
+QFrame#PaneCard QLabel, QFrame#PaneCard QPushButton, QWidget#PaneChart { font-size: 10pt; }
+QToolButton#PaneAction { background: @tile; border: 1px solid @cardStroke; border-radius: 9px; padding: 7px 1px 5px 1px; font-size: 9pt; }
+QToolButton#PaneAction:hover { background: @subtleHover; }
+QToolButton#PaneAction:pressed { background: @subtlePressed; }
+QToolButton#PaneCopy { background: transparent; border: none; border-radius: 6px; padding: 0; }
+QToolButton#PaneCopy:hover { background: @subtleHover; }
+QPushButton#PaneAsk { background: transparent; color: @accentText; border: 1px solid @cardStroke; border-radius: 7px; padding: 3px 10px; font-weight: 600; }
+QPushButton#PaneAsk:hover { background: @subtleHover; }
 QPlainTextEdit#Checksum { font-family: monospace; font-size: 10pt; background: @tile; border: none; border-radius: 8px; padding: 2px; }
 QProgressBar#StorageBar { min-height: 6px; max-height: 6px; border-radius: 3px; }
 QProgressBar#StorageBar::chunk { border-radius: 3px; }
@@ -1306,6 +1313,55 @@ void warn(QWidget *parent, const QString &title, const QString &text, const QStr
   box.setInformativeText(detail); // plain text, like the heading
   polishText(box);
   box.exec();
+}
+
+QString breakable(const QString &text, const QFontMetrics &fm, int width, int lines) {
+  if (width <= 0 || fm.horizontalAdvance(text) <= width) {
+    return text;
+  }
+  const QChar mayBreak(0x200B);
+  QStringList words = text.split(' ');
+  for (qsizetype i = 0; i < qMin<qsizetype>(words.size(), lines + 1); ++i) {
+    QString &word = words[i];
+    if (fm.horizontalAdvance(word) <= width) {
+      continue;
+    }
+    const qsizetype dot = word.lastIndexOf('.');
+    if (dot > 0 && fm.horizontalAdvance(word.left(dot)) <= width) {
+      word.insert(dot, mayBreak);
+      continue;
+    }
+    QTextBoundaryFinder letters(QTextBoundaryFinder::Grapheme, word);
+    QString out;
+    qsizetype start = 0, last = 0;
+    int breaks = 0;
+    for (qsizetype at = letters.toNextBoundary(); at > 0 && breaks < lines;
+         at = letters.toNextBoundary()) {
+      if (last > start && fm.horizontalAdvance(word.mid(start, at - start)) > width) {
+        // not after an "f": fonts join "fi" into one letter, and Qt can't break it
+        qsizetype end = last;
+        while (end > start + 1 && word[end - 1] == 'f') {
+          --end;
+        }
+        out += word.mid(start, end - start) + mayBreak;
+        start = end;
+        ++breaks;
+      }
+      last = at;
+    }
+    word = out + word.mid(start);
+  }
+  return words.join(' ');
+}
+
+void showName(QLabel *label, const QString &name, int width, int lines) {
+  label->ensurePolished(); // the font of its style
+  const QFontMetrics fm = label->fontMetrics();
+  // a very long one loses its middle: the end tells the kind of file
+  const QString shown = fm.elidedText(name, Qt::ElideMiddle, width * lines * 9 / 10);
+  label->setTextInteractionFlags(Qt::NoTextInteraction); // the marks must not be copied
+  label->setText(breakable(shown, fm, width, lines));
+  label->setToolTip(label->text() == name ? QString() : PlainToolTip(name));
 }
 
 void showOutsideText(QLabel *label) {

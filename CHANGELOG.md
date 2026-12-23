@@ -9,6 +9,7 @@
 
 ### Changed
 -   **New Mirror page**: both sides next to each other with their size, number of files and state, and the files of the last check or sync on the card. Making or editing a mirror takes one window instead of two steps
+-   **New details pane**: what a folder holds (photos, videos, docs…) as a coloured bar, buttons for *Download*, *Mirror*, *Pin* and *Link*, and one to copy the location. Long names are shown whole
 -   **New icons** (Lucide) for buttons and menus, a soft fade between pages, and a clearer *Set up in rclone config* card
 -   **Lighter and smoother**: folder sizes and file counts are remembered instead of being read again, long icon lists scroll and resize with less work, and closing *Settings* takes less than half the work
 -   A locked `rclone.conf` is easier to open: a wrong password is said to be wrong, and after *Cancel* Home says how to go on

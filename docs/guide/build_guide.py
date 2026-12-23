@@ -384,9 +384,11 @@ p("With nothing selected, the bar offers **New folder**, **Upload** and **Mount*
   "right-click menu offers the same.")
 h2("The details pane")
 p("The **ⓘ** button (Alt+P) shows or hides a pane on the right. With nothing selected it describes "
-  "the current folder and how full the remote is (when the service reports it). Select a photo to "
-  "see a preview; any item shows its size, date and location. **Work it out** counts a folder's "
-  "size, and **Show** works out a file's checksum (MD5 or another the remote supports). With "
+  "the current folder: **What's inside** shows how many photos, videos, documents and other files it "
+  "holds, and **Storage** how full the remote is (when the service reports it). **Download**, "
+  "**Mirror**, **Pin** and **Link** act on that folder, or on what you select. Select a photo to "
+  "see a preview; any item shows its size, date and location, with a button to copy the location. "
+  "**Calculate** counts a folder's size, and **Show** works out a file's checksum (MD5 or another the remote supports). With "
   "several items selected it shows their total size and **Download all**.")
 h2("Photo previews")
 p("Photos up to 25 MB are downloaded in the background to make their previews, only for the "

@@ -18,6 +18,15 @@ void setStyle(const QString &id); // an unknown id means the default
 
 QIcon icon(const QString &fileName, bool isFolder);
 
+// What a folder holds, in a few groups for people: Photos, Videos, ... The last
+// group is "Other".
+struct Group {
+  QString name;
+  QColor color; // as in the icons
+};
+QList<Group> groups();
+int groupOf(const QString &fileName); // index in groups()
+
 // A folder, a photo and a PDF side by side in that style: for a wide icon size.
 QIcon preview(const QString &styleId);
 
