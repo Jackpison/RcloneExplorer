@@ -8,8 +8,7 @@ in a release, and mention it in `CHANGELOG.md`.
 
 Collected until there is enough for a release.
 
-- [ ] Cryptomator vaults: unlock, use, lock (branch `cryptomator`, chosen by the
-  owner on 23 December 2026). Cryptomator's own command-line tool 0.7.1 does the
+- [ ] Cryptomator vaults: unlock, use, lock (in `dev` since 23 December 2026). Cryptomator's own command-line tool 0.7.1 does the
   work; `src/vault_tool.cpp` downloads it (checksums pinned in `src/vault.cpp`,
   taken after checking the makers' signatures; update both together). rclone
   shows the encrypted folder in a hidden place, the tool shows the vault as a
