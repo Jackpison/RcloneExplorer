@@ -3,6 +3,7 @@
 #include "autostart.h"
 #include "data_store.h"
 #include "elided_label.h"
+#include "file_icons.h"
 #include "nav_delegate.h"
 #include "thumbnails.h"
 #include "utils.h"
@@ -457,6 +458,32 @@ void PreferencesDialog::buildAppearance() {
                          settings->value("Settings/showFileIcons", true).toBool());
   mFolderIcons = toggleRow(card, "folder", tr("Folder icons"), QString(),
                            settings->value("Settings/showFolderIcons", true).toBool());
+  auto *gallery = new QWidget;
+  auto *g = new QHBoxLayout(gallery);
+  g->setContentsMargins(0, 8, 0, 0);
+  g->setSpacing(8);
+  mIconStyle = new QButtonGroup(this);
+  const QList<FileIcons::Style> styles = FileIcons::styles();
+  for (int i = 0; i < styles.size(); ++i) {
+    auto *b = new QToolButton;
+    b->setObjectName("IconStyle");
+    b->setIcon(FileIcons::preview(styles[i].id));
+    b->setIconSize(QSize(74, 22));
+    b->setText(styles[i].name);
+    b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    b->setCheckable(true);
+    b->setFocusPolicy(Qt::StrongFocus);
+    b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    b->setProperty("styleId", styles[i].id);
+    b->setChecked(styles[i].id == FileIcons::style());
+    mIconStyle->addButton(b, i);
+    g->addWidget(b);
+  }
+  gallery->setAccessibleName(tr("Icon style"));
+  QWidget *styleRow = row(card, "theme", tr("Icon style"),
+                          tr("How files and folders look in lists."), nullptr,
+                          tr("file folder icons colour color labels flat line classic"));
+  static_cast<QHBoxLayout *>(styleRow->layout())->itemAt(1)->layout()->addWidget(gallery);
   mRowColors = toggleRow(card, "view_list", tr("Striped rows"),
                          tr("Every other row slightly darker, easier to follow long lists."),
                          settings->value("Settings/rowColors", true).toBool(),
@@ -1065,6 +1092,10 @@ bool PreferencesDialog::getKeepAwake() const { return mKeepAwake->isChecked(); }
 
 bool PreferencesDialog::getShowFolderIcons() const { return mFolderIcons->isChecked(); }
 bool PreferencesDialog::getShowFileIcons() const { return mFileIcons->isChecked(); }
+QString PreferencesDialog::getFileIconStyle() const {
+  const QAbstractButton *b = mIconStyle->checkedButton();
+  return b ? b->property("styleId").toString() : FileIcons::style();
+}
 bool PreferencesDialog::getRowColors() const { return mRowColors->isChecked(); }
 bool PreferencesDialog::getShowHidden() const { return mHidden->isChecked(); }
 bool PreferencesDialog::getPhotoPreviews() const { return mPhotos->isChecked(); }

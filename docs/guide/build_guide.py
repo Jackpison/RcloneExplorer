@@ -646,7 +646,7 @@ p("Open **Settings** at the bottom of the sidebar. Pages are listed on the left;
 table(["Page", "What it holds"], [
     ["General", "Start when I log in, the system tray, keeping the computer awake, the download "
      "and upload folders, and the player used by *Stream*."],
-    ["Appearance", "Theme (Light, Dark or like the system), file and folder icons, striped rows, "
+    ["Appearance", "Theme (Light, Dark or like the system), file and folder icons in five styles, striped rows, "
      "hidden files and photo thumbnails."],
     ["Transfers", "Files at once, a speed limit (optionally only during certain hours), what to "
      "do when a file already exists, comparing by checksum, and attempts. They are the starting "

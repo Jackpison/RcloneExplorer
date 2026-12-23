@@ -346,6 +346,10 @@ QPushButton[segment="last"] { border-top-right-radius: 8px; border-bottom-right-
 QPushButton[segment="first"]:checked, QPushButton[segment="middle"]:checked, QPushButton[segment="last"]:checked {
   background: @accentBtn; color: @onAccent; border-color: @accentBtn;
 }
+QToolButton#IconStyle { background: @ctrl; border: 1px solid @ctrlStroke; border-radius: 8px; padding: 9px 6px 7px 6px; }
+QToolButton#IconStyle:hover { background: @subtleHover; }
+QToolButton#IconStyle:focus { border-color: @text2; }
+QToolButton#IconStyle:checked { border: 2px solid @accentBtn; padding: 8px 5px 6px 5px; }
 QPushButton[destructive="true"]:hover { background: @criticalTint; }
 QLabel#noJobsAvailable { color: @text2; }
 QLabel#SectionHeader { font-weight: 600; padding-top: 4px; }
@@ -960,60 +964,6 @@ QColor accent() { return gAccentText; }
 
 QIcon icon(const QString &name, const QColor &color) {
   return QIcon(new FluentIconEngine(name, color));
-}
-
-// ------------------------------------------------- file type icons ----
-
-QIcon fileIcon(const QString &fileName, bool isFolder) {
-  static QHash<QString, QIcon> cache;
-  struct T { const char *icon; const char *color; };
-  static const QHash<QString, T> byExt = [] {
-    QHash<QString, T> m;
-    auto add = [&](std::initializer_list<const char *> exts, T t) {
-      for (auto e : exts) m.insert(e, t);
-    };
-    add({"jpg", "jpeg", "png", "gif", "bmp", "webp", "heic", "heif", "tif",
-         "tiff", "svg", "raw", "cr2", "nef", "arw", "dng", "ico", "avif"},
-        {"f_image", "#0E9F8F"});
-    add({"mp4", "mkv", "mov", "avi", "wmv", "webm", "m4v", "mpg", "mpeg",
-         "flv", "3gp", "ts"},
-        {"f_video", "#8E44C9"});
-    add({"mp3", "flac", "wav", "aac", "ogg", "m4a", "wma", "opus", "aiff"},
-        {"f_audio", "#E3711B"});
-    add({"zip", "7z", "rar", "tar", "gz", "bz2", "xz", "zst", "iso", "cab",
-         "tgz"},
-        {"f_archive", "#B8862B"});
-    add({"pdf"}, {"f_doc", "#D13438"});
-    add({"xls", "xlsx", "xlsm", "csv", "ods", "tsv"}, {"f_sheet", "#108A48"});
-    add({"ppt", "pptx", "odp", "key"}, {"f_slides", "#D0522B"});
-    add({"doc", "docx", "odt", "rtf", "pages"}, {"f_text", "#2B6CD8"});
-    add({"txt", "md", "log", "ini", "cfg", "conf", "nfo"}, {"f_text", "#7A8594"});
-    add({"c", "cpp", "h", "hpp", "cs", "py", "js", "ts", "tsx", "jsx", "java",
-         "go", "rs", "rb", "php", "html", "css", "json", "xml", "yml", "yaml",
-         "sh", "ps1", "bat", "cmd", "sql", "kt", "swift", "lua"},
-        {"f_code", "#5C6BC0"});
-    add({"exe", "msi", "msix", "appx", "apk", "dmg", "deb", "rpm"},
-        {"f_app", "#3F6FD8"});
-    return m;
-  }();
-
-  const QString key = isFolder ? QString("/folder")
-                               : fileExtension(fileName).toLower();
-  auto it = cache.find(key);
-  if (it != cache.end()) {
-    return it.value();
-  }
-  QIcon result;
-  if (isFolder) {
-    for (int px : {16, 20, 24, 32, 40, 48, 64, 96, 128, 256}) {
-      result.addFile(QString(":/folder/folder-%1.png").arg(px), QSize(px, px));
-    }
-  } else {
-    auto t = byExt.value(key, {"f_doc", "#8592A3"});
-    result = icon(t.icon, QColor(t.color));
-  }
-  cache.insert(key, result);
-  return result;
 }
 
 // ------------------------------------------------- remote type tiles ----

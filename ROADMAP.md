@@ -110,6 +110,7 @@ side is empty or gone; its memory is in `two-way/` next to `mirrors.json`. An
 older version of the app sees no destination in such a mirror and never runs it
 one way. A new Mirror page and one-window *New mirror*; copies to the top level of
 a remote; a trash folder that works on S3-type and joined storage; Lucide icons;
+five styles of file and folder icons (`file_icons.cpp`, `icons/files`);
 pages that fade in (`motion.cpp`); a lighter icon view and remembered folder
 counts (`mirror_sizes.cpp`), found with a profiler on Windows; no `.partial`
 file after Cancel on Windows (`stop_rclone.cpp`); five unneeded runtime DLLs

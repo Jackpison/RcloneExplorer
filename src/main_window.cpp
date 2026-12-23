@@ -6,6 +6,7 @@
 #include "remote_setup.h"
 #include "natural_sort.h"
 #include <algorithm>
+#include "file_icons.h"
 #include "theme.h"
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -161,6 +162,7 @@ MainWindow::MainWindow() {
       settings->setValue("Settings/showFolderIcons",
                          dialog.getShowFolderIcons());
       settings->setValue("Settings/showFileIcons", dialog.getShowFileIcons());
+      FileIcons::setStyle(dialog.getFileIconStyle()); // drawn by Theme::apply below
       settings->setValue("Settings/rowColors", dialog.getRowColors());
       settings->setValue("Settings/showHidden", dialog.getShowHidden());
       settings->setValue("Settings/homeGetStarted", dialog.getHomeGetStarted());

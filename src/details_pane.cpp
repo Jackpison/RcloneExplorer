@@ -1,5 +1,6 @@
 #include "details_pane.h"
 #include "item_model.h"
+#include "file_icons.h"
 #include "theme.h"
 #include "thumbnails.h"
 #include "utils.h"
@@ -252,7 +253,7 @@ void DetailsPane::setPreview(const QModelIndex &index) {
     mPreview->setPixmap(pm);
     return;
   }
-  const QIcon icon = it ? Theme::fileIcon(it->name, it->isFolder) : Theme::fileIcon(QString(), true);
+  const QIcon icon = it ? FileIcons::icon(it->name, it->isFolder) : FileIcons::icon(QString(), true);
   mPreview->setPixmap(icon.pixmap(QSize(96, 96)));
 }
 
@@ -292,7 +293,8 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
                        index.siblingAtColumn(3).data().toString()}
         .join('\x1f');
   };
-  QStringList shown{shared ? "shared" : "", sel.isEmpty() ? describe(folder) : QString()};
+  QStringList shown{FileIcons::style() + (Theme::isDark() ? "d" : "l"),
+                    shared ? "shared" : "", sel.isEmpty() ? describe(folder) : QString()};
   for (const QModelIndex &i : std::as_const(sel)) {
     shown << describe(i);
   }
@@ -354,7 +356,7 @@ void DetailsPane::show(const QModelIndex &folder, const QModelIndexList &selIn, 
     }
     mPreview->setPixmap((top ? Theme::icon(mIsLocal ? "f_drive" : "t_cloud",
                                            Theme::color("accentBtn"))
-                             : Theme::fileIcon(QString(), true))
+                             : FileIcons::icon(QString(), true))
                             .pixmap(QSize(96, 96)));
     mName->setText(top && !mIsLocal ? mRemote : (it ? it->name : QString()));
     if (top && !mIsLocal) {

@@ -58,7 +58,8 @@ QFont monoFont();
 // Accent colour as used for text/indicators in the current mode.
 QColor accent();
 
-// An icon from src/icons/lucide or src/icons/fluent, by file name. The icon is
+// An icon from src/icons/lucide or src/icons/fluent, by file name (files and
+// folders in lists: see file_icons.h). The icon is
 // re-tinted automatically for light/dark and disabled state. Pass a colour to
 // force one (e.g. on accent-coloured buttons).
 QIcon icon(const QString &name, const QColor &color = QColor());
@@ -66,9 +67,6 @@ QIcon icon(const QString &name, const QColor &color = QColor());
 // A design-token colour for custom painting, e.g. "card", "cardHover",
 // "cardStroke", "text", "text2", "accentText".
 QColor color(const char *token);
-
-// Colour-coded file type icon (folders, images, video, audio, archives...).
-QIcon fileIcon(const QString &fileName, bool isFolder);
 
 // Colour-coded tile identifying a remote's storage service. Users can
 // override any type with icons\remotes\<type>.png|svg|ico next to the exe.

@@ -1695,6 +1695,7 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
                    [this, addrIcon, isLocal]() {
                      addrIcon->setPixmap(Theme::icon(isLocal ? "f_drive" : "cloud").pixmap(16, 16));
                      updateBreadcrumbs();
+                     mSelectionTimer->start(); // the big icon in the details pane
                    });
 
   mSelectionTimer = new QTimer(this);

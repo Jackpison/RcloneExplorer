@@ -4,11 +4,12 @@
 
 ### Added
 -   **Mirror both ways**: a mirror can now keep two folders the same in both directions, so a change on either side goes to the other. The first sync combines both folders and removes nothing. After that, removed and replaced files go to a trash folder on their side, and a file changed on both sides is kept twice. If far more files are missing than usual, or a folder is empty or gone, it stops and asks instead of guessing. It can use a whole cloud (its top level), as asked for in issue #6
+-   **Five styles of file and folder icons** in *Settings → Appearance*: Colour (new, the default), Labels, Flat, Line and Classic (the icons of 5.6.0)
 -   **A mirror can copy to the top level of a remote** when it only adds files (*Leave the destination alone*)
 
 ### Changed
 -   **New Mirror page**: both sides next to each other with their size, number of files and state, and the files of the last check or sync on the card. Making or editing a mirror takes one window instead of two steps
--   **New icons** (Lucide) throughout the app, a soft fade between pages, and a clearer *Set up in rclone config* card
+-   **New icons** (Lucide) for buttons and menus, a soft fade between pages, and a clearer *Set up in rclone config* card
 -   **Lighter and smoother**: folder sizes and file counts are remembered instead of being read again, and long icon lists scroll and resize with less work
 -   A locked `rclone.conf` is easier to open: a wrong password is said to be wrong, and after *Cancel* Home says how to go on
 -   The Windows packages no longer contain five runtime files the app doesn't use
@@ -24,7 +25,7 @@
 -   Links kept their light mode colour after switching to dark mode, and sizes said "1 bytes"
 
 ### Tests
--   Two new test suites (20 in all). After every change, ten checks on GitHub's Windows machines use the real app: they make, run and break mirrors, mount drives, update from the last release, go through the installer and measure speed
+-   Three new test suites (21 in all). After every change, ten checks on GitHub's Windows machines use the real app: they make, run and break mirrors, mount drives, update from the last release, go through the installer and measure speed
 
 
 ## [5.6.0] - 2026-12-19

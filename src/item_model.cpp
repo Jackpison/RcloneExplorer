@@ -1,6 +1,7 @@
 #include "item_model.h"
 #include "natural_sort.h"
 #include "file_names.h"
+#include "file_icons.h"
 #include "theme.h"
 #include "rclone_output.h"
 #include "utils.h"
@@ -163,7 +164,7 @@ ItemModel::ItemModel(const QString &remote, QObject *parent)
     // as drawn when the row is selected too, not tinted with the selection colour
     mDriveIcon.addFile(file, QSize(px, px), QIcon::Selected);
   }
-  mFolderIcon = Theme::fileIcon(QString(), true);
+  mFolderIcon = FileIcons::icon(QString(), true);
 
   auto settings = GetSettings();
   mFolderIcons = settings->value("Settings/showFolderIcons", true).toBool();
@@ -592,7 +593,7 @@ QVariant ItemModel::data(const QModelIndex &index, int role) const {
     if (mFileIcons) {
       // Icons are drawn from bundled SVGs and cached per file type, so they
       // are available immediately: no background loading needed.
-      return Theme::fileIcon(item->name, false);
+      return FileIcons::icon(item->name, false);
     }
 
     return QIcon();

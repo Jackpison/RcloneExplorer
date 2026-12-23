@@ -68,7 +68,7 @@ Rclone Explorer gives rclone a complete graphical interface (a desktop rclone cl
 - **Stream** media to a player such as [VLC](https://www.videolan.org/).
 
 **On your desktop**
-- **Light and dark** themes in black and gold, switched with one click next to the app name.
+- **Light and dark** themes in black and gold, switched with one click next to the app name, and five styles of file and folder icons.
 - **Start when you log in**, quietly in the system tray, so scheduled tasks, mirrors and drives are back after a restart.
 - **Notifications** when transfers and mirrors finish, an optional sound, and the computer is kept awake while transfers run.
 - **Updates itself**: Rclone Explorer and the included rclone, every download checksum-verified, with your settings, tasks and mirrors kept.
@@ -330,4 +330,4 @@ Rclone Explorer is free and open source, with no ads, accounts or paid features.
 
 ## Credits
 
-Based on Rclone Browser by [mmozeiko](https://github.com/mmozeiko/RcloneBrowser), [DinCahill](https://github.com/DinCahill/RcloneBrowser) and [kapitainsky](https://github.com/kapitainsky/RcloneBrowser). Interface icons from [Lucide](https://lucide.dev) and [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft (MIT); the GitHub logo from GitHub's [Octicons](https://github.com/primer/octicons) (MIT). Licensed under the [MIT license](LICENSE).
+Based on Rclone Browser by [mmozeiko](https://github.com/mmozeiko/RcloneBrowser), [DinCahill](https://github.com/DinCahill/RcloneBrowser) and [kapitainsky](https://github.com/kapitainsky/RcloneBrowser). Interface icons from [Lucide](https://lucide.dev) (ISC) and [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft (MIT); the *Flat* file icons from [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) (MIT); the GitHub logo from GitHub's [Octicons](https://github.com/primer/octicons) (MIT). Licensed under the [MIT license](LICENSE).

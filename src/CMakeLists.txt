@@ -59,6 +59,7 @@ set(SOURCES
   mirror_dialog.cpp mirror_dialog.h
   mirror_place.cpp mirror_place.h
   motion.cpp motion.h
+  file_icons.cpp file_icons.h
   mirror_sizes.cpp mirror_sizes.h
   mirror_page.cpp mirror_cards.cpp mirror_page.h
   schedule.cpp schedule.h
@@ -91,22 +92,22 @@ endif()
 
 target_precompile_headers(${TARGET_NAME} PRIVATE pch.h)
 
-# Every SVG in these folders is compiled in automatically as :/glyphs/<name>.svg:
-# Lucide for the buttons and menus, Fluent for file types and remotes.
-foreach(set lucide fluent)
-  file(GLOB GLYPHS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/${set}/*.svg")
-  qt_add_resources(${TARGET_NAME} "${set}_icons"
-    PREFIX "/glyphs"
-    BASE "${CMAKE_CURRENT_SOURCE_DIR}/icons/${set}"
-    FILES ${GLYPHS})
-endforeach()
-
-# Folder icon, pre-rendered at each size the app uses (crisp outline)
-file(GLOB FOLDER_ICONS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/folder/*.png")
-qt_add_resources(${TARGET_NAME} "folder_icons"
-  PREFIX "/folder"
-  BASE "${CMAKE_CURRENT_SOURCE_DIR}/icons/folder"
-  FILES ${FOLDER_ICONS})
+# The icons, compiled in automatically: :/glyphs/<name>.svg from Lucide (buttons
+# and menus) and Fluent (remotes, Classic file icons), :/glyphs/<style>/<kind>.svg
+# for the file icon styles (file_icons.cpp), and the folder of the Classic style,
+# pre-rendered at each size the app uses (crisp outline).
+function(add_icons target)
+  set(ICONS "${CMAKE_CURRENT_SOURCE_DIR}/icons")
+  foreach(set lucide fluent)
+    file(GLOB GLYPHS CONFIGURE_DEPENDS "${ICONS}/${set}/*.svg")
+    qt_add_resources(${target} "${set}_icons" PREFIX "/glyphs" BASE "${ICONS}/${set}" FILES ${GLYPHS})
+  endforeach()
+  file(GLOB FILE_ICONS CONFIGURE_DEPENDS "${ICONS}/files/*/*.svg")
+  qt_add_resources(${target} "file_icons" PREFIX "/glyphs" BASE "${ICONS}/files" FILES ${FILE_ICONS})
+  file(GLOB FOLDER_ICONS CONFIGURE_DEPENDS "${ICONS}/folder/*.png")
+  qt_add_resources(${target} "folder_icons" PREFIX "/folder" BASE "${ICONS}/folder" FILES ${FOLDER_ICONS})
+endfunction()
+add_icons(${TARGET_NAME})
 file(GLOB DRIVE_ICONS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/drive/*.png")
 qt_add_resources(${TARGET_NAME} "drive_icons"
   PREFIX "/drive"
@@ -182,8 +183,10 @@ if(RB_BUILD_TESTS)
     # these need the graphics part of Qt too
     rb_test(job_options job_options list_of_job_options data_store safe_file utils legacy_ini)
     rb_test(rclone_rc rclone_rc remote_setup utils legacy_ini)
-    rb_test(item_model item_model rclone_output theme utils legacy_ini)
-    foreach(name job_options rclone_rc item_model)
+    rb_test(item_model item_model file_icons rclone_output theme utils legacy_ini)
+    rb_test(file_icons file_icons theme utils legacy_ini)
+    add_icons(test_file_icons)
+    foreach(name job_options rclone_rc item_model file_icons)
       target_link_libraries(test_${name} PRIVATE Qt::Gui Qt::Widgets Qt::Network Qt::Svg)
       if(NOT WIN32)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -191,6 +194,7 @@ if(RB_BUILD_TESTS)
     endforeach()
     if(WIN32)
       target_link_libraries(test_item_model PRIVATE dwmapi)
+      target_link_libraries(test_file_icons PRIVATE dwmapi)
     endif()
   endif()
 endif()

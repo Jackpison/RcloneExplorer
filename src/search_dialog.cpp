@@ -3,6 +3,7 @@
 #include "elided_label.h"
 #include "rclone_commands.h"
 #include "rclone_output.h"
+#include "file_icons.h"
 #include "theme.h"
 #include "utils.h"
 
@@ -262,7 +263,7 @@ void SearchDialog::readLines(bool all) {
     }
     auto *item = new ResultItem;
     item->setText(Name, e.name);
-    item->setIcon(Name, Theme::fileIcon(e.name, e.isDir));
+    item->setIcon(Name, FileIcons::icon(e.name, e.isDir));
     item->setText(Folder, folder);
     item->setToolTip(Folder, plainToolTip(folder));
     if (!e.isDir) {
