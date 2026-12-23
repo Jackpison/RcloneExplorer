@@ -57,6 +57,11 @@ func dump(_ e: AXUIElement, _ depth: Int) {
   if !t.isEmpty {
     print(String(repeating: " ", count: depth) + "\(get(e, kAXRoleAttribute) as? String ?? "?") \(t)")
   }
+  var v: CFTypeRef?
+  let error = AXUIElementCopyAttributeValue(e, kAXChildrenAttribute as CFString, &v)
+  if error != .success && error != .noValue && error != .attributeUnsupported {
+    print("\(get(e, kAXRoleAttribute) as? String ?? "?"): asking for what is inside failed (\(error.rawValue))")
+  }
   if depth < 40 { list(e, kAXChildrenAttribute).forEach { dump($0, depth + 1) } }
 }
 

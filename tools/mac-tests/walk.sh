@@ -78,7 +78,16 @@ sleep 1; click "Sync"
 until_ 30 "a change went to the cloud" grep -q "changed on the mac" "$c/Music/Work/mac1.txt"
 until_ 30 "a removal came to the mac" test ! -e "$HOME/twoway/mac2.txt"
 shot 03-mirror-done
-click "Docs"; sleep 2; sees "hello.txt" || ui dump | tail -40; count 04-remote 1
+click "Docs"; sleep 2
+# Sometimes, on Intel Macs only, macOS does not tell the helper (or a screen
+# reader) what is inside the tab, though it is on the screen: shown again then.
+if ! ui find "hello.txt"; then
+  ui dump | tail -60
+  echo "NOTE: macOS did not report the files in the tab"
+  click "Home"; click "Docs"; sleep 1
+fi
+sees "hello.txt" || ui dump | tail -60
+count 04-remote 1
 click "hello.txt"; count 05-file-selected 1
 ui key 13 cmd; sleep 1.5; running && ok "Command+W closes the tab, not the app" || { bad "Command+W on a tab ended the app"; start; }
 count 05-tab-closed 1
