@@ -79,3 +79,6 @@ void SetKnownRemoteNames(const QStringList &names); // plain names, no ':'
 // A tooltip that shows `text` exactly: Qt would read a file name such as
 // "<b>x" as formatting.
 QString PlainToolTip(const QString &text);
+
+// Grows the window when a line appeared, instead of squeezing the others.
+void FitDialogHeight(QDialog *d);

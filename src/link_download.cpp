@@ -56,4 +56,8 @@ QStringList args(const QString &listFile, const QString &destFolder, bool named)
   return l;
 }
 
+bool hasNoName(const QString &outputLine) {
+  return outputLine.contains(QLatin1String("filename not found in the Content-Disposition"));
+}
+
 } // namespace LinkDownload

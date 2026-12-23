@@ -24,6 +24,7 @@
 #include "notifier.h"
 #include "remote_widget.h"
 #include "schedule_dialog.h"
+#include "link_dialog.h"
 #include "link_download.h"
 #include "sound_player.h"
 #include "stream_widget.h"
@@ -1214,7 +1215,7 @@ JobWidget *MainWindow::runTask(JobOptions *jo, bool dryrun) {
   const QString mode = jo->operation == JobOptions::Move   ? QString("Move")
                        : jo->operation == JobOptions::Sync ? QString("Sync")
                                                            : QString("Copy");
-  return addTransfer(QString("%1 %2").arg(mode).arg(jo->source), jo->source,
+  return addTransfer((dryrun ? tr("Dry run: %1 %2") : QString("%1 %2")).arg(mode, jo->source), jo->source,
                      jo->dest, args, false);
 }
 
@@ -1287,7 +1288,8 @@ void MainWindow::editSelectedTask() {
   // and the Save Task button closes it... so there is nothing more to do here
 }
 
-void MainWindow::downloadLink(const QUrl &url, const QString &name, const QString &folder) {
+void MainWindow::downloadLink(const QUrl &url, const QString &name, const QString &folder,
+                              const QString &where) {
   // a private folder, as the link may hold a key to the file
   auto files = std::make_shared<QTemporaryDir>();
   QFile list(files->filePath("link.csv"));
@@ -1307,14 +1309,35 @@ void MainWindow::downloadLink(const QUrl &url, const QString &name, const QStrin
                   LinkDownload::args(list.fileName(), folder, !name.isEmpty()) +
                       GetDefaultRcloneOptionsList(),
                   false, files);
-  // the file appears where the person is waiting for it
-  QObject::connect(job, &JobWidget::finished, this, [this, folder](const QString &, bool success) {
-    for (int i = 0; success && i < ui.tabs->count(); ++i) {
-      if (auto *w = qobject_cast<RemoteWidget *>(ui.tabs->widget(i))) {
-        w->refreshIfShown(folder);
-      }
+  if (!name.isEmpty()) {
+    return;
+  }
+  // the website may not say what the file is called: only then it is asked
+  QObject::connect(job, &JobWidget::outputLine, job, [job](const QString &line) {
+    if (LinkDownload::hasNoName(line)) {
+      job->setProperty("noFileName", true);
     }
   });
+  QObject::connect(
+      job, &JobWidget::finished, this,
+      [this, url, folder, where, job = QPointer<JobWidget>(job)](const QString &, bool success) {
+        if (success || !job || !job->property("noFileName").toBool() || job->wasCancelled()) {
+          return;
+        }
+        job->setRetryable(false); // it would fail the same way
+        if (mQuitting || !isVisible()) {
+          return;
+        }
+        LinkDialog dialog(where, this);
+        dialog.askForName(url);
+        if (dialog.exec() == QDialog::Accepted) {
+          downloadLink(dialog.url(), dialog.name(), folder, where);
+          if (job) {
+            job->emitClosedOnce();
+          }
+        }
+      },
+      Qt::QueuedConnection);
 }
 
 JobWidget *MainWindow::addTransfer(const QString &message,
@@ -1359,6 +1382,13 @@ JobWidget *MainWindow::addTransfer(const QString &message,
       widget, &JobWidget::finished, this,
       [=, this](const QString &info, bool success) {
         releasePower();
+        if (success && files) { // from a link: the file appears where it is waited for
+          for (int i = 0; i < ui.tabs->count(); ++i) {
+            if (auto *w = qobject_cast<RemoteWidget *>(ui.tabs->widget(i))) {
+              w->refreshIfShown(dest);
+            }
+          }
+        }
         // a mirror says it once for the whole run (MirrorPage::runFinished)
         const bool ofMirror = widget->property("partOfMirror").toBool();
         if (mPlaySounds && !ofMirror) {

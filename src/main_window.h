@@ -46,7 +46,8 @@ private slots:
   void rcloneListRemotes();
   void listTasks();
 
-  void downloadLink(const QUrl &url, const QString &name, const QString &folder);
+  void downloadLink(const QUrl &url, const QString &name, const QString &folder,
+                    const QString &where);
   // `files` that the command reads are kept until its card is gone, for Retry
   JobWidget *addTransfer(const QString &message, const QString &source,
                          const QString &dest, const QStringList &args,

@@ -191,7 +191,9 @@ private slots:
     }
     VaultSession s(request(), mTool);
     QVERIFY(unlock(&s, mPassword));
-    QCOMPARE(read(s.openPath() + "/late.bin"), data);
+    const QByteArray back = read(s.openPath() + "/late.bin");
+    qInfo() << "came back:" << back.size() << "of" << data.size() << "bytes";
+    QCOMPARE(back, data);
     s.lock();
     QVERIFY(waitEnd(&s));
     QCOMPARE(s.uploadsLeft(), 0);
@@ -202,6 +204,42 @@ private slots:
     QCOMPARE(read(direct.openPath() + "/late.bin"), data);
     direct.lock();
     QVERIFY(waitEnd(&direct));
+  }
+
+  // The end of a file saved a moment before the vault is closed was cut off.
+  void savedRightBeforeClosing() {
+    if (mTool.isEmpty()) {
+      QSKIP("RB_CRYPTOMATOR is not set");
+    }
+    VaultSession::Request local = request();
+    local.localFolder = mVault;
+    const auto files = [this]() {
+      QSet<QString> out;
+      QDirIterator it(mVault + "/d", QDir::Files, QDirIterator::Subdirectories);
+      while (it.hasNext()) {
+        out << it.next();
+      }
+      return out;
+    };
+    constexpr qint64 size = 2'000'000, block = 32 * 1024;
+    for (int round = 0; round < 4; ++round) {
+      const QSet<QString> before = files();
+      {
+        VaultSession s(local, mTool);
+        QVERIFY(unlock(&s, mPassword));
+        QVERIFY(write(s.openPath() + QString("/round %1.bin").arg(round), QByteArray(size, 'z')));
+        if (round % 2 == 0) {
+          s.closeNow(); // the app quits
+        } else {
+          s.lock();
+          QVERIFY(waitEnd(&s));
+        }
+      }
+      const QSet<QString> made = files() - before;
+      QCOMPARE(made.size(), 1);
+      // a header, and 28 bytes more for each block
+      QCOMPARE(QFileInfo(*made.cbegin()).size(), 68 + size + (size + block - 1) / block * 28);
+    }
   }
 
   void toolIsKilled() {

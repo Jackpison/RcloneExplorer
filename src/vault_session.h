@@ -73,6 +73,7 @@ private:
   void startToolWhenReady();
   void startTool();
   void toolFinished();
+  void takeDriveAway();
   void stopTool();
   void poll();
   void disconnectCloud(int attempt = 0);

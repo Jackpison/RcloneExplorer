@@ -5,8 +5,6 @@
 
 class VaultSetup;
 
-// Grows the window when a line appeared, instead of squeezing the others.
-void FitDialogHeight(QDialog *d);
 // The vault in `path` of a remote.
 VaultSession::Request VaultRequest(const QString &remote, const QString &type,
                                    const QString &path);

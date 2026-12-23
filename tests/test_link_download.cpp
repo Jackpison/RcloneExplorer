@@ -34,6 +34,13 @@ private slots:
     QCOMPARE(LinkDownload::list(url, QString()).count(",\""), 0);
   }
 
+  void noNameFromTheWebsite() {
+    QVERIFY(LinkDownload::hasNoName("2026/12/23 20:21:12 NOTICE: Failed to copyurl: not all URLs "
+                                    "copied successfully: CopyURL failed: filename not found in "
+                                    "the Content-Disposition header"));
+    QVERIFY(!LinkDownload::hasNoName("CopyURL failed: 404 Not Found"));
+  }
+
   void theLinkIsNotOnTheCommandLine() {
     const QStringList a = LinkDownload::args("/tmp/list", "drive:In", false);
     QCOMPARE(a.first(), QString("copyurl"));

@@ -1,7 +1,7 @@
 # Shared by the Windows tests: sets up a copy of the app with three "clouds",
 # finds and clicks things in the running app ($script:p), and takes screenshots
 # into shots\.
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes, WindowsBase
 Add-Type @"
 using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
 public static class W {
@@ -140,6 +140,16 @@ function Get-Texts() {
 # a real mouse click in the middle of the element
 function Click($text, [switch]$Double, $hold = 0) { # hold: ms until the button is let go
   $r = (Find $text).Current.BoundingRectangle
+  # half in sight at the edge of a page: scrolled first, as a person would
+  for ($i = 0; $i -lt 3; $i++) {
+    $at = $null
+    try { $at = [System.Windows.Automation.AutomationElement]::FromPoint((New-Object System.Windows.Point(($r.X + $r.Width / 2), ($r.Y + $r.Height / 2)))) } catch {}
+    $c = (Find $text).Current
+    if ($c.ControlType -ne [System.Windows.Automation.ControlType]::Button -or ($at -and $at.Current.Name -eq $c.Name)) { break }
+    Write-Host "  ('$text' is not all in sight: scrolling)"
+    Wheel -360; Start-Sleep -Milliseconds 900
+    $r = (Find $text).Current.BoundingRectangle
+  }
   [W]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
   Start-Sleep -Milliseconds 200
   $n = 1; if ($Double) { $n = 2 }

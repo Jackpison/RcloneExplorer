@@ -85,6 +85,9 @@ ToolDialog::ToolDialog(Tool tool, const QString &source, QWidget *parent)
     mMode->addItem(tr("Keep the first, delete the rest"), "first");
     mMode->addItem(tr("Rename them, delete nothing"), "rename");
     form->addRow(tr("Duplicates"), mMode);
+    mOptionB = new QCheckBox(tr("Dry run: show what would happen"));
+    mOptionB->setChecked(true);
+    form->addRow(QString(), mOptionB);
     break;
   case CopyTo:
     setWindowTitle(tr("Copy to another remote"));
@@ -117,7 +120,14 @@ ToolDialog::ToolDialog(Tool tool, const QString &source, QWidget *parent)
 
   auto *buttons =
       new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-  buttons->button(QDialogButtonBox::Ok)->setText(okText);
+  QPushButton *ok = buttons->button(QDialogButtonBox::Ok);
+  const auto nameButton = [this, ok, okText]() { // it says what a click does
+    ok->setText(mOptionB && mOptionB->isChecked() ? tr("Dry run") : okText);
+  };
+  nameButton();
+  if (mOptionB) {
+    QObject::connect(mOptionB, &QCheckBox::toggled, this, nameButton);
+  }
   QObject::connect(buttons, &QDialogButtonBox::accepted, this,
                    &ToolDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, this,
@@ -158,7 +168,8 @@ void ToolDialog::accept() {
   }
   case Dedupe: {
     const QString mode = mMode->currentData().toString();
-    if (mode != "rename" &&
+    const bool dryRun = mOptionB->isChecked();
+    if (mode != "rename" && !dryRun &&
         !Theme::confirm(this, tr("Remove duplicates"),
                         tr("Delete duplicate files in %1?").arg(mSource),
                         tr("The copies you do not keep are deleted. Some "
@@ -167,7 +178,11 @@ void ToolDialog::accept() {
       return;
     }
     mArgs = dedupe(mSource, mode);
-    mMessage = tr("Remove duplicates in %1").arg(mSource);
+    if (dryRun) {
+      mArgs.insert(1, "--dry-run");
+    }
+    mMessage = (dryRun ? tr("Dry run: remove duplicates in %1") : tr("Remove duplicates in %1"))
+                   .arg(mSource);
     mDest.clear();
     break;
   }
@@ -190,7 +205,7 @@ void ToolDialog::accept() {
     o.resync = mOptionA->isChecked();
     o.dryRun = mOptionB->isChecked();
     mArgs = bisync(mSource, mDest, o);
-    mMessage = tr("Two-way sync %1").arg(mSource);
+    mMessage = (o.dryRun ? tr("Dry run: two-way sync %1") : tr("Two-way sync %1")).arg(mSource);
     break;
   }
   }

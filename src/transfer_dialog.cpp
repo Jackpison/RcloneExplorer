@@ -194,6 +194,9 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
                   QString());
       return;
     }
+    if (!canStoreAsChosen()) {
+      return;
+    }
     JobOptions *jobo = getJobOptions();
     if (severalItems() && !putItemsInTask(jobo)) {
       return;
@@ -457,7 +460,7 @@ QList<TransferDialog::Run> TransferDialog::runs() {
   QList<Run> out;
   if (!severalItems()) {
     const QString title = mIsDownload ? tr("%1 %2") : tr("%1 from %2");
-    out.append({title.arg(getMode(), jo.source), jo.source, jo.dest, jo.getOptions()});
+    out.append({title.arg(titleMode(), jo.source), jo.source, jo.dest, jo.getOptions()});
     return out;
   }
   jo.deleteExcluded = false;
@@ -488,7 +491,7 @@ QList<TransferDialog::Run> TransferDialog::runs() {
     jo.source = mItemsFolder;
     jo.maxDepth = depth > 0 ? depth + 1 : 0; // counted from the folder they are in
     for (const QStringList &filters : DropUpload::filtersFor(mItems)) {
-      add(tr("%1 %n item(s) from %2", nullptr, count(filters)).arg(getMode(), mItemsFolder),
+      add(tr("%1 %n item(s) from %2", nullptr, count(filters)).arg(titleMode(), mItemsFolder),
           filters);
     }
     return out;
@@ -497,7 +500,7 @@ QList<TransferDialog::Run> TransferDialog::runs() {
     jo.source = run.source;
     jo.dest = inFolder(dest, run.destSuffix);
     const QString shown = QDir::toNativeSeparators(run.source);
-    add(tr("%1 from %2").arg(getMode(), run.filters.isEmpty()
+    add(tr("%1 from %2").arg(titleMode(), run.filters.isEmpty()
                                             ? shown
                                             : tr("%n file(s) in %1", nullptr, count(run.filters))
                                                   .arg(shown)),
@@ -590,6 +593,11 @@ QString TransferDialog::getMode() const {
   }
 
   return QString();
+}
+
+// how the card of a run starts
+QString TransferDialog::titleMode() const {
+  return mDryRun ? tr("Dry run: %1").arg(getMode()) : getMode();
 }
 
 // --------------------------------------------------- encrypted uploads --
@@ -691,6 +699,16 @@ QString TransferDialog::finalDest() const {
     return Encryption::encryptedDest(link, path);
   }
   return dest;
+}
+
+// "Encrypted" must never end as a normal upload.
+bool TransferDialog::canStoreAsChosen() {
+  if (!mStoreAs || mStoreAs->currentIndex() != 1 || finalDest() != ui.textDest->text()) {
+    return true;
+  }
+  Theme::warn(this, windowTitle(), tr("This destination can't be stored encrypted."),
+              tr("Choose Normal, or a folder on a remote that has encryption set up."));
+  return false;
 }
 
 /*
@@ -877,12 +895,8 @@ void TransferDialog::done(int r) {
       (noSource ? ui.textSource : ui.textDest)->setFocus();
       return;
     }
-    if (!mIsDownload && mStoreAs && mStoreAs->currentIndex() == 1 &&
-        finalDest() == ui.textDest->text()) {
+    if (!canStoreAsChosen()) {
       mDryRun = false;
-      QMessageBox::warning(this, tr("Upload"),
-                           tr("This destination can't be stored encrypted. Choose Normal, "
-                              "or a folder on a remote that has encryption set up."));
       return;
     }
     if (severalItems()) {

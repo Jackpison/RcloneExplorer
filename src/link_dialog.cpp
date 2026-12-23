@@ -66,11 +66,19 @@ LinkDialog::LinkDialog(const QString &where, QWidget *parent) : QDialog(parent) 
   mLink->setFocus();
 }
 
+void LinkDialog::askForName(const QUrl &url) {
+  mNeedsName = true;
+  mLink->setText(QString::fromUtf8(url.toEncoded()));
+  mLink->setCursorPosition(0);
+  mName->setPlaceholderText(QString());
+  mName->setFocus();
+  showProblem(tr("The website gives no name for this file. Type one, like photo.jpg."));
+}
+
 void LinkDialog::showProblem(const QString &text) {
   mProblem->setText(text);
   mProblem->setVisible(!text.isEmpty());
-  layout()->activate();
-  resize(width(), qMax(height(), layout()->totalHeightForWidth(width())));
+  FitDialogHeight(this);
 }
 
 void LinkDialog::accept() {
@@ -84,6 +92,11 @@ void LinkDialog::accept() {
   mFileName = CleanItemName(typed);
   if (mFileName.isEmpty() && !typed.isEmpty()) {
     showProblem(tr("A name can't contain / or \\, or be . or .."));
+    mName->setFocus();
+    return;
+  }
+  if (mFileName.isEmpty() && mNeedsName) {
+    showProblem(tr("Type a name for the file first."));
     mName->setFocus();
     return;
   }

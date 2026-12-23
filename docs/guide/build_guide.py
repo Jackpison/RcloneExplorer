@@ -480,9 +480,11 @@ table(["Tool", "What it does"], [
      "whole each one is. Double-click a folder to look into it; *Show in folder* takes you there. "
      "It counts in the background and changes nothing."],
     ["**Download from a link…**", "Paste a web link: the file goes straight into this folder, "
-     "without being saved on this computer first. It never replaces a file that is there."],
+     "without being saved on this computer first. It never replaces a file that is there. If the "
+     "website gives no file name, the app asks for one."],
     ["**Remove duplicates…**", "Finds files with the same name in one folder (some services allow "
-     "that) and keeps the newest, oldest, largest or smallest, or renames them."],
+     "that) and keeps the newest, oldest, largest or smallest, or renames them. *Dry run* is on at first: "
+     "it only shows what would happen."],
     ["**Empty trash / clean up…**", "Empties the remote's trash or removes old file versions, "
      "where the service supports it."],
 ], (0.3, 0.7))

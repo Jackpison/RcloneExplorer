@@ -56,7 +56,9 @@ signals:
                    const QString &remote, const QStringList &args);
   // a web link, saved straight to `folder` ("remote:path"); no `name`: the
   // website's own
-  void downloadLink(const QUrl &url, const QString &name, const QString &folder);
+  // `where` is the folder as people read it
+  void downloadLink(const QUrl &url, const QString &name, const QString &folder,
+                    const QString &where);
   // `remember`: mount it again when the app starts
   void addMount(const QString &remote, const QString &folder,
                 const RcloneCommands::MountOptions &options, bool remember);

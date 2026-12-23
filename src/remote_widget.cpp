@@ -1397,7 +1397,7 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
                                         .join(QStringLiteral(" › "));
     LinkDialog dialog(where, this);
     if (dialog.exec() == QDialog::Accepted) {
-      emit downloadLink(dialog.url(), dialog.name(), folder);
+      emit downloadLink(dialog.url(), dialog.name(), folder, where);
     }
   });
   mFolderTools = {compare, copyTo, bisync, space, link};

@@ -8,6 +8,9 @@ namespace {
 constexpr int kMountWaitMs = 90000;  // a slow cloud
 constexpr int kReadWaitMs = 10000;   // for the vault's settings file
 constexpr int kToolGraceMs = 15000;  // to close the vault's files
+// Cryptomator writes the last block of a file a moment after the program that
+// saved it has closed it. Taking the drive away before that cuts the file off.
+constexpr int kSettleMs = 500;
 constexpr qsizetype kKeepOutput = 16000;
 
 // The folder for the hidden folders, readable by this user only.
@@ -174,6 +177,9 @@ void VaultSession::connectCloud() {
     if (mState == Connecting || mState == Unlocking) {
       refuse(Vault::Problem::Other, error);
       return;
+    }
+    if (mState == Idle) {
+      return; // between two tries of the password: the next one connects again
     }
     // open: without rclone nothing written to the drive would be sent
     mEndError = error;
@@ -398,6 +404,14 @@ void VaultSession::lock() {
     return;
   }
   setState(Locking);
+  QTimer::singleShot(kSettleMs, this, [this]() {
+    if (mState == Locking && !mAsked) {
+      takeDriveAway();
+    }
+  });
+}
+
+void VaultSession::takeDriveAway() {
 #ifdef Q_OS_WIN
   stopTool();
 #else
@@ -554,6 +568,9 @@ void VaultSession::closeNow() {
     p->disconnect(this);
     mTool = nullptr;
     if (p->state() != QProcess::NotRunning) {
+      if (!mAsked && (mState == Open || mState == Locking)) {
+        QThread::msleep(kSettleMs);
+      }
 #ifndef Q_OS_WIN
       QProcess::execute(fusermount(), {"-uz", "--", mRequest.mountPoint});
 #endif

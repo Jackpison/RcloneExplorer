@@ -34,6 +34,7 @@ public:
   QList<Run> runs();
 
   QString getMode() const;
+  QString titleMode() const;
 
   JobOptions *getJobOptions();
 
@@ -68,6 +69,7 @@ private:
   void addStoreAs();
   void updateStoreAs();
   QString finalDest() const;
+  bool canStoreAsChosen(); // else says why not
 
   void done(int r) override;
 

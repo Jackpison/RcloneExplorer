@@ -584,3 +584,12 @@ QString NiceSize(qint64 bytes) {
   }
   return QLocale().formattedDataSize(bytes, 1, QLocale::DataSizeTraditionalFormat);
 }
+
+void FitDialogHeight(QDialog *d) {
+  d->layout()->activate();
+  const int need = d->layout()->hasHeightForWidth() ? d->layout()->heightForWidth(d->width())
+                                                    : d->layout()->sizeHint().height();
+  if (d->height() < need) {
+    d->resize(d->width(), need);
+  }
+}

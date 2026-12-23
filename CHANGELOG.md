@@ -19,6 +19,8 @@
 -   Removing an encrypted remote now says that its files can't be opened again without the password
 
 ### Fixed
+-   An upload with *Store as: Encrypted* to a place that can't be encrypted was refused by *Run*, but *Save task* saved it as a normal upload
+-   *Remove duplicates* starts as a dry run that only shows what would happen. Every dry run now says so on its card and in the history
 -   On a small screen, the buttons of the Upload and Download windows could end up below its edge
 -   Filtering in the list view no longer reads every folder on the screen from the cloud
 

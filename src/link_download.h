@@ -21,5 +21,7 @@ QString nameFrom(const QUrl &url);
 QByteArray list(const QUrl &url, const QString &name);
 // Never replaces a file that is already there.
 QStringList args(const QString &listFile, const QString &destFolder, bool named);
+// Whether rclone says here that the website did not name the file.
+bool hasNoName(const QString &outputLine);
 
 } // namespace LinkDownload

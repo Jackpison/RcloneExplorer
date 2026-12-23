@@ -23,16 +23,6 @@ QLabel *title(const QString &text) {
 }
 } // namespace
 
-// Grows the window when a line appeared, instead of squeezing the others.
-void FitDialogHeight(QDialog *d) {
-  d->layout()->activate();
-  const int need = d->layout()->hasHeightForWidth() ? d->layout()->heightForWidth(d->width())
-                                                    : d->layout()->sizeHint().height();
-  if (d->height() < need) {
-    d->resize(d->width(), need);
-  }
-}
-
 VaultSession::Request VaultRequest(const QString &remote, const QString &type,
                                    const QString &path) {
   VaultSession::Request r;
