@@ -73,6 +73,7 @@ private:
   void startToolWhenReady();
   void startTool();
   void toolFinished();
+  void settle(int waited);
   void takeDriveAway();
   void stopTool();
 #ifdef Q_OS_MACOS

@@ -6,6 +6,9 @@
 #ifdef Q_OS_MACOS
 #include <sys/mount.h>
 #endif
+#ifdef Q_OS_LINUX
+#include <filesystem>
+#endif
 
 namespace {
 constexpr int kMountWaitMs = 90000;  // a slow cloud
@@ -14,6 +17,8 @@ constexpr int kToolGraceMs = 15000;  // to close the vault's files
 // Cryptomator writes the last block of a file a moment after the program that
 // saved it has closed it. Taking the drive away before that cuts the file off.
 constexpr int kSettleMs = 500;
+// On a very busy computer that can take longer: Linux tells whether it is done.
+constexpr int kLongestSettleMs = 4000;
 constexpr qsizetype kKeepOutput = 16000;
 
 // The folder for the hidden folders, readable by this user only.
@@ -59,6 +64,32 @@ void unmountNow(const QString &folder) {
   QProcess::execute(c.program, c.args);
 }
 #endif
+
+// Whether the tool still writes to one of the vault's (scrambled) files.
+bool isWriting(const QProcess *tool) {
+#ifdef Q_OS_LINUX
+  namespace fs = std::filesystem;
+  const fs::path proc = fs::path("/proc") / std::to_string(tool->processId());
+  std::error_code e;
+  for (fs::directory_iterator it(proc / "fd", e), end; !e && it != end; it.increment(e)) {
+    std::error_code gone; // closed in the meantime
+    if (fs::read_symlink(it->path(), gone).extension() != ".c9r") {
+      continue;
+    }
+    QFile info(QString::fromStdString((proc / "fdinfo" / it->path().filename()).string()));
+    if (info.open(QIODevice::ReadOnly)) {
+      static const QRegularExpression flags(QStringLiteral(R"(flags:\s*([0-7]+))"));
+      const QString text = QString::fromLatin1(info.readAll());
+      if (flags.match(text).captured(1).toInt(nullptr, 8) & 3) { // not only for reading
+        return true;
+      }
+    }
+  }
+#else
+  Q_UNUSED(tool);
+#endif
+  return false;
+}
 
 #ifdef Q_OS_MACOS
 // From the system's own list, so a slow drive can't hold it up.
@@ -461,8 +492,17 @@ void VaultSession::lock() {
     return;
   }
   setState(Locking);
-  QTimer::singleShot(kSettleMs, this, [this]() {
-    if (mState == Locking && !mAsked) {
+  settle(kSettleMs);
+}
+
+void VaultSession::settle(int waited) {
+  QTimer::singleShot(kSettleMs, this, [this, waited]() {
+    if (mState != Locking || mAsked) {
+      return;
+    }
+    if (mTool && waited < kLongestSettleMs && isWriting(mTool)) {
+      settle(waited + kSettleMs);
+    } else {
       takeDriveAway();
     }
   });
@@ -640,7 +680,11 @@ void VaultSession::closeNow() {
     mTool = nullptr;
     if (p->state() != QProcess::NotRunning) {
       if (!mAsked && (mState == Open || mState == Locking)) {
-        QThread::msleep(kSettleMs);
+        int waited = 0;
+        do {
+          QThread::msleep(kSettleMs);
+          waited += kSettleMs;
+        } while (waited < kLongestSettleMs && isWriting(p));
       }
 #ifndef Q_OS_WIN
       if (!mRequest.mountPoint.isEmpty()) {

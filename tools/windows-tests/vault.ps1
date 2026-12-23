@@ -101,6 +101,7 @@ Front; Click "Docs"; Start-Sleep -Seconds 3; Click "Private" -Double
 Find "This folder is a Cryptomator vault" | Out-Null; Check "13-folder" 1
 Click "Unlock vault$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $password; Click "Unlock"
 WaitFor "V: a third time" { Test-Path "V:\renamed.txt" }
+Start-Sleep -Seconds 5 # the tool says a moment later that it is done
 Get-Process cryptomator-cli | Stop-Process -Force
 WaitFor "V: is gone after the tool was killed" { -not (Test-Path V:\) -and (Running) -eq 0 }
 AppFront; Click "Encryption"; Find "Private is locked" | Out-Null; Check "14-tool-killed" 1

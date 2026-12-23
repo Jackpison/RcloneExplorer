@@ -141,6 +141,9 @@ QString firstError(const QString &output) {
         line.startsWith(QLatin1String("Picked up"))) {
       continue;
     }
+    if (line.startsWith(QLatin1String("The service ")) || line.contains(QLatin1String(" INFO "))) {
+      continue; // WinFsp and the tool say what they do, not what is wrong
+    }
     line.remove(exception);
     if (!line.isEmpty()) {
       return line.left(300);

@@ -145,6 +145,8 @@ private slots:
     QCOMPARE(firstError(drive), QString("org.x.FuseMountFailedException: fuse_mount failed"));
     QCOMPARE(firstError("java.nio.file.NoSuchFileException: /x/vault.cryptomator\n"),
              QString("/x/vault.cryptomator"));
+    QCOMPARE(firstError("The service cryptomator-cli has been started.\r\n"
+                        "[main] INFO  o.c.cli.Unlock - x\n"), QString());
     QCOMPARE(problemIn("something else"), Problem::Other);
     QCOMPARE(problemIn(" \n"), Problem::None);
     QVERIFY(saysOpened("[main] INFO  o.c.cli.Unlock - Unlocked and mounted vault successfully to "

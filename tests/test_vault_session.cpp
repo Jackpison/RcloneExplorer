@@ -260,6 +260,28 @@ private slots:
     }
   }
 
+#ifdef Q_OS_LINUX
+  // while Cryptomator still writes, closing waits longer than usual
+  void waitsForWriting() {
+    if (mTool.isEmpty()) {
+      QSKIP("RB_CRYPTOMATOR is not set");
+    }
+    VaultSession::Request local = request();
+    local.localFolder = mVault;
+    VaultSession s(local, mTool);
+    QVERIFY(unlock(&s, mPassword));
+    QFile open(s.openPath() + "/open.bin");
+    QVERIFY(open.open(QIODevice::WriteOnly) && open.write(QByteArray(100'000, 'w')) > 0);
+    open.flush();
+    QElapsedTimer t;
+    t.start();
+    s.closeNow();
+    qInfo() << "closeNow took" << t.elapsed() << "ms";
+    QVERIFY(t.elapsed() >= 3900);
+    QVERIFY(t.elapsed() < 12000);
+  }
+#endif
+
   void toolIsKilled() {
     if (mTool.isEmpty()) {
       QSKIP("RB_CRYPTOMATOR is not set");
