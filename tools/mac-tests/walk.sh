@@ -33,7 +33,8 @@ count() { # count <step> <expected windows>
 start() {
   open --stderr "$root/shots/app.log" --env "QT_LOGGING_RULES=${LOG:-}" -a "/Applications/Rclone Explorer.app" "$@"
   for _ in $(seq 1 40); do
-    pid=$(pgrep -f "/Applications/Rclone Explorer.app/Contents/MacOS/Rclone Explorer" | head -1)
+    # not by its folder: macOS runs a downloaded copy from a temporary place
+    pid=$(pgrep -f "/Rclone Explorer.app/Contents/MacOS/Rclone Explorer" | head -1)
     [ -n "$pid" ] && break; sleep 0.5
   done
   [ -n "$pid" ] || { bad "the app did not start"; exit 1; }
