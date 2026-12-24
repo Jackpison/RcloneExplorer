@@ -24,6 +24,7 @@ public static class Meter {
 "@
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null } catch { }
 $app = New-App $Name $Zip
+Add-Content "$app\Rclone Explorer.ini" "remoteView=icons" # the same in both versions
 foreach ($d in "Photos", "Docs", "Music") { New-Item -ItemType Directory -Force "C:\clouds\$d\Sub" | Out-Null }
 1..800 | ForEach-Object { [IO.File]::WriteAllText("C:\clouds\Photos\picture $_.txt", "p$_") }
 Set-Content "$app\mirrors.json" '[{"id":"{6f1d2f0e-6c0b-4d55-9f6e-0a1b2c3d4e5f}","sourceRemote":"Photos","sourcePath":"Sub","targets":[{"remote":"Docs","path":"A"},{"remote":"Music","path":"B"}],"exclude":[],"mode":"trash","exportGoogleDocs":false},{"id":"{6f1d2f0e-6c0b-4d55-9f6e-0a1b2c3d4e50}","sourceRemote":"Docs","sourcePath":"Sub","targets":[{"remote":"Music","path":"C"}],"exclude":[],"mode":"trash","exportGoogleDocs":false}]'

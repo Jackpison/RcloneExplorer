@@ -238,5 +238,7 @@ void MainWindow::showUnlocked(VaultSession *session) {
     }
   });
   showOpenVaults();
-  card->open();
+  if (ShowsVaultFiles()) {
+    card->open();
+  }
 }

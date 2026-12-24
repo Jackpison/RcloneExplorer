@@ -1656,7 +1656,7 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
                      });
   }
   mFolderSizes->setChecked(GetSettings()->value("Settings/showFolderSizes", false).toBool());
-  if (GetSettings()->value("Settings/unfoldFolders", false).toBool()) {
+  if (GetSettings()->value("Settings/unfoldFolders", true).toBool()) {
     const QSignalBlocker block(mUnfold); // the view chosen last stays
     mUnfold->setChecked(true);
     setUnfold(true);
@@ -1744,9 +1744,8 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   mSelectionTimer->setInterval(0);
   QObject::connect(mSelectionTimer, &QTimer::timeout, this, &RemoteWidget::updateSelectionUi);
 
-  // Icons view is the default; the choice is remembered
-  const bool icons =
-      GetSettings()->value("Settings/remoteView", "icons").toString() == "icons";
+  // the list is the default; the choice is remembered
+  const bool icons = GetSettings()->value("Settings/remoteView").toString() == "icons";
   QTimer::singleShot(0, this, [this, icons]() { setIconView(icons); });
 }
 

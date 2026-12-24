@@ -11,6 +11,10 @@ VaultSession::Request VaultRequest(const QString &remote, const QString &type,
 // The drive (Windows) or folder a vault is opened at unless the user chooses.
 QString DefaultVaultPlace(const QString &name, const QStringList &used);
 
+// The tick "Open it in File Explorer". Off at first; the last choice is kept.
+QCheckBox *NewShowFilesBox();
+bool ShowsVaultFiles();
+
 // "Get Cryptomator": what opening vaults needs, step by step. Shown the first
 // time someone makes or opens one.
 class VaultSetupDialog : public QDialog {

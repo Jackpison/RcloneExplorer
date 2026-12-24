@@ -189,6 +189,7 @@ iconSize=medium
 defaultDownloadDir=$D/dl
 bandwidthLimit=4M
 showFolderSizes=true
+remoteView=icons
 CONF
   if [ -n "${WITH_MIRRORS:-}" ]; then mirrors; fi
   if [ -n "${WITH_ACTIVITY:-}" ]; then activity; fi

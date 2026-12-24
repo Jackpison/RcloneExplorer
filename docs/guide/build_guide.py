@@ -393,15 +393,15 @@ bullets("Clicking a remote in the sidebar opens it in a tab, or switches to it i
         "example to work in two folders side by side.",
         "Close a tab with its **×**, **Ctrl+W** or a middle-click. Drag tabs to reorder them.")
 h2("Icons and Details views")
-p("The two buttons at the right of the command bar switch the view. **Icons** (Ctrl+Shift+1) shows "
-  "large icons, and photos as small pictures of themselves; Ctrl + mouse wheel makes them bigger "
-  "or smaller. **Details** (Ctrl+Shift+2) is a list of the current folder with name, size, "
-  "modified date and type: click a column header to sort, right-click it to also show "
-  "*Extension* and *Path*. In both, double-click a folder or press Enter to open it. The choice "
+p("The two buttons at the right of the command bar switch the view. **Details** (Ctrl+Shift+2), the "
+  "view you start with, is a list of the current folder with name, size, modified date and type: "
+  "click a column header to sort, right-click it to also show *Extension* and *Path*. **Icons** "
+  "(Ctrl+Shift+1) shows large icons, and photos as small pictures of themselves; Ctrl + mouse "
+  "wheel makes them bigger or smaller. In both, double-click a folder or press Enter to open it. The choice "
   "is remembered.")
-p("To look into folders without leaving the one you are in, turn on **⋯ → Arrows to unfold "
-  "folders**. A click on the arrow next to a folder in the Details view shows what is in it, "
-  "and you can select items in several folders at once.")
+p("A click on the arrow next to a folder in the Details view shows what is in it, without leaving "
+  "the folder you are in, and you can select items in several folders at once. If you don't want "
+  "the arrows, turn off **⋯ → Show → Arrows to unfold folders**.")
 h2("The command bar")
 p("With nothing selected, the bar offers **New folder**, **Upload** and **Mount**. Select something "
   "and it shows how many items are selected, with **Download**, **Rename** (one item), **Move** "
@@ -562,7 +562,8 @@ p("If you keep a Cryptomator vault on a cloud, click **Open a vault…** on the 
   "choose a drive letter (on Linux, a folder; a Mac picks the place itself), and use the files as usual. While browsing, a "
   "line above the files says when a folder is a vault, with **Unlock vault…** next to it.")
 p("No vault yet? Click **Create a vault…**, give it a name, choose a cloud and a password, and "
-  "it is made and opened as a drive. It always becomes a new folder; nothing that is already on "
+  "it is made and opened as a drive. Tick **Open it in File Explorer** if you want to see it there "
+  "at once; otherwise click **Open** later. It always becomes a new folder; nothing that is already on "
   "the cloud is changed. Write the password down: a new vault has no recovery key until you let "
   "the free Cryptomator app show you one.")
 p("Your vaults stay on that page, to unlock them again. An unlocked vault shows the number of "

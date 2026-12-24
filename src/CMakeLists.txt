@@ -43,6 +43,7 @@ set(SOURCES
   app_updater.cpp app_updater.h
   stop_rclone.cpp stop_rclone.h
   vault.cpp vault.h
+  vault_guard.cpp vault_guard.h
   vault_tool.cpp vault_tool.h
   vault_session.cpp vault_session.h
   vault_maker.cpp vault_maker.h
@@ -217,12 +218,13 @@ if(RB_BUILD_TESTS)
 
     # these need the graphics part of Qt too
     rb_test(job_options job_options list_of_job_options data_store safe_file utils exact_names legacy_ini)
-    rb_test(rclone_rc rclone_rc remote_setup utils exact_names legacy_ini)
-    rb_test(vault_session vault_session vault rclone_rc remote_setup rclone_commands stop_rclone utils exact_names legacy_ini)
+    rb_test(vault_guard vault_guard utils exact_names legacy_ini)
+    rb_test(rclone_rc rclone_rc vault_guard remote_setup utils exact_names legacy_ini)
+    rb_test(vault_session vault_session vault_guard vault rclone_rc remote_setup rclone_commands stop_rclone utils exact_names legacy_ini)
     rb_test(item_model item_model file_icons rclone_output theme utils exact_names legacy_ini)
     rb_test(file_icons file_icons theme utils exact_names legacy_ini)
     add_icons(test_file_icons)
-    foreach(name job_options rclone_rc vault_session item_model file_icons)
+    foreach(name job_options rclone_rc vault_guard vault_session item_model file_icons)
       target_link_libraries(test_${name} PRIVATE Qt::Gui Qt::Widgets Qt::Network Qt::Svg)
       if(NOT WIN32)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

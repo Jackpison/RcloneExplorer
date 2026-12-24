@@ -3,6 +3,7 @@
 #include "rclone_rc.h"
 #include "stop_rclone.h"
 #include "utils.h"
+#include "vault_guard.h"
 #ifdef Q_OS_MACOS
 #include <sys/mount.h>
 #endif
@@ -403,6 +404,7 @@ void VaultSession::startTool() {
       watchDrive();
 #endif
       mOutput.clear();
+      VaultGuard::rememberDrive(mRequest.mountPoint);
       setState(Open);
       if (mRc) {
         mPoll->start(1000);
@@ -425,6 +427,7 @@ void VaultSession::startTool() {
     mTool = nullptr;
     toolFinished();
   });
+  VaultGuard::endWithApp(p);
   p->setProgram(mProgram);
   p->setArguments(Vault::unlockArgs(mMounter, mountPoint, Vault::volumeName(mRequest.name),
                                     QDir::toNativeSeparators(vaultFolder())));
@@ -639,6 +642,7 @@ void VaultSession::end() {
     mRc = nullptr;
   }
   removeFolders();
+  VaultGuard::forgetDrive(mRequest.mountPoint);
   setState(Ended);
   emit ended(mEndError);
 }

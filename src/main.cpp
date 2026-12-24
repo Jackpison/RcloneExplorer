@@ -8,6 +8,7 @@
 #include "stop_rclone.h"
 #include "theme.h"
 #include "utils.h"
+#include "vault_guard.h"
 
 int main(int argc, char *argv[]) {
   if (StopRcloneHelper(argc, argv)) {
@@ -330,6 +331,7 @@ int main(int argc, char *argv[]) {
 
   // "Start when I log in": keep the entry pointing at this copy of the app
   QTimer::singleShot(3000, qApp, []() { Autostart::refresh(); });
+  VaultGuard::clearDeadDrives(); // from a vault that was open when the app was killed
   // housekeeping in the background: files opened on earlier days, old previews
   QTimer::singleShot(5000, qApp, []() {
     OpenLocally::cleanUpOldFiles();

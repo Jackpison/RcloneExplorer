@@ -23,6 +23,17 @@ function Paste($text) {
 # the window in front has to be the app's: Explorer opens the drive
 function AppFront { Front; Start-Sleep -Milliseconds 400 }
 
+# titles of File Explorer's windows, and what is in "This PC"
+function FileWindows { @((New-Object -ComObject Shell.Application).Windows() | ForEach-Object LocationName) }
+function DrivesShown {
+  $ui = [System.Windows.Automation.AutomationElement]
+  $class = New-Object System.Windows.Automation.PropertyCondition($ui::ClassNameProperty, "CabinetWClass")
+  foreach ($w in $ui::RootElement.FindAll("Children", $class)) {
+    $w.FindAll("Descendants", [System.Windows.Automation.Condition]::TrueCondition) |
+      ForEach-Object { $_.Current.Name } | Where-Object { $_ -match '\(.*:\)|localhost' }
+  }
+}
+
 $app = New-App
 $vault = "C:\clouds\Docs\Private"
 Expand-Archive "$PSScriptRoot\vault.zip" -DestinationPath $vault
@@ -56,7 +67,8 @@ Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'rclone|cryptomato
   Write-Host "  $($_.Name) $($_.CommandLine)"
   if ($_.CommandLine -like "*$password*" -or $_.CommandLine -match 'ssword 1') { throw "the password is on a command line" }
 }
-Start-Sleep -Seconds 2; Shot "06-explorer"
+Start-Sleep -Seconds 2
+if (FileWindows) { throw "File Explorer was opened without being asked for" }
 AppFront; Find "Uploaded" | Out-Null; Check "07-card" 1
 
 # write: small, large, renamed, deleted
@@ -81,8 +93,10 @@ Write-Host "in the cloud folder: $($names.Count) files, $size bytes"
 if ($size -lt $big.Length) { throw "the large file did not arrive" }
 
 # again, from the list: everything is there; then quit with the drive open
-Click "Unlock$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $password; Click "Unlock"
+Click "Unlock$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $password
+Click "Open it in File Explorer"; Shot "11a-with-the-tick"; Click "Unlock"
 WaitFor "V: is back" { Test-Path "V:\renamed.txt" }
+WaitFor "File Explorer shows it, as asked for" { (FileWindows).Count -ge 1 } 15
 if ((Get-Content "V:\renamed.txt") -ne "made on Windows") { throw "renamed.txt is wrong" }
 if (Test-Path "V:\$folder\note.txt") { throw "note.txt came back" }
 $same = [Linq.Enumerable]::SequenceEqual([byte[]][IO.File]::ReadAllBytes("V:\$folder\big.bin"), [byte[]]$big)
@@ -142,6 +156,22 @@ Find "Photos-encrypted" | Out-Null; Check "20-both-kinds" 1
 WaitFor "its folder was made" { Test-Path "C:\clouds\Photos\Encrypted" }
 Click "Open"; Start-Sleep -Seconds 3; Check "21-opened" 1
 if ((Get-Content "$app\rclone\rclone.conf" -Raw) -match [regex]::Escape($new)) { throw "the password can be read in rclone.conf" }
+
+# the app is killed while a vault is open: the vault must not stay open
+Click "Encryption"; Click "Unlock$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $new; Click "Unlock"
+WaitFor "the vault is open" { Test-Path "V:\first.txt" }
+Start-Process explorer.exe "shell:MyComputerFolder"; Start-Sleep -Seconds 5; Shot "22-this-pc"
+Write-Host "File Explorer shows: $((DrivesShown | Sort-Object -Unique) -join ' | ')"
 Stop-Process -Id $script:p.Id -Force
+WaitFor "it is closed when the app is killed" { -not (Test-Path V:\) -and (Running) -eq 0 } 15
+Start-Sleep -Seconds 3; Shot "23-this-pc-after-that"
+Write-Host "File Explorer shows: $((DrivesShown | Sort-Object -Unique) -join ' | ')"
+$script:p = Start-Process "$app\Rclone Explorer.exe" -PassThru
+WaitFor "the dead drive is gone from File Explorer" { -not ((DrivesShown) -match 'V:|localhost') } 30
+Shot "24-this-pc-after-the-start"
+Start-Sleep -Seconds 5; Front; Click "Encryption"; Click "Unlock$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $new; Click "Unlock"
+WaitFor "it opens again" { Test-Path "V:\first.txt" }
+Stop-Process -Id $script:p.Id -Force
+WaitFor "and closes again" { -not (Test-Path V:\) -and (Running) -eq 0 } 15
 if ($script:problems) { $script:problems | ForEach-Object { Write-Host "PROBLEM $_" }; throw "stray or missing windows" }
 Write-Host "VAULT OK"

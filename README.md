@@ -88,7 +88,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 
 - File Explorer–style **tabs** (Ctrl+T): several remotes, or the same one twice.
 - **Back, Forward and Up** (Alt + arrow keys or the mouse's side buttons), an **address bar** you can type or paste a path into (Ctrl+L), and a **filter** for the current folder (Ctrl+F).
-- **Icons view** (extra large to small, Ctrl + mouse wheel) with **photo thumbnails**, or a sortable **Details view** with name, size, date, type, extension and path. **Folder sizes** can show in the Size column, and **arrows** can unfold folders in place (**⋯ → Show**).
+- A sortable **list** with name, size, date, type, extension and path, and **arrows** that unfold folders in place, or **icons** (extra large to small, Ctrl + mouse wheel) with **photo thumbnails**. **Folder sizes** can show in the Size column (**⋯ → Show**).
 - A **details pane** (ⓘ): photo preview, size, date and location; for a folder what is inside (photos, videos, docs…), its size and how full the remote is; a checksum on request, and buttons for Download, Mirror, Pin and Link.
 - **Search** a remote by name, subfolders included (Ctrl+Shift+F), and jump to any result.
 - **Open** a file in its usual app; it is downloaded to a private folder first, and programs and scripts are never opened.

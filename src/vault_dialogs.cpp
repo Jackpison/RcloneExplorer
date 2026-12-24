@@ -73,6 +73,23 @@ QString DefaultVaultPlace(const QString &name, const QStringList &used) {
 }
 #endif
 
+bool ShowsVaultFiles() { return GetSettings()->value("Vault/showFiles", false).toBool(); }
+
+QCheckBox *NewShowFilesBox() {
+#ifdef Q_OS_WIN
+  auto *box = new QCheckBox(UnlockVaultDialog::tr("Open it in File Explorer"));
+#elif defined(Q_OS_MACOS)
+  auto *box = new QCheckBox(UnlockVaultDialog::tr("Open it in Finder"));
+#else
+  auto *box = new QCheckBox(UnlockVaultDialog::tr("Open it in the file manager"));
+#endif
+  box->setToolTip(UnlockVaultDialog::tr("You can always do that later with Open."));
+  box->setChecked(ShowsVaultFiles());
+  QObject::connect(box, &QCheckBox::toggled, box,
+                   [](bool on) { GetSettings()->setValue("Vault/showFiles", on); });
+  return box;
+}
+
 // ------------------------------------------------------- Get Cryptomator ----
 
 VaultSetupDialog::VaultSetupDialog(QWidget *parent) : QDialog(parent) {
@@ -185,6 +202,7 @@ UnlockVaultDialog::UnlockVaultDialog(const VaultSession::Request &request,
     mReadOnly->setEnabled(false);
   }
   form->addRow(QString(), mReadOnly);
+  form->addRow(QString(), NewShowFilesBox());
   v->addLayout(form);
 
   v->addWidget(plainLabel(tr("The password goes straight to Cryptomator and is not saved."),

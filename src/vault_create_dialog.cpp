@@ -83,6 +83,7 @@ CreateVaultDialog::CreateVaultDialog(const QList<Remote> &remotes, const QString
   v->addWidget(note);
   mSaved = new QCheckBox(tr("I have saved my password somewhere safe"));
   v->addWidget(mSaved);
+  v->addWidget(NewShowFilesBox());
 
   mProblem = new QLabel;
   Theme::showOutsideText(mProblem);

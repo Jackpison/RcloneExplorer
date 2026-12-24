@@ -152,7 +152,7 @@ paste "$pass"; sleep 0.5; shot 11e-password; ui key 36
 drive() { drv=$(mount | sed -nE 's/^http.* on (\/Volumes\/.*) \(webdav.*/\1/p' | head -1); [ -n "$drv" ]; }
 if until_ 60 "the vault is a drive" drive; then
   echo "at $drv"; mount | grep -v '/dev\|devfs\|map '
-  sleep 5; shot 11f-in-finder; ui front; sleep 1; count 11f-unlocked 1
+  sleep 5; ui front; sleep 1; count 11f-unlocked 1
   head -c 3000000 /dev/urandom > work/big.bin; cp work/big.bin "$drv/big.bin"; echo "secret" > "$drv/note.txt"
   cmp work/big.bin "$drv/big.bin" && ok "a file was written and read back"
   click "Lock"

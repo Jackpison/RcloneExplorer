@@ -51,7 +51,7 @@ VaultWidget::VaultWidget(VaultSession *session, QWidget *parent)
   text->addWidget(mError);
   h->addLayout(text, 1);
   mUploads = new QLabel;
-  h->addWidget(mUploads);
+  h->addWidget(mUploads, 0, Qt::AlignVCenter);
   mOpen = new QPushButton(Theme::icon("open"), tr("Open"));
   mOpen->setToolTip(tr("Show the files in the file manager"));
   mLock = new QPushButton(Theme::icon("lock"), tr("Lock"));

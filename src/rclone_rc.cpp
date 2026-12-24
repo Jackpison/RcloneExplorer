@@ -1,6 +1,7 @@
 #include "rclone_rc.h"
 #include "remote_setup.h"
 #include "utils.h"
+#include "vault_guard.h"
 
 RcloneRc::RcloneRc(QObject *parent) : QObject(parent), mNet(new QNetworkAccessManager(this)) {
   // 127.0.0.1 must never go through a proxy set for the system
@@ -26,6 +27,7 @@ void RcloneRc::start() {
   env.insert("RCLONE_RC_USER", mUser);
   env.insert("RCLONE_RC_PASS", mPass);
   mProcess->setProcessEnvironment(env);
+  VaultGuard::endWithApp(mProcess); // it may hold an open vault
 
   QObject::connect(mProcess, &QProcess::readyReadStandardError, this,
                    [this]() { readLog(false); });
