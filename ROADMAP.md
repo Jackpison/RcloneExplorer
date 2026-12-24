@@ -43,7 +43,7 @@ The next release, agreed with the owner on 23 December 2026.
   destination.
 
 - [x] Mac version, in `dev` for 6.0.0: `mac.yml` builds one app for Apple and Intel
-  chips (macOS 13 or later) and uses it on both (`tools/mac-tests/walk.sh`);
+  chips (macOS 14.4 or later, as Qt 6.12 needs) and uses it on both (`tools/mac-tests/walk.sh`);
   `update.yml` calls it and puts the disk image into the release. Not signed or
   notarized (needs Apple's paid developer account), so macOS asks the user to
   allow it, and it doesn't update itself: the download page opens.

@@ -237,7 +237,7 @@ p("Rclone Explorer gives rclone a full graphical interface. rclone is the comman
   "appear automatically.")
 h2("Requirements")
 bullets("Windows 10 (version 1809 or newer) or Windows 11, 64-bit; or a 64-bit Linux distribution "
-        "from 2022 or newer, such as Ubuntu 22.04, Debian 12 or Fedora 36; or a Mac with macOS 13 or "
+        "from 2022 or newer, such as Ubuntu 22.04, Debian 12 or Fedora 36; or a Mac with macOS 14.4 or "
         "newer (Apple or Intel chip).",
         "About 150 MB of disk space for the app and the bundled rclone.",
         "Optional: WinFsp (winfsp.dev) on Windows or FUSE 3 on Linux to mount remotes as drives; "
@@ -285,7 +285,7 @@ steps(f"Open `RcloneExplorer-{VERSION}-macos-universal.dmg` and drag **Rclone Ex
       "Open it from *Applications*. macOS says that it cannot check the app, because it is not "
       "registered with Apple. Click **Done**.",
       "Open *System Settings → Privacy & Security*, scroll down to *Rclone Explorer* and click "
-      "**Open Anyway**. On macOS 13 and 14 you can also right-click the app and choose **Open**.")
+      "**Open Anyway**. On macOS 14 you can also right-click the app and choose **Open**.")
 p("This is needed once for each version. To update, download the new version, quit the app and drag "
   "the new one onto *Applications*. Your settings are kept.")
 h2("First start")

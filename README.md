@@ -138,7 +138,7 @@ All downloads are on the [latest release](../../releases/latest). rclone is incl
 | Ubuntu 22.04+, Debian 12+, Mint 21+ | `RcloneExplorer-<version>-x86_64.deb` | Installs like any other program, with a menu entry |
 | Fedora, openSUSE Tumbleweed | `RcloneExplorer-<version>-x86_64.rpm` | The same for these systems |
 | Any Linux | `RcloneExplorer-<version>-x86_64.AppImage` | One file, nothing to install, runs on most distributions |
-| Mac, macOS 13 or later (new) | `RcloneExplorer-<version>-macos-universal.dmg` | For Apple and Intel chips |
+| Mac, macOS 14.4 or later (new) | `RcloneExplorer-<version>-macos-universal.dmg` | For Apple and Intel chips |
 
 The Linux downloads are for 64-bit Intel and AMD computers (x86_64).
 
@@ -202,7 +202,7 @@ The Mac version is new. If something doesn't work, please [open an issue](../../
 
 1. Open the downloaded `.dmg` and drag **Rclone Explorer** onto **Applications**.
 2. Open it from *Applications*. macOS says that it can't check the app, because it isn't registered with Apple (that needs a paid account). Click **Done**.
-3. Open *System Settings → Privacy & Security*, scroll down to *Rclone Explorer* and click **Open Anyway**. On macOS 13 and 14 you can also right-click the app and choose **Open**.
+3. Open *System Settings → Privacy & Security*, scroll down to *Rclone Explorer* and click **Open Anyway**. On macOS 14 you can also right-click the app and choose **Open**.
 
 This is needed once for each version. Mounting a cloud and Cryptomator vaults need nothing extra. To update, download the new version, quit the app and drag the new one onto *Applications*; your settings, saved tasks and mirrors are kept.
 
@@ -301,7 +301,7 @@ Yes, on Windows, Linux (not the Flatpak) and Mac, on any cloud rclone supports. 
 `rclone gui` runs in your web browser. Rclone Explorer is a desktop app with tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and self-updates, and it comes with rclone included.
 
 **Is there a Mac version?**
-Yes, since version 6.0.0, for macOS 13 or later on Apple and Intel chips. See [Mac](#mac) for the first start.
+Yes, since version 6.0.0, for macOS 14.4 or later on Apple and Intel chips. See [Mac](#mac) for the first start.
 
 **Why does Windows warn about an unknown app?**
 Releases are not code-signed yet. Click **More info**, then **Run anyway**. See [Code signing policy](#code-signing-policy) for how to check a download.
