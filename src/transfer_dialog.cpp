@@ -95,13 +95,12 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
   resize(0, 0);
   setWindowTitle(isDownload ? "Download" : "Upload");
 
-  QStyle *style = qApp->style();
-  ui.buttonSourceFile->setIcon(style->standardIcon(QStyle::SP_FileIcon));
-  ui.buttonSourceFolder->setIcon(style->standardIcon(QStyle::SP_DirIcon));
-  ui.buttonDest->setIcon(style->standardIcon(QStyle::SP_DirIcon));
+  ui.buttonSourceFile->setIcon(Theme::icon("file"));
+  ui.buttonSourceFolder->setIcon(Theme::icon("folder"));
+  ui.buttonDest->setIcon(Theme::icon("folder"));
 
-  ui.buttonDefaultSource->setIcon(style->standardIcon(QStyle::SP_DirHomeIcon));
-  ui.buttonDefaultDest->setIcon(style->standardIcon(QStyle::SP_DirHomeIcon));
+  ui.buttonDefaultSource->setIcon(Theme::icon("home"));
+  ui.buttonDefaultDest->setIcon(Theme::icon("home"));
 
   QPushButton *dryRun = nullptr;
   QPushButton *runButton = nullptr;
