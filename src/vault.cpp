@@ -97,11 +97,11 @@ QStringList unlockArgs(const QString &mounter, const QString &mountPoint,
   QStringList args{"unlock", "--password:stdin", "--mounter=" + mounter};
   if (!mountPoint.isEmpty()) {
     args << "--mountPoint=" + mountPoint;
-  }
 #ifdef Q_OS_WIN
-  // File Explorer shows this next to the name; without it, a long random code
-  args << "--volumeId=Vault-" + mountPoint.left(1);
+    // File Explorer shows this next to the name; without it, a long random code
+    args << "--volumeId=Vault-" + mountPoint.left(1);
 #endif
+  }
   return args << "--volumeName=" + volumeName << vaultFolder;
 }
 
