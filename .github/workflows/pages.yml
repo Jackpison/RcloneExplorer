@@ -3,7 +3,7 @@ name: Website
 on:
   push:
     branches: [main]
-    paths: ["site/**", "docs/**", "VERSION", ".github/workflows/pages.yml"]
+    paths: ["site/**", "docs/**", "VERSION", "tools/checks/site.*", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -29,20 +29,9 @@ jobs:
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
-      - name: Assemble site
-        run: |
-          mkdir -p _site/img/remotes
-          cp site/* _site/
-          cp docs/*.png docs/*.svg _site/img/
-          cp icons/remotes/*.png _site/img/remotes/
-          cp docs/Rclone-Explorer-Guide.pdf _site/
-          # the version and today's date go into the structured data and the
-          # sitemap, so search engines see the site is current
-          version=$(tr -d '[:space:]' < VERSION)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad VERSION"; exit 1; }
-          today=$(date -u +%F)
-          sed -i "s/__VERSION__/$version/g; s/__DATE__/$today/g" _site/*.html _site/sitemap.xml
-          ! grep -l '__VERSION__\|__DATE__' _site/*.html _site/sitemap.xml
+      # stops here when a link or picture is missing
+      - name: Assemble and check
+        run: tools/checks/site.sh _site
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

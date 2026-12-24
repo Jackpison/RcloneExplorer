@@ -35,6 +35,7 @@ install -D -m 644 LICENSE "$root/usr/share/doc/rclone-explorer/copyright"
 chmod -R u=rwX,go=rX "$root"
 
 # ---- what the system has to provide: every library that is not in the package
+unknown=
 needed=$(find "$root/$home" -type f -exec sh -c 'objdump -p "$1" 2>/dev/null' _ {} \; |
          awk '/NEEDED/ {print $2}' | sort -u)
 deb="libc6 (>= $glibc), libssl3 | libssl3t64, ca-certificates"
@@ -47,6 +48,8 @@ for lib in $needed; do
     libGL.so.1) p=libgl1 ;;
     libGLX.so.0) p=libglx0 ;;
     libOpenGL.so.0) p=libopengl0 ;;
+    libICE.so.6) p=libice6 ;;
+    libSM.so.6) p=libsm6 ;;
     libX11.so.6) p=libx11-6 ;;
     libX11-xcb.so.1) p=libx11-xcb1 ;;
     libxcb.so.1) p=libxcb1 ;;
@@ -57,11 +60,14 @@ for lib in $needed; do
     libgpg-error.so.0) p=libgpg-error0 ;;
     libstdc++.so.6) p=libstdc++6 ;;
     libz.so.1) p=zlib1g ;;
-    *) echo "::error::$lib is needed, and make-packages.sh does not know its package"; exit 1 ;;
+    *) unknown+=" $lib"; continue ;;
   esac
   deb+=", $p"
   rpm+=$'\n'"$lib()(64bit)"
 done
+if [ -n "$unknown" ]; then
+  echo "::error::needed, and make-packages.sh does not know the package:$unknown"; exit 1
+fi
 about="Rclone Explorer is a modern app for rclone. Browse, upload, download, sync and
 mirror files on Google Drive, OneDrive, Dropbox, pCloud, S3 and 70+ other
 services, or use them as drives. The rclone program is included."

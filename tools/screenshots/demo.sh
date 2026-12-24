@@ -195,7 +195,7 @@ CONF
   if [ -n "${WITH_ACTIVITY:-}" ]; then activity; fi
   if [ -n "${WITH_ENCRYPTION:-}" ]; then encryption; fi
   (cd "$D/home" && HOME="$D/home" XDG_CONFIG_HOME="$D/home/.config" XDG_RUNTIME_DIR="$D/runtime" \
-    QT_QPA_PLATFORMTHEME= nohup "$APP" > "$D/app.log" 2>&1 &) </dev/null >/dev/null 2>&1
+    QT_QPA_PLATFORMTHEME='' nohup "$APP" > "$D/app.log" 2>&1 &) </dev/null >/dev/null 2>&1
   sleep 4
   xdotool windowmove "$(window)" 0 0 windowsize "$(window)" 1400 820; sleep 1.5
 }
@@ -233,7 +233,7 @@ capture_activity() {
   mkdir -p "$D/out"
   local t suffix
   click() { xdotool mousemove "$1" "$2" click 1; sleep "${3:-1.5}"; }
-  park() { xdotool mousemove 1390 810; sleep "${1:-1}"; }
+  park() { xdotool mousemove 1390 810; sleep 1; }
   for t in ${THEMES:-2 1}; do
     suffix=; [ "$t" = 1 ] && suffix=-light
     WITH_MIRRORS=1 WITH_ACTIVITY=1 run "$t"; park

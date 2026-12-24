@@ -8,7 +8,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$PWD
 mkdir -p shots work
 problems=0
-bad() { echo "PROBLEM: $*"; problems=$((problems + 1)); shot "problem-$problems"; }
+# what a screen reader sees goes next to the picture: it says why a click failed
+bad() { echo "PROBLEM: $*"; problems=$((problems + 1)); shot "problem-$problems"; ui dump > "$root/shots/problem-$problems.txt" 2>&1 || true; }
 ok() { echo "ok: $*"; }
 shot() { screencapture -x "$root/shots/$1.png" || true; }
 swiftc -O -o work/ui "$here/ui.swift" || exit 1
@@ -73,7 +74,7 @@ echo "may use the screen: $(ui trusted)"
 ui front; sleep 1
 count 01-home 1
 ui dump > work/home.txt; head -60 work/home.txt
-ls "$HOME/Library/Preferences" | grep -i rclone
+find "$HOME/Library/Preferences" -maxdepth 1 -iname "*rclone*"
 for page in Transfers "Saved tasks" Mirror; do click "$page"; count "02-$page" 1; done
 click "Sync"
 until_ 30 "both sides were combined" test -f "$HOME/twoway/cloud1.txt" -a -f "$c/Music/Work/mac4.txt"
@@ -218,6 +219,6 @@ sees "Docs" || { ui dump | tail -40; ps ax | grep -i '[r]clone'; }
 count 16-downloaded 1
 ui key 12 cmd; until_ 10 "it quits" gone
 
-ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i rclone && bad "it crashed"
+[ -z "$(find ~/Library/Logs/DiagnosticReports -iname "*rclone*" 2>/dev/null)" ] || bad "it crashed"
 if [ $problems -gt 0 ]; then echo "$problems problem(s)"; exit 1; fi
 echo "Everything worked."

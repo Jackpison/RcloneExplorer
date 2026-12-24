@@ -46,6 +46,12 @@ message(STATUS "Building Rclone Explorer ${RCLONE_BROWSER_VERSION} with Qt ${QT_
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/build")
 
+# Since Qt 6.12 its headers give the compiler hints with which clang -O3 (18, and
+# Apple's 17) drops a needed null check: OpenLocally::copyName crashed. So no hints.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT MSVC)
+  add_compile_options("-D__builtin_assume(x)=((void)0)")
+endif()
+
 enable_testing()
 
 add_subdirectory(src)

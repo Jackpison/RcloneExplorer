@@ -14,8 +14,8 @@ import sys
 ver, sums_file, out = sys.argv[1:4]
 if not re.fullmatch(r"\d+\.\d+\.\d+", ver):
     sys.exit("usage: make_pkgbuild.py <x.y.z> <SHA256SUMS.txt> <folder>")
-sums = dict(re.findall(r"(?m)^([0-9a-f]{64})  (\S+)$", open(sums_file).read()))
-sums = {name: sha for sha, name in sums.items()}
+with open(sums_file, encoding="utf-8") as f:
+    sums = {name: sha for sha, name in re.findall(r"(?m)^([0-9a-f]{64})  (\S+)$", f.read())}
 
 repo = "https://github.com/Jackpison/RcloneExplorer"
 name = "rclone-explorer-bin"
@@ -25,6 +25,7 @@ archs = ["x86_64", "aarch64"]
 sha = {a: sums[f"RcloneExplorer-{ver}-{a}.deb"] for a in archs}
 depends = ["ca-certificates", "e2fsprogs", "fontconfig", "freetype2", "glibc", "libgcc", "libglvnd",
            "libgpg-error", "libstdc++", "libx11", "libxcb", "openssl", "zlib"]
+depends_arm = ["libice", "libsm"]  # Ubuntu's ARM libraries want them too
 optdepends = ["fuse3: use a cloud as a drive, open Cryptomator vaults",
               "xdg-desktop-portal: the file dialogs of your desktop",
               "xdg-utils: open files and links"]
@@ -45,6 +46,7 @@ arch=({quoted(archs)})
 url='{home}'
 license=('MIT')
 depends=({quoted(depends)})
+depends_aarch64=({quoted(depends_arm)})
 optdepends=({(chr(10) + "            ").join(f"'{o}'" for o in optdepends)})
 provides=('rclone-explorer')
 conflicts=('rclone-explorer')
@@ -71,8 +73,9 @@ info += [f"\tdepends = {d}" for d in depends] + [f"\toptdepends = {o}" for o in 
 info += ["\tprovides = rclone-explorer", "\tconflicts = rclone-explorer",
          "\toptions = !strip", "\toptions = !debug"]
 for a in archs:
-    info += [f"\tsource_{a} = {repo}/releases/download/v{ver}/RcloneExplorer-{ver}-{a}.deb",
-             f"\tsha256sums_{a} = {sha[a]}"]
+    info += [f"\tsource_{a} = {repo}/releases/download/v{ver}/RcloneExplorer-{ver}-{a}.deb"]
+    info += [f"\tdepends_{a} = {d}" for d in depends_arm if a == "aarch64"]
+    info += [f"\tsha256sums_{a} = {sha[a]}"]
 info += ["", f"pkgname = {name}", ""]
 
 # the AUR asks for these files (not the app, which is MIT) to be 0BSD
