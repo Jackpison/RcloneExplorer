@@ -65,6 +65,19 @@ func dump(_ e: AXUIElement, _ depth: Int) {
   if depth < 40 { list(e, kAXChildrenAttribute).forEach { dump($0, depth + 1) } }
 }
 
+// a hand does not jump: come from nearby, rest, press, let go
+func press(_ p: CGPoint) {
+  let source = CGEventSource(stateID: .hidSystemState)
+  for (type, dx, pause) in [(CGEventType.mouseMoved, -6.0, 60), (.mouseMoved, 0, 150),
+                            (.leftMouseDown, 0, 90), (.leftMouseUp, 0, 400)] {
+    let e = CGEvent(mouseEventSource: source, mouseType: type,
+                    mouseCursorPosition: CGPoint(x: p.x + dx, y: p.y), mouseButton: .left)
+    if type != .mouseMoved { e?.setIntegerValueField(.mouseEventClickState, value: 1) }
+    e?.post(tap: .cghidEventTap)
+    usleep(useconds_t(pause * 1000))
+  }
+}
+
 let seconds = a.count > 4 ? Double(a[4]) ?? 10 : 10
 switch a[2] {
 case "trusted":
@@ -80,16 +93,11 @@ case "click":
   var hit: AXUIElement?
   AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p.x), Float(p.y), &hit)
   print("click \(a[3]) at \(Int(p.x)),\(Int(p.y)); there is \(hit.map(texts) ?? [])")
-  let source = CGEventSource(stateID: .hidSystemState)
-  // a hand does not jump: come from nearby, rest, press, let go
-  for (type, dx, pause) in [(CGEventType.mouseMoved, -6.0, 60), (.mouseMoved, 0, 150),
-                            (.leftMouseDown, 0, 90), (.leftMouseUp, 0, 400)] {
-    let e = CGEvent(mouseEventSource: source, mouseType: type,
-                    mouseCursorPosition: CGPoint(x: p.x + dx, y: p.y), mouseButton: .left)
-    if type != .mouseMoved { e?.setIntegerValueField(.mouseEventClickState, value: 1) }
-    e?.post(tap: .cghidEventTap)
-    usleep(useconds_t(pause * 1000))
-  }
+  press(p)
+case "at": // at <x,y>: clicks there, whatever is there
+  let xy = a[3].split(separator: ",").compactMap { Double($0) }
+  guard xy.count == 2 else { fail("where?") }
+  press(CGPoint(x: xy[0], y: xy[1]))
 case "key":
   guard let code = CGKeyCode(a[3]) else { fail("which key?") }
   var flags: CGEventFlags = []

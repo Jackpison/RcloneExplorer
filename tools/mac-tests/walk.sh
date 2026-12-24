@@ -14,7 +14,21 @@ ok() { echo "ok: $*"; }
 shot() { screencapture -x "$root/shots/$1.png" || true; }
 swiftc -O -o work/ui "$here/ui.swift" || exit 1
 ui() { "$root/work/ui" "$pid" "$@"; }
-click() { ui click "$@" || bad "could not click $1"; sleep 1.2; }
+# Sometimes, on Intel Macs only, macOS stops telling other programs about one item
+# that is on the screen: asking for it gives the error -25202. Only then the click
+# goes to where the item was before.
+lost_one() { ui dump | grep -q "inside failed (-25202)"; }
+click() {
+  local said place; place="$root/work/at-$(printf %s "$1" | tr -c 'A-Za-z0-9' _)"
+  if said=$(ui click "$@"); then
+    echo "$said"; sed -nE 's/^click .* at ([0-9]+,[0-9]+); .*/\1/p' <<< "$said" > "$place"
+  elif [ -s "$place" ] && lost_one; then
+    echo "NOTE: macOS did not report \"$1\"; clicked where it was"; ui at "$(cat "$place")"
+  else
+    echo "$said"; bad "could not click $1"
+  fi
+  sleep 1.2
+}
 sees() { if ui find "$@"; then ok "shows \"$1\""; else bad "does not show \"$1\""; return 1; fi; }
 # until <seconds> <what> <command...>
 until_() {
@@ -188,10 +202,10 @@ if until_ 60 "the vault is a drive" drive; then
   until_ 60 "it opens once more" drive
   [ -z "$sent" ] || { grep -q "sent into the vault" "$drv/send/sent.txt" "$drv/sent.txt" 2>/dev/null && ok "the uploaded file is in the vault" || { ls -R "$drv"; bad "the uploaded file is not in the vault"; }; }
   sleep 5; ui front; sleep 1; ui key 12 cmd; sleep 2; shot 11h-quit-with-vault
-  # Sometimes, on Intel Macs only, macOS does not tell the helper about one of
-  # the buttons, though it is on the screen. It is the default one: Return then.
-  if ui find "Lock and quit" 5; then click "Lock and quit"
-  else echo "NOTE: macOS did not report the button Lock and quit"; ui key 36; fi
+  # the default button: Return, when macOS does not report it (see click)
+  if ! ui find "Lock and quit" 5 && lost_one; then
+    echo "NOTE: macOS did not report \"Lock and quit\""; ui key 36
+  else click "Lock and quit"; fi
   until_ 40 "it quits" gone
   until_ 10 "nothing is left mounted" bash -c '! mount | grep -q "webdav\|rclone-explorer-vaults"'
   until_ 10 "nothing is left running" bash -c '! pgrep -x rclone && ! pgrep -f "cryptomator-cli unlock"'

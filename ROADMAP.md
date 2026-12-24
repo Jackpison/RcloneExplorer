@@ -8,6 +8,10 @@ in a release, and mention it in `CHANGELOG.md`.
 
 - [ ] A real expired Google Drive or OneDrive sign-in, to confirm *Sign-in
   expired* and *Reconnect* on Windows.
+- [ ] Intel Macs only: macOS sometimes stops telling other programs, such as a
+  screen reader, about one item of a window (error -25202, seen for a button and
+  for a row of the sidebar). It is on the screen and works. `walk.sh` prints a
+  NOTE when it happens.
 - [ ] After 6.0.0 is out: publish the AUR package (`packaging/aur/README.md`), and
   update the winget submission.
 
@@ -125,9 +129,7 @@ Agreed with the owner on 23 December 2026.
   notarized (needs Apple's paid developer account), so macOS asks the user to
   allow it, and it doesn't update itself: the download page opens.
 - [x] Mac: Qt before 6.12 sometimes didn't tell screen readers which files are in a
-  tab. The Mac version is built with Qt 6.12.1, which fixes that. Seen once since,
-  on an Intel Mac: one button of a question not reported (the keyboard works;
-  `walk.sh` prints a NOTE when it happens). Qt's headers make
+  tab. The Mac version is built with Qt 6.12.1, which fixes that. Its headers make
   clang drop a null check at -O3 (`OpenLocally::copyName` crashed), so
   `CMakeLists.txt` turns `__builtin_assume` off for clang.
 - [x] Linux on ARM, Homebrew and an AUR package: see *Package managers*.
