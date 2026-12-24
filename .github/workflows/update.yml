@@ -244,6 +244,29 @@ jobs:
       actions: read
     uses: ./.github/workflows/windows-tests.yml
 
+  # what the release job does for a tag, without publishing
+  rehearsal:
+    name: Release rehearsal
+    if: github.ref_type != 'tag'
+    needs: [windows, linux, mac]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Files of a release
+        run: |
+          packaging/release.sh
+          cat dist/release-notes.md
+
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
@@ -263,7 +286,7 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Checksums and release notes
+      - name: Files of the release
         run: |
           set -euo pipefail
           ver=$(head -1 VERSION | tr -d '[:space:]')
@@ -274,8 +297,7 @@ jobs:
             exit 1
           fi
           echo "VERSION=$ver" >> "$GITHUB_ENV"
-          (cd dist && sha256sum -- *.zip *-setup.exe *.AppImage *.zsync *.deb *.rpm *.dmg > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          python3 packaging/release_notes.py "$ver" dist/release-notes.md
+          packaging/release.sh
 
       - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
@@ -293,18 +315,12 @@ jobs:
 
       # Flathub copy of the Flatpak manifest, building this release's tag
       # (submitted to github.com/flathub by hand, see packaging/flatpak/README.md)
-      - name: Flathub manifest
-        run: python3 packaging/flatpak/flathub_manifest.py "$VERSION" "$GITHUB_SHA" flathub
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flathub-manifest-${{ env.VERSION }}
           path: flathub
 
       # for the AUR (published by hand, see packaging/aur/README.md)
-      - name: AUR package
-        run: python3 packaging/aur/make_pkgbuild.py "$VERSION" dist/SHA256SUMS.txt aur
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aur-${{ env.VERSION }}
@@ -319,12 +335,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          sha=$(grep -- '-windows-x64-portable.zip$' dist/SHA256SUMS.txt | cut -d' ' -f1)
-          mac_sha=$(grep -- '-macos-universal.dmg$' dist/SHA256SUMS.txt | cut -d' ' -f1)
+          mkdir made && mv bucket Casks made/ # by packaging/release.sh
           git fetch --depth=1 origin main
-          git checkout -B main FETCH_HEAD
-          python3 packaging/scoop/make_manifest.py "$VERSION" "$sha"
-          python3 packaging/homebrew/make_cask.py "$VERSION" "$mac_sha"
+          git checkout -f -B main FETCH_HEAD
+          mkdir -p Casks
+          cp made/bucket/rclone-explorer.json bucket/
+          cp made/Casks/rclone-explorer.rb Casks/
           git add bucket/rclone-explorer.json Casks/rclone-explorer.rb
           if git diff --cached --quiet; then echo "both unchanged"; exit 0; fi
           git -c user.name="github-actions[bot]" \
