@@ -64,3 +64,8 @@
     }, { passive: true });
     mark();
   })();
+
+  // old addresses with .html keep working; the bar shows the short one
+  if (/\.html$/.test(location.pathname) && location.protocol !== "file:") {
+    history.replaceState(null, "", location.pathname.replace(/(index)?\.html$/, "") + location.search + location.hash);
+  }

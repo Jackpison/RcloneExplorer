@@ -44,6 +44,12 @@ def read(name):
         return f.read()
 
 
+def file_of(address):
+    """The file GitHub Pages sends for an address: "download" is download.html."""
+    address = address or "index.html"
+    return address if os.path.isfile(os.path.join(top, address)) else address + ".html"
+
+
 pages = {n: Page(read(n)) for n in sorted(os.listdir(top)) if n.endswith(".html")}
 for name, page in pages.items():
     if "__" in re.sub(r"\w__\w", "", " ".join(page.data)):
@@ -61,17 +67,19 @@ for name, page in pages.items():
         if re.match(r"[a-z]+:", link):
             continue  # another site
         file, _, target = link.partition("#")
-        file = file.split("?")[0] or name
+        if file.endswith(".html") and file != "index.html":
+            problems.append(f"{name}: {link}: leave out .html")
+        file = file_of(file.split("?")[0]) if file and file != "./" else file or name
         if not os.path.isfile(os.path.join(top, file)) and file != "./":
             problems.append(f"{name}: {link} does not exist")
         elif target and file in pages and target not in pages[file].ids:
             problems.append(f"{name}: {link}: there is no #{target}")
 listed = [e.text for e in ET.fromstring(read("sitemap.xml")).iter() if e.tag.endswith("}loc")]
 for url in listed:
-    if not os.path.isfile(os.path.join(top, url[len(home):] or "index.html")):
+    if not os.path.isfile(os.path.join(top, file_of(url[len(home):]))):
         problems.append(f"sitemap.xml: {url} does not exist")
 for name in pages:
-    if home + ("" if name == "index.html" else name) not in listed:
+    if home + ("" if name == "index.html" else name[:-5]) not in listed:
         problems.append(f"sitemap.xml: {name} is missing")
 print("\n".join(problems) or f"website: {len(pages)} pages are fine")
 sys.exit(bool(problems))
