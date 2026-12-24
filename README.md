@@ -179,6 +179,13 @@ scoop install rclone-explorer
 
 `scoop update rclone-explorer` updates it and keeps your settings, saved tasks, mirrors and rclone. A copy installed with Scoop points you to Scoop instead of updating itself.
 
+Added the bucket before 25 December 2026 and `scoop update` shows a git error for it? Add it again, once. Your app and settings stay:
+
+```
+scoop bucket rm rclone-explorer
+scoop bucket add rclone-explorer https://github.com/Jackpison/RcloneExplorer
+```
+
 ### Linux
 
 On an ARM computer the files end in `aarch64` instead of `x86_64`.

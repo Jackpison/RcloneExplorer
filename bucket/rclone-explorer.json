@@ -1,12 +1,12 @@
 {
-    "version": "5.7.1",
+    "version": "6.0.0",
     "description": "Portable rclone GUI: browse, transfer and sync files on Google Drive, OneDrive, Dropbox, S3 and 70+ other cloud services.",
     "homepage": "https://jackpison.github.io/RcloneExplorer/",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/Jackpison/RcloneExplorer/releases/download/v5.7.1/RcloneExplorer-5.7.1-windows-x64-portable.zip",
-            "hash": "17d1d33a0ba605efed9b7c0784475daf8c4f2936aaee7117744ced6ba145a31f"
+            "url": "https://github.com/Jackpison/RcloneExplorer/releases/download/v6.0.0/RcloneExplorer-6.0.0-windows-x64-portable.zip",
+            "hash": "250a01e01e34591e16d130a2c9578921f4389c887fbe11f439d054a6c388acee"
         }
     },
     "extract_dir": "Rclone Explorer",
