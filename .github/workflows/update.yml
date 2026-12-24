@@ -178,6 +178,9 @@ jobs:
 
   mac:
     name: Mac
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/mac.yml
 
   memory:

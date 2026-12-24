@@ -46,6 +46,13 @@ count() { # count <step> <expected windows>
   shot "$1"
 }
 start() {
+  # every part starts clean: a problem in one must not make the next ones fail
+  if [ -n "$pid" ] && running; then
+    echo "  (the app was still running from the part before: stopped)"
+    kill "$pid"; sleep 2; kill -9 "$pid"; pkill -f "cryptomator-cli unlock"; pkill -x rclone; sleep 1
+    mount | sed -nE 's/^.* on (.*(rclone-explorer-vaults|\/Volumes\/Secret|\/Drive).*) \(.*/\1/p' |
+      while read -r left; do umount -f "$left"; done
+  fi 2>/dev/null
   open --stderr "$root/shots/app.log" --env "QT_LOGGING_RULES=${LOG:-}" -a "/Applications/Rclone Explorer.app" "$@"
   for _ in $(seq 1 40); do
     # not by its folder: macOS runs a downloaded copy from a temporary place
