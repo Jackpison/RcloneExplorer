@@ -31,10 +31,14 @@ private slots:
 
   void storesPerTask() {
     QTemporaryDir dir;
-    QSettings::setPath(QSettings::defaultFormat(), QSettings::UserScope, dir.path());
+    // a file of its own, never the registry; Windows stores nothing without a name
+    QCoreApplication::setOrganizationName("rclone-explorer-test");
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
     const QUuid a = QUuid::createUuid(), b = QUuid::createUuid();
     TaskRuns::save(a, {QDateTime::currentDateTime(), "failed", "directory not found, 100%"});
     QCOMPARE(TaskRuns::last(a).detail, QString("directory not found, 100%"));
+    QVERIFY(!QDir(dir.path()).isEmpty());
     QVERIFY(!TaskRuns::last(b).isValid());
     TaskRuns::remove(a);
     QVERIFY(!TaskRuns::last(a).isValid());
