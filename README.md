@@ -20,7 +20,7 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-F5B70A?labelColor=1C1C1C"></a>
 </p>
 
-![Rclone Explorer: all your clouds in one window. Browse, transfer, mirror and mount on Windows, Linux and Mac](docs/promo.png)
+![Rclone Explorer: all your clouds in one window. Browse, transfer, mirror, mount and encrypt, also with Cryptomator vaults, on Windows, Mac and Linux](docs/promo.png)
 
 <p align="center">Free and open source · No account, no ads, no telemetry · rclone included<br><i>An improved fork of <b>Rclone Browser</b>.</i></p>
 
