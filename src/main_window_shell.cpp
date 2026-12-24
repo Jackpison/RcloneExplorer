@@ -531,6 +531,7 @@ void MainWindow::buildShell() {
     if (mHomeTitle) {
       // the greeting is never cut off: the search box gets narrower instead
       mHomeTitle->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Preferred);
+      Home::onResize(header, [this]() { fitHomeTitle(); });
     }
     v->insertWidget(0, header);
     mHomeSubtitle = sub;
@@ -1336,6 +1337,39 @@ bool MainWindow::homeWaitsForClick() {
   return true;
 }
 
+// When the greeting has no room next to the buttons, as in a narrow window: the
+// smaller title size, and two lines if that is not enough.
+void MainWindow::fitHomeTitle() {
+  QWidget *header = mHomeTitle->parentWidget();
+  const QMargins margins = header->layout()->contentsMargins();
+  int room = header->width() - margins.left() - margins.right();
+  for (int i = 1; i < header->layout()->count(); ++i) { // 0: the title and what is under it
+    const QLayoutItem *it = header->layout()->itemAt(i);
+    if (!it->isEmpty()) {
+      room -= it->minimumSize().width() + header->layout()->spacing();
+    }
+  }
+  auto fits = [this, room](int points) {
+    QFont f = mHomeTitle->font();
+    f.setPointSize(points);
+    return QFontMetrics(f).boundingRect(mHomeTitle->text()).width() + 6 <= room;
+  };
+  const bool want = !fits(28); // the two title sizes in theme.cpp
+  mHomeTitle->setWordWrap(want && !fits(20));
+  if (want != mHomeTitle->property("compact").toBool()) {
+    mHomeTitle->setProperty("compact", want);
+    mHomeTitle->style()->unpolish(mHomeTitle);
+    mHomeTitle->style()->polish(mHomeTitle);
+  }
+  // the row next to the buttons doesn't ask wrapped text how high it gets
+  const int width = qMax(room, mHomeTitle->fontMetrics().horizontalAdvance("afternoon"));
+  for (QLabel *label : {mHomeTitle, mHomeSubtitle}) {
+    if (label) {
+      label->setMinimumHeight(label->wordWrap() ? label->heightForWidth(width) : 0);
+    }
+  }
+}
+
 void MainWindow::updateHome() {
   if (homeWaitsForClick()) {
     return;
@@ -1353,6 +1387,7 @@ void MainWindow::updateHome() {
   ui.remotes->parentWidget()->setVisible(n > 0);
   mHomeSearch->setVisible(n > 0);
   ui.refresh->setVisible(n > 0);
+  fitHomeTitle();
 
   // Get started: only what hasn't been used yet
   bool anyScheduled = !mSchedules.isEmpty();
@@ -1457,6 +1492,9 @@ void MainWindow::updateHomeActivity() {
           ? tr("Your rclone.conf is locked. Click Refresh to enter its password.")
       : n == 0 ? tr("Browse, copy and sync all your clouds in one window. Three steps to get going:")
              : tr("%1 · %2").arg(MirrorUtil::plural(n, tr("%1 remote"), tr("%1 remotes")), busy));
+  if (mHomeTitle) {
+    fitHomeTitle();
+  }
 }
 
 namespace {

@@ -228,6 +228,7 @@ private:
   // greeting, subtitle, storage bars and the activity bar; cheap, and only
   // asks rclone anything while Home is showing
   void updateHome();
+  void fitHomeTitle();
   bool homeWaitsForClick();
   bool mHomeWaits = false;
   int homeActivityPage() const;

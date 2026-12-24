@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Home fits small windows: on a new setup the welcome text, its boxes and the "Open the user guide" button were cut off on the right, and with remotes added the greeting could lose its last letters.
+
 ## [6.0.0] - 2026-12-24
 
 ### Added

@@ -35,6 +35,8 @@ python3 packaging/aur/make_pkgbuild.py "$ver" "$work/sums" "$work/aur"
 bash -n "$work/aur/PKGBUILD"
 python3 packaging/homebrew/make_cask.py "$ver" "$sum" "$work/tap"
 ruby -c "$work/tap/Casks/rclone-explorer.rb" >/dev/null
+python3 packaging/chocolatey/make_package.py "$ver" "$sum" "$work/choco"
+python3 -c 'import sys, xml.dom.minidom as x; x.parse(sys.argv[1])' "$work/choco/rclone-explorer.nuspec"
 python3 packaging/release_notes.py "$ver" "$work/notes.md"
 echo "package files: fine"
 

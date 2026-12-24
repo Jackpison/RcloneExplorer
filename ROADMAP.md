@@ -8,12 +8,15 @@ in a release, and mention it in `CHANGELOG.md`.
 
 - [ ] A real expired Google Drive or OneDrive sign-in, to confirm *Sign-in
   expired* and *Reconnect* on Windows.
-- [ ] Intel Macs only: macOS sometimes stops telling other programs, such as a
-  screen reader, about one item of a window (error -25202, seen for a button and
-  for a row of the sidebar). It is on the screen and works. `walk.sh` prints a
-  NOTE when it happens.
-- [ ] After 6.0.0 is out: publish the AUR package (`packaging/aur/README.md`), and
-  update the winget submission.
+- [ ] Mac: macOS sometimes stops telling other programs, such as a screen reader,
+  about one item of a window (error -25202; seen for a button, for a row of the
+  sidebar and for a whole tab with its files, on Intel and Apple chips). It is on
+  the screen and works. `walk.sh` prints a NOTE when it happens.
+- [ ] Mac: once, a vault's drive was empty right after quitting and unlocking it
+  again; the file was in the cloud. Not seen again in 60 tries. The unit test
+  prints what is mounted when it happens.
+- [ ] macOS 26: not tried yet, GitHub had no free machine. Run the *Mac* workflow by
+  hand with `run_id` and `repeat` set.
 
 ## Plan on hold
 
@@ -92,7 +95,7 @@ Shipped in 5.7.0.
 
 ## Shipped in 6.0.0
 
-Agreed with the owner on 23 December 2026.
+Released 24 December 2026.
 
 - [x] Ideas taken from Rclone UI (own code): missed schedules are made up
   for (`src/schedule_book.cpp`), *What takes up space* (`src/space_tree.cpp`,
@@ -236,8 +239,11 @@ which also hides the restyling pause; shadowed-name warnings tidied.
 - [ ] **AUR** (Arch, Manjaro, EndeavourOS): every push tests the package in an
   Arch container, and each release has its files in the `aur-<version>`
   artifact. Publishing is an owner's step, see `packaging/aur/README.md`; then
-  change "Coming soon" in README.md and `site/download.html`.
-- [ ] **Chocolatey**, after 6.0.0: needs an account and their review.
+  change "Coming soon" in README.md and `site/download.html`. New accounts
+  were closed on 24 December 2026; https://archlinux.org/news/ says when they open.
+- [ ] **Chocolatey**: the package is made and tested after each release. Publishing is
+  an owner's step, see `packaging/chocolatey/README.md`; then change "Coming soon" in
+  README.md and `site/download.html`.
 - [x] **Homebrew**: this repository is the tap. The release job writes
   `Casks/rclone-explorer.rb`; `tools/mac-tests/homebrew.sh` tests it on both
   Macs with each build, and from GitHub after a release.
@@ -253,7 +259,7 @@ which also hides the restyling pause; shadowed-name warnings tidied.
   *Scoop, winget and Homebrew* workflow checks them with the latest winget and installs and
   uninstalls through winget for both scopes on a real Windows machine (passed
   for 5.5.1). Submitted 17 December 2026 as microsoft/winget-pkgs#509122,
-  waiting for Microsoft's checks. Later versions can be submitted with
+  all checks passed, waiting for a moderator. Later versions can be submitted with
   `wingetcreate update`.
 - [ ] **Code signing with SignPath, once the app has grown.** SignPath Foundation offers free signing for open-source projects but turned down the first request (November 2026); apply again when the project has more users. Until then releases are unsigned and users check downloads against `SHA256SUMS.txt`.
 

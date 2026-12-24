@@ -14,7 +14,7 @@ ok() { echo "ok: $*"; }
 shot() { screencapture -x "$root/shots/$1.png" || true; }
 swiftc -O -o work/ui "$here/ui.swift" || exit 1
 ui() { "$root/work/ui" "$pid" "$@"; }
-# Sometimes, on Intel Macs only, macOS stops telling other programs about one item
+# Sometimes macOS stops telling other programs about one item
 # that is on the screen: asking for it gives the error -25202. Only then the click
 # goes to where the item was before.
 lost_one() { ui dump | grep -q "inside failed (-25202)"; }
@@ -105,8 +105,8 @@ until_ 30 "a change went to the cloud" grep -q "changed on the mac" "$c/Music/Wo
 until_ 30 "a removal came to the mac" test ! -e "$HOME/twoway/mac2.txt"
 shot 03-mirror-done
 click "Docs"; sleep 2
-# Sometimes, on Intel Macs only, macOS does not tell the helper (or a screen
-# reader) what is inside the tab, though it is on the screen: shown again then.
+# Sometimes macOS does not tell the helper (or a screen reader) what is inside the
+# tab, though it is on the screen (see click): shown again then.
 if ! ui find "hello.txt"; then
   ui dump | tail -60
   echo "NOTE: macOS did not report the files in the tab"
@@ -117,7 +117,7 @@ if ui find "hello.txt" 3; then
   click "hello.txt"; count 05-file-selected 1
 else # the app itself did list them: see the picture too
   echo "NOTE: nor the second time; choosing a file was not tried"
-  sees "2 items  ·  1 folder"; count 04-remote 1
+  lost_one || sees "2 items  ·  1 folder"; count 04-remote 1
 fi
 ui key 13 cmd; sleep 1.5; running && ok "Command+W closes the tab, not the app" || { bad "Command+W on a tab ended the app"; start; }
 count 05-tab-closed 1
@@ -195,7 +195,7 @@ if until_ 60 "the vault is a drive" drive; then
   mkdir -p work/send; echo "sent into the vault" > work/send/sent.txt
   before=$(find "$vault/d" -type f | wc -l); sent=""
   sleep 2; ui front; click "Docs"; sleep 2
-  if ui find "Upload" 3; then # (see above: an Intel Mac may not tell)
+  if ui find "Upload" 3; then # (see above: macOS may not tell)
     click "Upload"; paste "$root/work/send"; sleep 0.5; click "Normal"; click "In vault: Secret ü"
     sees "Lock the vault again afterwards"; count 11i-upload 2
     click "Unlock and upload"; sleep 1; paste "$pass"; sleep 0.5; ui key 36
