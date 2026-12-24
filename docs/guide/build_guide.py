@@ -557,6 +557,7 @@ p("After that, the upload window has **Store as: Normal / Encrypted**. *Encrypte
   "right-click the original remote and choose **Open encrypted files**.")
 p("Keep the password safe: without it nobody can open the files again. It is also stored in "
   "rclone.conf, so protect that file too (see *A password-protected configuration*).")
+shot("encryption.png", "The Encryption page: two Cryptomator vaults and a folder encrypted by rclone.")
 h2("Cryptomator vaults")
 p("If you keep a Cryptomator vault on a cloud, click **Open a vault…** on the **Encryption** page. "
   "The first time, it "
@@ -599,6 +600,7 @@ bullets("Create one with **Save task** in the transfer dialog, and give it a des
         "and **Delete…**. Deleting asks first; it removes the task and its schedule, never your files.",
         "**Sort by** shows the tasks in the order they were saved, by name or by type "
         "(downloads first). Numbers sort naturally, so *Task 2* comes before *Task 10*.")
+shot("tasks.png", "The Saved tasks page: how each task ran last, and which ones have a schedule.")
 h2("Running a task on a schedule")
 p("Choose **Schedule…** in the **⋯** menu of the task. Choose *Repeat every…* a number of minutes or hours, "
   "*Every day* at a time, or *On selected days* at a time. *Not scheduled* switches it off.")

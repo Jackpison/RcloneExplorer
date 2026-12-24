@@ -198,6 +198,14 @@ DetailsPane::DetailsPane(const QString &remote, bool isLocal, ItemModel *model, 
   mPin = make(tr("Pin"), "pin", QString(), &DetailsPane::pinRequested);
   mLink = make(tr("Link"), "link", tr("Copy public link"), &DetailsPane::linkRequested);
   v->addLayout(buttons);
+  // the four of a folder side by side: with a wide font they need more room
+  int need = v->contentsMargins().left() + v->contentsMargins().right() + 3 * buttons->spacing() +
+             2 * frameWidth();
+  for (QToolButton *b : {mOpen, mNewTab, mDownload, mMirror}) {
+    b->ensurePolished();
+    need += b->sizeHint().width();
+  }
+  setFixedWidth(qMax(kPaneWidth, need));
   connect(static_cast<Home::PinsNotifier *>(Home::Pins::notifier()), &Home::PinsNotifier::changed,
           this, &DetailsPane::updatePin);
 

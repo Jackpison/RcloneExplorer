@@ -1,12 +1,13 @@
 #!/bin/bash
 # Demo set-up for the README and website screenshots: see README.md here.
-#   demo.sh setup | run <1 light, 2 dark> | mirrors <1|2> | capture | capture-activity | capture-mirrors | capture-encryption
+#   demo.sh setup | run <1 light, 2 dark> | mirrors <1|2> | capture | capture-activity | capture-mirrors | capture-tasks | capture-encryption
 set -e
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 D=${SHOTS:-/tmp/rclone-explorer-shots}
 REAL=${RCLONE:-$(command -v rclone || true)}
-APP=$REPO/build/build/rclone-explorer
+APP=${APP:-$REPO/build/build/rclone-explorer}
 export DISPLAY=${DISPLAY_SHOTS:-:99}
+{ export LC_CTYPE=C.UTF-8 LC_TIME=${LC_TIME:-en_GB.UTF-8}; } 2>/dev/null # how dates are written
 
 setup() {
 [ -x "$REAL" ] || { echo "rclone not found: put it on the PATH or set RCLONE" >&2; exit 1; }
@@ -169,6 +170,43 @@ list=Google Drive:Private, OneDrive:Family/Papers
 CONF
 }
 
+# Demo tasks for the Saved tasks shot, in the app's own file format
+# (src/list_of_job_options.cpp).
+tasks() {
+  local data="$D/home/.local/share/rclone-browser/rclone-browser"
+  mkdir -p "$data"
+  python3 - "$data/tasks.bin" "$D/home/.config/rclone-browser/rclone-browser.conf" <<'PY'
+import datetime, struct, sys, uuid
+text = lambda s: struct.pack(">I", 2 * len(s)) + s.encode("utf-16-be")
+num, yes = (lambda n: struct.pack(">i", n)), (lambda b: bytes([b]))
+COPY, MOVE, SYNC, UPLOAD, DOWNLOAD = 1, 2, 3, 1, 2
+ago = lambda **t: (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(**t)).strftime("%Y-%m-%dT%H:%M:%SZ")
+tasks = [
+    ("Work to OneDrive", UPLOAD, SYNC, "/home/alex/Documents/Work", "OneDrive:Work",
+     "daily|0|20:00|0", (ago(hours=3), "done", "4.3 MiB in 2s")),
+    ("Phone photos", UPLOAD, COPY, "/home/alex/Pictures/Phone", "pCloud:Backups/Phone",
+     None, (ago(days=1, hours=2), "done", "812.6 MiB in 3m 12s")),
+    ("Trip videos for the TV", DOWNLOAD, COPY, "Google Drive:Videos", "/home/alex/Videos/Trips",
+     "weekly|0|02:00|64", None),
+    ("Taxes to S3", UPLOAD, COPY, "/home/alex/Documents/Taxes", "Backups S3:backups-2026/Taxes",
+     None, (ago(days=2), "failed", "directory not found")),
+]
+out, runs, times = b"", "", ""
+for i, (name, kind, op, source, dest, when, run) in enumerate(tasks, 1):
+    key = uuid.UUID(int=0x55555555555545558555555555555550 + i)
+    out += (text("JobOptions") + num(3) + text(name) + num(kind) + num(op) + yes(op == SYNC) + num(0)
+            + yes(0) + yes(0) + yes(0) + num(0) + yes(1) + yes(0) + yes(0) + text("4") + text("8")
+            + text("") * 4 + num(0) + text("60") + text("300") + text("3") + text("10") + yes(0)
+            + text("") + text("") + yes(0) + text(source) + text(dest) + yes(1) + key.bytes)
+    if when:
+        times += f"{key}={when}\n"
+    if run:
+        runs += f'{key}={", ".join(run)}\n'
+open(sys.argv[1], "wb").write(out)
+open(sys.argv[2], "a").write(f"\n[Schedules]\n{times}\n[TaskRuns]\n{runs}")
+PY
+}
+
 window() { xdotool search --name "^Rclone Explorer" | head -1; }
 shot() { import -window "$(window)" "$1"; }
 
@@ -194,6 +232,7 @@ CONF
   if [ -n "${WITH_MIRRORS:-}" ]; then mirrors; fi
   if [ -n "${WITH_ACTIVITY:-}" ]; then activity; fi
   if [ -n "${WITH_ENCRYPTION:-}" ]; then encryption; fi
+  if [ -n "${WITH_TASKS:-}" ]; then tasks; fi
   (cd "$D/home" && HOME="$D/home" XDG_CONFIG_HOME="$D/home/.config" XDG_RUNTIME_DIR="$D/runtime" \
     QT_QPA_PLATFORMTHEME='' nohup "$APP" > "$D/app.log" 2>&1 &) </dev/null >/dev/null 2>&1
   sleep 4
@@ -228,6 +267,12 @@ capture() {
   echo "Screenshots in $D/out"
 }
 
+# Run, in the Download window: its default button
+run_it() {
+  xdotool windowfocus --sync "$(xdotool search --onlyvisible --name "^Download$" | head -1)"
+  sleep 0.3; xdotool key Return; sleep 2
+}
+
 # Home as in daily use, and two running transfers, in dark and in light.
 capture_activity() {
   mkdir -p "$D/out"
@@ -240,10 +285,10 @@ capture_activity() {
     shot "$D/out/home$suffix.png"
     rm -rf /home/alex/Downloads/Music /home/alex/Downloads/Videos; mkdir -p /home/alex/Downloads
     click 120 361 2.5; xdotool mousemove 390 397 click --repeat 2 --delay 90 1; sleep 2 # Videos
-    click 1140 303 2; click 860 699 2 # Download, Run
+    click 1140 303 2; run_it # Download
     click 427 116 2 # Up
     xdotool mousemove 629 245 click --repeat 2 --delay 90 1; sleep 2 # Music
-    click 1140 303 2; click 860 699 2
+    click 1140 303 2; run_it
     click 100 218 6; click 400 206 1; click 400 137 2; park # show both cards' details
     shot "$D/out/transfers${suffix:--dark}.png"
   done
@@ -275,6 +320,19 @@ capture_mirrors() {
   echo "Screenshots in $D/out"
 }
 
+# The Saved tasks page, in dark and in light.
+capture_tasks() {
+  mkdir -p "$D/out"
+  local t suffix
+  for t in ${THEMES:-2 1}; do
+    suffix=; [ "$t" = 1 ] && suffix=-light
+    WITH_TASKS=1 run "$t"
+    xdotool mousemove 100 260 click 1; sleep 1.5; xdotool mousemove 1390 810; sleep 1
+    shot "$D/out/tasks$suffix.png"
+  done
+  echo "Screenshots in $D/out"
+}
+
 # The Encryption page, in dark and in light.
 capture_encryption() {
   mkdir -p "$D/out"
@@ -296,5 +354,6 @@ case "$1" in
   capture-activity) setup; capture_activity ;;
   capture-encryption) capture_encryption ;;
   capture-mirrors) setup; capture_mirrors ;;
-  *) echo "usage: $0 setup | run <1 light, 2 dark> | mirrors <1|2> | capture | capture-activity | capture-mirrors" >&2; exit 1 ;;
+  capture-tasks) setup; capture_tasks ;;
+  *) echo "usage: $0 setup | run <1 light, 2 dark> | mirrors <1|2> | capture | capture-activity | capture-mirrors | capture-tasks | capture-encryption" >&2; exit 1 ;;
 esac

@@ -4,52 +4,12 @@ Ideas for future updates. They are collected here and shipped together in one
 release rather than one at a time. Tick an item off (or remove it) once it is
 in a release, and mention it in `CHANGELOG.md`.
 
-## Planned for 6.0.0
-
-The next release, agreed with the owner on 23 December 2026.
-
-- [x] Ideas taken from Rclone UI (own code, in `dev`): missed schedules are made up
-  for (`src/schedule_book.cpp`), *What takes up space* (`src/space_tree.cpp`,
-  `src/space_dialog.cpp`) and *Download from a link* (`src/link_download.cpp`; the
-  link goes to rclone in a private file, never on a command line).
-- [x] The explanation box of New mirror (`src/explain_box.cpp`) also in Upload,
-  Download, Mount, Two-way sync and New encrypted folder.
-- [x] The **Features** page (`src/features_page.cpp`, what each row does is in
-  `src/main_window_features.cpp`): a row gets its "New" label from the version in
-  its last field, so a new feature needs one line there and nothing to remove later.
-- [ ] Cryptomator vaults: create, unlock, use, lock (in `dev` since 23 December
-  2026). Cryptomator's own command-line tool 0.7.1 does the
-  work; `src/vault_tool.cpp` downloads it (checksums pinned in `src/vault.cpp`,
-  taken after checking the makers' signatures; update both together). rclone
-  shows the encrypted folder in a hidden place, the tool shows the vault as a
-  drive on top. Not shipped inside the app: its licence is AGPL.
-  The Encryption page (`src/encryption_page.cpp`) offers both kinds of encryption and
-  lists every encrypted folder.
-  Tests: `tests/test_vault*.cpp` (`RB_CRYPTOMATOR` = path of the tool for the
-  ones with a real vault) and `tools/windows-tests/vault.ps1`.
-  `src/vault_maker.cpp` makes a new one here and copies it to the cloud.
-  *Store as: In vault* in the Upload window (`MainWindow::uploadIntoVault`): an ordinary
-  rclone copy into the unlocked drive, then locked again. Never *Move* (the files are in the
-  drive before they are on the cloud) and never a saved task (needs the password).
-  On the Mac the drive needs nothing extra (`tools/mac-tests/walk.sh` tries it).
-- [ ] Mac with an Intel chip: now and then macOS doesn't tell screen readers which
-  files are in a tab, though they are on the screen (error -25202 for the list;
-  seen in the Mac test, never on Apple chips so far).
-
-- [x] Asked for by a user, in `dev`: arrows that unfold folders in the list
-  view (issue 8), like the list view on by default for new users, and the full transfer window for several files
-  or folders (issue 9). Several items are filter rules (`src/drop_upload.cpp`);
-  Sync gets `--delete-excluded=false`, or it would delete everything else at the
-  destination.
-
-- [x] Mac version, in `dev` for 6.0.0: `mac.yml` builds one app for Apple and Intel
-  chips (macOS 14.4 or later, as Qt 6.12 needs) and uses it on both (`tools/mac-tests/walk.sh`);
-  `update.yml` calls it and puts the disk image into the release. Not signed or
-  notarized (needs Apple's paid developer account), so macOS asks the user to
-  allow it, and it doesn't update itself: the download page opens.
+## Still to do
 
 - [ ] A real expired Google Drive or OneDrive sign-in, to confirm *Sign-in
   expired* and *Reconnect* on Windows.
+- [ ] After 6.0.0 is out: publish the AUR package (`packaging/aur/README.md`), and
+  update the winget submission.
 
 ## Plan on hold
 
@@ -115,7 +75,7 @@ Shipped in 5.7.0.
 
 - **AUR** (Arch): a `PKGBUILD` that installs the release AppImage or builds
   from source, kept in a separate AUR git repository the owner owns.
-- [x] `.deb` and `.rpm`, in `dev` for 6.0.0: `packaging/linux/make-packages.sh`
+- [x] `.deb` and `.rpm`: `packaging/linux/make-packages.sh`
   makes them from the AppImage's files; `test-package.sh` installs, starts,
   reinstalls and removes them on six systems in CI. They are not signed and
   there is no repository, so the app points to the download page.
@@ -125,6 +85,50 @@ Shipped in 5.7.0.
 ### Decisions needed from the owner
 - Backup: include remotes as an option (password-protected), or never?
 - Linux: AUR and `.deb` both, or `.deb` only?
+
+## Shipped in 6.0.0
+
+Agreed with the owner on 23 December 2026.
+
+- [x] Ideas taken from Rclone UI (own code): missed schedules are made up
+  for (`src/schedule_book.cpp`), *What takes up space* (`src/space_tree.cpp`,
+  `src/space_dialog.cpp`) and *Download from a link* (`src/link_download.cpp`; the
+  link goes to rclone in a private file, never on a command line).
+- [x] The explanation box of New mirror (`src/explain_box.cpp`) also in Upload,
+  Download, Mount, Two-way sync and New encrypted folder.
+- [x] The **Features** page (`src/features_page.cpp`, what each row does is in
+  `src/main_window_features.cpp`): a row gets its "New" label from the version in
+  its last field, so a new feature needs one line there and nothing to remove later.
+- [x] Cryptomator vaults: create, unlock, use, lock. Cryptomator's own command-line tool 0.7.1 does the
+  work; `src/vault_tool.cpp` downloads it (checksums pinned in `src/vault.cpp`,
+  taken after checking the makers' signatures; update both together). rclone
+  shows the encrypted folder in a hidden place, the tool shows the vault as a
+  drive on top. Not shipped inside the app: its licence is AGPL.
+  The Encryption page (`src/encryption_page.cpp`) offers both kinds of encryption and
+  lists every encrypted folder.
+  Tests: `tests/test_vault*.cpp` (`RB_CRYPTOMATOR` = path of the tool for the
+  ones with a real vault) and `tools/windows-tests/vault.ps1`.
+  `src/vault_maker.cpp` makes a new one here and copies it to the cloud.
+  *Store as: In vault* in the Upload window (`MainWindow::uploadIntoVault`): an ordinary
+  rclone copy into the unlocked drive, then locked again. Never *Move* (the files are in the
+  drive before they are on the cloud) and never a saved task (needs the password).
+  On the Mac the drive needs nothing extra (`tools/mac-tests/walk.sh` tries it).
+- [x] Asked for by users: arrows that unfold folders in the list
+  view (issue 8), like the list view on by default for new users, and the full transfer window for several files
+  or folders (issue 9). Several items are filter rules (`src/drop_upload.cpp`);
+  Sync gets `--delete-excluded=false`, or it would delete everything else at the
+  destination.
+
+- [x] Mac version: `mac.yml` builds one app for Apple and Intel
+  chips (macOS 14.4 or later, as Qt 6.12 needs) and uses it on both (`tools/mac-tests/walk.sh`);
+  `update.yml` calls it and puts the disk image into the release. Not signed or
+  notarized (needs Apple's paid developer account), so macOS asks the user to
+  allow it, and it doesn't update itself: the download page opens.
+- [x] Mac: Qt before 6.12 sometimes didn't tell screen readers which files are in a
+  tab. The Mac version is built with Qt 6.12.1, which fixes it. Its headers make
+  clang drop a null check at -O3 (`OpenLocally::copyName` crashed), so
+  `CMakeLists.txt` turns `__builtin_assume` off for clang.
+- [x] Linux on ARM, Homebrew and an AUR package: see *Package managers*.
 
 ## Shipped in 5.7.1
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [6.0.0] - 2026-12-24
 
 ### Added
 -   **Features page**, above *Settings* in the sidebar: everything the app can do in one list, with what is new, the user guide and the keyboard shortcuts on top. A click takes you there, or shows on your remote how it is done
@@ -36,7 +36,6 @@
 -   On a small screen, the buttons of the Upload and Download windows could end up below its edge
 -   Filtering in the list view no longer reads every folder on the screen from the cloud
 -   The app could crash when a stream ended by itself just while it asked whether to stop it. Such questions now close by themselves
-
 
 ## [5.7.1] - 2026-12-23
 
