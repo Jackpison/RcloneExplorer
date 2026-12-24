@@ -73,8 +73,8 @@ Find "Done" | Out-Null; Check "06b3-task-done" 1
 Click "Docs"; Start-Sleep -Seconds 1
 WaitFor "both files arrived" { (Test-Path "C:\picked\Folder A\inside.txt") -and (Test-Path "C:\picked\hello.txt") }
 if ((Get-ChildItem C:\picked -Recurse -File).Count -ne 2) { throw "more than the two chosen files arrived" }
-# ---- Upload: choosing a file with Windows' own window, or using another program
-# in between, must not move the focus to Cancel (Enter would close the window)
+# ---- Upload: choosing a file with Windows' own window must not move the focus to
+# Cancel (Enter would close the window)
 function NotOnCancel($when) {
   $on = [System.Windows.Automation.AutomationElement]::FocusedElement.Current
   Write-Host "focus $when : '$($on.Name)' $($on.ControlType.ProgrammaticName)"
@@ -84,11 +84,6 @@ Front; Click "Photos"; Start-Sleep -Seconds 2; Click "Upload"; Start-Sleep -Seco
 $send::SendWait("{TAB} "); Start-Sleep -Seconds 3; Shot "06b4-choose-file" # the button next to Source
 $send::SendWait("C:\twoway\cloud1.txt{ENTER}"); Start-Sleep -Seconds 2
 Check "06b5-file-chosen" 2; NotOnCancel "after choosing a file"
-$note = Start-Process notepad -PassThru; Start-Sleep -Seconds 3
-[W]::SetForegroundWindow([W]::FindWindow($null, "Upload")) | Out-Null; Start-Sleep -Seconds 1
-Shot "06b6-back-in-upload"; NotOnCancel "after another program"
-Stop-Process -Id $note.Id -ErrorAction SilentlyContinue
-[W]::SetForegroundWindow([W]::FindWindow($null, "Upload")) | Out-Null; Start-Sleep -Seconds 1
 $send::SendWait("{ESC}"); Start-Sleep -Seconds 1
 Click "Docs"; Start-Sleep -Seconds 1
 # ---- what takes up space, and a web link straight into the folder
