@@ -80,7 +80,7 @@ function NotOnCancel($when) {
   Write-Host "focus $when : '$($on.Name)' $($on.ControlType.ProgrammaticName)"
   if ($on.Name -eq "Cancel") { Shot "focus-on-cancel"; $script:problems += "$when : the focus is on Cancel" }
 }
-Front; $send::SendWait("^u"); Start-Sleep -Seconds 2; NotOnCancel "in the new Upload window"
+Front; Click "Upload"; Start-Sleep -Seconds 2; NotOnCancel "in the new Upload window"
 $send::SendWait("{TAB} "); Start-Sleep -Seconds 3; Shot "06b4-choose-file" # the button next to Source
 $send::SendWait("C:\twoway\cloud1.txt{ENTER}"); Start-Sleep -Seconds 2
 Check "06b5-file-chosen" 2; NotOnCancel "after choosing a file"
