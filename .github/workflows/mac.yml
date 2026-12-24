@@ -1,18 +1,13 @@
 name: Mac
 
-# Builds, tests and uses the Mac version. Releases do not contain it yet.
+# Builds, tests and uses the Mac version. "Build and release" (update.yml) calls
+# it, and its disk image goes into the release.
 on:
-  push:
-    branches: [dev]
-    paths-ignore: ["**.md", "site/**"]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   build:
@@ -71,7 +66,8 @@ jobs:
   use:
     name: Use it (${{ matrix.mac }})
     needs: build
-    if: ${{ !cancelled() && needs.build.outputs.image == 'yes' }}
+    # not on main and release tags: they hold what was already tried on dev
+    if: ${{ !cancelled() && needs.build.outputs.image == 'yes' && github.ref != 'refs/heads/main' && github.ref_type != 'tag' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:

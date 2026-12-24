@@ -40,10 +40,11 @@ The next release, agreed with the owner on 23 December 2026.
   Sync gets `--delete-excluded=false`, or it would delete everything else at the
   destination.
 
-- [ ] Mac version: in `dev` since 23 December 2026. `mac.yml` builds one app for
-  Apple and Intel chips (macOS 13 or later) and uses it on both
-  (`tools/mac-tests/walk.sh`). Left for the release: the disk image among the
-  release files and in the app's updater, README, website and guide.
+- [x] Mac version, in `dev` for 6.0.0: `mac.yml` builds one app for Apple and Intel
+  chips (macOS 13 or later) and uses it on both (`tools/mac-tests/walk.sh`);
+  `update.yml` calls it and puts the disk image into the release. Not signed or
+  notarized (needs Apple's paid developer account), so macOS asks the user to
+  allow it, and it doesn't update itself: the download page opens.
 
 - [ ] A real expired Google Drive or OneDrive sign-in, to confirm *Sign-in
   expired* and *Reconnect* on Windows.

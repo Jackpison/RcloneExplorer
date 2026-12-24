@@ -64,6 +64,11 @@ Kind kind(bool portableMode, const QString &appDir) {
   return portableMode ? Kind::PortableZip : Kind::Installer;
 #else
   Q_UNUSED(portableMode);
+#ifdef Q_OS_MACOS
+  if (appDir.endsWith(QLatin1String(".app/Contents/MacOS"))) {
+    return Kind::MacApp;
+  }
+#endif
   return appDir == packageFolder() ? Kind::Package : Kind::Other;
 #endif
 }

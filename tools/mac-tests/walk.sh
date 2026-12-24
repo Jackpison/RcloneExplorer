@@ -194,6 +194,15 @@ size=$(ui windows | sed -E 's/.*, ([0-9]+)\.0, ([0-9]+)\.0\)"\]$/\1/')
 osascript -e 'tell application "Rclone Explorer" to quit' || true
 until_ 10 "it quits when macOS asks" gone
 
+# ---- a copy that macOS knows was downloaded from the web, and that the user
+# allowed ("Open Anyway"): the app and the rclone inside must both be let through
+xattr -r -w com.apple.quarantine "00c1;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "/Applications/Rclone Explorer.app"
+defaults write $prefs Settings.closeToTray -bool false
+start; ui front
+sees "Docs" || { ui dump | tail -40; ps ax | grep -i '[r]clone'; }
+count 16-downloaded 1
+ui key 12 cmd; until_ 10 "it quits" gone
+
 ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i rclone && bad "it crashed"
 if [ $problems -gt 0 ]; then echo "$problems problem(s)"; exit 1; fi
 echo "Everything worked."

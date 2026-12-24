@@ -29,6 +29,7 @@ enum class Kind {
   Installer,   // Windows setup: the new setup runs
   AppImage,    // Linux AppImage: the download page opens
   Package,     // Linux .deb or .rpm: the download page opens
+  MacApp,      // Mac disk image: the download page opens
   Flatpak,     // Flathub updates it: no checks at all
   Scoop,       // Windows zip installed by Scoop: `scoop update` updates it
   Other        // built from source: the download page opens

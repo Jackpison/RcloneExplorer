@@ -2009,6 +2009,10 @@ void MainWindow::offerAppUpdate(bool interactive) {
   } else if (AppUpdater::kind() == AppUpdate::Kind::Package) {
     info = tr("Download the .deb or .rpm from the release page and install it over this version. "
               "Your settings, tasks and mirrors are kept.");
+  } else if (AppUpdater::kind() == AppUpdate::Kind::MacApp) {
+    info = tr("Download the disk image from the release page, quit Rclone Explorer and drag the "
+              "new one onto Applications. Your settings, tasks and mirrors are kept. macOS may ask "
+              "you to allow it again in System Settings → Privacy & Security.").toHtmlEscaped();
   } else {
     info = tr("Download it from the release page.");
   }

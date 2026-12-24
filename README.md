@@ -2,11 +2,12 @@
 
 <h1 align="center">Rclone Explorer</h1>
 
-<p align="center"><b>All your clouds in one window.</b><br>A modern rclone GUI for Windows and Linux: browse, transfer, mirror, mount and schedule,<br>with the full power of <a href="https://rclone.org/">rclone</a> and no command line.</p>
+<p align="center"><b>All your clouds in one window.</b><br>A modern rclone GUI for Windows, Linux and Mac: browse, transfer, mirror, mount and schedule,<br>with the full power of <a href="https://rclone.org/">rclone</a> and no command line.</p>
 
 <p align="center">
   <a href="../../releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/DOWNLOAD-WINDOWS-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
   <a href="../../releases/latest"><img alt="Download for Linux" src="https://img.shields.io/badge/DOWNLOAD-LINUX-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
+  <a href="../../releases/latest"><img alt="Download for Mac" src="https://img.shields.io/badge/DOWNLOAD-MAC-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
   <a href="https://jackpison.github.io/RcloneExplorer/"><img alt="Website" src="https://img.shields.io/badge/WEBSITE-1C1C1C?style=for-the-badge"></a>
   <a href="docs/Rclone-Explorer-Guide.pdf"><img alt="User guide (PDF)" src="https://img.shields.io/badge/USER_GUIDE-1C1C1C?style=for-the-badge"></a>
   <a href="https://github.com/sponsors/Jackpison"><img alt="Sponsor" src="https://img.shields.io/badge/SPONSOR-1C1C1C?style=for-the-badge&logo=githubsponsors&logoColor=EA4AAA"></a>
@@ -19,7 +20,7 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-F5B70A?labelColor=1C1C1C"></a>
 </p>
 
-![Rclone Explorer: all your clouds in one window. Browse, transfer, mirror and mount on Windows and Linux](docs/promo.png)
+![Rclone Explorer: all your clouds in one window. Browse, transfer, mirror and mount on Windows, Linux and Mac](docs/promo.png)
 
 <p align="center">Free and open source · No account, no ads, no telemetry · rclone included<br><i>An improved fork of <b>Rclone Browser</b>.</i></p>
 
@@ -113,7 +114,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 - Right-click a remote to sign in again, edit it in rclone config or remove it. Sort remotes by name, type or your own order. Logos for 30+ popular services are included, and you can [add your own](docs/remote-icons.md).
 
 **Drives and media**
-- **Mount** a remote as a drive (a drive letter on Windows, a folder on Linux) with a choice of cache mode. Drives can **mount again by themselves** when the app starts.
+- **Mount** a remote as a drive (a drive letter on Windows, a folder on Linux and Mac) with a choice of cache mode. Drives can **mount again by themselves** when the app starts.
 - **Cryptomator vaults**: an encrypted folder on any of your clouds, opened as a normal drive (a folder on Linux). The **Encryption** page takes you through it: download Cryptomator's own tool with one click, then **create** a vault or **open** one you have. Your vaults are listed there, ready to unlock (the app remembers where they are, never the password). **Lock** waits until every file is uploaded.
 - **Stream** media to a player such as [VLC](https://www.videolan.org/).
 
@@ -137,6 +138,7 @@ All downloads are on the [latest release](../../releases/latest). rclone is incl
 | Ubuntu 22.04+, Debian 12+, Mint 21+ | `RcloneExplorer-<version>-x86_64.deb` | Installs like any other program, with a menu entry |
 | Fedora, openSUSE Tumbleweed | `RcloneExplorer-<version>-x86_64.rpm` | The same for these systems |
 | Any Linux | `RcloneExplorer-<version>-x86_64.AppImage` | One file, nothing to install, runs on most distributions |
+| Mac, macOS 13 or later (new) | `RcloneExplorer-<version>-macos-universal.dmg` | For Apple and Intel chips |
 
 The Linux downloads are for 64-bit Intel and AMD computers (x86_64).
 
@@ -193,6 +195,16 @@ The app tells you when there is a new version: download it and install it the sa
 3. Run it.
 
 If the AppImage doesn't start, install FUSE 2 (`sudo apt install libfuse2t64` on Ubuntu 24.04 and newer, `libfuse2` on older releases) or run it with `--appimage-extract-and-run`. Mounting remotes needs FUSE 3 (`fuse3`).
+
+### Mac
+
+The Mac version is new. If something doesn't work, please [open an issue](../../issues).
+
+1. Open the downloaded `.dmg` and drag **Rclone Explorer** onto **Applications**.
+2. Open it from *Applications*. macOS says that it can't check the app, because it isn't registered with Apple (that needs a paid account). Click **Done**.
+3. Open *System Settings → Privacy & Security*, scroll down to *Rclone Explorer* and click **Open Anyway**. On macOS 13 and 14 you can also right-click the app and choose **Open**.
+
+This is needed once for each version. Mounting a cloud and Cryptomator vaults need nothing extra. To update, download the new version, quit the app and drag the new one onto *Applications*; your settings, saved tasks and mirrors are kept.
 
 ## First steps
 
@@ -283,13 +295,13 @@ No. Every download includes rclone and keeps it up to date. Remotes you already 
 Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen, Proton Drive, MEGA, Amazon S3, Backblaze B2, SFTP, WebDAV, encrypted remotes and more than 70 others.
 
 **Can it open Cryptomator vaults?**
-Yes, on Windows and with the Linux AppImage, on any cloud rclone supports. It can make new vaults too. Recovery keys, forgotten passwords and vaults of Cryptomator Hub need the Cryptomator app. Keep your password and recovery key safe: without them nobody can open the files. Rclone Explorer is not made or endorsed by the Cryptomator team.
+Yes, on Windows, Linux (not the Flatpak) and Mac, on any cloud rclone supports. It can make new vaults too. Recovery keys, forgotten passwords and vaults of Cryptomator Hub need the Cryptomator app. Keep your password and recovery key safe: without them nobody can open the files. Rclone Explorer is not made or endorsed by the Cryptomator team.
 
 **How is it different from rclone's built-in web GUI?**
 `rclone gui` runs in your web browser. Rclone Explorer is a desktop app with tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and self-updates, and it comes with rclone included.
 
 **Is there a Mac version?**
-No, only Windows 10/11 and 64-bit Linux.
+Yes, since version 6.0.0, for macOS 13 or later on Apple and Intel chips. See [Mac](#mac) for the first start.
 
 **Why does Windows warn about an unknown app?**
 Releases are not code-signed yet. Click **More info**, then **Run anyway**. See [Code signing policy](#code-signing-policy) for how to check a download.
@@ -322,13 +334,13 @@ Both update checks can be turned off in **Settings → Updates**. Settings, save
 - **Photo previews** are decoded only from images up to 25 MB, with a size check before decoding, so a crafted picture can't exhaust memory.
 - **Settings are checked when read back**, so an edited settings file can't slip an option to rclone. Starting the app a second time only asks the running one to show its window, over a connection only your user account can open.
 - **Hardened Windows build:** Control Flow Guard, CET shadow-stack compatibility, ASLR and DEP.
-- **Reproducible releases:** built by GitHub Actions from this repository, never on a personal computer, with every action and build tool pinned to an exact version and checksum. Both packages are started in a self-test before publishing.
+- **Reproducible releases:** built by GitHub Actions from this repository, never on a personal computer, with every action and build tool pinned to an exact version and checksum. Every download is started in a self-test before publishing.
 
 To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ### Code signing policy
 
-Windows releases are not code-signed yet, so Windows may warn the first time `Rclone Explorer.exe` runs (see [Windows](#windows)). To check that a download is genuine, compare its SHA-256 checksum with `SHA256SUMS.txt` on the release page (in PowerShell: `Get-FileHash <file>`).
+Releases are not code-signed yet, so Windows may warn the first time `Rclone Explorer.exe` runs (see [Windows](#windows)), and macOS asks you to allow the app (see [Mac](#mac)). To check that a download is genuine, compare its SHA-256 checksum with `SHA256SUMS.txt` on the release page (in PowerShell: `Get-FileHash <file>`; on a Mac: `shasum -a 256 <file>`).
 
 - Every release is built from this repository by the [Build and release workflow](.github/workflows/update.yml) on GitHub Actions.
 - Committers, reviewers and release approvers: [Jackpison](https://github.com/Jackpison)
@@ -374,7 +386,7 @@ Rclone Explorer is an improved fork of Rclone Browser (4.x and older), so your s
 **Settings → Tasks & mirrors** shows the folder this copy uses, with an **Open** button.
 
 <details>
-<summary><b>Folders on Windows and Linux</b></summary>
+<summary><b>Folders on Windows, Linux and Mac</b></summary>
 
 | | Windows, installed | Windows, portable | Linux |
 |---|---|---|---|
@@ -386,10 +398,20 @@ Rclone Explorer is an improved fork of Rclone Browser (4.x and older), so your s
 | Your remotes (`rclone.conf`) | `%APPDATA%\rclone\rclone.conf` | the same, or `rclone\rclone.conf` in the app folder to take your remotes with you | `~/.config/rclone/rclone.conf` |
 | Your own remote logos | `icons\remotes\` in the program folder | `icons\remotes\` in the app folder | `~/.local/share/rclone-browser/rclone-browser/icons/remotes/` |
 
+On a Mac:
+
+| | |
+|---|---|
+| Program | `/Applications/Rclone Explorer.app`, with rclone inside |
+| Settings | `~/Library/Preferences/com.rclone-browser.rclone-browser.plist` |
+| Saved tasks, mirrors, history, an updated rclone, Cryptomator's tool, your own logos | `~/Library/Application Support/rclone-browser/rclone-browser/` |
+| Photo previews and files you open | `~/Library/Caches/rclone-browser/rclone-browser/` |
+| Your remotes (`rclone.conf`) | `~/.config/rclone/rclone.conf` |
+
 - **Portable mode** is switched on by `Rclone Explorer.ini` next to the exe on Windows. On Linux, create a folder named like the AppImage plus `.config` next to it (for example `RcloneExplorer-<version>-x86_64.AppImage.config`); settings, tasks, mirrors and an updated rclone then stay in it.
 - **Photo previews** are cached in `%LOCALAPPDATA%\rclone-browser\rclone-browser\cache\thumbnails` on Windows and `~/.cache/rclone-browser/rclone-browser/thumbnails` on Linux.
 - **Files you open** are downloaded to `%TEMP%\RcloneExplorer-open` on Windows and `~/.cache/rclone-browser/rclone-browser/RcloneExplorer-open` on Linux. Both cache folders are private to your user account and can be deleted at any time.
-- **Start when I log in** adds `RcloneExplorer` under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` on Windows and `~/.config/autostart/rclone-explorer.desktop` on Linux. The Flatpak asks your desktop instead.
+- **Start when I log in** adds `RcloneExplorer` under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` on Windows and `~/.config/autostart/rclone-explorer.desktop` on Linux, and `~/Library/LaunchAgents/io.github.jackpison.RcloneExplorer.plist` on a Mac. The Flatpak asks your desktop instead.
 - Settings, saved tasks and mirrors are saved with a complete copy kept beside them until done, so a crash or a full disk can't lose them. If saving fails, for example in a read-only folder, the app tells you.
 
 </details>
@@ -403,11 +425,12 @@ None of these delete your rclone remotes (`rclone.conf`). To remove a remote too
 - **Scoop:** `scoop uninstall rclone-explorer` keeps your settings for a later install; `scoop uninstall --purge rclone-explorer` deletes them too.
 - **Linux, .deb or .rpm:** `sudo apt remove rclone-explorer`, `sudo dnf remove rclone-explorer` or `sudo zypper remove rclone-explorer`. Your settings stay; delete the two folders named below to remove them too.
 - **Linux, AppImage:** delete the `.AppImage` file. To also delete your settings, saved tasks and mirrors, delete `~/.config/rclone-browser/` and `~/.local/share/rclone-browser/`, or the `.config` folder next to a portable AppImage.
+- **Mac:** quit the app and move it from *Applications* to the Trash. To also delete your settings, saved tasks and mirrors, delete the *Settings* file and the *Application Support* folder named above.
 - **Linux, Flatpak:** `flatpak uninstall io.github.jackpison.RcloneExplorer` keeps your settings; add `--delete-data` to delete them too.
 
 ## Building from source
 
-Every push is built and tested by GitHub Actions ([`update.yml`](.github/workflows/update.yml)) for Windows, Linux and the Flatpak. Builds of `dev` are then opened and used like a person would on real Windows machines ([`windows-tests.yml`](.github/workflows/windows-tests.yml)). Pushing a tag that matches `VERSION`, such as `v5.5.0`, publishes a release with the Windows installer and portable zip, the AppImage and their checksums, which is then installed and updated through Scoop and winget ([`packages.yml`](.github/workflows/packages.yml)).
+Every push is built and tested by GitHub Actions ([`update.yml`](.github/workflows/update.yml)) for Windows, Linux, Mac and the Flatpak. Builds of `dev` are then opened and used like a person would on real Windows machines and Macs ([`windows-tests.yml`](.github/workflows/windows-tests.yml), [`mac.yml`](.github/workflows/mac.yml)), and the Linux packages are installed on six systems. Pushing a tag that matches `VERSION`, such as `v5.5.0`, publishes a release with the Windows installer and portable zip, the Linux packages, the Mac disk image and their checksums, which is then installed and updated through Scoop and winget ([`packages.yml`](.github/workflows/packages.yml)).
 
 <details>
 <summary><b>Build it on Windows or Linux</b></summary>

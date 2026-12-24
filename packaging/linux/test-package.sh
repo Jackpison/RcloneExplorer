@@ -14,15 +14,15 @@ if command -v apt-get >/dev/null; then
   quiet apt-get update
   install() { quiet apt-get install -y "$@"; }
   remove() { quiet apt-get remove -y "$1"; }
-  pkg=$(ls "$1"/*.deb); extra="xvfb xauth"
+  pkg=$(ls "$1"/*.deb); extra="xvfb"
 elif command -v dnf >/dev/null; then
   install() { quiet dnf install -y "$@"; }
   remove() { quiet dnf remove -y "$1"; }
-  pkg=$(ls "$1"/*.rpm); extra="xorg-x11-server-Xvfb xorg-x11-xauth"
+  pkg=$(ls "$1"/*.rpm); extra="xorg-x11-server-Xvfb"
 else
   install() { quiet zypper --non-interactive install --allow-unsigned-rpm "$@"; }
   remove() { quiet zypper --non-interactive remove "$1"; }
-  pkg=$(ls "$1"/*.rpm); extra="xvfb-run findutils"
+  pkg=$(ls "$1"/*.rpm); extra="xorg-x11-server-Xvfb findutils"
 fi
 install "$(realpath "$pkg")"
 echo "installed"
@@ -38,7 +38,10 @@ done
 [ -z "$missing" ] || fail "missing: $missing"
 # shellcheck disable=SC2086
 install $extra
-out=$(xvfb-run -a -n $screen rclone-explorer --selftest 2>&1) || { echo "$out"; fail "self-test"; }
+Xvfb ":$screen" -ac -screen 0 1400x900x24 >/tmp/screen.log 2>&1 &
+export DISPLAY=":$screen"
+for _ in $(seq 1 50); do [ -e "/tmp/.X11-unix/X$screen" ] && break; sleep 0.2; done
+out=$(rclone-explorer --selftest 2>&1) || { echo "$out"; fail "self-test"; }
 echo "$out"
 [ ! -e /usr/bin/rclone ] || fail "it brought its own /usr/bin/rclone"
 
@@ -47,7 +50,7 @@ mkdir -p ~/.config/rclone; printf '[Docs]\ntype = alias\nremote = /etc\n' > ~/.c
 own=/usr/lib/rclone-explorer/bin/rclone
 mv $own /tmp/rclone.real # each call is written down for a moment
 printf '#!/bin/sh\necho "$*" >> /tmp/calls\nexec /tmp/rclone.real "$@"\n' > $own; chmod +x $own
-timeout 40 xvfb-run -a -n $screen rclone-explorer >/tmp/app.log 2>&1 &
+timeout 40 rclone-explorer >/tmp/app.log 2>&1 &
 for _ in $(seq 1 40); do grep -qs listremotes /tmp/calls && break; sleep 0.5; done
 sleep 3
 for p in /proc/[0-9]*; do readlink "$p/exe" 2>/dev/null || true; done |
