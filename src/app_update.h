@@ -28,11 +28,14 @@ enum class Kind {
   PortableZip, // Windows zip with "Rclone Explorer.ini": files are swapped in place
   Installer,   // Windows setup: the new setup runs
   AppImage,    // Linux AppImage: the download page opens
+  Package,     // Linux .deb or .rpm: the download page opens
   Flatpak,     // Flathub updates it: no checks at all
   Scoop,       // Windows zip installed by Scoop: `scoop update` updates it
   Other        // built from source: the download page opens
 };
 Kind kind(bool portableMode, const QString &appDir = QString());
+// Where the .deb and .rpm put the program (packaging/linux/make-packages.sh).
+QString packageFolder();
 // The app folder is one of Scoop's: it holds Scoop's install.json and
 // manifest.json, or lies in …\scoop\apps\<name>\<version or current>.
 bool isScoopFolder(const QString &appDir);

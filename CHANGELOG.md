@@ -10,6 +10,7 @@
 -   **What takes up space** (Tools, and in the details pane): the biggest folders and files of a cloud or folder first. It counts in the background, and you can look into folders while it does
 -   **Download from a link** (Tools): paste a web link and the file goes straight into the folder on your cloud. It never replaces a file that is already there
 -   **Missed schedules are made up for**: a task or mirror that was due while the app was closed runs once, about a minute after the next start. Turn it off in *Settings → General → Run missed schedules*
+-   **`.deb` and `.rpm` packages for Linux**: install Rclone Explorer on Ubuntu, Debian, Mint, Fedora and openSUSE like any other program, with a menu entry and rclone included. The AppImage stays for all other systems
 -   **A few short lines say what will happen** in the Upload and Download windows (for Copy, Move and Sync), Mount, Two-way sync and New encrypted folder, like in New mirror
 
 ### Changed

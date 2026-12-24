@@ -6,7 +6,7 @@
   <name>Rclone Explorer</name>
   <summary>Browse, transfer and sync files on all your cloud storage with rclone</summary>
   <description>
-    <p>Rclone Explorer (formerly Rclone Browser) is a modern GUI for rclone on Windows and Linux.
+    <p>Rclone Explorer is a modern GUI for rclone, an improved fork of Rclone Browser.
     Browse, upload, download and sync files on Google Drive, OneDrive, Dropbox, pCloud, S3 and
     70+ other services.</p>
     <ul>

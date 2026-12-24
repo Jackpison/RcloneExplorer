@@ -2006,6 +2006,9 @@ void MainWindow::offerAppUpdate(bool interactive) {
   } else if (AppUpdater::kind() == AppUpdate::Kind::Scoop) {
     info = tr("Rclone Explorer was installed with Scoop, so update it with Scoop, which keeps "
               "your settings, tasks and mirrors:<br><br><code>scoop update rclone-explorer</code>");
+  } else if (AppUpdater::kind() == AppUpdate::Kind::Package) {
+    info = tr("Download the .deb or .rpm from the release page and install it over this version. "
+              "Your settings, tasks and mirrors are kept.");
   } else {
     info = tr("Download it from the release page.");
   }

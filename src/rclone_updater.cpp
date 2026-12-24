@@ -1,5 +1,6 @@
 #include "rclone_updater.h"
 #include "app_network.h"
+#include "app_update.h"
 #include "unzip.h"
 #include "utils.h"
 
@@ -60,11 +61,15 @@ QString RcloneUpdater::bundledPath() {
   if (IsFlatpak()) {
     return QStringLiteral("/app/bin/rclone"); // updated with the Flatpak
   }
-  const QString appDir = qEnvironmentVariable("APPDIR");
-  if (appDir.isEmpty()) {
-    return QString();
+  QString folder = qApp->applicationDirPath(); // the .deb and .rpm have it there too
+  if (folder != AppUpdate::packageFolder()) {
+    const QString appDir = qEnvironmentVariable("APPDIR");
+    if (appDir.isEmpty()) {
+      return QString();
+    }
+    folder = QDir(appDir).filePath("usr/bin");
   }
-  const QString path = QDir(appDir).filePath("usr/bin/rclone");
+  const QString path = QDir(folder).filePath("rclone");
   return QFileInfo(path).isExecutable() ? path : QString();
 #endif
 }

@@ -102,13 +102,46 @@ jobs:
       - name: AppImage
         run: packaging/linux/make-appimage.sh
 
+      # from the AppImage's files
+      - name: deb and rpm
+        run: |
+          sudo apt-get install -y -q rpm
+          packaging/linux/make-packages.sh
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-linux
           path: |
             dist/*.AppImage
             dist/*.AppImage.zsync
+            dist/*.deb
+            dist/*.rpm
           if-no-files-found: error
+
+  linux-packages:
+    name: Linux package (${{ matrix.system }})
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # the oldest that are supported, and the newest
+        system: ["ubuntu:22.04", "ubuntu:latest", "debian:12", "debian:latest", "fedora:latest", "opensuse/tumbleweed:latest"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-linux
+          path: dist
+
+      - name: Install, start, install again and remove
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: docker run --rm -v "$PWD:/repo:ro" "$SYSTEM" bash /repo/packaging/linux/test-package.sh /repo/dist
 
   memory:
     name: Memory checks
@@ -177,7 +210,7 @@ jobs:
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux, memory]
+    needs: [windows, linux, linux-packages, memory]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -204,7 +237,7 @@ jobs:
             exit 1
           fi
           echo "VERSION=$ver" >> "$GITHUB_ENV"
-          (cd dist && sha256sum *.zip *-setup.exe *.AppImage *.zsync > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          (cd dist && sha256sum *.zip *-setup.exe *.AppImage *.zsync *.deb *.rpm > SHA256SUMS.txt && cat SHA256SUMS.txt)
           python3 packaging/release_notes.py "$ver" dist/release-notes.md
 
       - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
@@ -216,6 +249,8 @@ jobs:
             dist/*-setup.exe
             dist/*.AppImage
             dist/*.zsync
+            dist/*.deb
+            dist/*.rpm
             dist/SHA256SUMS.txt
 
       # Flathub copy of the Flatpak manifest, building this release's tag

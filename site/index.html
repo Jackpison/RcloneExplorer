@@ -120,7 +120,7 @@
    "name": "Does Rclone Explorer work on Linux?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Yes. It is available as an AppImage for 64-bit Linux and works on Ubuntu, Fedora, Debian, Mint, Arch, openSUSE and others."
+    "text": "Yes. There is a .deb for Ubuntu, Debian and Mint, an .rpm for Fedora and openSUSE, and an AppImage that runs on most other 64-bit distributions, such as Arch."
    }
   },
   {
@@ -345,7 +345,7 @@
     <div class="wrap">
       <div class="section-title"><h2>Up and running in a minute</h2></div>
       <div class="steps">
-        <div class="step"><h3>Download it</h3><p><b>Windows:</b> run the installer, or unzip the portable version anywhere.<br><b>Linux:</b> make the AppImage executable and run it.</p></div>
+        <div class="step"><h3>Download it</h3><p><b>Windows:</b> run the installer, or unzip the portable version anywhere.<br><b>Linux:</b> install the .deb or .rpm, or make the AppImage executable and run it.</p></div>
         <div class="step"><h3>Add your cloud</h3><p>Click <b>New remote</b>, pick the service and sign in with your browser. Already use rclone? Your remotes are there.</p></div>
         <div class="step"><h3>Start</h3><p>Click a cloud to open it. Drag files in to upload, or drag a folder onto <b>Mirror</b> to keep it in sync.</p></div>
       </div>
@@ -363,7 +363,7 @@
         <details><summary>Which cloud services does it support?</summary><p>Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen, Proton Drive, MEGA, Amazon S3, Backblaze B2, SFTP, WebDAV, encrypted remotes and more than 70 others.</p></details>
         <details><summary>Is my data safe?</summary><p>Files go directly between your computer and your cloud. Your sign-ins stay in rclone's own configuration on your computer, and Rclone Explorer has no servers of its own.</p></details>
         <details><summary>Why does Windows warn about an unknown app?</summary><p>Releases are not code-signed yet, so Windows may say "Windows protected your PC". Choose <b>More info</b>, then <b>Run anyway</b>. Every release is built in public on GitHub and lists checksums you can compare.</p></details>
-        <details><summary>Does Rclone Explorer work on Linux?</summary><p>Yes. It is available as an AppImage for 64-bit Linux and works on Ubuntu, Fedora, Debian, Mint, Arch, openSUSE and others.</p></details>
+        <details><summary>Does Rclone Explorer work on Linux?</summary><p>Yes. There is a .deb for Ubuntu, Debian and Mint, an .rpm for Fedora and openSUSE, and an AppImage that runs on most other 64-bit distributions, such as Arch.</p></details>
         <details><summary>Is there a Mac version?</summary><p>No, only Windows 10/11 and 64-bit Linux.</p></details>
         <details><summary>Is Rclone Browser still maintained?</summary><p>The original Rclone Browser projects have had no releases for years. Rclone Explorer is an improved fork with a new design, current rclone and regular releases, and it picks up Rclone Browser's settings and saved tasks.</p></details>
         <details><summary>How is Rclone Explorer different from rclone's built-in web GUI?</summary><p><code>rclone gui</code> runs in a web browser. Rclone Explorer is a desktop app with tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and self-updates, and it includes rclone.</p></details>
@@ -443,12 +443,16 @@
       if (lin) parts.push("Linux AppImage " + mb(lin));
       var meta = document.getElementById("download-meta");
       meta.textContent = parts.join(" · ");
-      if (win) {
-        var zip = document.createElement("a");
-        zip.href = win.browser_download_url;
-        zip.textContent = "portable zip for Windows";
-        meta.append(" · ", zip);
+      function also(a, text) {
+        if (!a) return;
+        var link = document.createElement("a");
+        link.href = a.browser_download_url;
+        link.textContent = text;
+        meta.append(" · ", link);
       }
+      also(win, "portable zip for Windows");
+      also(assets.find(function (a) { return /\.deb$/i.test(a.name); }), ".deb for Ubuntu and Debian");
+      also(assets.find(function (a) { return /\.rpm$/i.test(a.name); }), ".rpm for Fedora");
     })
     .catch(function () {});
 </script>

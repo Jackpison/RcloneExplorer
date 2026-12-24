@@ -134,7 +134,11 @@ All downloads are on the [latest release](../../releases/latest). rclone is incl
 | Windows 10 / 11 | `RcloneExplorer-<version>-windows-x64-setup.exe` | Installer, with Start menu entry and uninstaller |
 | Windows 10 / 11 | `RcloneExplorer-<version>-windows-x64-portable.zip` | Portable: unzip anywhere, even a USB stick |
 | Windows 10 / 11 | [Scoop](#with-scoop) | `scoop install rclone-explorer` |
-| Linux x86_64 | `RcloneExplorer-<version>-x86_64.AppImage` | One file, runs on most distributions |
+| Ubuntu 22.04+, Debian 12+, Mint 21+ | `RcloneExplorer-<version>-x86_64.deb` | Installs like any other program, with a menu entry |
+| Fedora, openSUSE Tumbleweed | `RcloneExplorer-<version>-x86_64.rpm` | The same for these systems |
+| Any Linux | `RcloneExplorer-<version>-x86_64.AppImage` | One file, nothing to install, runs on most distributions |
+
+The Linux downloads are for 64-bit Intel and AMD computers (x86_64).
 
 Each release also has `SHA256SUMS.txt` to check your download.
 
@@ -162,11 +166,33 @@ scoop install rclone-explorer
 
 ### Linux
 
+**Ubuntu, Debian, Mint.** Open the downloaded `.deb` and choose *Install*, or in a terminal:
+
+```
+sudo apt install ./RcloneExplorer-*-x86_64.deb
+```
+
+**Fedora.** Open the downloaded `.rpm`, or:
+
+```
+sudo dnf install ./RcloneExplorer-*-x86_64.rpm
+```
+
+**openSUSE.** The package is not signed, so zypper has to be told that this is fine:
+
+```
+sudo zypper install --allow-unsigned-rpm ./RcloneExplorer-*-x86_64.rpm
+```
+
+The app tells you when there is a new version: download it and install it the same way, over the old one. Your settings, saved tasks and mirrors are kept, and rclone comes with it.
+
+**AppImage, on any distribution:**
+
 1. Download the `.AppImage` file.
 2. Make it executable: `chmod +x RcloneExplorer-*.AppImage`, or *Properties → Allow executing as program*.
 3. Run it.
 
-Works on most distributions, such as Ubuntu, Fedora, Debian, Mint, Arch and openSUSE. If it doesn't start, install FUSE 2 (`sudo apt install libfuse2t64` on Ubuntu 24.04 and newer, `libfuse2` on older releases) or run it with `--appimage-extract-and-run`. Mounting remotes needs FUSE 3 (`fuse3`).
+If the AppImage doesn't start, install FUSE 2 (`sudo apt install libfuse2t64` on Ubuntu 24.04 and newer, `libfuse2` on older releases) or run it with `--appimage-extract-and-run`. Mounting remotes needs FUSE 3 (`fuse3`).
 
 ## First steps
 
@@ -352,7 +378,7 @@ Rclone Explorer is an improved fork of Rclone Browser (4.x and older), so your s
 
 | | Windows, installed | Windows, portable | Linux |
 |---|---|---|---|
-| Program | `%LOCALAPPDATA%\Programs\Rclone Explorer` (only for me) or `C:\Program Files\Rclone Explorer` (everyone) | the folder you unzipped | the `.AppImage` file |
+| Program | `%LOCALAPPDATA%\Programs\Rclone Explorer` (only for me) or `C:\Program Files\Rclone Explorer` (everyone) | the folder you unzipped | the `.AppImage` file, or `/usr/lib/rclone-explorer` (.deb and .rpm) |
 | Settings | the registry | `Rclone Explorer.ini` in the app folder | `~/.config/rclone-browser/` |
 | Saved tasks, mirrors, history | `%LOCALAPPDATA%\rclone-browser\rclone-browser` | the app folder | `~/.local/share/rclone-browser/rclone-browser/` |
 | rclone | included, updates in `%LOCALAPPDATA%\rclone-browser\rclone-browser` | `rclone\rclone.exe` in the app folder | included, updates in `~/.local/share/rclone-browser/rclone-browser/` |
@@ -375,6 +401,7 @@ None of these delete your rclone remotes (`rclone.conf`). To remove a remote too
 - **Windows, installed:** *Settings → Apps → Installed apps → Rclone Explorer → Uninstall*. It asks whether to also delete your settings, saved tasks and mirrors.
 - **Windows, portable:** delete the folder. Everything the app wrote is in it.
 - **Scoop:** `scoop uninstall rclone-explorer` keeps your settings for a later install; `scoop uninstall --purge rclone-explorer` deletes them too.
+- **Linux, .deb or .rpm:** `sudo apt remove rclone-explorer`, `sudo dnf remove rclone-explorer` or `sudo zypper remove rclone-explorer`. Your settings stay; delete the two folders named below to remove them too.
 - **Linux, AppImage:** delete the `.AppImage` file. To also delete your settings, saved tasks and mirrors, delete `~/.config/rclone-browser/` and `~/.local/share/rclone-browser/`, or the `.config` folder next to a portable AppImage.
 - **Linux, Flatpak:** `flatpak uninstall io.github.jackpison.RcloneExplorer` keeps your settings; add `--delete-data` to delete them too.
 

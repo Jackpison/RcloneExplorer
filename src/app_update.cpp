@@ -35,6 +35,8 @@ const Asset *Release::asset(const QString &name) const {
   return nullptr;
 }
 
+QString packageFolder() { return QStringLiteral("/usr/lib/rclone-explorer/bin"); }
+
 bool isScoopFolder(const QString &appDir) {
   // Scoop writes these two files into every version folder of an app, also
   // when Scoop lives somewhere other than ...\scoop
@@ -62,8 +64,7 @@ Kind kind(bool portableMode, const QString &appDir) {
   return portableMode ? Kind::PortableZip : Kind::Installer;
 #else
   Q_UNUSED(portableMode);
-  Q_UNUSED(appDir);
-  return Kind::Other;
+  return appDir == packageFolder() ? Kind::Package : Kind::Other;
 #endif
 }
 

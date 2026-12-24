@@ -263,11 +263,20 @@ p("The app is not code-signed yet, so Windows may show *Windows protected your P
 note("Tip", "To check that a download is genuine, compare its SHA-256 checksum with `SHA256SUMS.txt` "
      "on the release page. In PowerShell: `Get-FileHash <file>`.")
 h2("Installing on Linux")
+table(["System", "What to do"], [
+    ["Ubuntu 22.04+, Debian 12+, Mint 21+", f"Download `RcloneExplorer-{VERSION}-x86_64.deb` and open it, or "
+     "`sudo apt install ./RcloneExplorer-*-x86_64.deb`."],
+    ["Fedora", f"Download `RcloneExplorer-{VERSION}-x86_64.rpm` and open it, or "
+     "`sudo dnf install ./RcloneExplorer-*-x86_64.rpm`."],
+    ["openSUSE Tumbleweed", "`sudo zypper install --allow-unsigned-rpm ./RcloneExplorer-*-x86_64.rpm`"],
+    ["Others", "The AppImage, below."],
+], (0.36, 0.64))
+p("A new version is installed the same way, over the old one. Your settings are kept.")
 steps(f"Download `RcloneExplorer-{VERSION}-x86_64.AppImage` from the latest release.",
       "Make it executable: `chmod +x RcloneExplorer-*.AppImage`, or in your file manager "
       "*Properties → Allow executing as program*.",
       "Run it.")
-p("If it does not start, install FUSE 2 (`libfuse2t64` on Ubuntu 24.04 and newer, `libfuse2` on "
+p("If the AppImage does not start, install FUSE 2 (`libfuse2t64` on Ubuntu 24.04 and newer, `libfuse2` on "
   "older releases) or start it with `--appimage-extract-and-run`.")
 h2("First start")
 p("Your rclone remotes appear on the Home page and in the sidebar. If you have none yet, click "
@@ -778,6 +787,8 @@ table(["Version", "How to remove it"], [
     ["Windows, portable", "Delete the folder. Everything the app wrote is in it."],
     ["Scoop", "`scoop uninstall rclone-explorer` keeps your settings, saved tasks and mirrors; "
      "`scoop uninstall --purge rclone-explorer` deletes them too."],
+    ["Linux, .deb or .rpm", "`sudo apt remove rclone-explorer`, `sudo dnf remove rclone-explorer` or "
+     "`sudo zypper remove rclone-explorer`. Your settings stay."],
     ["Linux, AppImage", "Delete the `.AppImage` file. To also delete your settings, saved tasks and "
      "mirrors, delete `~/.config/rclone-browser/` and `~/.local/share/rclone-browser/` (or the "
      "`.config` folder next to a portable AppImage)."],

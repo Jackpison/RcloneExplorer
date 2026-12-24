@@ -126,10 +126,10 @@ Shipped in 5.7.0.
 
 - **AUR** (Arch): a `PKGBUILD` that installs the release AppImage or builds
   from source, kept in a separate AUR git repository the owner owns.
-- **`.deb`** for Ubuntu/Debian: built in CI from the existing Linux build
-  (`cpack` or `dpkg-deb`), attached to the release with its checksum,
-  `rclone` as a recommended package. An `.rpm` (Fedora) the same way if it's
-  easy.
+- [x] `.deb` and `.rpm`, in `dev` for 6.0.0: `packaging/linux/make-packages.sh`
+  makes them from the AppImage's files; `test-package.sh` installs, starts,
+  reinstalls and removes them on six systems in CI. They are not signed and
+  there is no repository, so the app points to the download page.
 - Before each submission, read that place's rules on AI help (lesson from
   Flathub). AUR's rules and the Debian package page get checked first.
 
