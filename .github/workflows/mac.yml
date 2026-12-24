@@ -10,7 +10,7 @@ on:
         description: "Test this build: the number in its URL (empty: build first)"
         required: false
       repeat:
-        description: "How often to quit with a vault open and unlock it again"
+        description: "How often to run the vault test"
         default: "1"
 
 permissions:
@@ -104,10 +104,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { mac: Apple chip, os: macos-15 }
-          - { mac: "Apple chip, macOS 26", os: macos-26 }
-          - { mac: Intel, os: macos-15-intel }
+        # macOS 26 only when this is run by hand (then "repeat" is set): GitHub
+        # rarely has two Apple-chip machines free, and cancels what waits too long
+        include: >-
+          ${{ fromJSON(inputs.repeat && '[{"mac":"Apple chip","os":"macos-15"},{"mac":"Apple chip, macOS 26","os":"macos-26"},{"mac":"Intel","os":"macos-15-intel"}]'
+          || '[{"mac":"Apple chip","os":"macos-15"},{"mac":"Intel","os":"macos-15-intel"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

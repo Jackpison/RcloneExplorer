@@ -1,6 +1,6 @@
 #!/bin/bash
 # The unit test of a vault's life with Cryptomator's own tool, as the app
-# downloads it: vaults.sh [how often to repeat quitting with files to upload].
+# downloads it: vaults.sh [how often].
 # dist/ holds the disk image (for its rclone) and test_vault_session.
 set -euo pipefail
 repeat=${1:-1}
@@ -29,7 +29,7 @@ bad=0
 "$test" || bad=1
 for ((i = 2; i <= repeat; i++)); do
   echo "== again: $i"
-  "$test" quitWhileUploading > "$work/again.txt" 2>&1 || { bad=$((bad + 1)); cat "$work/again.txt"; }
+  "$test" unlockUseLock quitWhileUploading > "$work/again.txt" 2>&1 || { bad=$((bad + 1)); cat "$work/again.txt"; }
 done
 echo "$bad of $repeat failed"
 [ "$bad" = 0 ]
