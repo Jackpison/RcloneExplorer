@@ -46,9 +46,11 @@ if [ -d "$1" ]; then
   brew style $name || fail "brew style"
   cask "$ver"
   git -C "$(brew --repository $tap)" pull -q
-  brew outdated --cask $name | grep -q rclone-explorer || fail "it does not see the update"
+  new=$(brew outdated --cask $name || true) # its exit code says that there is one
+  [[ "$new" == *rclone-explorer* ]] || fail "it does not see the update: '$new'"
   brew upgrade --cask $name
-  brew list --cask --versions rclone-explorer | grep -q " $ver" || fail "the update"
+  listed=$(brew list --cask --versions rclone-explorer)
+  [[ "$listed" == *" $ver"* ]] || fail "after the update it lists '$listed'"
   [ "$(version)" = "$ver" ] || fail "updated to $(version)"
 fi
 [ -f "$own/homebrew-test" ] || fail "the update took the user's files"
