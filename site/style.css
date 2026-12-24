@@ -69,6 +69,7 @@ h1.pill { margin: 0; }
 .for .ic { width: 18px; height: 18px; }
 .btn { display: inline-flex; align-items: center; gap: 10px; border-radius: 12px; padding: 14px 24px;
   font-weight: 700; font-size: 17px; border: 1px solid var(--stroke); color: var(--text); background: var(--card); }
+.cta .btn { min-width: 210px; justify-content: center; }
 .btn:hover { text-decoration: none; background: var(--card-hover); }
 .btn.primary { background: var(--gold-btn); border-color: var(--gold-btn); color: var(--on-gold); }
 .btn.primary:hover { background: #FFC93C; }
