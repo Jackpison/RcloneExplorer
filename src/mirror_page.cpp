@@ -1,4 +1,5 @@
 #include "mirror_page.h"
+#include "motion.h"
 #include "home_page.h"
 #include "job_widget.h"
 #include "mirror_dialog.h"
@@ -26,9 +27,6 @@ bool isSafetyStop(TwoWay::Stop s) {
 // writes down where it stopped.
 constexpr int kBothWaysGraceMs = 45 * 1000;
 
-QString scheduleKey(const QUuid &id) {
-  return "MirrorSchedules/" + id.toString(QUuid::WithoutBraces);
-}
 
 } // namespace
 
@@ -37,7 +35,7 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
     : QWidget(parent), mAddTransfer(std::move(addTransfer)),
       mShowTransfers(std::move(showTransfers)) {
   mPlans = MirrorStore::loadPlans();
-  loadSchedules();
+  mSchedules.load();
   setAcceptDrops(true);
 
   auto *v = new QVBoxLayout(this);
@@ -150,6 +148,7 @@ MirrorPage::MirrorPage(AddTransfer addTransfer, std::function<void()> showTransf
   mScroll = new QScrollArea;
   mScroll->setWidgetResizable(true);
   mScroll->setFrameShape(QFrame::NoFrame);
+  Motion::smoothWheel(mScroll, this);
   mScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   v->addWidget(mScroll, 1);
 
@@ -298,8 +297,7 @@ int MirrorPage::importPlans(const QList<Mirror::Plan> &plans,
     ++added;
     const Schedule s = schedules.value(p.id);
     if (s.enabled()) {
-      GetSettings()->setValue(scheduleKey(p.id), s.serialize());
-      mSchedules.insert(p.id, s);
+      mSchedules.set(p.id, s);
     }
   }
   if (added > 0) {
@@ -435,28 +433,13 @@ void MirrorPage::removePlan(const QUuid &id) {
   forgetSizes(*p);
   mPlans.removeIf([&](const Mirror::Plan &x) { return x.id == id; });
   TwoWay::forget(MirrorStore::dataDir(), id);
-  GetSettings()->remove(scheduleKey(id));
   mSchedules.remove(id);
-  mNextRun.remove(id);
   forgetResult(id);
   save();
   scheduleRebuild();
 }
 
 // ---------------------------------------------------------- schedules --
-
-void MirrorPage::loadSchedules() {
-  auto settings = GetSettings();
-  settings->beginGroup("MirrorSchedules");
-  for (const QString &key : settings->childKeys()) {
-    const QUuid id(key);
-    const Schedule s = Schedule::parse(settings->value(key).toString());
-    if (!id.isNull() && s.enabled()) {
-      mSchedules.insert(id, s);
-    }
-  }
-  settings->endGroup();
-}
 
 void MirrorPage::editSchedule(const QUuid &id) {
   const Mirror::Plan *p = find(id);
@@ -467,28 +450,14 @@ void MirrorPage::editSchedule(const QUuid &id) {
   if (dialog.exec() != QDialog::Accepted) {
     return;
   }
-  const Schedule s = dialog.schedule();
-  if (s.enabled()) {
-    GetSettings()->setValue(scheduleKey(id), s.serialize());
-    mSchedules.insert(id, s);
-    mNextRun.insert(id, s.next(QDateTime::currentDateTime()));
-  } else {
-    GetSettings()->remove(scheduleKey(id));
-    mSchedules.remove(id);
-    mNextRun.remove(id);
-  }
+  mSchedules.set(id, dialog.schedule());
   scheduleRebuild();
 }
 
 QDateTime MirrorPage::nextScheduled(QString *title) const {
-  const QDateTime now = QDateTime::currentDateTime();
   QDateTime best;
   for (const auto &p : std::as_const(mPlans)) {
-    const auto s = mSchedules.constFind(p.id);
-    if (s == mSchedules.constEnd() || waitsForFirstSync(p)) {
-      continue;
-    }
-    const QDateTime at = mNextRun.value(p.id, s->next(now));
+    const QDateTime at = waitsForFirstSync(p) ? QDateTime() : mSchedules.next(p.id);
     if (at.isValid() && (!best.isValid() || at < best)) {
       best = at;
       if (title) {
@@ -506,22 +475,10 @@ void MirrorPage::tick() {
   }
   const QDateTime now = QDateTime::currentDateTime();
   for (const auto &p : std::as_const(mPlans)) {
-    const auto s = mSchedules.constFind(p.id);
-    if (s == mSchedules.constEnd()) {
-      continue;
-    }
-    auto next = mNextRun.find(p.id);
-    if (next == mNextRun.end() || !next.value().isValid()) {
-      const QDateTime t = s->next(now);
-      if (t.isValid()) {
-        mNextRun.insert(p.id, t);
-      }
-      continue;
-    }
-    if (now < next.value() || mActive) {
+    if (mActive || !mSchedules.isDue(p.id, now)) {
       continue; // not due, or wait for the run in progress
     }
-    mNextRun[p.id] = s->next(now);
+    mSchedules.hadItsTurn(p.id, now);
     if (waitsForFirstSync(p)) {
       continue;
     }
@@ -1100,34 +1057,20 @@ void MirrorPage::updateBanner() {
 
 QWidget *MirrorPage::emptyState() {
   auto *w = new QWidget;
-  auto *v = new QVBoxLayout(w);
-  v->addStretch(1);
-  auto *icon = new QLabel;
-  icon->setPixmap(Theme::icon("mirror", Theme::accent()).pixmap(56, 56));
-  icon->setAlignment(Qt::AlignCenter);
-  v->addWidget(icon);
-  const bool enough = !mRemotes.isEmpty(); // one remote and this PC are enough
-  auto *text = new QLabel(
-      enough ? tr("<b>No mirrors yet</b><br><br>Pick a folder, or any sub-folder, of a remote or "
-                  "of this PC, and choose where its copies should live. You can also drag a "
-                  "folder from your file manager onto this page.")
-             : tr("<b>Add a remote first</b><br><br>A mirror keeps copies of a folder on your "
-                  "remotes and this PC. Click <b>New remote</b> on the Home page."));
-  text->setAlignment(Qt::AlignCenter);
-  text->setProperty("secondary", true);
-  text->setWordWrap(true);
-  v->addWidget(text);
-  if (enough) {
-    auto *b = new QPushButton(Theme::icon("add", QColor("#1A1405")), tr("New mirror"));
-    b->setProperty("accent", true);
-    QObject::connect(b, &QPushButton::clicked, this, [this]() { editPlan(QUuid()); });
-    auto *h = new QHBoxLayout;
-    h->addStretch(1);
-    h->addWidget(b);
-    h->addStretch(1);
-    v->addLayout(h);
+  if (mRemotes.isEmpty()) { // one remote and this PC are enough
+    Home::emptyState(w, QStringLiteral("mirror"), tr("Add a remote first"),
+                     tr("A mirror keeps copies of a folder on your remotes and this PC. Click "
+                        "New remote on the Home page."));
+    return w;
   }
-  v->addStretch(2);
+  auto *add = new QPushButton(Theme::icon("add", QColor("#1A1405")), tr("New mirror"));
+  add->setProperty("accent", true);
+  QObject::connect(add, &QPushButton::clicked, this, [this]() { editPlan(QUuid()); });
+  Home::emptyState(w, QStringLiteral("mirror"), tr("No mirrors yet"),
+                   tr("Pick a folder, or any sub-folder, of a remote or of this PC, and choose "
+                      "where its copies should live. You can also drag a folder from your file "
+                      "manager onto this page."),
+                   add);
   return w;
 }
 

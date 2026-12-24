@@ -1,7 +1,7 @@
 # Shared by the Windows tests: sets up a copy of the app with three "clouds",
 # finds and clicks things in the running app ($script:p), and takes screenshots
 # into shots\.
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes, WindowsBase
 Add-Type @"
 using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
 public static class W {
@@ -96,8 +96,15 @@ function Check($step, $expected) {
   $wins | ForEach-Object { Write-Host "    $_" }
   if ($wins.Count -ne $expected) { $script:problems += "$step : $($wins.Count) windows, expected $expected : $($wins -join ' ; ')" }
 }
+function Wheel($by) { # over the content of the window in front
+  $r = [System.Windows.Automation.AutomationElement]::FromHandle([W]::GetForegroundWindow()).Current.BoundingRectangle
+  [W]::SetCursorPos([int]($r.X + $r.Width * 0.97), [int]($r.Y + $r.Height * 0.6)) | Out-Null
+  [W]::mouse_event(0x800, 0, 0, [BitConverter]::ToUInt32([BitConverter]::GetBytes([int]$by), 0), [UIntPtr]::Zero)
+}
 function Find($text) {
   for ($i = 0; $i -lt 20; $i++) {
+    # not in sight: perhaps further down the page, or up
+    if ($i -eq 8) { Wheel -1200 } elseif ($i -eq 14) { Wheel 2400 }
     $cond = New-Object System.Windows.Automation.AndCondition(
       (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $script:p.Id)),
       (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $text)))
@@ -120,11 +127,32 @@ function Find($text) {
     } catch { Write-Host "  (asking Windows again: $($_.Exception.Message))" }
     Start-Sleep -Milliseconds 500
   }
+  Write-Host "nothing called '$text' on screen, only: $((Get-Texts) -join ' | ')"
+  Shot "missing"
   throw "nothing called '$text' on screen"
+}
+# every text the app shows now
+function Get-Texts() {
+  $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $script:p.Id)
+  [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond) |
+    ForEach-Object { $_.Current.Name } | Where-Object { $_ }
 }
 # a real mouse click in the middle of the element
 function Click($text, [switch]$Double, $hold = 0) { # hold: ms until the button is let go
   $r = (Find $text).Current.BoundingRectangle
+  # further down the page, or only half in sight: scrolled first, as a person would
+  for ($i = 0; ; $i++) {
+    $at = $null
+    try { $at = [System.Windows.Automation.AutomationElement]::FromPoint((New-Object System.Windows.Point(($r.X + $r.Width / 2), ($r.Y + $r.Height / 2)))) } catch {}
+    $c = (Find $text).Current
+    if ($c.ControlType -ne [System.Windows.Automation.ControlType]::Button -or ($at -and $at.Current.Name -eq $c.Name)) { break }
+    if ($i -eq 15) { Shot "missing"; throw "'$text' cannot be scrolled into sight" }
+    Write-Host "  ('$text' is not all in sight: scrolling)"
+    $w = [System.Windows.Automation.AutomationElement]::FromHandle([W]::GetForegroundWindow()).Current.BoundingRectangle
+    if ($r.Y -lt $w.Y + $w.Height / 3) { Wheel 360 } else { Wheel -360 }
+    Start-Sleep -Milliseconds 900
+    $r = (Find $text).Current.BoundingRectangle
+  }
   [W]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
   Start-Sleep -Milliseconds 200
   $n = 1; if ($Double) { $n = 2 }

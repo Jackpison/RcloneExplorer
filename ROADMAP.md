@@ -4,12 +4,16 @@ Ideas for future updates. They are collected here and shipped together in one
 release rather than one at a time. Tick an item off (or remove it) once it is
 in a release, and mention it in `CHANGELOG.md`.
 
-## Planned for the next release
-
-Collected until there is enough for a release.
+## Still to do
 
 - [ ] A real expired Google Drive or OneDrive sign-in, to confirm *Sign-in
   expired* and *Reconnect* on Windows.
+- [ ] Intel Macs only: macOS sometimes stops telling other programs, such as a
+  screen reader, about one item of a window (error -25202, seen for a button and
+  for a row of the sidebar). It is on the screen and works. `walk.sh` prints a
+  NOTE when it happens.
+- [ ] After 6.0.0 is out: publish the AUR package (`packaging/aur/README.md`), and
+  update the winget submission.
 
 ## Plan on hold
 
@@ -52,21 +56,7 @@ wrong password, a backup from 5.6.0 restored into 5.7.0.
 
 ### 3. Translations
 
-*What you'll see*: *Settings → Appearance → Language* ("System default" plus
-the languages that exist); the app restarts in that language. The website
-and README say which languages exist and how to help.
-
-*How it works*: the text already goes through `tr()` (about 1 300 strings).
-Add `qt_add_translations` with `.ts` files in `translations/`, load
-`QTranslator` for the app and Qt's own (buttons such as Cancel), keep
-`EnglishPlurals` for English. A CI step fails if new text is missing from
-the `.ts` files. Number, date and size formats follow the chosen language.
-
-*Decision for the owner*: which first languages, and who checks them.
-Machine-made translations need a native speaker to check before shipping;
-start with one or two, marked "help wanted" for the rest. Also check that
-long words (German) don't cut off buttons: the walk takes screenshots in
-each language.
+Not wanted (owner, 24 December 2026).
 
 ### 4. Keyboard and screen-reader pass
 
@@ -89,17 +79,60 @@ Shipped in 5.7.0.
 
 - **AUR** (Arch): a `PKGBUILD` that installs the release AppImage or builds
   from source, kept in a separate AUR git repository the owner owns.
-- **`.deb`** for Ubuntu/Debian: built in CI from the existing Linux build
-  (`cpack` or `dpkg-deb`), attached to the release with its checksum,
-  `rclone` as a recommended package. An `.rpm` (Fedora) the same way if it's
-  easy.
+- [x] `.deb` and `.rpm`: `packaging/linux/make-packages.sh`
+  makes them from the AppImage's files; `test-package.sh` installs, starts,
+  reinstalls and removes them on six systems in CI. They are not signed and
+  there is no repository, so the app points to the download page.
 - Before each submission, read that place's rules on AI help (lesson from
   Flathub). AUR's rules and the Debian package page get checked first.
 
 ### Decisions needed from the owner
 - Backup: include remotes as an option (password-protected), or never?
-- Translations: which languages first, and is there someone to check them?
 - Linux: AUR and `.deb` both, or `.deb` only?
+
+## Shipped in 6.0.0
+
+Agreed with the owner on 23 December 2026.
+
+- [x] Ideas taken from Rclone UI (own code): missed schedules are made up
+  for (`src/schedule_book.cpp`), *What takes up space* (`src/space_tree.cpp`,
+  `src/space_dialog.cpp`) and *Download from a link* (`src/link_download.cpp`; the
+  link goes to rclone in a private file, never on a command line).
+- [x] The explanation box of New mirror (`src/explain_box.cpp`) also in Upload,
+  Download, Mount, Two-way sync and New encrypted folder.
+- [x] The **Features** page (`src/features_page.cpp`, what each row does is in
+  `src/main_window_features.cpp`): a row gets its "New" label from the version in
+  its last field, so a new feature needs one line there and nothing to remove later.
+- [x] Cryptomator vaults: create, unlock, use, lock. Cryptomator's own command-line tool 0.7.1 does the
+  work; `src/vault_tool.cpp` downloads it (checksums pinned in `src/vault.cpp`,
+  taken after checking the makers' signatures; update both together). rclone
+  shows the encrypted folder in a hidden place, the tool shows the vault as a
+  drive on top. Not shipped inside the app: its licence is AGPL.
+  The Encryption page (`src/encryption_page.cpp`) offers both kinds of encryption and
+  lists every encrypted folder.
+  Tests: `tests/test_vault*.cpp` (`RB_CRYPTOMATOR` = path of the tool for the
+  ones with a real vault) and `tools/windows-tests/vault.ps1`.
+  `src/vault_maker.cpp` makes a new one here and copies it to the cloud.
+  *Store as: In vault* in the Upload window (`MainWindow::uploadIntoVault`): an ordinary
+  rclone copy into the unlocked drive, then locked again. Never *Move* (the files are in the
+  drive before they are on the cloud) and never a saved task (needs the password).
+  On the Mac the drive needs nothing extra (`tools/mac-tests/walk.sh` tries it).
+- [x] Asked for by users: arrows that unfold folders in the list
+  view (issue 8), like the list view on by default for new users, and the full transfer window for several files
+  or folders (issue 9). Several items are filter rules (`src/drop_upload.cpp`);
+  Sync gets `--delete-excluded=false`, or it would delete everything else at the
+  destination.
+
+- [x] Mac version: `mac.yml` builds one app for Apple and Intel
+  chips (macOS 14.4 or later, as Qt 6.12 needs) and uses it on both (`tools/mac-tests/walk.sh`);
+  `update.yml` calls it and puts the disk image into the release. Not signed or
+  notarized (needs Apple's paid developer account), so macOS asks the user to
+  allow it, and it doesn't update itself: the download page opens.
+- [x] Mac: Qt before 6.12 sometimes didn't tell screen readers which files are in a
+  tab. The Mac version is built with Qt 6.12.1, which fixes that. Its headers make
+  clang drop a null check at -O3 (`OpenLocally::copyName` crashed), so
+  `CMakeLists.txt` turns `__builtin_assume` off for clang.
+- [x] Linux on ARM, Homebrew and an AUR package: see *Package managers*.
 
 ## Shipped in 5.7.1
 
@@ -198,11 +231,26 @@ source; This PC screenshots; animated light/dark switch (inspired by Magic UI's
 [Animated Theme Toggler](https://magicui.design/docs/components/animated-theme-toggler)),
 which also hides the restyling pause; shadowed-name warnings tidied.
 
+## Package managers
+
+- [ ] **AUR** (Arch, Manjaro, EndeavourOS): every push tests the package in an
+  Arch container, and each release has its files in the `aur-<version>`
+  artifact. Publishing is an owner's step, see `packaging/aur/README.md`; then
+  change "Coming soon" in README.md and `site/download.html`.
+- [ ] **Chocolatey**, after 6.0.0: needs an account and their review.
+- [x] **Homebrew**: this repository is the tap. The release job writes
+  `Casks/rclone-explorer.rb`; `tools/mac-tests/homebrew.sh` tests it on both
+  Macs with each build, and from GitHub after a release.
+- [x] **Linux on ARM** (6.0.0): `.deb`, `.rpm` and AppImage, built and tested on
+  GitHub's ARM machines, not on a real Raspberry Pi. Qt's ARM build needs glibc
+  2.38, so Ubuntu 24.04 and Debian 13 are the oldest.
+- [ ] **Windows on ARM**: only if people ask; the normal version runs there.
+
 ## Windows
 
 - [ ] **winget** (`winget install Jackpison.RcloneExplorer`): the release
   workflow writes the files (manifest version 1.28.0), and the manual
-  *Scoop and winget* workflow checks them with the latest winget and installs and
+  *Scoop, winget and Homebrew* workflow checks them with the latest winget and installs and
   uninstalls through winget for both scopes on a real Windows machine (passed
   for 5.5.1). Submitted 17 December 2026 as microsoft/winget-pkgs#509122,
   waiting for Microsoft's checks. Later versions can be submitted with
@@ -212,7 +260,3 @@ which also hides the restyling pause; shadowed-name warnings tidied.
 ## Linux desktop
 
 - [ ] **Submit the Flatpak to Flathub** (an owner's step, see `packaging/flatpak/README.md`): take the `flathub-manifest-x.y.z` artifact of a release and open the pull request to `flathub/flathub`. Reviewers may ask about the home folder access and the bundled rclone binary.
-
-## Later
-
-- [ ] **Translations**, only if users ask for them.

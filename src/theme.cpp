@@ -22,9 +22,17 @@ QColor gAccentText; // accent used for text, indicators, focus
 // One definition of the app's text, used for the application font, the
 // style sheet, and anything painted by hand: Segoe UI Variable / Segoe UI on
 // Windows 10 and 11, with similar sans fonts as fallback elsewhere.
-const QStringList kFamilies = {"Segoe UI Variable Text", "Segoe UI", "Selawik", "Noto Sans",
+const QStringList kFamilies = {
+#ifdef Q_OS_MACOS
+    ".AppleSystemUIFont", // San Francisco
+#endif
+    "Segoe UI Variable Text", "Segoe UI", "Selawik", "Noto Sans",
                                "Ubuntu", "DejaVu Sans", "Sans Serif"};
-const QStringList kMonoFamilies = {"Cascadia Mono", "Cascadia Code", "Consolas",
+const QStringList kMonoFamilies = {
+#ifdef Q_OS_MACOS
+    "Menlo",
+#endif
+    "Cascadia Mono", "Cascadia Code", "Consolas",
                                    "DejaVu Sans Mono", "Liberation Mono", "Monospace"};
 constexpr qreal kBasePt = 12.0;
 constexpr qreal kListPt = 12.5;  // file names, sizes and dates
@@ -292,7 +300,7 @@ QScrollArea > QWidget > QWidget { background: @layer; border: none; }
 
 QLabel#PageTitle { font-size: 28pt; font-weight: 700; padding: 0; }
 QLabel#AppTitle { color: @accentText; font-size: 14.5pt; font-weight: 700; }
-QLabel#AppVersion { color: @text2; font-size: 8.5pt; }
+QLabel#AppVersion { color: @text2; font-size: 9.5pt; }
 QLabel#NavSection { color: @text2; font-size: 10.5pt; font-weight: 700; padding: 0 0 0 14px; }
 QLabel#NavCount { color: @text2; background: @tile; border-radius: 10px; padding: 1px 8px; font-size: 10pt; font-weight: 600; }
 QFrame#NavDivider { background: @divider; max-height: 1px; min-height: 1px; border: none; }
@@ -307,7 +315,7 @@ QPushButton[destructive="true"] { color: @critical; border-color: @critical; }
 
 /* ---------- Home page ---------- */
 QLabel#HomeSection { font-size: 12.5pt; font-weight: 700; }
-QLabel#HomeHint { color: @text2; font-size: 9.5pt; }
+QLabel#HomeHint { color: @text2; font-size: 10.5pt; }
 QLabel#HomeRowTitle { font-weight: 600; }
 QLabel#HomeMarkOk { background: @successTint; border-radius: 12px; }
 QLabel#HomeMarkBad { background: @criticalTint; border-radius: 12px; }
@@ -318,12 +326,28 @@ QFrame#HomeCard { background: @card; border: 1px solid @cardStroke; border-radiu
 QPushButton#HomeAction, QPushButton#RcloneConfigRow { background: @card; border: 1px solid @cardStroke; border-radius: 12px; padding: 0; text-align: left; }
 QPushButton#HomeAction:hover, QPushButton#RcloneConfigRow:hover { background: @cardHover; }
 QPushButton#HomeAction:focus, QPushButton#RcloneConfigRow:focus { border-color: @accentText; }
+QPushButton#FeatureNew { background: @accentTint; border: 1px solid @accentBtn; border-radius: 12px; padding: 0; text-align: left; }
+QPushButton#FeatureNew:hover { background: @cardHover; }
+QPushButton#FeatureRow { background: transparent; border: 1px solid transparent; border-radius: 10px; padding: 0; text-align: left; }
+QPushButton#FeatureRow:hover { background: @accentTint; }
+QPushButton#FeatureNew:focus, QPushButton#FeatureRow:focus { border-color: @accentText; }
+QLabel#FeatureGroup { color: @accentText; font-weight: 700; }
+QLabel#FeatureName { font-weight: 600; background: transparent; }
+QLabel#FeatureText { color: @text2; font-size: 11pt; background: transparent; }
+QLabel#FeatureArrow { color: @text2; font-size: 13pt; background: transparent; }
+QLabel#FeatureBadge { color: @onAccent; background: @accentBtn; border-radius: 6px; padding: 1px 7px; font-size: 8.5pt; font-weight: 700; }
+QLabel#KeyChip { color: @text2; background: @layer; border: 1px solid @cardStroke; border-radius: 5px; padding: 1px 7px; font-size: 9pt; }
 QLabel#HomeCardTitle { font-weight: 700; background: transparent; }
 QLabel#HomeCardText { color: @text2; background: transparent; }
 QPushButton#RcloneConfigRow { min-height: 62px; max-height: 62px; }
 QLabel#RcloneConfigTitle { font-weight: 600; }
 QLabel#HomeIconTile { background: @accentTint; border-radius: 10px; }
 QLabel#HomeStep { background: @accentBtn; color: @onAccent; border-radius: 14px; font-weight: 700; }
+QLabel#Strength { color: @success; }
+QLabel#Strength[weak="true"] { color: @critical; }
+QProgressBar#StrengthBar[weak="true"]::chunk { background: @critical; }
+QLabel#VaultStep { background: @accentBtn; color: @onAccent; border-radius: 14px; font-weight: 700; }
+QLabel#VaultStep[done="true"] { background: @tile; color: @success; }
 QLabel#HomeStepLater { background: @tile; color: @text2; border-radius: 14px; font-weight: 700; }
 QFrame#HomeSeparator { background: @divider; border: none; }
 QPushButton#HomeLink { background: transparent; border: none; color: @accentText; font-weight: 600; padding: 2px 4px; }
@@ -378,8 +402,10 @@ QLabel#DetailsPreview { background: @tile; border-radius: 10px; }
 QLabel#DetailsName { font-size: 13.5pt; font-weight: 700; }
 QLabel#DetailsHeading { font-weight: 600; }
 QFrame#PaneCard { background: @tile; border: 1px solid @cardStroke; border-radius: 10px; }
-QFrame#PaneCard QLabel, QFrame#PaneCard QPushButton, QWidget#PaneChart { font-size: 10pt; }
-QToolButton#PaneAction { background: @tile; border: 1px solid @cardStroke; border-radius: 9px; padding: 7px 1px 5px 1px; font-size: 9pt; }
+QFrame#ExplainBox { background: @accentTint; border-radius: 10px; }
+QFrame#ExplainBox QLabel { font-size: 11pt; }
+QFrame#PaneCard QLabel, QFrame#PaneCard QPushButton, QWidget#PaneChart { font-size: 10.5pt; }
+QToolButton#PaneAction { background: @tile; border: 1px solid @cardStroke; border-radius: 9px; padding: 7px 1px 5px 1px; font-size: 9.5pt; }
 QToolButton#PaneAction:hover { background: @subtleHover; }
 QToolButton#PaneAction:pressed { background: @subtlePressed; }
 QToolButton#PaneCopy { background: transparent; border: none; border-radius: 6px; padding: 0; }
@@ -391,13 +417,14 @@ QProgressBar#StorageBar { min-height: 6px; max-height: 6px; border-radius: 3px; 
 QProgressBar#StorageBar::chunk { border-radius: 3px; }
 QProgressBar#StorageBar[full="true"]::chunk { background: @critical; }
 
-QWidget[card="true"], JobWidget, MountWidget, StreamWidget {
+QWidget[card="true"], JobWidget, MountWidget, StreamWidget, VaultWidget {
   background: @card;
   border: 1px solid @cardStroke;
   border-radius: 12px;
 }
 JobWidget QLineEdit, MountWidget QLineEdit, StreamWidget QLineEdit { background: transparent; border: none; padding: 1px 0; }
 JobWidget QLabel, MountWidget QLabel, StreamWidget QLabel { background: transparent; border: none; }
+VaultWidget QLabel#DetailsHeading { background: transparent; }
 QToolButton[status] { border: none; font-weight: 600; padding: 4px 12px; border-radius: 6px; }
 QToolButton[status="running"] { color: @accentText; background: @accentTint; }
 QToolButton[status="paused"] { color: @text2; background: @tile; }
@@ -413,10 +440,13 @@ QPushButton#SegmentLeft { border-top-right-radius: 0; border-bottom-right-radius
 QPushButton#SegmentRight { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; padding: 6px 22px; font-weight: 600; }
 QPushButton#SegmentLeft:checked, QPushButton#SegmentRight:checked { background: @accentBtn; color: @onAccent;
   border-color: @accentBtn; }
+QDialog#TransferDialog QScrollArea > QWidget > QWidget,
 QScrollArea > QWidget > QWidget#MirrorForm { background: transparent; }
 QLabel#MirrorArrow { background: @tile; border-radius: 18px; }
 QLabel#MirrorArrow[both="true"] { background: @accentBtn; }
 QLabel[badge] { border-radius: 9px; padding: 2px 10px; font-weight: 600; font-size: 10.5pt; }
+QLabel[tick="true"] { color: @success; font-weight: 700; }
+QLabel[tick="false"] { color: @text2; font-weight: 700; }
 QLabel[badge="ok"] { color: @success; background: @successTint; }
 QLabel[badge="warn"] { color: @accentText; background: @accentTint; }
 QLabel[badge="new"] { color: @text2; background: @tile; }
@@ -525,6 +555,7 @@ QAbstractSpinBox::down-arrow { image: url(@imgDown); width: 10px; height: 10px; 
 
 /* ---------- check boxes & radio buttons ---------- */
 QCheckBox, QRadioButton { spacing: 8px; padding: 2px 0; }
+QCheckBox:disabled, QRadioButton:disabled { color: @text3; }
 QCheckBox::indicator, QTreeView::indicator, QListView::indicator {
   width: 18px; height: 18px; border-radius: 4px;
   border: 1px solid @checkStroke; background: @ctrl;
@@ -533,9 +564,10 @@ QCheckBox::indicator:hover { background: @ctrlHover; }
 QCheckBox::indicator:checked, QTreeView::indicator:checked, QListView::indicator:checked {
   background: @accentBtn; border-color: @accentBtn; image: url(@imgCheck);
 }
-QCheckBox::indicator:disabled { border-color: @ctrlStroke; background: @ctrlDisabled; }
+QCheckBox::indicator:disabled:!checked { border-color: @ctrlStroke; background: @ctrlDisabled; }
 QRadioButton::indicator { width: 18px; height: 18px; border-radius: 10px; border: 1px solid @checkStroke; background: @ctrl; }
 QRadioButton::indicator:hover { background: @ctrlHover; }
+QRadioButton::indicator:disabled:!checked { border-color: @ctrlStroke; background: @ctrlDisabled; }
 QRadioButton::indicator:checked { border: 5px solid @accentBtn; background: @onAccent; width: 10px; height: 10px; }
 
 /* ---------- lists & trees ---------- */
@@ -544,13 +576,13 @@ QTreeView, QListView, QTableView {
   alternate-background-color: @subtlePressed;
   selection-background-color: @sel; selection-color: @text;
 }
+QTreeView { show-decoration-selected: 0; }
 QTreeView::item, QListView::item { min-height: 34px; padding: 0 4px; border: none; }
 QTreeView::item:hover, QListView::item:hover { background: @subtleHover; }
 QTreeView::item:selected, QListView::item:selected { background: @sel; color: @text; }
 QTreeView::item:selected:hover, QListView::item:selected:hover { background: @selHover; }
 QTreeView::branch { background: transparent; }
-QTreeView::branch:hover { background: @subtleHover; }
-QTreeView::branch:selected { background: @sel; }
+QTreeView::branch:selected { background: transparent; }
 QTreeView::branch:has-children:closed { image: url(@imgRight); }
 QTreeView::branch:has-children:open { image: url(@imgDown); }
 QHeaderView { background: transparent; border: none; }
@@ -571,13 +603,6 @@ QListWidget#remotes::item {
 }
 QListWidget#remotes::item:hover { background: @cardHover; }
 QListWidget#remotes::item:selected { background: @cardHover; border: 1px solid @accentText; color: @text; }
-
-QListWidget#tasksListWidget { background: transparent; border: none; }
-QListWidget#tasksListWidget::item {
-  background: @card; border: 1px solid @cardStroke; border-radius: 10px; margin: 3px 0; padding: 8px 10px;
-}
-QListWidget#tasksListWidget::item:hover { background: @cardHover; }
-QListWidget#tasksListWidget::item:selected { background: @cardHover; border: 1px solid @accentText; color: @text; }
 
 /* ---------- menus, tooltips ---------- */
 QMenuBar { background: @bg; }
@@ -602,6 +627,7 @@ QGroupBox {
   margin-top: 26px; padding: 14px 10px 10px 10px;
 }
 QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 2px; top: 2px; font-weight: 600; }
+QGroupBox[untitled="true"] { margin-top: 0; }
 QTabWidget::pane { border: 1px solid @cardStroke; border-radius: 12px; background: @card; top: -1px; }
 QTabBar { qproperty-drawBase: 0; }
 QTabBar::tab {
@@ -883,6 +909,12 @@ static void recolorLinks() {
 static void applyMode(Mode mode) {
   colorCache().clear();
   gApplying = true;
+#ifdef Q_OS_MACOS
+  // title bars and the system's own dialogs are light or dark with the app
+  QGuiApplication::styleHints()->setColorScheme(mode == Dark    ? Qt::ColorScheme::Dark
+                                                : mode == Light ? Qt::ColorScheme::Light
+                                                                : Qt::ColorScheme::Unknown);
+#endif
   gDark = mode == Dark || (mode == System && systemIsDark());
   computeAccent();
 
@@ -910,7 +942,7 @@ static void applyMode(Mode mode) {
   if (!gWatching) {
     gWatching = true;
     QObject::connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, qApp, [] {
-      if (load() == System) {
+      if (!gApplying && load() == System) {
         apply();
       }
     });
@@ -1105,7 +1137,11 @@ static QIcon buildRemoteIcon(const QString &type) {
   }
   dirs << QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation))
               .filePath("icons/remotes");
+#ifdef Q_OS_MACOS
+  dirs << QDir(qApp->applicationDirPath()).filePath("../Resources/icons/remotes");
+#else
   dirs << QDir(qApp->applicationDirPath()).filePath("../share/rclone-browser/icons/remotes");
+#endif
   dirs << QDir(qApp->applicationDirPath()).filePath("icons/remotes");
 #endif
   for (const QString &d : dirs) {
@@ -1257,6 +1293,34 @@ void polishText(QMessageBox &box) {
     }
   }
 }
+// The app's own icon in a tinted square, instead of the system's blue one. The
+// label is changed and not the box's icon, which also chooses the sound.
+void polishIcon(QMessageBox &box) {
+  const auto kind = box.icon();
+  auto *label = box.findChild<QLabel *>("qt_msgboxex_icon_label");
+  if (!label || kind == QMessageBox::NoIcon) {
+    return;
+  }
+  const bool bad = kind == QMessageBox::Critical;
+  const QString name = kind == QMessageBox::Question      ? "help"
+                       : kind == QMessageBox::Information ? "info"
+                                                          : "warning";
+  constexpr int side = 44, glyph = 24;
+  const qreal dpr = box.devicePixelRatioF();
+  QPixmap tile(QSize(side, side) * dpr);
+  tile.setDevicePixelRatio(dpr);
+  tile.fill(Qt::transparent);
+  QPainter p(&tile);
+  p.setRenderHint(QPainter::Antialiasing);
+  p.setPen(Qt::NoPen);
+  p.setBrush(color(bad ? "criticalTint" : "accentTint"));
+  p.drawRoundedRect(QRectF(0, 0, side, side), 10, 10);
+  const QRect middle((side - glyph) / 2, (side - glyph) / 2, glyph, glyph);
+  icon(name, color(bad ? "critical" : "accentText")).paint(&p, middle);
+  p.end();
+  label->setPixmap(tile);
+}
+
 // Every other message box (QMessageBox::information and friends) gets the
 // same treatment just before it measures itself, or a heading longer than the
 // box's minimum width was cut off.
@@ -1267,6 +1331,7 @@ public:
     if (e->type() == QEvent::Show) {
       if (auto *box = qobject_cast<QMessageBox *>(o)) {
         polishText(*box);
+        polishIcon(*box);
       }
     }
     return false;
@@ -1276,43 +1341,66 @@ public:
 void installMessageBoxFix() { qApp->installEventFilter(new MessageBoxFix(qApp)); }
 } // namespace
 
-bool confirm(QWidget *parent, const QString &title, const QString &question,
-             const QString &detail, const QString &acceptText,
-             const QString &rejectText, QMessageBox::Icon icon) {
-  QMessageBox box(parent);
-  box.setObjectName("ConfirmBox");
-  box.setWindowTitle(title);
-  box.setIcon(icon);
+namespace {
+constexpr char kAsker[] = "asker";
+
+// A message window for `asker`, a card or a page. It belongs to the window the
+// asker is in: a card can go away while it asks (the transfer ended by itself),
+// and then the question closes unanswered. Null once that window is gone too.
+QPointer<QMessageBox> messageBox(QWidget *asker, const QString &title, const QString &text,
+                                 const QString &detail, QMessageBox::Icon icon) {
+  auto *box = new QMessageBox(asker ? asker->window() : nullptr);
+  if (asker) {
+    QObject::connect(asker, &QObject::destroyed, box, &QDialog::reject);
+  }
+  box->setObjectName("ConfirmBox");
+  box->setProperty(kAsker, QVariant::fromValue(asker));
+  box->setWindowTitle(title);
+  box->setIcon(icon);
   // plain text, made bold by the style: bold markup was measured in the
   // normal weight, so the line could be cut off
-  box.setTextFormat(Qt::PlainText);
-  box.setText(question);
+  box->setTextFormat(Qt::PlainText);
+  box->setText(text);
   if (!detail.isEmpty()) {
     // plain text (setTextFormat covers this part too), often with folder
     // names: never read as HTML; its line breaks show as they are
-    box.setInformativeText(detail);
+    box->setInformativeText(detail);
   }
-  QPushButton *accept = box.addButton(acceptText, QMessageBox::AcceptRole);
-  QPushButton *reject = box.addButton(rejectText, QMessageBox::RejectRole);
-  box.setDefaultButton(accept);
-  box.setEscapeButton(reject);
-  polishText(box);
-  box.exec();
-  return box.clickedButton() == accept;
+  return box;
+}
+} // namespace
+
+bool confirm(QWidget *parent, const QString &title, const QString &question,
+             const QString &detail, const QString &acceptText,
+             const QString &rejectText, QMessageBox::Icon icon) {
+  const QPointer<QWidget> asker(parent);
+  const QPointer<QMessageBox> box = messageBox(parent, title, question, detail, icon);
+  QPushButton *accept = box->addButton(acceptText, QMessageBox::AcceptRole);
+  QPushButton *reject = box->addButton(rejectText, QMessageBox::RejectRole);
+  box->setDefaultButton(accept);
+  box->setEscapeButton(reject);
+  polishText(*box);
+  box->exec();
+  // an asker that is gone gets a no, so its code does not go on
+  const bool yes = box && box->clickedButton() == accept && (asker || !parent);
+  delete box;
+  return yes;
+}
+
+void withdrawQuestion(QWidget *asker) {
+  const auto boxes = asker->window()->findChildren<QMessageBox *>("ConfirmBox");
+  for (QMessageBox *box : boxes) {
+    if (box->property(kAsker).value<QWidget *>() == asker) {
+      box->reject();
+    }
+  }
 }
 
 void warn(QWidget *parent, const QString &title, const QString &text, const QString &detail) {
-  QMessageBox box(parent);
-  box.setObjectName("ConfirmBox");
-  box.setWindowTitle(title);
-  box.setIcon(QMessageBox::Warning);
-  // plain text, made bold by the style: bold markup was measured in the
-  // normal weight, so the line could be cut off
-  box.setTextFormat(Qt::PlainText);
-  box.setText(text);
-  box.setInformativeText(detail); // plain text, like the heading
-  polishText(box);
-  box.exec();
+  const QPointer<QMessageBox> box = messageBox(parent, title, text, detail, QMessageBox::Warning);
+  polishText(*box);
+  box->exec();
+  delete box;
 }
 
 QString breakable(const QString &text, const QFontMetrics &fm, int width, int lines) {

@@ -59,6 +59,47 @@ QString escapeGlob(const QString &name) {
   return out;
 }
 
+QVector<QStringList> filtersFor(const QVector<Item> &items, int maxFilterChars) {
+  QVector<QStringList> out;
+  QStringList filters;
+  int chars = 0;
+  for (const Item &item : items) {
+    const QString rule = "+ /" + escapeGlob(item.name) + (item.isFolder ? "/**" : "");
+    // about what each rule adds to the command line: --filter "rule"
+    const int cost = int(rule.size()) + 12;
+    if (!filters.isEmpty() && chars + cost > maxFilterChars) {
+      out.append(filters << "--filter" << "- **");
+      filters.clear();
+      chars = 0;
+    }
+    filters << "--filter" << rule;
+    chars += cost;
+  }
+  if (!filters.isEmpty()) {
+    out.append(filters << "--filter" << "- **");
+  }
+  return out;
+}
+
+QString optionBeyondItems(const QStringList &options) {
+  static const QStringList including = {"--include", "--include-from", "--files-from",
+                                        "--files-from-raw", "--filter-from"};
+  for (int i = 0; i < options.size(); ++i) {
+    const QString name = options[i].section('=', 0, 0);
+    if (including.contains(name)) {
+      return name;
+    }
+    if (name == "--filter" || name == "-f") {
+      const QString rule =
+          options[i].contains('=') ? options[i].section('=', 1) : options.value(i + 1);
+      if (!rule.trimmed().startsWith('-')) {
+        return name; // "+ rule", or "!", which forgets the rules before it
+      }
+    }
+  }
+  return QString();
+}
+
 QStringList normalize(const QStringList &paths) {
   QStringList cleaned;
   QSet<QString> seen;
@@ -100,7 +141,14 @@ QVector<Run> plan(const QStringList &paths, int maxFilterChars, bool (*isDir)(co
   }
   QVector<Run> runs;
   QMap<QString, QStringList> filesByFolder; // sorted, so the plan is stable
-  for (const QString &p : normalize(paths)) {
+  for (const QString &path : normalize(paths)) {
+#ifdef Q_OS_MACOS
+    // the Finder may give "ü" as "u" and two dots; clouds keep it as one
+    // character. macOS finds the file by either.
+    const QString p = path.normalized(QString::NormalizationForm_C);
+#else
+    const QString &p = path;
+#endif
     if (isRoot(p)) {
       runs.append({p, QString(p[0]), {}}); // "D:/" -> a folder named "D"
     } else if (isDir(p)) {
@@ -110,23 +158,13 @@ QVector<Run> plan(const QStringList &paths, int maxFilterChars, bool (*isDir)(co
     }
   }
   for (auto it = filesByFolder.cbegin(); it != filesByFolder.cend(); ++it) {
-    QStringList filters;
-    int chars = 0;
+    QVector<Item> files;
     for (const QString &name : it.value()) {
-      const QString rule = "+ /" + escapeGlob(name);
-      // about what each rule adds to the command line: --filter "rule"
-      const int cost = rule.size() + 12;
-      if (!filters.isEmpty() && chars + cost > maxFilterChars) {
-        filters << "--filter" << "- **";
-        runs.append({it.key(), QString(), filters});
-        filters.clear();
-        chars = 0;
-      }
-      filters << "--filter" << rule;
-      chars += cost;
+      files.append({name, false});
     }
-    filters << "--filter" << "- **";
-    runs.append({it.key(), QString(), filters});
+    for (const QStringList &filters : filtersFor(files, maxFilterChars)) {
+      runs.append({it.key(), QString(), filters});
+    }
   }
   return runs;
 }

@@ -18,6 +18,16 @@
 class TestStopRclone : public QObject {
   Q_OBJECT
 
+  // copies between two folders at 1 MB/s. On a Mac rclone would only make an
+  // instant "clone" of the file: a real transfer is asked for.
+  static QStringList slowly() {
+    QStringList args{"--bwlimit", "1M"};
+#ifdef Q_OS_MACOS
+    args << "--local-no-clone";
+#endif
+    return args;
+  }
+
   QString mRclone;
   QTemporaryDir mDir;
 
@@ -28,8 +38,8 @@ class TestStopRclone : public QObject {
   void startCopy(QProcess &p) {
     QDir(mDir.filePath("dst")).removeRecursively();
     QVERIFY(QDir().mkpath(mDir.filePath("dst")));
-    p.start(mRclone, {"copy", mDir.filePath("src"), mDir.filePath("dst"), "--bwlimit", "1M",
-                      "--config", mDir.filePath("none.conf")});
+    p.start(mRclone, QStringList{"copy", mDir.filePath("src"), mDir.filePath("dst"), "--config",
+                                 mDir.filePath("none.conf")} + slowly());
     QVERIFY(p.waitForStarted());
     QTRY_VERIFY_WITH_TIMEOUT(!partials().isEmpty(), 15000);
     QCOMPARE(p.state(), QProcess::Running);
@@ -106,8 +116,8 @@ private slots:
     startCopy(other);
     QTemporaryDir dst2;
     QProcess p;
-    p.start(mRclone, {"copy", mDir.filePath("src"), dst2.path(), "--bwlimit", "1M", "--config",
-                      mDir.filePath("none.conf")});
+    p.start(mRclone, QStringList{"copy", mDir.filePath("src"), dst2.path(), "--config",
+                                 mDir.filePath("none.conf")} + slowly());
     QVERIFY(p.waitForStarted());
     QTest::qWait(1000);
     StopRclone(&p);

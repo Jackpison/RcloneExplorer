@@ -2,7 +2,7 @@
 #include "pch.h"
 #include "utils.h"
 
-#if !defined(Q_OS_WIN)
+#if defined(RB_DBUS)
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
@@ -30,6 +30,7 @@ void saveSetting(bool on) {
   }
 }
 
+#if defined(RB_DBUS)
 // Flatpak: the sandbox cannot write ~/.config/autostart, so the desktop is
 // asked through the Background portal. Its answer comes as a Response signal
 // on a request object whose path is known in advance from a token of ours.
@@ -74,6 +75,7 @@ private:
   bool mAnswered = false;
   std::function<void(bool, const QString &)> mDone;
 };
+#endif
 
 #if defined(Q_OS_WIN)
 const char *kRunKey =
@@ -100,6 +102,45 @@ bool write(bool on, QString *error) {
   run.sync();
   if (run.status() != QSettings::NoError) {
     *error = QObject::tr("Windows did not accept the change.");
+    return false;
+  }
+  return true;
+}
+#elif defined(Q_OS_MACOS)
+QString agentFile() {
+  return QDir::home().filePath(
+      QStringLiteral("Library/LaunchAgents/io.github.jackpison.RcloneExplorer.plist"));
+}
+
+// ".../Rclone Explorer.app", which holds Contents/MacOS/<the program>
+QString startedProgram() {
+  return QDir::cleanPath(QCoreApplication::applicationDirPath() + "/../..");
+}
+
+bool entryExists() { return QFile::exists(agentFile()); }
+
+bool write(bool on, QString *error) {
+  const QString path = agentFile();
+  if (!on) {
+    if (QFile::exists(path) && !QFile::remove(path)) {
+      *error = QObject::tr("%1 could not be removed.").arg(path);
+      return false;
+    }
+    return true;
+  }
+  // Opened from the disk image, or from Downloads before it was moved (macOS
+  // then runs it from a temporary place): that path is gone after a restart.
+  const QString app = startedProgram();
+  if (app.contains(QStringLiteral("/AppTranslocation/")) || QStorageInfo(app).isReadOnly()) {
+    *error = QObject::tr("Move Rclone Explorer to your Applications folder first, then open it "
+                         "from there.");
+    return false;
+  }
+  const QByteArray text = launchAgent(app, kArgs);
+  QDir().mkpath(QFileInfo(path).absolutePath());
+  QSaveFile f(path);
+  if (!f.open(QIODevice::WriteOnly) || f.write(text) != text.size() || !f.commit()) {
+    *error = f.errorString();
     return false;
   }
   return true;
@@ -160,6 +201,7 @@ bool write(bool on, QString *error) {
   return true;
 }
 
+#if defined(RB_DBUS)
 void askPortal(bool on, QObject *context,
                const std::function<void(bool, const QString &)> &done) {
   QDBusConnection bus = QDBusConnection::sessionBus();
@@ -206,6 +248,7 @@ void askPortal(bool on, QObject *context,
   });
 }
 #endif
+#endif
 } // namespace
 
 bool available() {
@@ -216,7 +259,7 @@ bool isOn() { return GetSettings()->value(kSetting, false).toBool(); }
 
 void set(bool on, QObject *context,
          const std::function<void(bool, const QString &)> &done) {
-#if !defined(Q_OS_WIN)
+#if defined(RB_DBUS)
   if (IsFlatpak()) {
     askPortal(on, context, done);
     return;
@@ -232,7 +275,7 @@ void set(bool on, QObject *context,
 }
 
 void refresh() {
-#if !defined(Q_OS_WIN)
+#if defined(RB_DBUS)
   if (IsFlatpak()) {
     return; // the desktop keeps it; asking again could show its question
   }
@@ -257,4 +300,6 @@ void refresh() {
 
 } // namespace Autostart
 
+#if defined(RB_DBUS)
 #include "autostart.moc"
+#endif

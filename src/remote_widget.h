@@ -3,9 +3,13 @@
 #include "pch.h"
 #include "rclone_commands.h"
 #include "ui_remote_widget.h"
+#include "vault.h"
 
 class ItemModel;
 class DetailsPane;
+class ExplainBox;
+class VaultBanner;
+class TransferDialog;
 
 // A remote's page: a navigation row (Back, Forward, Up, Refresh, the address
 // box and the filter), a command row that follows the selection, and the
@@ -26,6 +30,8 @@ public:
   void setRemoteType(const QString &type);
 
   // Opens a folder by its path on the remote ("Photos/Trips"; "" = the top).
+  // something was added to this "remote:folder"
+  void refreshIfShown(const QString &folder);
   void openPath(const QString &path);
 
   // Files and folders dropped from the file manager into `folder` (its path
@@ -33,9 +39,28 @@ public:
   // one question and as few rclone runs as possible.
   void uploadDropped(const QStringList &localPaths, const QString &folder);
 
+  // Cryptomator vaults that are unlocked: "remote:path" and where they are open
+  void setOpenVaults(const QHash<QString, QString> &vaults);
+
+  // For the Features page: the tools of the Tools menu for the folder shown,
+  // or a line above the files that says how something is done (until closed).
+  enum class Tool { Space, Link, Compare, Duplicates };
+  void startTool(Tool tool);
+  void showTip(const QString &icon, const QString &text);
+
 signals:
+  // the folder in front is a vault: unlock it, or open its drive
+  void unlockVault(const QString &path);
+  void openVault(const QString &path);
+  // the vault has to be unlocked before the window knows what to run
+  void uploadIntoVault(TransferDialog *dialog);
   void addTransfer(const QString &message, const QString &source,
                    const QString &remote, const QStringList &args);
+  // a web link, saved straight to `folder` ("remote:path"); no `name`: the
+  // website's own
+  // `where` is the folder as people read it
+  void downloadLink(const QUrl &url, const QString &name, const QString &folder,
+                    const QString &where);
   // `remember`: mount it again when the app starts
   void addMount(const QString &remote, const QString &folder,
                 const RcloneCommands::MountOptions &options, bool remember);
@@ -103,12 +128,35 @@ private:
   QToolButton *mViewIcons = nullptr;
   QToolButton *mViewDetails = nullptr;
   QAction *mFolderSizes = nullptr; // "Show folder sizes" (Details view)
+  // "Unfold folders": an arrow next to each folder of the Details view shows
+  // what is in it, right there. Off: a flat list, like File Explorer.
+  QAction *mUnfold = nullptr;
+  void setUnfold(bool on);
+  void fitNameColumn();
+  bool unfolds() const { return mUnfold && mUnfold->isChecked(); }
+  bool isBelow(QModelIndex index, const QModelIndex &folder) const;
+  void refreshFolder(); // with the folders unfolded in it
+  void refreshLoaded(const QString &path);
+  bool filterRows(const QModelIndex &parent, const QString &text);
+  // the folder that holds all of these (unfolded: not always the same one)
+  QModelIndex commonFolder(const QModelIndexList &items) const;
+  void runTransfer(TransferDialog *dialog);
   bool mSyncingFromGrid = false;
   QList<QToolButton *> mPrimaryButtons;
   int mIconPx = 64;
   QActionGroup *mSizeGroup = nullptr;
   QLabel *mFooter = nullptr;
   DetailsPane *mPane = nullptr;
+  VaultBanner *mVaultBanner = nullptr;
+  ExplainBox *mTip = nullptr;
+  QHash<Tool, QAction *> mTools;
+  Vault::Kind mVaultKind = Vault::Kind::None; // of the folder in front
+  QHash<QString, QString> mOpenVaults;
+  void updateVaultBanner();
+  QString folderPath() const; // of the folder in front, "" for the top
+  // Files put into a vault's own folder are not encrypted: asks first.
+  bool uploadHereAnyway(const QString &folder);
+  QString vaultAt(const QString &folder) const;
   QTimer *mSelectionTimer = nullptr;
 
   void applyIconSize(int px);
@@ -120,6 +168,7 @@ private:
   void buildFluentUi(const QString &remote, bool isLocal);
   void updateBreadcrumbs();
   void applyFilter();
+  void showSpace(const QModelIndex &folder); // "What takes up space"
   void revealPath(const QPersistentModelIndex &at, QStringList rest, bool open);
 
   // the folder you are in (invalid: the list of drives on Windows)

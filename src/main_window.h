@@ -1,10 +1,13 @@
 #pragma once
 
+#include "preferences_dialog.h"
 #include "job_options.h"
 #include "power_inhibitor.h"
-#include "schedule.h"
+#include "schedule_book.h"
+#include "tasks_page.h"
 #include "pch.h"
 
+class TransferDialog;
 class RcloneUpdater;
 class AppUpdater;
 #include "app_update.h"
@@ -13,6 +16,9 @@ class AppUpdater;
 
 class JobWidget;
 class MirrorPage;
+class EncryptionPage;
+class VaultSession;
+class VaultWidget;
 
 namespace Home {
 class Storage;
@@ -35,14 +41,19 @@ private slots:
   void removeRemote(const QString &name);
   // Sign in again / Edit in rclone config / Remove, for a remote's menu
   void addRemoteActions(QMenu *menu, const QString &name, const QString &type);
-  void setUpEncryption(const QString &remote);
+  // on one of these remotes
+  void setUpEncryption(const QStringList &clouds);
+  QString remoteType(const QString &name) const; // "" when there is no such remote
   void readEncryptionLinks(bool any);
   void rcloneListRemotes();
   void listTasks();
 
+  void downloadLink(const QUrl &url, const QString &name, const QString &folder,
+                    const QString &where);
+  // `files` that the command reads are kept until its card is gone, for Retry
   JobWidget *addTransfer(const QString &message, const QString &source,
                          const QString &dest, const QStringList &args,
-                         bool applyDefaults = true);
+                         bool applyDefaults = true, std::shared_ptr<QTemporaryDir> files = {});
   void addMount(const QString &remote, const QString &folder,
                 const RcloneCommands::MountOptions &options, bool remember);
   void addStream(const QString &remote, const QString &stream);
@@ -63,12 +74,39 @@ private:
   void startMount(const QString &remote, const QString &folder,
                   const RcloneCommands::MountOptions &options, bool driveShared,
                   bool atStart = false);
+  // Cryptomator vaults (main_window_vaults.cpp)
+  void buildEncryptionPage();
+  void buildFeaturesPage();
+  static void openUserGuide();
+  void showFeature(int feature, QWidget *row); // FeaturesPage::Feature
+  void withRemote(QWidget *below, bool cloudsOnly,
+                  const std::function<void(const QString &name, const QString &type)> &f);
+  void showPreferences(PreferencesDialog::Setting setting = PreferencesDialog::NoSetting);
+  void unlockVault(const QString &remote, const QString &type, const QString &path);
+  void openVault(const QString &spec);
+  bool vaultToolReady(); // asks to set it up the first time
+  void chooseVault(); // its folder, then unlock it
+  void createVault();
+  void showUnlocked(VaultSession *session);
+  // Copies what was chosen in the Upload window into a vault, unlocked first.
+  void uploadIntoVault(TransferDialog *dialog);
+  // Transfers that copy into a vault, failed ones too while their card is there.
+  QHash<QString, QSet<JobWidget *>> mVaultJobs;
+  void followVaultJob(JobWidget *job, const QString &vault);
+  void vaultJobsChanged(const QString &vault);
+  QStringList usedVaultPlaces() const;
+  int openVaultCount() const;
+  VaultWidget *vaultCard(const QString &spec) const;
+  QList<VaultWidget *> vaultCards() const;
+  void showOpenVaults(); // tells the browser tabs
+
   // Mounts remembered with "Mount again when Rclone Explorer starts", once,
   // after rclone was found; waits a little for the network first.
   void remountRemembered();
   bool mRemountDone = false;
   bool mQuitting = false; // mounts ended by quitting stay remembered
   bool mQuitRequested = false;
+  QByteArray mHiddenGeometry; // started in the tray: the window as it was before it was shown
   bool mConfirmingClose = false;
   int mListRemotesGen = 0;
   bool mPasswordTried = false; // a password for rclone.conf was entered, but not accepted yet
@@ -131,45 +169,41 @@ private:
   // cancelled or was already told.
   bool getConfigPassword(QProcess *p, QString *why = nullptr);
 
-
-  JobWidget *runItem(JobOptionsListWidgetItem *item, bool dryrun = false);
-  void editSelectedTask();
+  void onTask(TasksPage::Action action, const QUuid &id);
+  void followTask(JobWidget *job, const QUuid &id);
+  void editTask(JobOptions *jo);
   JobWidget *runTask(JobOptions *jo, bool dryrun);
 
-  // Scheduled tasks (see schedule.h): a timer checks once in a while whether
-  // a task is due. Schedules are kept in the settings, keyed by task id.
+  // Scheduled tasks: a timer checks once in a while whether a task is due.
   QTimer *mScheduleTimer = nullptr;
-  QHash<QUuid, Schedule> mSchedules;
-  QHash<QUuid, QDateTime> mNextRun;
+  ScheduleBook mSchedules{"Schedules"};
   QSet<QUuid> mScheduledRunning; // still running: do not start it again
-  QPushButton *mButtonSchedule = nullptr;
-  void loadSchedules();
-  void setSchedule(const QUuid &task, const Schedule &s);
   void scheduleTick();
-  void editSelectedSchedule();
   // Saved tasks and mirrors of another copy (see data_store.h)
   void importFromFolder(QWidget *parent);
   void importData(const QString &dir, QWidget *parent, bool offered);
   void offerImport();
   QPointer<QThread> mImportThread;
-  QIcon mUploadIcon;
-  QIcon mDownloadIcon;
 
   // Windows 11 shell (main_window_shell.cpp)
   QListWidget *mNav = nullptr;
+  QListWidget *mNavFooter = nullptr;
   QListWidgetItem *mNavTransfers = nullptr;
+  QListWidgetItem *mNavEncryption = nullptr; // its number: unlocked vaults
   QWidget *mNavRemotesHeader = nullptr;
   QListWidget *mNavRemotes = nullptr;
   QLabel *mNavRemoteCount = nullptr;
   QToolButton *mThemeButton = nullptr;
-  QStackedWidget *mPages = nullptr; // Home, Transfers, Tasks, remote tabs, Mirror
+  // in the order of mPages
+  enum Page { HomePage, TransfersPage, TasksTab, BrowserPage, MirrorTab, EncryptionTab, FeaturesTab };
+  QStackedWidget *mPages = nullptr;
   MirrorPage *mMirror = nullptr;
+  EncryptionPage *mEncryption = nullptr;
   void showPage(int page);
   QToolButton *mNewTab = nullptr;
   void updateNewTabButton();
   void updateThemeButton();
-  QComboBox *mTasksSort = nullptr;
-  QLabel *mNoTasks = nullptr; // shown instead of the list while there are no tasks
+  TasksPage *mTasks = nullptr;
   QLabel *mHomeTitle = nullptr;
   QLabel *mHomeSubtitle = nullptr;
   QWidget *mHomeWelcome = nullptr;     // shown while there are no remotes
@@ -189,16 +223,18 @@ private:
   void homeCardClicked(const QModelIndex &index, int button);
   void updateHomePins();
   void updateHomeLower(const QStringList &runningTitles);
-  void searchAllClouds(const QString &term);
+  bool searchAllClouds(const QString &term); // false: there is nothing to search
   void uploadToRemote(const QString &name, const QStringList &paths);
   // greeting, subtitle, storage bars and the activity bar; cheap, and only
   // asks rclone anything while Home is showing
   void updateHome();
   bool homeWaitsForClick();
   bool mHomeWaits = false;
+  int homeActivityPage() const;
   void updateHomeActivity();
   void fitHomeRemotes();
   void mountFromHome();
+  void mountRemote(const QString &name);
   bool mSyncingNav = false;
   void buildShell();
   int remoteTab(const QString &name) const;

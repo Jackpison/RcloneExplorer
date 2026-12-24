@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Checks the finished website in a folder (tools/checks/site.sh makes it):
+links between its pages, their #targets, pictures, structured data, sitemap."""
+import json
+import os
+import re
+import sys
+import xml.etree.ElementTree as ET
+from html.parser import HTMLParser
+
+top = sys.argv[1]
+home = "https://jackpison.github.io/RcloneExplorer/"
+problems = []
+
+
+class Page(HTMLParser):
+    def __init__(self, text):
+        super().__init__()
+        self.ids, self.links, self.data, self.in_data = [], [], [], False
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if a.get("id"):
+            self.ids.append(a["id"])
+        self.links += [a[k] for k in ("href", "src") if a.get(k)]
+        if tag == "meta" and a.get("property") in ("og:image", "og:url"):
+            self.links.append(a.get("content", ""))
+        if tag == "script" and a.get("type") == "application/ld+json":
+            self.in_data = True
+            self.data.append("")
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.in_data = False
+
+    def handle_data(self, text):
+        if self.in_data:
+            self.data[-1] += text
+
+
+def read(name):
+    with open(os.path.join(top, name), encoding="utf-8") as f:
+        return f.read()
+
+
+pages = {n: Page(read(n)) for n in sorted(os.listdir(top)) if n.endswith(".html")}
+for name, page in pages.items():
+    if "__" in re.sub(r"\w__\w", "", " ".join(page.data)):
+        problems.append(f"{name}: a placeholder was not filled in")
+    for i in {i for i in page.ids if page.ids.count(i) > 1}:
+        problems.append(f"{name}: id {i} is there twice")
+    for data in page.data:
+        try:
+            json.loads(data)
+        except ValueError as e:
+            problems.append(f"{name}: structured data: {e}")
+    for link in page.links:
+        if link.startswith(home):
+            link = link[len(home):] or "index.html"
+        if re.match(r"[a-z]+:", link):
+            continue  # another site
+        file, _, target = link.partition("#")
+        file = file.split("?")[0] or name
+        if not os.path.isfile(os.path.join(top, file)) and file != "./":
+            problems.append(f"{name}: {link} does not exist")
+        elif target and file in pages and target not in pages[file].ids:
+            problems.append(f"{name}: {link}: there is no #{target}")
+listed = [e.text for e in ET.fromstring(read("sitemap.xml")).iter() if e.tag.endswith("}loc")]
+for url in listed:
+    if not os.path.isfile(os.path.join(top, url[len(home):] or "index.html")):
+        problems.append(f"sitemap.xml: {url} does not exist")
+for name in pages:
+    if home + ("" if name == "index.html" else name) not in listed:
+        problems.append(f"sitemap.xml: {name} is missing")
+print("\n".join(problems) or f"website: {len(pages)} pages are fine")
+sys.exit(bool(problems))

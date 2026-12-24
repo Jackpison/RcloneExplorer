@@ -1,4 +1,7 @@
 #include "rclone_updater.h"
+#include "app_network.h"
+#include "app_update.h"
+#include "unzip.h"
 #include "utils.h"
 
 namespace {
@@ -11,38 +14,15 @@ QString exeName() {
 #endif
 }
 
-const char *kUserAgent = "RcloneExplorer/" RCLONE_BROWSER_VERSION;
-
 } // namespace
 
 RcloneUpdater::RcloneUpdater(QObject *parent)
-    : QObject(parent), mNet(new QNetworkAccessManager(this)) {
+    : QObject(parent), mNet(NewAppNetwork(this)) {
   mSources = {
       {"https://downloads.rclone.org/version.txt",
        "https://downloads.rclone.org/%1"},
       {QString(), "https://github.com/rclone/rclone/releases/download/%1"},
   };
-
-  // Honour the proxy configured in Rclone Explorer's preferences; otherwise
-  // use the Windows/system proxy settings.
-  auto settings = GetSettings();
-  QString rawProxy = settings->value("Settings/https_proxy").toString().trimmed();
-  if (!rawProxy.isEmpty() && !rawProxy.contains("://")) {
-    rawProxy.prepend(QLatin1String("http://"));
-  }
-  QUrl proxyUrl(rawProxy);
-  if (settings->value("Settings/useProxy").toBool() && proxyUrl.isValid() &&
-      !proxyUrl.host().isEmpty()) {
-    const QString scheme = proxyUrl.scheme().toLower();
-    const auto proxyType = (scheme == QLatin1String("socks5") || scheme == QLatin1String("socks5h"))
-                               ? QNetworkProxy::Socks5Proxy
-                               : QNetworkProxy::HttpProxy;
-    mNet->setProxy(QNetworkProxy(proxyType, proxyUrl.host(),
-                                 quint16(proxyUrl.port(8080)),
-                                 proxyUrl.userName(), proxyUrl.password()));
-  } else {
-    QNetworkProxyFactory::setUseSystemConfiguration(true);
-  }
 }
 
 QString RcloneUpdater::managedPath() {
@@ -70,17 +50,26 @@ QString RcloneUpdater::bundledPath() {
   }
   const QString path = QDir(qApp->applicationDirPath()).filePath("rclone/rclone.exe");
   return QFileInfo::exists(path) ? path : QString();
+#elif defined(Q_OS_MACOS)
+  // Next to the program inside the app bundle. Not saved either: the bundle
+  // can be moved.
+  const QString path = QDir(qApp->applicationDirPath()).filePath("rclone");
+  return QFileInfo(path).isExecutable() ? path : QString();
 #else
   // Inside an AppImage, rclone is bundled next to the app binary. Its path
   // changes on every start (temporary mount), so it is never saved.
   if (IsFlatpak()) {
     return QStringLiteral("/app/bin/rclone"); // updated with the Flatpak
   }
-  const QString appDir = qEnvironmentVariable("APPDIR");
-  if (appDir.isEmpty()) {
-    return QString();
+  QString folder = qApp->applicationDirPath(); // the .deb and .rpm have it there too
+  if (folder != AppUpdate::packageFolder()) {
+    const QString appDir = qEnvironmentVariable("APPDIR");
+    if (appDir.isEmpty()) {
+      return QString();
+    }
+    folder = QDir(appDir).filePath("usr/bin");
   }
-  const QString path = QDir(appDir).filePath("usr/bin/rclone");
+  const QString path = QDir(folder).filePath("rclone");
   return QFileInfo(path).isExecutable() ? path : QString();
 #endif
 }
@@ -129,6 +118,8 @@ int RcloneUpdater::compareVersions(const QString &a, const QString &b) {
 QString RcloneUpdater::platformSuffix() {
 #if defined(Q_OS_WIN)
   const QString os = "windows";
+#elif defined(Q_OS_MACOS)
+  const QString os = "osx";
 #else
   const QString os = "linux";
 #endif
@@ -149,12 +140,7 @@ QString RcloneUpdater::platformSuffix() {
 }
 
 QNetworkReply *RcloneUpdater::get(const QUrl &url) {
-  QNetworkRequest req(url);
-  req.setHeader(QNetworkRequest::UserAgentHeader, kUserAgent);
-  req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                   QNetworkRequest::NoLessSafeRedirectPolicy);
-  req.setTransferTimeout(30000);
-  mReply = mNet->get(req);
+  mReply = mNet->get(AppRequest(url));
   return mReply;
 }
 
@@ -169,8 +155,13 @@ void RcloneUpdater::cancel() {
   if (mReply) {
     mReply->abort();
   }
-  if (mProc) {
-    mProc->kill(); // unpacking or test-running the new rclone
+  if (mUnzip) {
+    mUnzip->cancel();
+    mUnzip->deleteLater();
+    mUnzip = nullptr;
+    fail(QString());
+  } else if (mProc) {
+    mProc->kill(); // test-running the new rclone
   }
 }
 
@@ -347,90 +338,29 @@ void RcloneUpdater::verifyAndExtract(const QString &version,
     return;
   }
   f.close();
-  extract(version, zipPath, 0);
+  extract(version, zipPath);
 }
 
-void RcloneUpdater::extract(const QString &version, const QString &zipPath,
-                            int attempt) {
+void RcloneUpdater::extract(const QString &version, const QString &zipPath) {
+  if (mCancelled) {
+    fail(QString());
+    return;
+  }
   const QString outDir = mWorkDir->filePath("x");
-  QDir(outDir).removeRecursively();
-  QDir().mkpath(outDir);
-
-  // Qt has no public unzip API. Windows 10 (1803+) and 11 ship bsdtar as
-  // tar.exe which reads zip; PowerShell's Expand-Archive is the fallback.
-  QString program;
-  QStringList args;
-  QProcessEnvironment env;
-  bool useEnv = false;
-#ifdef Q_OS_WIN
-  const QString sys32 = QDir(qEnvironmentVariable("SystemRoot", "C:\\Windows"))
-                            .filePath("System32");
-  if (attempt == 0) {
-    program = QDir(sys32).filePath("tar.exe");
-    args << "-xf" << QDir::toNativeSeparators(zipPath) << "-C"
-         << QDir::toNativeSeparators(outDir);
-  } else if (attempt == 1) {
-    program = QDir(sys32).filePath("WindowsPowerShell/v1.0/powershell.exe");
-    env = QProcessEnvironment::systemEnvironment();
-    env.insert("RB_ZIP", QDir::toNativeSeparators(zipPath));
-    env.insert("RB_OUT", QDir::toNativeSeparators(outDir));
-    useEnv = true;
-    args << "-NoProfile" << "-NonInteractive" << "-Command"
-         << "Expand-Archive -LiteralPath $env:RB_ZIP -DestinationPath $env:RB_OUT -Force";
-  }
-#else
-  // unzip is not installed everywhere; Python's zipfile nearly always is
-  if (attempt == 0) {
-    program = "unzip";
-    args << "-q" << "-o" << zipPath << "-d" << outDir;
-  } else if (attempt == 1) {
-    program = "bsdtar";
-    args << "-xf" << zipPath << "-C" << outDir;
-  } else if (attempt == 2) {
-    program = "python3";
-    args << "-m" << "zipfile" << "-e" << zipPath << outDir;
-  }
-#endif
-  if (program.isEmpty()) {
-    fail(tr("Could not unpack the rclone archive (no tar.exe or PowerShell "
-            "found)."));
-    return;
-  }
-
-  if (mCancelled) {
-    fail(QString());
-    return;
-  }
-  emit status(tr("Unpacking…"));
-  if (mCancelled) {
-    fail(QString());
-    return;
-  }
-  auto *p = new QProcess(this);
-  if (useEnv) {
-    p->setProcessEnvironment(env);
-  }
-  mProc = p;
-  connect(p, &QProcess::errorOccurred, this, [=, this](QProcess::ProcessError e) {
-    if (e == QProcess::FailedToStart) {
-      p->deleteLater();
-      extract(version, zipPath, attempt + 1);
+  mUnzip = new Unzip(zipPath, outDir, this);
+  connect(mUnzip, &Unzip::finished, this, [this, version, outDir](bool ok) {
+    mUnzip->deleteLater();
+    mUnzip = nullptr;
+    if (!ok) {
+      fail(tr("Could not unpack the rclone archive."));
+      return;
     }
+    finishInstall(version, outDir);
   });
-  connect(p, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
-          [=, this](int code, QProcess::ExitStatus st) {
-            p->deleteLater();
-            if (mCancelled) {
-              fail(QString());
-              return;
-            }
-            if (code != 0 || st != QProcess::NormalExit) {
-              extract(version, zipPath, attempt + 1);
-              return;
-            }
-            finishInstall(version, outDir);
-          });
-  p->start(program, args);
+  emit status(tr("Unpacking…"));
+  if (mUnzip) { // not cancelled by whoever got the status
+    mUnzip->start();
+  }
 }
 
 void RcloneUpdater::finishInstall(const QString &version,

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rclone Explorer – free rclone GUI for Windows and Linux, an improved Rclone Browser</title>
-<meta name="description" content="Rclone Explorer, an improved fork of Rclone Browser, is a free, open-source rclone GUI for Windows and Linux: browse, upload, download, sync and mirror files on Google Drive, OneDrive, Dropbox, pCloud, S3 and 70+ cloud services. Portable, no install.">
-<meta name="keywords" content="rclone gui, rclone explorer, rclone browser, rclone gui windows, rclone gui linux, rclone frontend, rclone graphical interface, cloud file manager, mirror folders between clouds, cloud to cloud sync, cloud backup, google drive, onedrive, dropbox, pcloud, s3">
+<title>Rclone Explorer – free rclone GUI for Windows, Linux and Mac, an improved Rclone Browser</title>
+<meta name="description" content="Rclone Explorer, an improved fork of Rclone Browser, is a free, open-source rclone GUI for Windows, Linux and Mac: browse, upload, download, sync and mirror files on Google Drive, OneDrive, Dropbox, pCloud, S3 and 70+ cloud services. Portable, no install.">
+<meta name="keywords" content="rclone gui, rclone explorer, rclone browser, rclone gui windows, rclone gui linux, rclone gui mac, rclone frontend, rclone graphical interface, cloud file manager, mirror folders between clouds, cloud to cloud sync, cloud backup, google drive, onedrive, dropbox, pcloud, s3">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="author" content="Jackpison">
 <meta name="theme-color" content="#0A0A0A">
@@ -13,8 +13,8 @@
 <link rel="alternate" type="application/atom+xml" title="Rclone Explorer releases" href="https://github.com/Jackpison/RcloneExplorer/releases.atom">
 <meta property="og:site_name" content="Rclone Explorer">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Rclone Explorer – rclone GUI for Windows and Linux, an improved Rclone Browser">
-<meta property="og:description" content="A modern rclone GUI for Windows and Linux: browse, transfer, sync and mirror files on all your cloud storage. Portable, free and open source.">
+<meta property="og:title" content="Rclone Explorer – rclone GUI for Windows, Linux and Mac, an improved Rclone Browser">
+<meta property="og:description" content="A modern rclone GUI for Windows, Linux and Mac: browse, transfer, sync and mirror files on all your cloud storage. Portable, free and open source.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jackpison.github.io/RcloneExplorer/">
 <meta name="twitter:card" content="summary_large_image">
@@ -23,7 +23,7 @@
 <meta property="og:image:height" content="1280">
 <meta property="og:image:alt" content="Rclone Explorer: all your clouds in one window">
 <meta name="twitter:title" content="Rclone Explorer – rclone GUI, an improved Rclone Browser">
-<meta name="twitter:description" content="Browse, transfer, sync and mirror files on Google Drive, OneDrive, Dropbox, pCloud, S3 and 70+ clouds. Free, open source, for Windows and Linux.">
+<meta name="twitter:description" content="Browse, transfer, sync and mirror files on Google Drive, OneDrive, Dropbox, pCloud, S3 and 70+ clouds. Free, open source, for Windows, Linux and Mac.">
 <meta name="twitter:image" content="https://jackpison.github.io/RcloneExplorer/img/promo.png">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="img/logo.png">
@@ -43,15 +43,15 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Rclone Explorer",
-  "alternateName": ["Rclone Browser", "rclone GUI", "Rclone Explorer for Windows", "Rclone Explorer for Linux"],
-  "description": "Free, open-source rclone GUI for Windows and Linux: browse, upload, download, sync and mirror files on 70+ cloud storage services.",
+  "alternateName": ["Rclone Browser", "rclone GUI", "Rclone Explorer for Windows", "Rclone Explorer for Linux", "Rclone Explorer for Mac"],
+  "description": "Free, open-source rclone GUI for Windows, Linux and Mac: browse, upload, download, sync and mirror files on 70+ cloud storage services.",
   "applicationCategory": "UtilitiesApplication",
-  "operatingSystem": "Windows 10, Windows 11, Linux",
+  "operatingSystem": "Windows 10, Windows 11, Linux, macOS 14.4 or later",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "license": "https://opensource.org/licenses/MIT",
   "url": "https://jackpison.github.io/RcloneExplorer/",
-  "downloadUrl": "https://github.com/Jackpison/RcloneExplorer/releases/latest",
-  "screenshot": "https://jackpison.github.io/RcloneExplorer/img/browser.png",
+  "downloadUrl": "https://jackpison.github.io/RcloneExplorer/download.html",
+  "screenshot": ["https://jackpison.github.io/RcloneExplorer/img/browser.png", "https://jackpison.github.io/RcloneExplorer/img/mirror.png", "https://jackpison.github.io/RcloneExplorer/img/transfers-dark.png", "https://jackpison.github.io/RcloneExplorer/img/home.png"],
   "author": { "@type": "Person", "name": "Jackpison", "url": "https://github.com/Jackpison" },
   "sameAs": ["https://github.com/Jackpison/RcloneExplorer"],
   "isBasedOn": { "@type": "SoftwareApplication", "name": "Rclone Browser", "url": "https://github.com/mmozeiko/RcloneBrowser" },
@@ -64,287 +64,361 @@
 </script>
 <script type="application/ld+json">
 {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    { "@type": "Question", "name": "How is Rclone Explorer related to Rclone Browser?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Rclone Explorer is an improved fork of Rclone Browser (by mmozeiko, DinCahill and kapitainsky), with a new design, current rclone, regular releases and many new features. Settings and saved tasks of Rclone Browser are picked up automatically." } },
-    { "@type": "Question", "name": "Is Rclone Explorer free?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is free and open source under the MIT license, with no account, no telemetry and no ads." } },
-    { "@type": "Question", "name": "Do I need to install rclone separately?",
-      "acceptedAnswer": { "@type": "Answer", "text": "No. The Windows and Linux downloads include rclone and keep it up to date. Your existing rclone remotes appear automatically." } },
-    { "@type": "Question", "name": "Which cloud services does it support?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen, Amazon S3, Backblaze B2, SFTP, WebDAV, encrypted remotes and more than 70 others." } },
-    { "@type": "Question", "name": "Does Rclone Explorer work on Linux?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is available as an AppImage for 64-bit Linux and works on Ubuntu, Fedora, Debian, Mint, Arch, openSUSE and others." } },
-    { "@type": "Question", "name": "Is Rclone Browser still maintained?",
-      "acceptedAnswer": { "@type": "Answer", "text": "The original Rclone Browser projects have had no releases for years. Rclone Explorer is an improved fork with a new design, current rclone and regular releases, and it picks up Rclone Browser's settings and saved tasks." } },
-    { "@type": "Question", "name": "How is Rclone Explorer different from rclone's built-in web GUI?",
-      "acceptedAnswer": { "@type": "Answer", "text": "rclone gui runs in a web browser. Rclone Explorer is a desktop app with tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and self-updates, and it includes rclone." } }
-  ]
+ "@context": "https://schema.org",
+ "@type": "FAQPage",
+ "mainEntity": [
+  {
+   "@type": "Question",
+   "name": "How is Rclone Explorer related to Rclone Browser?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Rclone Explorer is an improved fork of Rclone Browser (by mmozeiko, DinCahill and kapitainsky), with a new design, current rclone, regular releases and many new features. Settings and saved tasks of Rclone Browser are picked up automatically."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is Rclone Explorer free?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. It is free and open source under the MIT license, with no account, no telemetry and no ads."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Do I need to install rclone separately?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "No. All downloads include rclone and keep it up to date. Your existing rclone remotes appear automatically."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Which cloud services does it support?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen, Proton Drive, MEGA, Amazon S3, Backblaze B2, SFTP, WebDAV, encrypted remotes and more than 70 others."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is my data safe?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Files go directly between your computer and your cloud. Your sign-ins stay in rclone's own configuration on your computer, and Rclone Explorer has no servers of its own."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Does Rclone Explorer work on Linux?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. There is a .deb for Ubuntu, Debian and Mint, an .rpm for Fedora and openSUSE, and an AppImage that runs on most other 64-bit distributions, such as Arch."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is there a Mac version?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes, new in version 6.0, for macOS 14.4 or later on Apple and Intel chips. It is not registered with Apple yet, so the first time you allow it under System Settings, Privacy and Security."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is Rclone Browser still maintained?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "The original Rclone Browser projects have had no releases for years. Rclone Explorer is an improved fork with a new design, current rclone and regular releases, and it picks up Rclone Browser's settings and saved tasks."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How is Rclone Explorer different from rclone's built-in web GUI?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "rclone gui runs in a web browser. Rclone Explorer is a desktop app with tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and self-updates, and it includes rclone."
+   }
+  }
+ ]
 }
 </script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" x2="12" y1="15" y2="3" /></symbol>
+  <symbol id="i-browse" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></symbol>
+  <symbol id="i-cloud_add" viewBox="0 0 24 24"><path d="M12 13v8" /><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" /><path d="m8 17 4-4 4 4" /></symbol>
+  <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4" /><path d="M4 7h16" /><path d="m16 21 4-4-4-4" /><path d="M20 17H4" /></symbol>
+  <symbol id="i-mirror" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></symbol>
+  <symbol id="i-mount" viewBox="0 0 24 24"><line x1="22" x2="2" y1="12" y2="12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /><line x1="6" x2="6.01" y1="16" y2="16" /><line x1="10" x2="10.01" y1="16" y2="16" /></symbol>
+  <symbol id="i-stream" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><polygon points="10 8 16 12 10 16 10 8" /></symbol>
+  <symbol id="i-update" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /><circle cx="17.5" cy="10.5" r=".5" fill="currentColor" /><circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /><circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" /></symbol>
+  <symbol id="i-tasks" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" /></symbol>
+  <symbol id="i-login" viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" /><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z" /><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" /><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" /></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" /></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /><circle cx="12" cy="12" r="3" /></symbol>
+  <symbol id="i-tools" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 12h.01" /><path d="M3 18h.01" /><path d="M3 6h.01" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M8 6h13" /></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+</svg>
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="#"><img src="img/logo.png" alt="">Rclone Explorer</a>
-    <nav class="nav-links">
+    <nav class="nav-links" id="menu" aria-label="Main">
+      <a href="download.html">Download</a>
       <a href="#features">Features</a>
       <a href="#mirror">Mirror</a>
-      <a href="#screenshots">Screenshots</a>
       <a href="#start">Get started</a>
       <a href="#faq">FAQ</a>
-      <a href="#docs">Docs</a>
-      <a href="https://github.com/Jackpison/RcloneExplorer">GitHub</a>
+      <a href="Rclone-Explorer-Guide.pdf">Guide</a>
+      <a class="nav-btn first" href="https://github.com/Jackpison/RcloneExplorer"><svg class="ic fill" viewBox="-1 -1 18 18" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a>
+      <a class="nav-btn sponsor" href="https://github.com/sponsors/Jackpison"><svg class="ic heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>Sponsor</a>
     </nav>
     <button class="theme-btn" id="theme" type="button" aria-label="Switch light or dark">
-      <span id="theme-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M10 2C10.2761 2 10.5 2.22386 10.5 2.5V3.5C10.5 3.77614 10.2761 4 10 4C9.72386 4 9.5 3.77614 9.5 3.5V2.5C9.5 2.22386 9.72386 2 10 2ZM10 14C12.2091 14 14 12.2091 14 10C14 7.79086 12.2091 6 10 6C7.79086 6 6 7.79086 6 10C6 12.2091 7.79086 14 10 14ZM10 13C8.34315 13 7 11.6569 7 10C7 8.34315 8.34315 7 10 7C11.6569 7 13 8.34315 13 10C13 11.6569 11.6569 13 10 13ZM17.5 10.5C17.7761 10.5 18 10.2761 18 10C18 9.72386 17.7761 9.5 17.5 9.5H16.5C16.2239 9.5 16 9.72386 16 10C16 10.2761 16.2239 10.5 16.5 10.5H17.5ZM10 16C10.2761 16 10.5 16.2239 10.5 16.5V17.5C10.5 17.7761 10.2761 18 10 18C9.72386 18 9.5 17.7761 9.5 17.5V16.5C9.5 16.2239 9.72386 16 10 16ZM3.5 10.5C3.77614 10.5 4 10.2761 4 10C4 9.72386 3.77614 9.5 3.5 9.5H2.46289C2.18675 9.5 1.96289 9.72386 1.96289 10C1.96289 10.2761 2.18675 10.5 2.46289 10.5H3.5ZM4.14645 4.14645C4.34171 3.95118 4.65829 3.95118 4.85355 4.14645L5.85355 5.14645C6.04882 5.34171 6.04882 5.65829 5.85355 5.85355C5.65829 6.04882 5.34171 6.04882 5.14645 5.85355L4.14645 4.85355C3.95118 4.65829 3.95118 4.34171 4.14645 4.14645ZM4.85355 15.8536C4.65829 16.0488 4.34171 16.0488 4.14645 15.8536C3.95118 15.6583 3.95118 15.3417 4.14645 15.1464L5.14645 14.1464C5.34171 13.9512 5.65829 13.9512 5.85355 14.1464C6.04882 14.3417 6.04882 14.6583 5.85355 14.8536L4.85355 15.8536ZM15.8536 4.14645C15.6583 3.95118 15.3417 3.95118 15.1464 4.14645L14.1464 5.14645C13.9512 5.34171 13.9512 5.65829 14.1464 5.85355C14.3417 6.04882 14.6583 6.04882 14.8536 5.85355L15.8536 4.85355C16.0488 4.65829 16.0488 4.34171 15.8536 4.14645ZM15.1464 15.8536C15.3417 16.0488 15.6583 16.0488 15.8536 15.8536C16.0488 15.6583 16.0488 15.3417 15.8536 15.1464L14.8536 14.1464C14.6583 13.9512 14.3417 13.9512 14.1464 14.1464C13.9512 14.3417 13.9512 14.6583 14.1464 14.8536L15.1464 15.8536Z" fill="currentColor"/>
-</svg></span>
+      <span id="theme-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></svg></span>
     </button>
+    <button class="theme-btn menu-btn" id="menu-btn" type="button" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
   </div>
 </header>
 
 <main>
   <section class="hero">
     <div class="wrap">
-      <h1 class="pill">Rclone Explorer · rclone GUI for Windows &amp; Linux</h1>
-      <p class="big">All your clouds.<br><span>One fast explorer.</span></p>
-      <p class="lead">Rclone Explorer is a modern rclone GUI: browse, upload, download, sync and mirror files on Google Drive, OneDrive, Dropbox, pCloud, S3 and 70+ other services, powered by <a href="https://rclone.org/">rclone</a>. Portable, free and open source.</p>
+      <h1 class="pill">Rclone Explorer · rclone GUI for Windows, Linux &amp; Mac</h1>
+      <p class="big">All your clouds<br>in <span>one window</span></p>
+      <p class="lead">The full power of <a href="https://rclone.org/">rclone</a>, and much more. Browse, transfer, mirror, mount and schedule in a modern app.</p>
       <div class="cta">
-        <a class="btn primary" id="dl-win" href="https://github.com/Jackpison/RcloneExplorer/releases/latest">
-          <svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M15.5 16.9997C15.7761 16.9997 16 17.2236 16 17.4997C16 17.7452 15.8231 17.9494 15.5899 17.9917L15.5 17.9997H4.5C4.22386 17.9997 4 17.7759 4 17.4997C4 17.2543 4.17688 17.0501 4.41012 17.0078L4.5 16.9997H15.5ZM10.0001 2.00195C10.2456 2.00195 10.4497 2.17896 10.492 2.41222L10.5 2.5021L10.496 14.296L14.1414 10.6476C14.3148 10.4739 14.5842 10.4544 14.7792 10.5892L14.8485 10.647C15.0222 10.8204 15.0418 11.0898 14.907 11.2848L14.8492 11.3541L10.3574 15.8541C10.285 15.9267 10.1957 15.9724 10.1021 15.9911L9.99608 16.0008C9.83511 16.0008 9.69192 15.9247 9.60051 15.8065L5.14386 11.3547C4.94846 11.1595 4.94823 10.8429 5.14336 10.6475C5.3168 10.4739 5.58621 10.4544 5.78117 10.5892L5.85046 10.647L9.496 14.288L9.5 2.50181C9.50008 2.22567 9.724 2.00195 10.0001 2.00195Z" fill="currentColor"/>
-</svg><span>Download for Windows</span>
-        </a>
-        <a class="btn primary" id="dl-linux" href="https://github.com/Jackpison/RcloneExplorer/releases/latest">
-          <svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M15.5 16.9997C15.7761 16.9997 16 17.2236 16 17.4997C16 17.7452 15.8231 17.9494 15.5899 17.9917L15.5 17.9997H4.5C4.22386 17.9997 4 17.7759 4 17.4997C4 17.2543 4.17688 17.0501 4.41012 17.0078L4.5 16.9997H15.5ZM10.0001 2.00195C10.2456 2.00195 10.4497 2.17896 10.492 2.41222L10.5 2.5021L10.496 14.296L14.1414 10.6476C14.3148 10.4739 14.5842 10.4544 14.7792 10.5892L14.8485 10.647C15.0222 10.8204 15.0418 11.0898 14.907 11.2848L14.8492 11.3541L10.3574 15.8541C10.285 15.9267 10.1957 15.9724 10.1021 15.9911L9.99608 16.0008C9.83511 16.0008 9.69192 15.9247 9.60051 15.8065L5.14386 11.3547C4.94846 11.1595 4.94823 10.8429 5.14336 10.6475C5.3168 10.4739 5.58621 10.4544 5.78117 10.5892L5.85046 10.647L9.496 14.288L9.5 2.50181C9.50008 2.22567 9.724 2.00195 10.0001 2.00195Z" fill="currentColor"/>
-</svg><span>Download for Linux</span>
-        </a>
+        <a class="btn primary" id="dl-win" href="download.html#windows"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Download for Windows</span></a>
+        <a class="btn primary" id="dl-linux" href="download.html#linux"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Download for Linux</span></a>
+        <a class="btn primary" id="dl-mac" href="download.html#mac"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Download for Mac</span></a>
       </div>
-      <div class="meta"><a href="https://github.com/Jackpison/RcloneExplorer">View source on GitHub</a></div>
-      <div class="meta">An improved fork of Rclone Browser</div>
-      <div class="meta" id="download-meta">Windows 10/11: installer or portable zip · Linux: AppImage · 64-bit</div>
-      <div class="shot-hero">
-        <img class="only-dark" src="img/browser.png" alt="Rclone Explorer, an rclone GUI for Windows, in dark mode" width="1400" height="820">
-        <img class="only-light" src="img/browser-light.png" alt="Rclone Explorer, an rclone GUI for Windows, in light mode" width="1400" height="820">
+      <p class="meta" id="download-meta">Windows 10/11, Linux and Mac · 64-bit · rclone included</p>
+      <p class="meta">Free and open source · No account, no ads · An improved fork of <a href="rclone-browser.html">Rclone Browser</a></p>
+      <div class="hero-shot">
+        <div class="shot">
+          <img class="only-dark" src="img/browser.png" alt="Rclone Explorer, an rclone GUI for Windows, Linux and Mac, in dark mode" width="1400" height="820">
+          <img class="only-light" src="img/browser-light.png" alt="Rclone Explorer, an rclone GUI for Windows, Linux and Mac, in light mode" width="1400" height="820">
+        </div>
       </div>
+    </div>
+  </section>
+
+  <section class="clouds" aria-label="Supported cloud services">
+    <div class="wrap">
+      <h2>Works with more than 70 cloud services</h2>
+      <ul class="logos">
+        <li><img src="img/remotes/drive.png" alt="" width="28" height="28" loading="lazy"><span>Google Drive</span></li>
+        <li><img src="img/remotes/onedrive.png" alt="" width="28" height="28" loading="lazy"><span>OneDrive</span></li>
+        <li><img src="img/remotes/dropbox.png" alt="" width="28" height="28" loading="lazy"><span>Dropbox</span></li>
+        <li><img src="img/remotes/pcloud.png" alt="" width="28" height="28" loading="lazy"><span>pCloud</span></li>
+        <li><img src="img/remotes/s3.png" alt="" width="28" height="28" loading="lazy"><span>Amazon S3</span></li>
+        <li><img src="img/remotes/mega.png" alt="" width="28" height="28" loading="lazy"><span>MEGA</span></li>
+        <li><img src="img/remotes/box.png" alt="" width="28" height="28" loading="lazy"><span>Box</span></li>
+        <li><img src="img/remotes/protondrive.png" alt="" width="28" height="28" loading="lazy"><span>Proton Drive</span></li>
+        <li><img src="img/remotes/b2.png" alt="" width="28" height="28" loading="lazy"><span>Backblaze B2</span></li>
+        <li><img src="img/remotes/koofr.png" alt="" width="28" height="28" loading="lazy"><span>Koofr</span></li>
+        <li><img class="tile" src="img/remotes/filen.png" alt="" width="28" height="28" loading="lazy"><span>Filen</span></li>
+        <li><img src="img/remotes/iclouddrive.png" alt="" width="28" height="28" loading="lazy"><span>iCloud Drive</span></li>
+        <li class="more">and SFTP, WebDAV and many more</li>
+      </ul>
     </div>
   </section>
 
   <section id="features">
     <div class="wrap">
-      <div class="section-title"><span class="pill">Features</span><h2>Everything you need</h2>
-        <p>All the power of rclone in a graphical interface as comfortable as File Explorer: a desktop rclone client for people who'd rather not use the command line. Everything Rclone Browser did, and much more.</p></div>
-      <div class="grid">
-      <article class="card">
-        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M7.5 11C8.32843 11 9 11.6716 9 12.5V16.5C9 17.3284 8.32843 18 7.5 18H3.5C2.67157 18 2 17.3284 2 16.5V12.5C2 11.6716 2.67157 11 3.5 11H7.5ZM16.5 11C17.3284 11 18 11.6716 18 12.5V16.5C18 17.3284 17.3284 18 16.5 18H12.5C11.6716 18 11 17.3284 11 16.5V12.5C11 11.6716 11.6716 11 12.5 11H16.5ZM7.5 12H3.5C3.22386 12 3 12.2239 3 12.5V16.5C3 16.7761 3.22386 17 3.5 17H7.5C7.77614 17 8 16.7761 8 16.5V12.5C8 12.2239 7.77614 12 7.5 12ZM16.5 12H12.5C12.2239 12 12 12.2239 12 12.5V16.5C12 16.7761 12.2239 17 12.5 17H16.5C16.7761 17 17 16.7761 17 16.5V12.5C17 12.2239 16.7761 12 16.5 12ZM7.5 2C8.32843 2 9 2.67157 9 3.5V7.5C9 8.32843 8.32843 9 7.5 9H3.5C2.67157 9 2 8.32843 2 7.5V3.5C2 2.67157 2.67157 2 3.5 2H7.5ZM16.5 2C17.3284 2 18 2.67157 18 3.5V7.5C18 8.32843 17.3284 9 16.5 9H12.5C11.6716 9 11 8.32843 11 7.5V3.5C11 2.67157 11.6716 2 12.5 2H16.5ZM7.5 3H3.5C3.22386 3 3 3.22386 3 3.5V7.5C3 7.77614 3.22386 8 3.5 8H7.5C7.77614 8 8 7.77614 8 7.5V3.5C8 3.22386 7.77614 3 7.5 3ZM16.5 3H12.5C12.2239 3 12 3.22386 12 3.5V7.5C12 7.77614 12.2239 8 12.5 8H16.5C16.7761 8 17 7.77614 17 7.5V3.5C17 3.22386 16.7761 3 16.5 3Z" fill="currentColor"/>
-</svg></div>
-        <h3>Modern design</h3>
-        <p>Navigation pane, File Explorer–style tabs, command bar and breadcrumb address bar, on Windows and Linux. Black and gold, or warm light, switched with one click.</p>
+      <div class="section-title"><h2>Everything rclone can do, made easy</h2>
+        <p>A desktop rclone client for people who'd rather not use the command line.</p></div>
+      <article class="row">
+        <div class="row-text">
+          <span class="kicker"><svg class="ic" aria-hidden="true"><use href="#i-browse"/></svg>Browse</span>
+          <h3>Your clouds, like folders on your PC</h3>
+          <p>Open a remote and it feels like File Explorer: tabs, an address bar, icons or a detailed list.</p>
+          <ul>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Drag files in</b> to upload them</span></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Search</b> one cloud, or all of them at once</span></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Photo previews</b>, folder sizes and what a folder holds</span></li>
+          </ul>
+        </div>
+        <div class="shot">
+          <img class="only-dark" src="img/details.png" alt="Details view of Google Drive in dark mode, with the size of every folder" width="1400" height="820" loading="lazy">
+          <img class="only-light" src="img/details-light.png" alt="Details view of Google Drive in light mode, with the size of every folder" width="1400" height="820" loading="lazy">
+        </div>
       </article>
-      <article class="card">
-        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M10 4C12.8166 4 14.4145 5.92329 14.6469 8.24599L14.7179 8.24599C16.5306 8.24599 18 9.75792 18 11.623C18 13.4881 16.5306 15 14.7179 15H5.28205C3.46942 15 2 13.4881 2 11.623C2 9.82009 3.3731 8.34717 5.10199 8.25098L5.35314 8.24599C5.58687 5.90802 7.18335 4 10 4ZM10 5C7.88606 5 6.55108 6.31588 6.34818 8.34547C6.29707 8.85669 5.86688 9.24601 5.3531 9.24599L5.28207 9.24599C4.02819 9.24599 3 10.3039 3 11.623C3 12.9421 4.02819 14 5.28205 14H14.7179C15.9718 14 17 12.9421 17 11.623C17 10.3039 15.9718 9.24599 14.718 9.24599L14.6469 9.24599C14.1332 9.24601 13.703 8.85673 13.6518 8.34554C13.4497 6.32493 12.1085 5 10 5Z" fill="currentColor"/>
-</svg></div>
-        <h3>All your clouds in one place</h3>
-        <p>Google Drive, OneDrive, Dropbox, pCloud, S3, SFTP, encrypted remotes and every other rclone storage type, using your existing rclone setup.</p>
+      <article class="row flip" id="mirror">
+        <div class="row-text">
+          <span class="kicker"><svg class="ic" aria-hidden="true"><use href="#i-mirror"/></svg>Mirror</span>
+          <h3>Keep folders the same everywhere</h3>
+          <p>Between this PC and your clouds, or from one cloud to another. You see what would change before anything does.</p>
+          <ul>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>One way:</b> the copy follows the original, like a backup</span></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Both ways:</b> a change on either side goes to the other</span></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Removed files</b> go to a trash folder first</span></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>By hand, or <b>on a schedule</b></span></li>
+          </ul>
+        </div>
+        <div class="shot">
+          <img class="only-dark" src="img/mirror.png" alt="The Mirror page in dark mode: a check lists what a sync would send, receive and move to the trash" width="1400" height="820" loading="lazy">
+          <img class="only-light" src="img/mirror-light.png" alt="The Mirror page in light mode: a work folder kept the same both ways with OneDrive, and a photo folder copied to pCloud and Google Drive" width="1400" height="820" loading="lazy">
+        </div>
       </article>
-      <article class="card">
-        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M10 2C12.8166 2 14.4145 3.92329 14.6469 6.24599L14.7179 6.24599C16.5306 6.24599 18 7.75792 18 9.62299C18 9.71829 17.9962 9.81267 17.9886 9.90598C17.6666 9.50435 17.2919 9.14686 16.8748 8.84404C16.5644 7.91106 15.7121 7.24599 14.718 7.24599L14.6469 7.24599C14.1332 7.24601 13.703 6.85673 13.6518 6.34554C13.4497 4.32493 12.1085 3 10 3C7.88606 3 6.55108 4.31588 6.34818 6.34547C6.29707 6.85669 5.86688 7.24601 5.3531 7.24599L5.28207 7.24599C4.02819 7.24599 3 8.30392 3 9.62299C3 10.9421 4.02819 12 5.28205 12H7.94761C7.86058 12.323 7.80097 12.6572 7.77144 13H5.28205C3.46942 13 2 11.4881 2 9.62299C2 7.82009 3.3731 6.34717 5.10199 6.25098L5.35314 6.24599C5.58687 3.90802 7.18335 2 10 2ZM13.5 18C15.9853 18 18 15.9853 18 13.5C18 11.0147 15.9853 9 13.5 9C11.0147 9 9 11.0147 9 13.5C9 15.9853 11.0147 18 13.5 18ZM13.5 11C13.7761 11 14 11.2239 14 11.5V13H15.5C15.7761 13 16 13.2239 16 13.5C16 13.7761 15.7761 14 15.5 14H14V15.5C14 15.7761 13.7761 16 13.5 16C13.2239 16 13 15.7761 13 15.5V14H11.5C11.2239 14 11 13.7761 11 13.5C11 13.2239 11.2239 13 11.5 13H13V11.5C13 11.2239 13.2239 11 13.5 11Z" fill="currentColor"/>
-</svg></div>
-        <h3>Add a remote in a few clicks</h3>
-        <p>Pick Google Drive, OneDrive, Dropbox or any of 70+ services, sign in with your browser, done. No <code>rclone config</code> questions in a terminal, though it's still there if you want it.</p>
+      <article class="row" id="encrypt">
+        <div class="row-text">
+          <span class="kicker"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>Encrypt</span>
+          <h3>Private files stay private</h3>
+          <p>Your cloud only ever sees scrambled files. Use rclone's own encryption, or a Cryptomator vault.</p>
+          <div class="partner">
+            <img src="img/cryptomator-logo.svg" alt="Cryptomator logo" width="47" height="40" loading="lazy">
+            <div><b>Works with <a href="https://cryptomator.org/">Cryptomator</a></b><span>Create or open vaults on any of your clouds</span></div>
+          </div>
+          <ul>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Opens as a drive</b>, for every program on your PC</span></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>The same vault</b> opens in Cryptomator's phone apps</span></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Your password</b> is never saved</span></li>
+          </ul>
+        </div>
+        <div class="shot">
+          <img class="only-dark" src="img/encryption.png" alt="The Encryption page in dark mode: two Cryptomator vaults and a folder encrypted by rclone" width="1400" height="820" loading="lazy">
+          <img class="only-light" src="img/encryption-light.png" alt="The Encryption page in light mode: two Cryptomator vaults and a folder encrypted by rclone" width="1400" height="820" loading="lazy">
+        </div>
       </article>
-      <article class="card">
-        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M10.4921 8.91012C10.4497 8.67687 10.2456 8.49999 10.0001 8.49999C9.72397 8.49999 9.50011 8.72385 9.50011 8.99999V13.5021L9.50817 13.592C9.55051 13.8253 9.75465 14.0021 10.0001 14.0021C10.2763 14.0021 10.5001 13.7783 10.5001 13.5021V8.99999L10.4921 8.91012ZM10.7988 6.74999C10.7988 6.33578 10.463 5.99999 10.0488 5.99999C9.63461 5.99999 9.29883 6.33578 9.29883 6.74999C9.29883 7.16421 9.63461 7.49999 10.0488 7.49999C10.463 7.49999 10.7988 7.16421 10.7988 6.74999ZM18 10C18 5.58172 14.4183 2 10 2C5.58172 2 2 5.58172 2 10C2 14.4183 5.58172 18 10 18C14.4183 18 18 14.4183 18 10ZM3 10C3 6.13401 6.13401 3 10 3C13.866 3 17 6.13401 17 10C17 13.866 13.866 17 10 17C6.13401 17 3 13.866 3 10Z" fill="currentColor"/>
-</svg></div>
-        <h3>Details pane and photo previews</h3>
-        <p>See a preview, size, date and checksum of the selected file, what a folder holds, how full the cloud is, and photo thumbnails in the Icons view. Drag files in from Explorer to upload them.</p>
+      <article class="row flip">
+        <div class="row-text">
+          <span class="kicker"><svg class="ic" aria-hidden="true"><use href="#i-transfer"/></svg>Transfer</span>
+          <h3>Big uploads without the worry</h3>
+          <p>Every transfer shows its speed, the time left and each file. Your PC stays awake until it is done.</p>
+          <ul>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Pause and resume</b>, or set a speed limit</span></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Retry</b> a failed transfer with one click</span></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Save it as a task</b> and run it every day</span></li>
+          </ul>
+        </div>
+        <div class="shot">
+          <img class="only-dark" src="img/transfers-dark.png" alt="Two running rclone transfers in dark mode with progress, speed and time left" width="1400" height="820" loading="lazy">
+          <img class="only-light" src="img/transfers-light.png" alt="Two running rclone transfers in light mode with progress, speed and time left" width="1400" height="820" loading="lazy">
+        </div>
       </article>
-      <article class="card">
-        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M3 5.5C3 4.11929 4.11929 3 5.5 3H14.5C15.8807 3 17 4.11929 17 5.5V9.59971C16.6832 9.43777 16.3486 9.30564 16 9.20703V5.5C16 4.67157 15.3284 4 14.5 4H5.5C4.67157 4 4 4.67157 4 5.5V14.5C4 15.3284 4.67157 16 5.5 16H9.20703C9.30564 16.3486 9.43777 16.6832 9.59971 17H5.5C4.11929 17 3 15.8807 3 14.5V5.5ZM19 14.5C19 16.9853 16.9853 19 14.5 19C12.0147 19 10 16.9853 10 14.5C10 12.0147 12.0147 10 14.5 10C16.9853 10 19 12.0147 19 14.5ZM15 12.5C15 12.2239 14.7761 12 14.5 12C14.2239 12 14 12.2239 14 12.5V14H12.5C12.2239 14 12 14.2239 12 14.5C12 14.7761 12.2239 15 12.5 15H14V16.5C14 16.7761 14.2239 17 14.5 17C14.7761 17 15 16.7761 15 16.5V15H16.5C16.7761 15 17 14.7761 17 14.5C17 14.2239 16.7761 14 16.5 14H15V12.5Z" fill="currentColor"/>
-</svg></div>
-        <h3>Tabs and search</h3>
-        <p>Open several remotes, or the same one twice, side by side. Search a remote by name, subfolders included, and jump to what you find.</p>
+      <article class="row">
+        <div class="row-text">
+          <span class="kicker"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Home</span>
+          <h3>Everything at a glance</h3>
+          <p>See how full each cloud is, what ran last and what comes next.</p>
+          <ul>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Almost full</b> and <b>sign-in expired</b> warnings</span></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Pinned folders</b> open with one click</span></li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Drop files on a cloud</b> to send them there</span></li>
+          </ul>
+        </div>
+        <div class="shot">
+          <img class="only-dark" src="img/home.png" alt="The Home page in dark mode: storage of Google Drive, OneDrive, Dropbox, pCloud, Koofr and Filen, pinned folders and recent activity" width="1400" height="820" loading="lazy">
+          <img class="only-light" src="img/home-light.png" alt="The Home page in light mode: storage of Google Drive, OneDrive, Dropbox, pCloud, Koofr and Filen, pinned folders and recent activity" width="1400" height="820" loading="lazy">
+        </div>
       </article>
-      <article class="card">
-        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M6 3C4.34315 3 3 4.34315 3 6V14C3 14.6495 3.20642 15.2509 3.55724 15.7419L8.94759 10.4345C9.53144 9.85964 10.4686 9.85964 11.0524 10.4345L16.4428 15.7419C16.7936 15.2509 17 14.6495 17 14V6C17 4.34315 15.6569 3 14 3H6ZM6 17C5.35372 17 4.75517 16.7956 4.26544 16.448L9.6492 11.1471C9.84381 10.9555 10.1562 10.9555 10.3508 11.1471L15.7346 16.448C15.2448 16.7956 14.6463 17 14 17H6ZM12.5 8.75C11.8096 8.75 11.25 8.19036 11.25 7.5C11.25 6.80964 11.8096 6.25 12.5 6.25C13.1904 6.25 13.75 6.80964 13.75 7.5C13.75 8.19036 13.1904 8.75 12.5 8.75Z" fill="currentColor"/>
-</svg></div>
-        <h3>Icons and Details views</h3>
-        <p>Extra large to small icons with colour-coded file types, or a sortable list with sizes and dates, folder sizes too. Ctrl + wheel to zoom.</p>
-      </article>
-      <article class="card">
-        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M5 2C3.89543 2 3 2.89543 3 4V16C3 17.1046 3.89543 18 5 18H7C8.10457 18 9 17.1046 9 16V4C9 2.89543 8.10457 2 7 2H5ZM4 4C4 3.44772 4.44772 3 5 3H7C7.55228 3 8 3.44772 8 4V16C8 16.5523 7.55228 17 7 17H5C4.44772 17 4 16.5523 4 16V4ZM13 2C11.8954 2 11 2.89543 11 4V16C11 17.1046 11.8954 18 13 18H15C16.1046 18 17 17.1046 17 16V4C17 2.89543 16.1046 2 15 2H13ZM12 4C12 3.44772 12.4477 3 13 3H15C15.5523 3 16 3.44772 16 4V16C16 16.5523 15.5523 17 15 17H13C12.4477 17 12 16.5523 12 16V4Z" fill="currentColor"/>
-</svg></div>
-        <h3>Pause and resume transfers</h3>
-        <p>Live progress, speed and time left for every file. Pause a big upload and pick it up later, set a speed limit, and get a desktop notification when it is done.</p>
-      </article>
-      <article class="card">
-        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M12.8536 9.85355C13.0488 9.65829 13.0488 9.34171 12.8536 9.14645C12.6583 8.95118 12.3417 8.95118 12.1464 9.14645L9 12.2929L7.85355 11.1464C7.65829 10.9512 7.34171 10.9512 7.14645 11.1464C6.95118 11.3417 6.95118 11.6583 7.14645 11.8536L8.64645 13.3536C8.84171 13.5488 9.15829 13.5488 9.35355 13.3536L12.8536 9.85355ZM8.5 2C7.84689 2 7.29127 2.4174 7.08535 3H5.5C4.67157 3 4 3.67157 4 4.5V16.5C4 17.3284 4.67157 18 5.5 18H14.5C15.3284 18 16 17.3284 16 16.5V4.5C16 3.67157 15.3284 3 14.5 3H12.9146C12.7087 2.4174 12.1531 2 11.5 2H8.5ZM8 3.5C8 3.22386 8.22386 3 8.5 3H11.5C11.7761 3 12 3.22386 12 3.5C12 3.77614 11.7761 4 11.5 4H8.5C8.22386 4 8 3.77614 8 3.5ZM5.5 4H7.08535C7.29127 4.5826 7.84689 5 8.5 5H11.5C12.1531 5 12.7087 4.5826 12.9146 4H14.5C14.7761 4 15 4.22386 15 4.5V16.5C15 16.7761 14.7761 17 14.5 17H5.5C5.22386 17 5 16.7761 5 16.5V4.5C5 4.22386 5.22386 4 5.5 4Z" fill="currentColor"/>
-</svg></div>
-        <h3>Saved tasks</h3>
-        <p>Store a backup or sync once and run it again with one click, or as a dry run first.</p>
-      </article>
-      <article class="card">
-        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M2 12C2 11.6024 2.08076 11.2089 2.23739 10.8435L4.65084 5.21215C4.966 4.47679 5.68907 4 6.48913 4H13.5931C14.335 4 15.0231 4.41071 15.356 5.08776C15.9274 6.25021 16.9887 8.51197 17.8103 10.8618C17.9394 11.2308 18 11.6163 18 12V14C18 15.1046 17.1046 16 16 16H4C2.89543 16 2 15.1046 2 14V12ZM13.5931 5H6.48913C6.0891 5 5.72756 5.2384 5.56998 5.60608L3.67563 10.0262C3.78121 10.009 3.88956 10 4 10H16C16.1535 10 16.303 10.0173 16.4466 10.05C15.7287 8.18365 14.9283 6.48449 14.4586 5.52894C14.2994 5.20511 13.9664 5 13.5931 5ZM16 15C16.5523 15 17 14.5523 17 14V12C17 11.4477 16.5523 11 16 11H4C3.44772 11 3 11.4477 3 12V14C3 14.5523 3.44772 15 4 15H16ZM14.75 13.75C15.1642 13.75 15.5 13.4142 15.5 13C15.5 12.5858 15.1642 12.25 14.75 12.25C14.3358 12.25 14 12.5858 14 13C14 13.4142 14.3358 13.75 14.75 13.75Z" fill="currentColor"/>
-</svg></div>
-        <h3>Mount and stream</h3>
-        <p>Mount a remote as a drive (WinFsp on Windows, FUSE on Linux) or stream media straight to VLC.</p>
-      </article>
-      <article class="card">
-        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M11.4142 3.63503C11.6095 3.43977 11.6095 3.12319 11.4142 2.92792L9.29289 0.806603C9.09763 0.611341 8.78104 0.611341 8.58578 0.806603C8.39052 1.00186 8.39052 1.31845 8.58578 1.51371L9.58264 2.51056C7.80518 2.60911 6.05488 3.33754 4.69671 4.6957C1.76776 7.62463 1.76776 12.3734 4.69671 15.3023C4.95359 15.5592 5.2247 15.7937 5.50757 16.0058C5.72852 16.1714 6.04191 16.1266 6.20756 15.9057C6.3732 15.6847 6.32838 15.3713 6.10743 15.2057C5.86235 15.0219 5.6271 14.8185 5.40382 14.5952C2.8654 12.0568 2.8654 7.94121 5.40382 5.40281C6.68997 4.11666 8.38002 3.48223 10.0664 3.49934C10.0915 3.49959 10.1162 3.49799 10.1404 3.49466L8.58578 5.04924C8.39052 5.24451 8.39052 5.56109 8.58578 5.75635C8.78104 5.95161 9.09763 5.95161 9.29289 5.75635L11.4142 3.63503ZM8.58578 16.363C8.39052 16.5582 8.39052 16.8748 8.58578 17.0701L10.7071 19.1914C10.9024 19.3866 11.219 19.3866 11.4142 19.1914C11.6095 18.9961 11.6095 18.6795 11.4142 18.4843L10.4174 17.4874C12.1948 17.3889 13.9451 16.6605 15.3033 15.3023C18.2322 12.3734 18.2322 7.62462 15.3033 4.69569C15.0464 4.43881 14.7753 4.20428 14.4924 3.99221C14.2715 3.82656 13.9581 3.87139 13.7924 4.09233C13.6268 4.31327 13.6716 4.62667 13.8926 4.79231C14.1377 4.97606 14.3729 5.17952 14.5962 5.40279C17.1346 7.9412 17.1346 12.0568 14.5962 14.5952C13.31 15.8813 11.62 16.5158 9.9336 16.4987C9.90849 16.4984 9.88379 16.5 9.85963 16.5033L11.4142 14.9487C11.6095 14.7535 11.6095 14.4369 11.4142 14.2416C11.219 14.0464 10.9024 14.0464 10.7071 14.2416L8.58578 16.363Z" fill="currentColor"/>
-</svg></div>
-        <h3>Always up to date</h3>
-        <p>Rclone Explorer and the included rclone update from inside the app. Every download is checksum-verified, and your settings, tasks and mirrors are kept.</p>
-      </article>
-      <article class="card">
-        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M10 1C12.2091 1 14 2.79086 14 5V7.0498C15.1411 7.28142 16 8.29051 16 9.5V15.5C16 16.8807 14.8807 18 13.5 18H6.5C5.11929 18 4 16.8807 4 15.5V9.5C4 8.29051 4.85886 7.28142 6 7.0498V5C6 2.79086 7.79086 1 10 1ZM10 11.5C9.44772 11.5 9 11.9477 9 12.5C9 13.0523 9.44772 13.5 10 13.5C10.5523 13.5 11 13.0523 11 12.5C11 11.9477 10.5523 11.5 10 11.5ZM10 2C8.34315 2 7 3.34315 7 5V7H13V5C13 3.34315 11.6569 2 10 2Z" fill="currentColor"/>
-</svg></div>
-        <h3>Private and secure</h3>
-        <p>Your cloud credentials never leave rclone's own configuration. Hardened builds, self-tested packages and checksums for every release.</p>
-      </article>
-      <article class="card">
-        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M10 3C13.866 3 17 6.13401 17 10C17 13.866 13.866 17 10 17C6.13401 17 3 13.866 3 10C3 6.13401 6.13401 3 10 3ZM18 10C18 5.58172 14.4183 2 10 2C5.58172 2 2 5.58172 2 10C2 14.4183 5.58172 18 10 18C14.4183 18 18 14.4183 18 10ZM10.0001 7.5C11.0245 7.5 11.9062 8.11648 12.2922 9H11.4999C11.2237 9 10.9999 9.22386 10.9999 9.5C10.9999 9.77614 11.2237 10 11.4999 10H13.4999C13.776 10 13.9999 9.77614 13.9999 9.5V7.5C13.9999 7.22386 13.776 7 13.4999 7C13.2237 7 12.9999 7.22386 12.9999 7.5V8.19617C12.3877 7.18015 11.2737 6.5 10.0001 6.5C8.96342 6.5 8.03154 6.9513 7.39138 7.66654C7.20721 7.87231 7.22473 8.1884 7.43049 8.37257C7.63625 8.55673 7.95235 8.53922 8.13651 8.33346C8.59499 7.8212 9.25968 7.5 10.0001 7.5ZM7.00012 11.8037V12.5C7.00012 12.7761 6.77626 13 6.50012 13C6.22398 13 6.00012 12.7761 6.00012 12.5V10.5C6.00012 10.2239 6.22398 10 6.50012 10H8.50012C8.77626 10 9.00012 10.2239 9.00012 10.5C9.00012 10.7761 8.77626 11 8.50012 11H7.70793C8.09394 11.8835 8.97557 12.5 10.0001 12.5C10.7404 12.5 11.4051 12.1788 11.8636 11.6665C12.0478 11.4608 12.3639 11.4433 12.5696 11.6274C12.7754 11.8116 12.7929 12.1277 12.6087 12.3335C11.9686 13.0487 11.0367 13.5 10.0001 13.5C8.7263 13.5 7.61231 12.8198 7.00012 11.8037Z" fill="currentColor"/>
-</svg></div>
-        <h3>Mirror across clouds</h3>
-        <p>Keep a folder the same on this PC and your clouds, one way or both ways. Run it when you like or on a schedule.</p>
-      </article>
-      <article class="card">
-        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M14 3C14.2761 3 14.5 3.22386 14.5 3.5C14.5 3.77614 14.2761 4 14 4H13.0044V8.68387C13.0044 9.26343 13.1484 9.83392 13.4233 10.3441L15.8189 14.7901C16.3574 15.7894 15.6338 17.0016 14.4985 17.0016H5.50156C4.3659 17.0016 3.6434 15.7891 4.18161 14.7901L6.57568 10.3466C6.85055 9.83647 6.99444 9.26603 6.99444 8.68653V4H6C5.72386 4 5.5 3.77614 5.5 3.5C5.5 3.22386 5.72386 3 6 3H14ZM7.99444 4V8.68653C7.99444 9.43161 7.80943 10.165 7.45603 10.821L6.82078 12H13.1796L12.5429 10.8185C12.1895 10.1625 12.0044 9.42902 12.0044 8.68387V4H7.99444ZM13.7184 13H6.282L5.06196 15.2644C4.88225 15.598 5.12365 16.0016 5.50156 16.0016H14.4985C14.8769 16.0016 15.1181 15.5976 14.9386 15.2644L13.7184 13Z" fill="currentColor"/>
-</svg></div>
-        <h3>Check before you sync</h3>
-        <p>See exactly what a sync would add, update or remove, then apply it with one click. Sizes, file counts and a Matches badge for every copy.</p>
-      </article>
-      <article class="card">
-        <div class="card-icon"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true">
-<path d="M8.5 4H11.5C11.5 3.17157 10.8284 2.5 10 2.5C9.17157 2.5 8.5 3.17157 8.5 4ZM7.5 4C7.5 2.61929 8.61929 1.5 10 1.5C11.3807 1.5 12.5 2.61929 12.5 4H17.5C17.7761 4 18 4.22386 18 4.5C18 4.77614 17.7761 5 17.5 5H16.4456L15.2521 15.3439C15.0774 16.8576 13.7957 18 12.2719 18H7.72813C6.20431 18 4.92256 16.8576 4.7479 15.3439L3.55437 5H2.5C2.22386 5 2 4.77614 2 4.5C2 4.22386 2.22386 4 2.5 4H7.5ZM5.74131 15.2292C5.85775 16.2384 6.71225 17 7.72813 17H12.2719C13.2878 17 14.1422 16.2384 14.2587 15.2292L15.439 5H4.56101L5.74131 15.2292ZM8.5 7.5C8.77614 7.5 9 7.72386 9 8V14C9 14.2761 8.77614 14.5 8.5 14.5C8.22386 14.5 8 14.2761 8 14V8C8 7.72386 8.22386 7.5 8.5 7.5ZM12 8C12 7.72386 11.7761 7.5 11.5 7.5C11.2239 7.5 11 7.72386 11 8V14C11 14.2761 11.2239 14.5 11.5 14.5C11.7761 14.5 12 14.2761 12 14V8Z" fill="currentColor"/>
-</svg></div>
-        <h3>Nothing lost by accident</h3>
-        <p>Files a mirror removes or replaces are kept in a trash folder on the copy, with a one-click clean-up and a history of every run.</p>
-      </article>
+
+      <h2 class="sub">And also</h2>
+      <div class="minis">
+        <div class="mini"><svg class="ic" aria-hidden="true"><use href="#i-cloud_add"/></svg><div><h3>Add a cloud in a few clicks</h3><p>Pick a service, sign in with your browser, done. No terminal.</p></div></div>
+        <div class="mini"><svg class="ic" aria-hidden="true"><use href="#i-mount"/></svg><div><h3>Use a cloud as a drive</h3><p>A drive letter on Windows, a folder on Linux and Mac.</p></div></div>
+        <div class="mini"><svg class="ic" aria-hidden="true"><use href="#i-stream"/></svg><div><h3>Stream media</h3><p>Play videos and music straight from the cloud in VLC.</p></div></div>
+        <div class="mini"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg><div><h3>Encrypted uploads</h3><p>Files are scrambled before they leave your computer.</p></div></div>
+        <div class="mini"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><div><h3>Schedules</h3><p>Tasks and mirrors run hourly, daily or on chosen days.</p></div></div>
+        <div class="mini"><svg class="ic" aria-hidden="true"><use href="#i-login"/></svg><div><h3>Starts with your computer</h3><p>Waits quietly in the system tray.</p></div></div>
+        <div class="mini"><svg class="ic" aria-hidden="true"><use href="#i-theme"/></svg><div><h3>Dark and light</h3><p>Black and gold, with five styles of file icons.</p></div></div>
+        <div class="mini"><svg class="ic" aria-hidden="true"><use href="#i-update"/></svg><div><h3>Updates itself</h3><p>The app and rclone, every download checked first.</p></div></div>
       </div>
     </div>
   </section>
 
-  <section id="mirror">
+  <section id="start" class="band">
     <div class="wrap">
-      <div class="section-title"><span class="pill">Mirror</span><h2>Mirror your folders across clouds</h2>
-        <p>Keep a folder the same on this PC and your clouds. One way, like a backup that follows the original, or both ways, so a change on either side goes to the other.</p></div>
-      <div class="shot-hero" style="margin-top:0">
-        <img class="only-dark" src="img/mirror.png" alt="The Mirror page in dark mode: a check of a work folder kept the same both ways with OneDrive lists what it would send, receive and move to the trash" width="1400" height="820" loading="lazy">
-        <img class="only-light" src="img/mirror-light.png" alt="The Mirror page in light mode: a work folder kept the same both ways with OneDrive, and a photo folder copied to pCloud and Google Drive" width="1400" height="820" loading="lazy">
-      </div>
-      <div class="steps" style="margin-top:36px">
-        <div class="step"><h3>Pick two folders</h3><p>Any folder of any remote, a whole remote, or a folder on this PC. Sizes and file counts show as you choose.</p></div>
-        <div class="step"><h3>One way or both ways</h3><p><b>One way</b> follows the first folder and can have more copies. <b>Both ways</b> keeps two folders in step, and both versions when a file was changed on both sides.</p></div>
-        <div class="step"><h3>Check, then sync</h3><p><b>Check</b> lists every file that would change, without changing anything. <b>Apply</b> or <b>Sync</b> runs it as a normal transfer.</p></div>
-        <div class="step"><h3>Manual or scheduled</h3><p>Run a mirror only when you click, or every few minutes or hours, daily, or on chosen weekdays.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="screenshots">
-    <div class="wrap">
-      <div class="section-title"><span class="pill">Screenshots</span><h2>Made for your desktop</h2>
-        <p>An rclone GUI that looks at home on Windows and Linux, in dark or light.</p></div>
-      <div class="gallery">
-        <figure><img src="img/home.png" alt="Rclone Explorer home page: cards for Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen and S3 remotes" width="1400" height="820" loading="lazy"><figcaption>All your remotes at a glance</figcaption></figure>
-        <figure><img src="img/transfers-dark.png" alt="A running rclone transfer with progress, speed and time left" width="1400" height="820" loading="lazy"><figcaption>Transfers with live progress, pause and resume</figcaption></figure>
-        <figure><img src="img/details-light.png" alt="Details view of a Google Drive folder in light mode, with the size of every folder, date and type" width="1400" height="820" loading="lazy"><figcaption>Details view with folder sizes</figcaption></figure>
-        <figure><img src="img/search-light.png" alt="Search in Google Drive: 15 photos named IMG_202 found in the Rome, Lisbon and Paris folders" width="920" height="540" loading="lazy"><figcaption>Search a remote, subfolders included</figcaption></figure>
-        <figure><img src="img/browser.png" alt="Icons view of a Google Drive remote with tabs" width="1400" height="820" loading="lazy"><figcaption>Icons view with tabs</figcaption></figure>
-        <figure><img src="img/mirror-pick.png" alt="Choosing a folder on Google Drive, or its top level" width="480" height="520" loading="lazy"><figcaption>Pick any folder, or the whole cloud</figcaption></figure>
-        <figure><img src="img/mirror-new-light.png" alt="The mirror window: a folder on this PC and one on OneDrive, set to Both ways" width="760" height="570" loading="lazy"><figcaption>Two folders, one way or both ways</figcaption></figure>
-      </div>
-    </div>
-  </section>
-
-  <section id="start">
-    <div class="wrap">
-      <div class="section-title"><span class="pill">Get started</span><h2>Up and running in a minute</h2></div>
+      <div class="section-title"><h2>Up and running in a minute</h2></div>
       <div class="steps">
-        <div class="step"><h3>Download</h3><p>Get the latest version for your system from the <a href="https://github.com/Jackpison/RcloneExplorer/releases/latest">releases page</a>.</p></div>
-        <div class="step"><h3>Windows</h3><p>Run the installer (it installs for you, no administrator rights needed), or extract the portable zip anywhere and run <code>Rclone Explorer.exe</code>. If Windows warns about an unknown app, choose <b>More info</b>, then <b>Run anyway</b>.</p></div>
-        <div class="step"><h3>Linux</h3><p>Make the AppImage executable (<code>chmod +x</code>) and run it. Works on Ubuntu, Fedora, Debian, Mint, Arch and more.</p></div>
-        <div class="step"><h3>Connect</h3><p>Your rclone remotes appear automatically, or click <b>New remote</b> to add one. Coming from Rclone Browser? Your settings and saved tasks come along.</p></div>
+        <div class="step"><h3>Download it</h3><p><b>Windows:</b> run the installer, or unzip the portable version anywhere.<br><b>Linux:</b> install the .deb or .rpm, or make the AppImage executable and run it.<br><b>Mac:</b> drag the app onto Applications.</p></div>
+        <div class="step"><h3>Add your cloud</h3><p>Click <b>New remote</b>, pick the service and sign in with your browser. Already use rclone? Your remotes are there.</p></div>
+        <div class="step"><h3>Start</h3><p>Click a cloud to open it. Drag files in to upload, or drag a folder onto <b>Mirror</b> to keep it in sync.</p></div>
       </div>
+      <p class="after">Portable, Scoop, .rpm or AppImage? They are all on the <a href="download.html">download page</a>.</p>
     </div>
   </section>
 
   <section id="faq">
     <div class="wrap">
-      <div class="section-title"><span class="pill">FAQ</span><h2>Questions and answers</h2></div>
+      <div class="section-title"><h2>Questions and answers</h2></div>
       <div class="faq">
-        <details><summary>How is Rclone Explorer related to Rclone Browser?</summary><p>Rclone Explorer is an improved fork of <a href="https://github.com/mmozeiko/RcloneBrowser">Rclone Browser</a> (by mmozeiko, DinCahill and kapitainsky), with a new design, current rclone and many new features such as mirrors, schedules and tabs. Settings and saved tasks of Rclone Browser are picked up automatically.</p></details>
-        <details><summary>Is Rclone Browser still maintained?</summary><p>The original Rclone Browser projects have had no releases for years. Rclone Explorer is an improved fork of it, with a new design, current rclone and regular releases. See <a href="rclone-browser.html">Rclone Explorer, an improved Rclone Browser</a>.</p></details>
-        <details><summary>How is it different from rclone's built-in web GUI?</summary><p><code>rclone gui</code> runs in your web browser. Rclone Explorer is a desktop app: it has tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and updates itself, and it comes with rclone included.</p></details>
-        <details><summary>Is it free?</summary><p>Yes. It is free and open source under the MIT license, with no account, no telemetry and no ads.</p></details>
-        <details><summary>Do I need to install rclone separately?</summary><p>No. The Windows and Linux downloads include <a href="https://rclone.org/">rclone</a> and keep it up to date. Your existing rclone remotes appear automatically.</p></details>
-        <details><summary>Which cloud services does it support?</summary><p>Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen, Amazon S3, Backblaze B2, SFTP, WebDAV, encrypted remotes and more than 70 others.</p></details>
-        <details><summary>Does it work on Linux?</summary><p>Yes. It is available as an AppImage for 64-bit Linux and works on Ubuntu, Fedora, Debian, Mint, Arch, openSUSE and others.</p></details>
+        <details><summary>How is Rclone Explorer related to Rclone Browser?</summary><p>Rclone Explorer is an improved fork of <a href="https://github.com/mmozeiko/RcloneBrowser">Rclone Browser</a> (by mmozeiko, DinCahill and kapitainsky), with a new design, current rclone, regular releases and many new features. Settings and saved tasks of Rclone Browser are picked up automatically. <a href="rclone-browser.html">See what is different</a>.</p></details>
+        <details><summary>Is Rclone Explorer free?</summary><p>Yes. It is free and open source under the MIT license, with no account, no telemetry and no ads.</p></details>
+        <details><summary>Do I need to install rclone separately?</summary><p>No. All downloads include <a href="https://rclone.org/">rclone</a> and keep it up to date. Your existing rclone remotes appear automatically.</p></details>
+        <details><summary>Which cloud services does it support?</summary><p>Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koofr, Filen, Proton Drive, MEGA, Amazon S3, Backblaze B2, SFTP, WebDAV, encrypted remotes and more than 70 others.</p></details>
+        <details><summary>Is my data safe?</summary><p>Files go directly between your computer and your cloud. Your sign-ins stay in rclone's own configuration on your computer, and Rclone Explorer has no servers of its own.</p></details>
+        <details><summary>Does Rclone Explorer work on Linux?</summary><p>Yes. There is a .deb for Ubuntu, Debian and Mint, an .rpm for Fedora and openSUSE, and an AppImage that runs on most other 64-bit distributions, such as Arch.</p></details>
+        <details><summary>Is there a Mac version?</summary><p>Yes, new in version 6.0, for macOS 14.4 or later on Apple and Intel chips. It is not registered with Apple yet, so the first time you allow it under System Settings, Privacy &amp; Security.</p></details>
+        <details><summary>Is Rclone Browser still maintained?</summary><p>The original Rclone Browser projects have had no releases for years. Rclone Explorer is an improved fork with a new design, current rclone and regular releases, and it picks up Rclone Browser's settings and saved tasks.</p></details>
+        <details><summary>How is Rclone Explorer different from rclone's built-in web GUI?</summary><p><code>rclone gui</code> runs in a web browser. Rclone Explorer is a desktop app with tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and self-updates, and it includes rclone.</p></details>
       </div>
     </div>
   </section>
 
-  <section id="docs">
-    <div class="wrap">
-      <div class="section-title"><span class="pill">Docs</span><h2>Learn more</h2></div>
-      <div class="docs">
-        <a class="doc" href="rclone-browser.html"><strong>Coming from Rclone Browser?</strong><span>What changed, and how your settings come along.</span></a>
-        <a class="doc" href="Rclone-Explorer-Guide.pdf"><strong>User guide (PDF)</strong><span>Every feature explained, with screenshots.</span></a>
-        <a class="doc" href="https://github.com/Jackpison/RcloneExplorer/blob/main/CHANGELOG.md"><strong>Changelog</strong><span>What changed in each version.</span></a>
-        <a class="doc" href="https://github.com/Jackpison/RcloneExplorer/blob/main/docs/remote-icons.md"><strong>Remote icons</strong><span>Use your own logos for storage services.</span></a>
-        <a class="doc" href="https://github.com/sponsors/Jackpison"><strong>Support the project</strong><span>Rclone Explorer is free. If it helps you, you can sponsor its development on GitHub.</span></a>
-        <a class="doc" href="https://github.com/Jackpison/RcloneExplorer/issues"><strong>Feedback &amp; bug reports</strong><span>Feedback and bug reports are welcome! Open an issue on GitHub.</span></a>
-      </div>
-    </div>
-  </section>
 </main>
 
 <footer>
-  <div class="wrap">
-    <span>© 2026 <a href="https://github.com/Jackpison">Jackpison</a> · MIT License · An improved fork of Rclone Browser, based on the original by <a href="https://github.com/mmozeiko/RcloneBrowser">Martins Mozeiko</a></span>
-    <span><a href="https://github.com/sponsors/Jackpison">Sponsor</a> · Powered by <a href="https://rclone.org/">rclone</a></span>
+  <div class="wrap foot">
+    <div class="foot-brand">
+      <a class="brand" href="#"><img src="img/logo.png" alt="">Rclone Explorer</a>
+      <p>All your clouds in one window. Free and open source, for Windows, Linux and Mac.</p>
+      <div class="foot-btns">
+        <a class="btn small" href="https://github.com/Jackpison/RcloneExplorer"><svg class="ic fill" viewBox="-1 -1 18 18" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a>
+        <a class="btn small sponsor" href="https://github.com/sponsors/Jackpison"><svg class="ic heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>Sponsor</a>
+      </div>
+    </div>
+    <nav aria-label="App">
+      <h2>App</h2>
+      <a href="download.html">Download</a>
+      <a href="#features">Features</a>
+      <a href="#mirror">Mirror</a>
+      <a href="https://github.com/Jackpison/RcloneExplorer/blob/main/CHANGELOG.md">What's new</a>
+    </nav>
+    <nav aria-label="Help" id="docs">
+      <h2>Help</h2>
+      <a href="#start">Get started</a>
+      <a href="Rclone-Explorer-Guide.pdf">User guide (PDF)</a>
+      <a href="#faq">Questions</a>
+      <a href="https://github.com/Jackpison/RcloneExplorer/issues">Report a problem</a>
+    </nav>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <a href="rclone-browser.html">From Rclone Browser</a>
+      <a href="https://github.com/Jackpison/RcloneExplorer/blob/main/README.md#privacy">Privacy</a>
+      <a href="https://github.com/Jackpison/RcloneExplorer/blob/main/README.md#security">Security</a>
+      <a href="https://github.com/Jackpison/RcloneExplorer/blob/main/LICENSE">MIT License</a>
+    </nav>
+  </div>
+  <div class="wrap foot-end">
+    <span>© 2026 <a href="https://github.com/Jackpison">Jackpison</a></span>
+    <span>An improved fork of <a href="rclone-browser.html">Rclone Browser</a> · Powered by <a href="https://rclone.org/">rclone</a></span>
+    <span class="credit">Cryptomator is made by Skymatic GmbH and not connected with this project. Its <a href="https://cryptomator.org/presskit/">logo</a> is by Katharina Hagemann, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</span>
   </div>
 </footer>
 
 <script src="theme.js"></script>
 <script>
-  // download buttons: link straight to the latest release's files
-  fetch("https://api.github.com/repos/Jackpison/RcloneExplorer/releases/latest")
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (rel) {
-      if (!rel) return;
-      var assets = rel.assets || [];
-      var setup = assets.find(function (a) { return /windows.*-setup\.exe$/i.test(a.name); });
-      var win = assets.find(function (a) { return /windows.*-portable\.zip$/i.test(a.name); }) ||
-                assets.find(function (a) { return /windows.*\.zip$/i.test(a.name); });
-      var lin = assets.find(function (a) { return /\.AppImage$/i.test(a.name); });
-      function mb(a) { return (a.size / 1048576).toFixed(0) + " MB"; }
-      if (setup || win) document.getElementById("dl-win").href = (setup || win).browser_download_url;
-      if (lin) document.getElementById("dl-linux").href = lin.browser_download_url;
-      var parts = ["Version " + rel.tag_name.replace(/^v/, "")];
-      if (setup) parts.push("Windows installer " + mb(setup));
-      if (win) parts.push("portable zip " + mb(win));
-      if (lin) parts.push("Linux AppImage " + mb(lin));
-      document.getElementById("download-meta").textContent = parts.join(" · ");
-    })
-    .catch(function () {});
+  // the visitor's own system first; the others stay as quiet buttons
+  (function () {
+    var ua = navigator.userAgent;
+    var mine = /Windows/.test(ua) ? "dl-win" : /Android|iPhone|iPad/.test(ua) ? "" :
+               /Macintosh/.test(ua) ? "dl-mac" : /Linux/.test(ua) ? "dl-linux" : "";
+    if (!mine) return;
+    var b = document.getElementById(mine);
+    ["dl-win", "dl-linux", "dl-mac"].forEach(function (id) {
+      if (id !== mine) document.getElementById(id).classList.remove("primary");
+    });
+    b.parentNode.prepend(b);
+  })();
 </script>
 </body>
 </html>

@@ -5,7 +5,7 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 set(SOURCES
   main.cpp
-  main_window.cpp main_window_shell.cpp main_window.h main_window.ui natural_sort.h
+  main_window.cpp main_window_shell.cpp main_window_vaults.cpp main_window_features.cpp main_window.h main_window.ui natural_sort.h
   remote_widget.cpp remote_widget.h remote_widget.ui
   transfer_dialog.cpp transfer_dialog.h transfer_dialog.ui
   export_dialog.cpp export_dialog.h export_dialog.ui
@@ -18,6 +18,7 @@ set(SOURCES
   mount_widget.cpp mount_widget.h mount_widget.ui
   stream_widget.cpp stream_widget.h stream_widget.ui
   preferences_dialog.cpp preferences_dialog.h nav_delegate.h
+  features_page.cpp features_page.h
   home_page.cpp home_page.h home_rules.cpp home_rules.h
   encryption.cpp encryption.h
   encryption_dialog.cpp encryption_dialog.h
@@ -41,7 +42,22 @@ set(SOURCES
   app_update.cpp app_update.h
   app_updater.cpp app_updater.h
   stop_rclone.cpp stop_rclone.h
+  vault.cpp vault.h
+  vault_guard.cpp vault_guard.h
+  vault_tool.cpp vault_tool.h
+  vault_session.cpp vault_session.h
+  vault_maker.cpp vault_maker.h
+  vault_create_dialog.cpp vault_create_dialog.h
+  vault_dialogs.cpp vault_dialogs.h
+  encryption_page.cpp encryption_page.h
+  vault_setup.cpp vault_setup.h
+  task_runs.cpp task_runs.h
+  tasks_page.cpp tasks_page.h
+  vault_widget.cpp vault_widget.h
+  unzip.cpp unzip.h
+  app_network.cpp app_network.h
   utils.cpp utils.h
+  exact_names.cpp exact_names.h
   safe_file.cpp safe_file.h
   data_store.cpp data_store.h
   command_args.h elided_label.h
@@ -62,7 +78,10 @@ set(SOURCES
   file_icons.cpp file_icons.h
   mirror_sizes.cpp mirror_sizes.h
   mirror_page.cpp mirror_cards.cpp mirror_page.h
-  schedule.cpp schedule.h
+  space_tree.cpp space_tree.h space_dialog.cpp space_dialog.h
+  explain_box.cpp explain_box.h
+  link_download.cpp link_download.h link_dialog.cpp link_dialog.h
+  schedule.cpp schedule.h schedule_book.cpp schedule_book.h
   job_options.cpp job_options.h
   list_of_job_options.cpp list_of_job_options.h
   pch.h
@@ -77,9 +96,18 @@ if(WIN32)
     "RB_VERSION_COMMA=${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0;RB_VERSION_STR=\"${RCLONE_BROWSER_VERSION}\"")
 else()
   set(TARGET_NAME rclone-explorer)
+  if(APPLE)
+    list(APPEND SOURCES mac_app.cpp mac_app.h)
+  endif()
 endif()
 
 add_executable(${TARGET_NAME} WIN32 ${SOURCES})
+if(APPLE) # "Rclone Explorer.app"; packaging/macos/make-dmg.sh completes it
+  set_target_properties(${TARGET_NAME} PROPERTIES
+    MACOSX_BUNDLE TRUE
+    OUTPUT_NAME "Rclone Explorer"
+    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/packaging/macos/Info.plist.in")
+endif()
 
 target_compile_definitions(${TARGET_NAME} PRIVATE
   RCLONE_BROWSER_VERSION="${RCLONE_BROWSER_VERSION}"
@@ -136,8 +164,9 @@ endif()
 
 target_link_libraries(${TARGET_NAME} PRIVATE
   Qt::Core Qt::Gui Qt::Widgets Qt::Network Qt::Svg)
-if(NOT WIN32)
+if(RB_DBUS)
   target_link_libraries(${TARGET_NAME} PRIVATE Qt::DBus)
+  target_compile_definitions(${TARGET_NAME} PRIVATE RB_DBUS)
 endif()
 
 if(WIN32)
@@ -156,6 +185,11 @@ if(RB_BUILD_TESTS)
     function(rb_test name)
       list(TRANSFORM ARGN APPEND ".cpp" OUTPUT_VARIABLE sources)
       add_executable(test_${name} ../tests/test_${name}.cpp ${sources})
+      if(APPLE AND CMAKE_OSX_ARCHITECTURES)
+        # the tests run here only: no need to compile them for the other Macs
+        set_target_properties(test_${name} PROPERTIES
+                              OSX_ARCHITECTURES "${CMAKE_HOST_SYSTEM_PROCESSOR}")
+      endif()
       target_include_directories(test_${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
       target_link_libraries(test_${name} PRIVATE Qt::Core Qt::Test)
       set_target_properties(test_${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests")
@@ -173,20 +207,28 @@ if(RB_BUILD_TESTS)
     rb_test(drop_upload drop_upload)
     rb_test(open_file open_file plurals)
     rb_test(start_and_mounts autostart_exec remembered_mounts rclone_commands)
-    rb_test(remote_setup remote_setup)
+    rb_test(remote_setup remote_setup exact_names)
     rb_test(safe_file safe_file)
     rb_test(encryption encryption)
     rb_test(home_rules home_rules)
     rb_test(transfer_history transfer_history)
     rb_test(schedule schedule)
+    rb_test(space_tree space_tree)
+    rb_test(link_download link_download)
+    rb_test(vault vault)
+    rb_test(exact_names exact_names)
 
     # these need the graphics part of Qt too
-    rb_test(job_options job_options list_of_job_options data_store safe_file utils legacy_ini)
-    rb_test(rclone_rc rclone_rc remote_setup utils legacy_ini)
-    rb_test(item_model item_model file_icons rclone_output theme utils legacy_ini)
-    rb_test(file_icons file_icons theme utils legacy_ini)
+    rb_test(job_options job_options list_of_job_options data_store safe_file utils exact_names legacy_ini)
+    rb_test(vault_guard vault_guard utils exact_names legacy_ini)
+    rb_test(task_runs task_runs utils exact_names legacy_ini)
+    rb_test(rclone_rc rclone_rc vault_guard remote_setup utils exact_names legacy_ini)
+    rb_test(vault_session vault_session vault_guard vault rclone_rc remote_setup rclone_commands stop_rclone utils exact_names legacy_ini)
+    rb_test(item_model item_model file_icons rclone_output theme utils exact_names legacy_ini)
+    rb_test(file_icons file_icons theme utils exact_names legacy_ini)
     add_icons(test_file_icons)
-    foreach(name job_options rclone_rc item_model file_icons)
+    rb_test(questions theme utils exact_names legacy_ini)
+    foreach(name job_options task_runs rclone_rc vault_guard vault_session item_model file_icons questions)
       target_link_libraries(test_${name} PRIVATE Qt::Gui Qt::Widgets Qt::Network Qt::Svg)
       if(NOT WIN32)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -195,6 +237,7 @@ if(RB_BUILD_TESTS)
     if(WIN32)
       target_link_libraries(test_item_model PRIVATE dwmapi)
       target_link_libraries(test_file_icons PRIVATE dwmapi)
+      target_link_libraries(test_questions PRIVATE dwmapi)
     endif()
   endif()
 endif()

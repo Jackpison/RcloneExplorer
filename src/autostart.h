@@ -7,6 +7,7 @@
 // minimized where there is no tray), so scheduled tasks, mirrors and
 // remembered drives are back after a restart.
 //   Windows:  a value under HKCU\...\CurrentVersion\Run
+//   macOS:    ~/Library/LaunchAgents/io.github.jackpison.RcloneExplorer.plist
 //   Linux:    ~/.config/autostart/rclone-explorer.desktop
 //   Flatpak:  asked through the desktop's Background portal
 namespace Autostart {
@@ -28,5 +29,7 @@ void refresh();
 // as the Desktop Entry specification asks. Empty if it cannot be written
 // (a line break in a path).
 QString desktopExec(const QString &program, const QStringList &args);
+// The macOS LaunchAgent that opens the app bundle `app` with `args` at login.
+QByteArray launchAgent(const QString &app, const QStringList &args);
 
 } // namespace Autostart

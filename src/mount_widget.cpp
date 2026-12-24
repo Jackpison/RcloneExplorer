@@ -79,6 +79,7 @@ MountWidget::MountWidget(QProcess *process, const QString &remote,
       mProcess->deleteLater();
     }
     mRunning = false;
+    Theme::withdrawQuestion(this);
     const bool ok = !failedToStart && exitStatus == QProcess::NormalExit && status == 0;
     if (ok) {
       Theme::setStatus(ui.showDetails, "done");
@@ -164,6 +165,8 @@ void MountWidget::cancel(bool wait) {
                        &QProcess::finished),
                    p, &QObject::deleteLater);
   p->start(GetRclone(), args, QIODevice::ReadOnly);
+#elif defined(Q_OS_MACOS)
+  QProcess::startDetached("/sbin/umount", {ui.folder->text()});
 #else
   // FUSE 3 systems (what the mount feature needs) only ship fusermount3
   const QString fusermount =

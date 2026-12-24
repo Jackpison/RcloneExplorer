@@ -1,4 +1,5 @@
 #include "utils.h"
+#include "exact_names.h"
 #include "legacy_ini.h"
 
 #include <QCryptographicHash>
@@ -77,6 +78,8 @@ static QString GetIniFilename() {
 #ifdef Q_OS_WIN
   QFileInfo applicationPath(qApp->applicationFilePath());
   return applicationPath.dir().filePath(applicationPath.baseName() + ".ini");
+#elif defined(Q_OS_MACOS)
+  return QString(); // an app bundle is not a folder to keep settings in
 #else
   // Portable mode on Linux: the AppImage runtime sets XDG_CONFIG_HOME to
   // "<AppImage>.config" when that folder exists next to the AppImage.
@@ -423,6 +426,9 @@ QString ForMessage(const QString &text) {
 }
 
 void UseRclonePassword(QProcess *process) {
+#ifdef Q_OS_MACOS
+  KeepExactArguments(process);
+#endif
   if (!gRclonePassword.isEmpty()) {
     QProcessEnvironment env = process->processEnvironment().isEmpty()
                                   ? QProcessEnvironment::systemEnvironment()
@@ -563,9 +569,30 @@ void ListRemoteNames(
   p->start(QIODevice::ReadOnly);
 }
 
+QString CleanItemName(const QString &typed) {
+  const QString name = typed.trimmed();
+  if (name.isEmpty() || name == "." || name == ".." || name.contains('/') ||
+      name.contains('\\')) {
+    return {};
+  }
+  return name;
+}
+
 QString NiceSize(qint64 bytes) {
   if (bytes == 1) {
     return QObject::tr("1 byte");
   }
   return QLocale().formattedDataSize(bytes, 1, QLocale::DataSizeTraditionalFormat);
+}
+
+void FitDialogHeight(QDialog *d) {
+  d->layout()->activate();
+  const int titleBar = 40;
+  const int room = d->screen()->availableGeometry().height() - titleBar;
+  const int need = qMin(room, d->layout()->hasHeightForWidth()
+                                  ? d->layout()->heightForWidth(d->width())
+                                  : d->layout()->sizeHint().height());
+  if (d->height() < need) {
+    d->resize(d->width(), need);
+  }
 }

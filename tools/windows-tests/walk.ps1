@@ -10,7 +10,9 @@ foreach ($d in "Photos", "Docs", "Music") {
   New-Item -ItemType Directory -Force "C:\clouds\$d\Folder A" | Out-Null
   Set-Content "C:\clouds\$d\hello.txt" "hello from $d"
 }
-Add-Content "$app\Rclone Explorer.ini" "closeToTray=true`nalwaysShowInTray=true"
+Add-Content "$app\Rclone Explorer.ini" "closeToTray=true`nalwaysShowInTray=true`nremoteView=details`nunfoldFolders=true"
+Set-Content "C:\clouds\Docs\Folder A\inside.txt" "inside"
+Set-Content "C:\clouds\Docs\Folder A\zz not this.txt" "no"; Set-Content "C:\clouds\Docs\a not this.txt" "no"
 
 # a mirror both ways: a folder on this PC and one on the "cloud" Music
 New-Item -ItemType Directory -Force "C:\twoway", "C:\clouds\Music\Work" | Out-Null
@@ -55,7 +57,56 @@ Write-Host "TWO-WAY OK"
 Click "Saved tasks"; Check "04-saved-tasks" 1
 Click "Home"; Check "05-home-again" 1
 Click "Docs"; Start-Sleep -Seconds 3; Check "06-remote-tab" 1
+# ---- a folder unfolded in the list; files of two folders in one download
+$send = [System.Windows.Forms.SendKeys]
+Click "Folder A"; $send::SendWait("{RIGHT}"); Start-Sleep -Seconds 2
+Click "inside.txt"; $send::SendWait("^{DOWN}^{DOWN}^{DOWN}^ "); Start-Sleep -Seconds 1
+Check "06a-unfolded" 1
+Find "2 selected" | Out-Null
+$send::SendWait("^d"); Find "2 items:" | Out-Null
+$send::SendWait("^a"); $send::SendWait("C:\picked"); Check "06b-download-two" 2
+$send::SendWait("%s"); Find "Give the task a name first." | Out-Null; $send::SendWait("{ENTER}"); Start-Sleep -Milliseconds 500
+$send::SendWait("Fetch two files"); Click "Save task"; Start-Sleep -Seconds 1
+Click "Saved tasks"; Find "Fetch two files" | Out-Null; Check "06b2-saved-task" 1
+Click "Run"
+Find "Done" | Out-Null; Check "06b3-task-done" 1
+Click "Docs"; Start-Sleep -Seconds 1
+WaitFor "both files arrived" { (Test-Path "C:\picked\Folder A\inside.txt") -and (Test-Path "C:\picked\hello.txt") }
+if ((Get-ChildItem C:\picked -Recurse -File).Count -ne 2) { throw "more than the two chosen files arrived" }
+# ---- Upload: choosing a file with Windows' own window must not move the focus to
+# Cancel (Enter would close the window)
+function NotOnCancel($when) {
+  $on = [System.Windows.Automation.AutomationElement]::FocusedElement.Current
+  Write-Host "focus $when : '$($on.Name)' $($on.ControlType.ProgrammaticName)"
+  if ($on.Name -eq "Cancel") { Shot "focus-on-cancel"; $script:problems += "$when : the focus is on Cancel" }
+}
+Front; Click "Photos"; Start-Sleep -Seconds 2; Click "Upload"; Start-Sleep -Seconds 2; NotOnCancel "in the new Upload window"
+$send::SendWait("{TAB} "); Start-Sleep -Seconds 3; Shot "06b4-choose-file" # the button next to Source
+$send::SendWait("C:\twoway\cloud1.txt{ENTER}"); Start-Sleep -Seconds 2
+Check "06b5-file-chosen" 2; NotOnCancel "after choosing a file"
+$send::SendWait("{ESC}"); Start-Sleep -Seconds 1
+Click "Docs"; Start-Sleep -Seconds 1
+# ---- what takes up space, and a web link straight into the folder
+Front; Click "Tools"; Click "What takes up space…"; Find "Done. The trash is not counted." | Out-Null
+Check "06c-space" 2
+$send::SendWait("{ESC}"); Start-Sleep -Seconds 1
+New-Item -ItemType Directory -Force "C:\web" | Out-Null; Set-Content "C:\web\from the web.txt" "from the web"
+$web = Start-Process python -ArgumentList "-m", "http.server", "8791", "--bind", "127.0.0.1", "--directory", "C:\web" -PassThru -WindowStyle Hidden
+Start-Sleep -Seconds 2
+Set-Clipboard "http://127.0.0.1:8791/from%20the%20web.txt?key=not-for-logs"
+Front; Click "Tools"; Click "Download from a link…"; Start-Sleep -Seconds 1; Check "06d-link" 2
+$send::SendWait("{ENTER}")
+WaitFor "the linked file arrived" { (Get-ChildItem C:\clouds\Docs -Recurse -Filter "from the web.txt").Count -eq 1 }
+Stop-Process -Id $web.Id
+if (Select-String -Path "$app\*.json", "$app\*.ini" -Pattern "not-for-logs" -SimpleMatch) { throw "the link was written down" }
 Click "Home"; Check "07-home-after-tab" 1
+# ---- the Features page: a row that opens Settings, one that opens a window
+Click "Features"; Find "Everything Rclone Explorer can do. Click one to try it." | Out-Null; Check "07a-features" 1
+Click "Speed limit"; Find "Limit the speed" | Out-Null; Check "07b-speed-limit" 2
+$send::SendWait("{ESC}"); Start-Sleep -Seconds 1
+Click "Search all clouds"; Start-Sleep -Seconds 1; Check "07c-search" 2
+$send::SendWait("{ESC}"); Start-Sleep -Seconds 1
+Click "Home"; Check "07d-home" 1
 Click "Settings"; Start-Sleep -Seconds 2; Check "08-settings-open" 2
 [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Check "09-settings-closed" 1
 # close the window: it goes to the tray

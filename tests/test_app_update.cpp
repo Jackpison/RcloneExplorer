@@ -97,7 +97,28 @@ private slots:
     QCOMPARE(kind(true, "C:/Users/me/scoop/apps/rclone-explorer/current"), Kind::Scoop);
     QCOMPARE(kind(true, "D:/Rclone Explorer"), Kind::PortableZip);
     QCOMPARE(kind(false, "C:/Users/me/AppData/Local/Programs/Rclone Explorer"), Kind::Installer);
+#elif defined(Q_OS_MACOS)
+    const Kind mac = kind(false, "/Applications/Rclone Explorer.app/Contents/MacOS");
+    QVERIFY(mac == Kind::MacApp || mac == Kind::Homebrew); // as this Mac has it
+    QCOMPARE(kind(false, "/Users/me/build"), Kind::Other);
+#elif defined(Q_OS_LINUX)
+    if (qEnvironmentVariableIsEmpty("APPIMAGE") && qEnvironmentVariableIsEmpty("FLATPAK_ID")) {
+      QCOMPARE(kind(false, packageFolder()),
+               QFileInfo::exists("/var/lib/pacman/local") ? Kind::Aur : Kind::Package);
+      QCOMPARE(kind(false, "/home/me/build"), Kind::Other);
+    }
 #endif
+  }
+
+  void packageManagersHaveACommand() {
+    for (const Kind k : {Kind::Scoop, Kind::Homebrew, Kind::Aur}) {
+      QVERIFY(updateCommand(k).contains("rclone-explorer"));
+    }
+    for (const Kind k : {Kind::PortableZip, Kind::Installer, Kind::AppImage, Kind::Package,
+                         Kind::MacApp, Kind::Flatpak, Kind::Other}) {
+      QVERIFY(updateCommand(k).isEmpty());
+      QVERIFY(managerName(k).isEmpty());
+    }
   }
 
   void userFilesAreKept() {

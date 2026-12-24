@@ -1,4 +1,5 @@
 #include "mount_dialog.h"
+#include "explain_box.h"
 #include "theme.h"
 #include "utils.h"
 
@@ -20,7 +21,7 @@ QString freeDriveLetter() {
 MountDialog::MountDialog(const QString &remote, QWidget *parent)
     : QDialog(parent) {
   setWindowTitle(tr("Mount %1").arg(remote));
-  setMinimumWidth(460);
+  setMinimumWidth(560);
 
   auto settings = GetSettings();
   auto *form = new QFormLayout;
@@ -92,6 +93,22 @@ MountDialog::MountDialog(const QString &remote, QWidget *parent)
                    &QDialog::reject);
 
   auto *layout = new QVBoxLayout(this);
+  auto *explain = new ExplainBox;
+  auto lines = [this, explain, name = remote.section(':', 0, 0)]() {
+    explain->setLines({
+#if defined(Q_OS_WIN)
+        {"mount", tr("%1 opens as a drive in File Explorer and in any program.").arg(name)},
+#else
+        {"mount", tr("%1 opens as a folder in any program.").arg(name)},
+#endif
+        {"download", tr("Files are downloaded when you open them.")},
+        {"info", mRemount->isChecked()
+                     ? tr("It is there while Rclone Explorer runs, and comes back at the next start.")
+                     : tr("It is there while Rclone Explorer runs.")}});
+  };
+  lines();
+  QObject::connect(mRemount, &QCheckBox::toggled, explain, lines);
+  layout->addWidget(explain);
 #if defined(Q_OS_WIN)
   // without WinFsp rclone cannot make a drive letter: say so before Mount
   if (!WinFspInstalled()) {

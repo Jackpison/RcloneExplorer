@@ -1,4 +1,5 @@
 #include "tool_dialog.h"
+#include "explain_box.h"
 #include "remote_folder_dialog.h"
 #include "rclone_commands.h"
 #include "theme.h"
@@ -6,7 +7,7 @@
 
 ToolDialog::ToolDialog(Tool tool, const QString &source, QWidget *parent)
     : QDialog(parent), mTool(tool), mSource(source) {
-  setMinimumWidth(480);
+  setMinimumWidth(560);
 
   auto *layout = new QVBoxLayout(this);
   auto *form = new QFormLayout;
@@ -14,6 +15,8 @@ ToolDialog::ToolDialog(Tool tool, const QString &source, QWidget *parent)
   auto *info = new QLabel;
   info->setWordWrap(true);
   info->setProperty("secondary", true);
+
+  auto *explain = new ExplainBox;
 
   auto addOther = [&](const QString &label) {
     mOther = new QLineEdit;
@@ -82,6 +85,9 @@ ToolDialog::ToolDialog(Tool tool, const QString &source, QWidget *parent)
     mMode->addItem(tr("Keep the first, delete the rest"), "first");
     mMode->addItem(tr("Rename them, delete nothing"), "rename");
     form->addRow(tr("Duplicates"), mMode);
+    mOptionB = new QCheckBox(tr("Dry run: show what would happen"));
+    mOptionB->setChecked(true);
+    form->addRow(QString(), mOptionB);
     break;
   case CopyTo:
     setWindowTitle(tr("Copy to another remote"));
@@ -97,9 +103,11 @@ ToolDialog::ToolDialog(Tool tool, const QString &source, QWidget *parent)
   case Bisync:
     setWindowTitle(tr("Two-way sync"));
     okText = tr("Sync");
-    info->setText(tr("Makes both folders match: changes on either side are "
-                     "copied to the other, and deletions are carried over. "
-                     "The first run between two folders needs “First run”."));
+    explain->setLines(
+        {{"tool_sync", tr("Changes in either folder are copied to the other.")},
+         {"delete", tr("A file deleted in one is deleted in the other.")},
+         {"checkmark", tr("The first time for two folders, choose “First run”. It deletes nothing.")},
+         {"info", tr("It runs once. To keep two folders the same, use Mirror.")}});
     form->addRow(tr("This folder"), from);
     addOther(tr("Sync with"));
     mOptionA = new QCheckBox(tr("First run (build the starting point)"));
@@ -112,13 +120,23 @@ ToolDialog::ToolDialog(Tool tool, const QString &source, QWidget *parent)
 
   auto *buttons =
       new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-  buttons->button(QDialogButtonBox::Ok)->setText(okText);
+  QPushButton *ok = buttons->button(QDialogButtonBox::Ok);
+  const auto nameButton = [this, ok, okText]() { // it says what a click does
+    ok->setText(mOptionB && mOptionB->isChecked() ? tr("Dry run") : okText);
+  };
+  nameButton();
+  if (mOptionB) {
+    QObject::connect(mOptionB, &QCheckBox::toggled, this, nameButton);
+  }
   QObject::connect(buttons, &QDialogButtonBox::accepted, this,
                    &ToolDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, this,
                    &QDialog::reject);
 
+  info->setVisible(!info->text().isEmpty());
+  explain->setVisible(info->isHidden());
   layout->addWidget(info);
+  layout->addWidget(explain);
   layout->addLayout(form);
   layout->addWidget(buttons);
 }
@@ -150,7 +168,8 @@ void ToolDialog::accept() {
   }
   case Dedupe: {
     const QString mode = mMode->currentData().toString();
-    if (mode != "rename" &&
+    const bool dryRun = mOptionB->isChecked();
+    if (mode != "rename" && !dryRun &&
         !Theme::confirm(this, tr("Remove duplicates"),
                         tr("Delete duplicate files in %1?").arg(mSource),
                         tr("The copies you do not keep are deleted. Some "
@@ -159,7 +178,11 @@ void ToolDialog::accept() {
       return;
     }
     mArgs = dedupe(mSource, mode);
-    mMessage = tr("Remove duplicates in %1").arg(mSource);
+    if (dryRun) {
+      mArgs.insert(1, "--dry-run");
+    }
+    mMessage = (dryRun ? tr("Dry run: remove duplicates in %1") : tr("Remove duplicates in %1"))
+                   .arg(mSource);
     mDest.clear();
     break;
   }
@@ -182,7 +205,7 @@ void ToolDialog::accept() {
     o.resync = mOptionA->isChecked();
     o.dryRun = mOptionB->isChecked();
     mArgs = bisync(mSource, mDest, o);
-    mMessage = tr("Two-way sync %1").arg(mSource);
+    mMessage = (o.dryRun ? tr("Dry run: two-way sync %1") : tr("Two-way sync %1")).arg(mSource);
     break;
   }
   }

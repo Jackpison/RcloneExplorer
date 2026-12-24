@@ -11,6 +11,8 @@ namespace Home {
 QString greeting(const QTime &now);
 
 // Item data roles on the Home page's remote cards
+constexpr int CardGap = 6; // around each remote card
+
 enum Role {
   UsedFractionRole = Qt::UserRole + 40, // 0..1, or -1 / unset while unknown
   UsedTextRole,                         // "10.6 GB of 15 GB used"
@@ -118,10 +120,13 @@ public:
   explicit Activity(QWidget *parent = nullptr);
   void set(Part part, const QString &title, const QString &text);
 
+  void setLink(const QString &page); // "Transfers ›"
+
 signals:
   void openTransfers();
 
 private:
+  QPushButton *mLink = nullptr;
   QWidget *mPart[3];
   QLabel *mTitle[3];
   QLabel *mText[3];
@@ -138,6 +143,7 @@ void onResize(QWidget *watched, std::function<void()> f);
 // Fills `host` with the app's empty-page look: a large gold icon, a bold
 // title and a line of help, a little above the middle. The host keeps its
 // own show/hide; a QLabel host has its text cleared.
-void emptyState(QWidget *host, const QString &icon, const QString &title, const QString &text);
+void emptyState(QWidget *host, const QString &icon, const QString &title, const QString &text,
+                QWidget *action = nullptr);
 
 } // namespace Home

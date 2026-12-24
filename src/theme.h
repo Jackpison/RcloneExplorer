@@ -94,10 +94,15 @@ void showName(QLabel *label, const QString &name, int width, int lines);
 void warn(QWidget *parent, const QString &title, const QString &text, const QString &detail);
 
 // Question box with a short bold question, an optional second line and
-// named buttons. Returns true when the accept button was pressed.
+// named buttons. Returns true when the accept button was pressed, and false when
+// `parent` was deleted meanwhile: do nothing with it then.
 bool confirm(QWidget *parent, const QString &title, const QString &question,
              const QString &detail, const QString &acceptText,
              const QString &rejectText,
              QMessageBox::Icon icon = QMessageBox::Question);
+
+// Closes what `asker` is asking, as a no: it ended by itself, so there is
+// nothing left to stop.
+void withdrawQuestion(QWidget *asker);
 
 } // namespace Theme

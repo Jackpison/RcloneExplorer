@@ -65,6 +65,7 @@ StreamWidget::StreamWidget(QProcess *rclone, QProcess *player,
       return;
     }
     mRunning = false;
+    Theme::withdrawQuestion(this);
     if (mRclone) {
       const QByteArray rest = mRclone->readAllStandardError().trimmed();
       if (!rest.isEmpty()) {

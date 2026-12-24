@@ -112,6 +112,60 @@ private slots:
     QCOMPARE(seen.size(), 500);
   }
 
+  void filtersForSelectedItems() {
+    const auto one = filtersFor({{"Photos", true}, {"a*b.txt", false}, {"sub/c.txt", false}});
+    QCOMPARE(one.size(), 1);
+    QCOMPARE(one.front(), (QStringList{"--filter", "+ /Photos/**", "--filter", "+ /a\\*b.txt",
+                                       "--filter", "+ /sub/c.txt", "--filter", "- **"}));
+    QVERIFY(filtersFor({}).isEmpty()); // never "everything"
+    QCOMPARE(filtersFor({{"one", false}, {"two", false}}, 10).size(), 2);
+  }
+
+  void optionsThatBringInMore() {
+    for (const QStringList &bad :
+         {QStringList{"--include", "*.jpg"}, {"--include=*.jpg"}, {"--files-from", "x"},
+          {"--filter", "+ *.jpg"}, {"--filter=+ *.jpg"}, {"-f", "+ *.jpg"}, {"--filter", "!"},
+          {"--filter-from", "rules"}, {"--filter"}}) {
+      QVERIFY2(!optionBeyondItems(bad).isEmpty(), qPrintable(bad.join(' ')));
+    }
+    QCOMPARE(optionBeyondItems({"--exclude", "*.tmp", "--filter", "- *.bak", "--filter=- x",
+                                "--transfers", "4", "--fast-list"}),
+             QString());
+  }
+
+  // Sync with several items may only delete inside the chosen folders.
+  void syncLeavesTheRestAlone() {
+    const QString rclone = QStandardPaths::findExecutable("rclone");
+    if (rclone.isEmpty()) {
+      QSKIP("rclone is not installed");
+    }
+    QTemporaryDir root;
+    auto write = [&](const QString &rel) {
+      const QString f = root.filePath(rel);
+      QDir().mkpath(QFileInfo(f).path());
+      QFile file(f);
+      QVERIFY(file.open(QIODevice::WriteOnly));
+      file.write(rel.toUtf8());
+    };
+    for (const char *f : {"src/Photos/new.jpg", "src/Photos/2026/deep.jpg", "src/a.txt",
+                          "src/other/no.txt", "dst/Photos/old.jpg", "dst/mine.txt",
+                          "dst/Mine/mine.txt"}) {
+      write(f);
+    }
+    QStringList args = {"sync", "--delete-excluded"};
+    args << filtersFor({{"Photos", true}, {"a.txt", false}}).front()
+         << "--delete-excluded=false" << root.filePath("src") << root.filePath("dst");
+    QCOMPARE(QProcess::execute(rclone, args), 0);
+    QStringList there;
+    QDirIterator it(root.filePath("dst"), QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+      there << QDir(root.filePath("dst")).relativeFilePath(it.next());
+    }
+    there.sort();
+    QCOMPARE(there, (QStringList{"Mine/mine.txt", "Photos/2026/deep.jpg", "Photos/new.jpg",
+                                 "a.txt", "mine.txt"}));
+  }
+
   // A real rclone copies exactly what was dropped: odd names included, the
   // file next to them left alone, a folder with its contents.
   void endToEndWithRclone() {

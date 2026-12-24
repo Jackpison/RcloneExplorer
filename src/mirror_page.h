@@ -3,7 +3,7 @@
 #include "mirror_sizes.h"
 #include "mirror.h"
 #include "pch.h"
-#include "schedule.h"
+#include "schedule_book.h"
 #include "two_way.h"
 
 class JobWidget;
@@ -108,10 +108,8 @@ private:
   QDateTime lastSync(const Mirror::Plan &p);
 
   // ---- schedules (kept in the settings, like those of saved tasks)
-  QHash<QUuid, Schedule> mSchedules;
-  QHash<QUuid, QDateTime> mNextRun;
+  ScheduleBook mSchedules{"MirrorSchedules"};
   QTimer mTimer;
-  void loadSchedules();
   void editSchedule(const QUuid &id);
   void tick();
 

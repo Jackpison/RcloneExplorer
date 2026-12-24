@@ -3,7 +3,7 @@ name: Build and release
 # Builds and tests everything on each change. On dev, the Windows build is then
 # opened and used like a person would (windows-tests.yml). A tag that matches
 # VERSION publishes the release, which is then installed and updated through
-# Scoop and winget (packages.yml).
+# Scoop, winget and Homebrew (packages.yml).
 on:
   push:
     # dev is the test branch: app changes are built and tried there, and
@@ -12,7 +12,11 @@ on:
     tags: ["v*"]
     # nothing to build when only these change (a tag always builds)
     paths-ignore: ["**.md", "site/**", ".github/workflows/pages.yml"]
+  # Only for dev, where changes go first. What reaches main comes from there, and
+  # was built when it was pushed: building it a second time only took machines
+  # away from the first.
   pull_request:
+    branches: [dev]
     paths-ignore: ["**.md", "site/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
@@ -28,12 +32,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  checks:
+    name: Quick checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Actions are pinned to full commit SHAs (tags can be moved).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Workflows, scripts, package files and website
+        run: tools/checks/run.sh
+
   windows:
     name: Windows
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
-      # Actions are pinned to full commit SHAs (tags can be moved).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -43,6 +59,9 @@ jobs:
 
       - name: Build and test
         shell: cmd
+        env:
+          # or a failed test doesn't say why: there is no console here
+          QT_FORCE_STDERR_LOGGING: 1
         run: |
           call packaging\windows\vcvars.cmd || exit /b 1
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
@@ -79,11 +98,18 @@ jobs:
           if-no-files-found: error
 
   linux:
-    name: Linux
-    # oldest supported Ubuntu LTS: the AppImage bundles libraries from the
-    # build system, so it only runs where glibc is at least this new (2.35)
-    runs-on: ubuntu-22.04
+    name: Linux (${{ matrix.cpu }})
+    # the oldest system Qt runs on: the AppImage bundles libraries from the
+    # build system, so it only runs where glibc is at least this new (2.35,
+    # on ARM 2.39)
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cpu: x86_64, os: ubuntu-22.04 }
+          - { cpu: aarch64, os: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -102,13 +128,60 @@ jobs:
       - name: AppImage
         run: packaging/linux/make-appimage.sh
 
+      # from the AppImage's files
+      - name: deb and rpm
+        run: |
+          sudo apt-get install -y -q rpm
+          packaging/linux/make-packages.sh
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-linux
+          name: release-linux-${{ matrix.cpu }}
           path: |
             dist/*.AppImage
             dist/*.AppImage.zsync
+            dist/*.deb
+            dist/*.rpm
           if-no-files-found: error
+
+  linux-packages:
+    name: Linux package (${{ matrix.system }}${{ matrix.cpu == 'aarch64' && ', ARM' || '' }})
+    needs: linux
+    runs-on: ${{ matrix.cpu == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # the oldest that are supported, and the newest
+        system: ["ubuntu:22.04", "ubuntu:latest", "debian:12", "debian:latest", "fedora:latest", "opensuse/tumbleweed:latest", "archlinux:latest"]
+        cpu: [x86_64]
+        include:
+          - { system: "ubuntu:24.04", cpu: aarch64 }
+          - { system: "debian:latest", cpu: aarch64 } # what Raspberry Pi OS is made of
+          - { system: "fedora:latest", cpu: aarch64 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-linux-${{ matrix.cpu }}
+          path: dist
+
+      - name: Install, start, install again and remove
+        env:
+          SYSTEM: ${{ matrix.system }}
+          # Arch has no package of its own: the AUR one is made there first
+          TEST: ${{ startsWith(matrix.system, 'archlinux') && 'test-aur.sh' || 'test-package.sh' }}
+        run: docker run --rm -v "$PWD:/repo:ro" "$SYSTEM" bash "/repo/packaging/linux/$TEST" /repo/dist
+
+  mac:
+    name: Mac
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/mac.yml
 
   memory:
     name: Memory checks
@@ -174,10 +247,33 @@ jobs:
       actions: read
     uses: ./.github/workflows/windows-tests.yml
 
+  # what the release job does for a tag, without publishing
+  rehearsal:
+    name: Release rehearsal
+    if: github.ref_type != 'tag'
+    needs: [windows, linux, mac]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Files of a release
+        run: |
+          packaging/release.sh
+          cat dist/release-notes.md
+
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux, memory]
+    needs: [checks, windows, linux, linux-packages, mac, memory]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -193,7 +289,7 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Checksums and release notes
+      - name: Files of the release
         run: |
           set -euo pipefail
           ver=$(head -1 VERSION | tr -d '[:space:]')
@@ -204,8 +300,7 @@ jobs:
             exit 1
           fi
           echo "VERSION=$ver" >> "$GITHUB_ENV"
-          (cd dist && sha256sum *.zip *-setup.exe *.AppImage *.zsync > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          python3 packaging/release_notes.py "$ver" dist/release-notes.md
+          packaging/release.sh
 
       - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
@@ -216,34 +311,44 @@ jobs:
             dist/*-setup.exe
             dist/*.AppImage
             dist/*.zsync
+            dist/*.deb
+            dist/*.rpm
+            dist/*.dmg
             dist/SHA256SUMS.txt
 
       # Flathub copy of the Flatpak manifest, building this release's tag
       # (submitted to github.com/flathub by hand, see packaging/flatpak/README.md)
-      - name: Flathub manifest
-        run: python3 packaging/flatpak/flathub_manifest.py "$VERSION" "$GITHUB_SHA" flathub
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flathub-manifest-${{ env.VERSION }}
           path: flathub
 
-      # The repository doubles as a Scoop bucket:
+      # for the AUR (published by hand, see packaging/aur/README.md)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aur-${{ env.VERSION }}
+          path: aur
+          include-hidden-files: true # .SRCINFO
+
+      # The repository doubles as a Scoop bucket and a Homebrew tap:
       #   scoop bucket add rclone-explorer https://github.com/Jackpison/RcloneExplorer
-      - name: Update Scoop manifest
+      #   brew tap jackpison/rclone-explorer https://github.com/Jackpison/RcloneExplorer
+      - name: Update Scoop manifest and Homebrew cask
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          sha=$(grep -- '-windows-x64-portable.zip$' dist/SHA256SUMS.txt | cut -d' ' -f1)
+          mkdir made && mv bucket Casks made/ # by packaging/release.sh
           git fetch --depth=1 origin main
-          git checkout -B main FETCH_HEAD
-          python3 packaging/scoop/make_manifest.py "$VERSION" "$sha"
-          git add bucket/rclone-explorer.json
-          if git diff --cached --quiet; then echo "manifest unchanged"; exit 0; fi
+          git checkout -f -B main FETCH_HEAD
+          mkdir -p Casks
+          cp made/bucket/rclone-explorer.json bucket/
+          cp made/Casks/rclone-explorer.rb Casks/
+          git add bucket/rclone-explorer.json Casks/rclone-explorer.rb
+          if git diff --cached --quiet; then echo "both unchanged"; exit 0; fi
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -m "Scoop: rclone-explorer $VERSION [skip ci]"
+              commit -m "Scoop and Homebrew: rclone-explorer $VERSION [skip ci]"
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" main
 
   packages:

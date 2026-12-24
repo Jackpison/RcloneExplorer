@@ -58,9 +58,10 @@ public:
   void rename(const QModelIndex &index, const QString &name);
   bool isTopLevel(const QModelIndex &index) const;
   bool isFolder(const QModelIndex &index) const;
-  // True for a folder whose contents have not been requested yet. rowCount()
-  // would start listing it, so code that only wants to look at what is
-  // already there (such as the filter) must check this first.
+  // True for a folder whose contents have not been requested yet: rowCount()
+  // says 0. fetchMore() starts listing it; the views call that for a folder
+  // that is opened. (rowCount() must not: a tree with hidden rows asks for it
+  // for every folder it shows.)
   bool needsLoad(const QModelIndex &index) const;
   // True while the folder at `index` is being listed.
   bool isFolderLoading(const QModelIndex &index) const;
@@ -82,6 +83,8 @@ public:
   QModelIndex parent(const QModelIndex &index) const override;
   bool hasChildren(const QModelIndex &parent) const override;
   int rowCount(const QModelIndex &parent) const override;
+  bool canFetchMore(const QModelIndex &parent) const override;
+  void fetchMore(const QModelIndex &parent) override;
   int columnCount(const QModelIndex &parent) const override;
   void sort(int column, Qt::SortOrder order) override;
   QVariant data(const QModelIndex &index, int role) const override;

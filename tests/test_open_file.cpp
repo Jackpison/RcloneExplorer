@@ -77,6 +77,34 @@ private slots:
     QCOMPARE(QCoreApplication::translate("x", "%n item(s)", nullptr, 3), QString("3 items"));
     QCOMPARE(QCoreApplication::translate("x", "No count (s)"), QString("No count (s)"));
   }
+
+  void macWording() {
+    QCOMPARE(EnglishPlurals::forMac("Choose a folder on this PC"), QString("Choose a folder on this Mac"));
+    QCOMPARE(EnglishPlurals::forMac("Shown in File Explorer"), QString("Shown in Finder"));
+    QCOMPARE(EnglishPlurals::forMac("Close to the system tray"), QString("Close to the menu bar"));
+    QCOMPARE(EnglishPlurals::forMac("open a cloud as a drive letter."), QString("open a cloud as a folder."));
+    // keys inside a text, but not a shortcut that QKeySequence reads
+    QCOMPARE(EnglishPlurals::forMac("Search (Ctrl+Shift+F)"), QString::fromUtf8("Search (⇧⌘F)"));
+    QCOMPARE(EnglishPlurals::forMac("Back (Alt+Left)"), QString::fromUtf8("Back (⌥←)"));
+    QCOMPARE(EnglishPlurals::forMac("Ctrl+Shift+F"), QString("Ctrl+Shift+F"));
+    QCOMPARE(EnglishPlurals::forMac("Alt+P"), QString("Alt+P"));
+    QCOMPARE(EnglishPlurals::forMac("Rclone Explorer"), QString("Rclone Explorer"));
+  }
+
+  void marksDownloads() {
+#ifdef Q_OS_MACOS
+    QTemporaryDir dir;
+    const QString path = dir.filePath("a file.txt");
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::WriteOnly) && f.write("x") == 1);
+    f.close();
+    OpenLocally::markAsDownloaded(path);
+    QProcess p;
+    p.start("/usr/bin/xattr", {"-p", "com.apple.quarantine", path});
+    QVERIFY(p.waitForFinished());
+    QVERIFY(p.readAllStandardOutput().startsWith("0081;"));
+#endif
+  }
 };
 
 QTEST_GUILESS_MAIN(TestOpenFile)

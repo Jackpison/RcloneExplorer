@@ -1,8 +1,12 @@
 #include "transfer_dialog.h"
+#include "explain_box.h"
+#include "command_args.h"
 #include "encryption_dialog.h"
+#include "encryption_page.h"
 #include "list_of_job_options.h"
 #include "theme.h"
 #include "utils.h"
+#include "vault_dialogs.h"
 
 namespace {
 // "remote:folder/name", with the top of the remote ("." here) as "remote:"
@@ -16,6 +20,55 @@ QString remotePath(const QString &remote, const QDir &path, const QString &name 
   }
   return remote + ":" + folder;
 }
+
+// "remote:" or "remote:folder" or "C:\\folder", and a name in it
+QString inFolder(const QString &folder, const QString &name) {
+  if (name.isEmpty()) {
+    return folder;
+  }
+  const bool joined = folder.endsWith(':') || folder.endsWith('/') || folder.endsWith('\\');
+  return folder + (joined ? QString() : QStringLiteral("/")) + name;
+}
+
+// where downloads go when nothing was chosen before
+QString downloadFolder(QSettings *settings) {
+  for (const char *key : {"Settings/lastUsedDestFolder", "Settings/defaultDownloadDir"}) {
+    const QString folder = settings->value(key).toString();
+    if (!folder.isEmpty()) {
+      return folder;
+    }
+  }
+  return QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+}
+
+QString vaultName(const QString &spec) {
+  const QString path = spec.section(':', 1);
+  return path.isEmpty() ? spec.section(':', 0, 0) : path.section('/', -1);
+}
+
+// A tab page that is as tall as it needs, or scrolls on a screen so small that
+// the buttons under it would end up below its edge.
+class TabScroll : public QScrollArea {
+public:
+  explicit TabScroll(QWidget *page) {
+    setWidgetResizable(true);
+    setFrameShape(QFrame::NoFrame);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setWidget(page);
+  }
+  QSize minimumSizeHint() const override { return fit(widget()->minimumSizeHint()); }
+  QSize sizeHint() const override { return fit(widget()->sizeHint()); }
+
+private:
+  QSize fit(QSize need) const {
+    constexpr int around = 320; // the title bar, the paths, the tabs and the buttons
+    const int room = screen() ? qMax(160, screen()->availableGeometry().height() - around) : 600;
+    if (need.height() > room) {
+      need = QSize(need.width() + verticalScrollBar()->sizeHint().width(), room);
+    }
+    return need;
+  }
+};
 } // namespace
 
 TransferDialog::TransferDialog(bool isDownload, bool isDrop,
@@ -23,30 +76,49 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
                                bool isFolder, QWidget *parent, JobOptions *task,
                                bool editMode)
     : QDialog(parent), mIsDownload(isDownload), mIsFolder(isFolder),
-      mIsEditMode(editMode), mJobOptions(task) {
+      mIsEditMode(editMode), mJobOptions(task), mRemote(remote), mPath(path.path()) {
   ui.setupUi(this);
+  for (int i = 0; i < ui.tabWidget->count(); ++i) {
+    const QString name = ui.tabWidget->tabText(i);
+    QWidget *page = ui.tabWidget->widget(i);
+    ui.tabWidget->removeTab(i);
+    ui.tabWidget->insertTab(i, new TabScroll(page), name);
+  }
+  mExplain = new ExplainBox;
+  ui.gridLayout_2->addWidget(mExplain, 1, 0, 1, 2);
+  for (QAbstractButton *b : std::initializer_list<QAbstractButton *>{
+           ui.rbCopy, ui.rbMove, ui.rbSync, ui.checkSkipExisting}) {
+    QObject::connect(b, &QAbstractButton::toggled, this, [this]() { explain(); });
+  }
+  for (QLineEdit *e : {ui.textSource, ui.textDest}) {
+    QObject::connect(e, &QLineEdit::textChanged, this, [this]() { explain(); });
+  }
+  explain();
+  mExplain->reserveLines(3); // the window keeps its size when the mode changes
+  ui.groupBox->setProperty("untitled", true); // no empty line above it
+  ui.groupBox->style()->unpolish(ui.groupBox);
+  ui.groupBox->style()->polish(ui.groupBox);
+  ui.tabWidget->setCurrentIndex(0);
   resize(0, 0);
   setWindowTitle(isDownload ? "Download" : "Upload");
 
-  QStyle *style = qApp->style();
-  ui.buttonSourceFile->setIcon(style->standardIcon(QStyle::SP_FileIcon));
-  ui.buttonSourceFolder->setIcon(style->standardIcon(QStyle::SP_DirIcon));
-  ui.buttonDest->setIcon(style->standardIcon(QStyle::SP_DirIcon));
+  ui.buttonSourceFile->setIcon(Theme::icon("file"));
+  ui.buttonSourceFolder->setIcon(Theme::icon("folder"));
+  ui.buttonDest->setIcon(Theme::icon("folder"));
 
-  ui.buttonDefaultSource->setIcon(style->standardIcon(QStyle::SP_DirHomeIcon));
-  ui.buttonDefaultDest->setIcon(style->standardIcon(QStyle::SP_DirHomeIcon));
+  ui.buttonDefaultSource->setIcon(Theme::icon("home"));
+  ui.buttonDefaultDest->setIcon(Theme::icon("home"));
 
   QPushButton *dryRun = nullptr;
-  QPushButton *runButton = nullptr;
   if (!mIsEditMode) {
     dryRun = ui.buttonBox->addButton(tr("&Dry run"), QDialogButtonBox::AcceptRole);
-    runButton = ui.buttonBox->addButton(tr("&Run"), QDialogButtonBox::AcceptRole);
-    runButton->setDefault(true); // Enter runs the transfer, not a dry run
+    mRun = ui.buttonBox->addButton(tr("&Run"), QDialogButtonBox::AcceptRole);
+    mRun->setDefault(true); // Enter runs the transfer, not a dry run
     QObject::connect(ui.buttonBox, &QDialogButtonBox::clicked, this,
-                     [this, dryRun, runButton](QAbstractButton *button) {
+                     [this, dryRun](QAbstractButton *button) {
                        if (button == dryRun) {
                          mDryRun = true;
-                       } else if (button == runButton) {
+                       } else if (button == mRun) {
                          mDryRun = false;
                        }
                      });
@@ -54,6 +126,9 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
 
   QPushButton *saveTask = ui.buttonBox->addButton(
       tr("&Save task"), QDialogButtonBox::ButtonRole::ActionRole);
+  if (mIsEditMode) {
+    saveTask->setDefault(true); // not Restore defaults, the first button
+  }
 
   QObject::connect(
       ui.buttonBox->button(QDialogButtonBox::RestoreDefaults),
@@ -127,7 +202,19 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
                   QString());
       return;
     }
+    if (!vault().isEmpty()) {
+      Theme::warn(this, windowTitle(), tr("A task can't upload into a vault."),
+                  tr("It would need the vault's password, which is never saved. Press Run for "
+                     "this upload, or choose Normal or Encrypted for the task."));
+      return;
+    }
+    if (!canStoreAsChosen()) {
+      return;
+    }
     JobOptions *jobo = getJobOptions();
+    if (severalItems() && !putItemsInTask(jobo)) {
+      return;
+    }
     ListOfJobOptions::getInstance()->Persist(jobo);
     mOwnsJobOptions = false;
     // always close on save
@@ -141,11 +228,17 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
                    &QDialog::reject);
 
   QObject::connect(ui.buttonSourceFile, &QToolButton::clicked, this, [=, this]() {
-    QString file = QFileDialog::getOpenFileName(this, "Choose file to upload");
-    if (!file.isEmpty()) {
-      ui.textSource->setText(QDir::toNativeSeparators(file));
-      ui.textDest->setText(remotePath(remote, path));
+    const QStringList files = QFileDialog::getOpenFileNames(this, tr("Choose files to upload"));
+    if (files.isEmpty()) {
+      return;
     }
+    if (files.size() == 1) {
+      showOneSource();
+      setSource(files.front());
+    } else {
+      setLocalItems(files);
+    }
+    putDest(QString());
   });
 
   QObject::connect(ui.buttonSourceFolder, &QToolButton::clicked, this, [=, this]() {
@@ -158,8 +251,9 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
     if (!folder.isEmpty()) {
       // store new folder in lastUsedSourceFolder
       settings->setValue("Settings/lastUsedSourceFolder", folder);
+      showOneSource();
       ui.textSource->setText(QDir::toNativeSeparators(folder));
-      ui.textDest->setText(remotePath(remote, path, QFileInfo(folder).fileName()));
+      putDest(QFileInfo(folder).fileName());
     }
   });
 
@@ -169,12 +263,9 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
         (settings->value("Settings/defaultUploadDir").toString());
     // store default folder in lastUsedSourceFolder
     settings->setValue("Settings/lastUsedSourceFolder", default_folder);
+    showOneSource();
     ui.textSource->setText(QDir::toNativeSeparators(default_folder));
-    if (!default_folder.isEmpty()) {
-      ui.textDest->setText(remotePath(remote, path, QFileInfo(default_folder).fileName()));
-    } else {
-      ui.textDest->setText(remotePath(remote, path));
-    };
+    putDest(default_folder.isEmpty() ? QString() : QFileInfo(default_folder).fileName());
   });
 
   QObject::connect(ui.buttonDest, &QToolButton::clicked, this, [=, this]() {
@@ -260,18 +351,7 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
       ui.textExtra->setText(
           settings->value("Settings/defaultDownloadOptions").toString());
       ui.textSource->setText(remotePath(remote, path));
-      QString folder;
-      QString default_folder =
-          (settings->value("Settings/defaultDownloadDir").toString());
-      QString last_used_dest_folder =
-          (settings->value("Settings/lastUsedDestFolder").toString());
-
-      if (last_used_dest_folder.isEmpty()) {
-        folder = default_folder;
-      } else {
-        folder = last_used_dest_folder;
-      };
-
+      const QString folder = downloadFolder(settings.get());
       if (!folder.isEmpty()) {
         if (isFolder) {
           ui.textDest->setText(
@@ -335,6 +415,197 @@ void TransferDialog::setSource(const QString &path) {
   ui.textSource->setText(QDir::toNativeSeparators(path));
 }
 
+// -------------------------------------------------- several items at once --
+
+void TransferDialog::setItems(const QString &folder, const QVector<DropUpload::Item> &items) {
+  mItemsFolder = folder;
+  mItems = items;
+  QStringList names;
+  for (const DropUpload::Item &i : items) {
+    names << i.name;
+  }
+  showItems(names);
+}
+
+void TransferDialog::setLocalItems(const QStringList &paths) {
+  mLocalItems = DropUpload::normalize(paths);
+  QStringList names;
+  for (const QString &p : std::as_const(mLocalItems)) {
+    const QString name = QFileInfo(p).fileName();
+    names << (name.isEmpty() ? QDir::toNativeSeparators(p) : name);
+  }
+  showItems(names);
+}
+
+void TransferDialog::showItems(const QStringList &names) {
+  ui.label_13->setText(tr("%n item(s):", nullptr, int(names.size())));
+  ui.textSource->setText(QStringList(names.mid(0, 50)).join(QStringLiteral(", ")));
+  ui.textSource->setCursorPosition(0);
+  ui.textSource->setReadOnly(true);
+  ui.textDest->setFocus();
+  constexpr int kShown = 20;
+  QString list = QStringList(names.mid(0, kShown)).join('\n');
+  if (names.size() > kShown) {
+    list += '\n' + tr("… and %n more", nullptr, int(names.size() - kShown));
+  }
+  ui.textSource->setToolTip(PlainToolTip(list));
+  // what was not chosen counts as excluded: this would delete all of it
+  ui.checkDeleteExcluded->hide();
+}
+
+void TransferDialog::showOneSource() {
+  if (!severalItems()) {
+    return;
+  }
+  mItems.clear();
+  mLocalItems.clear();
+  ui.label_13->setText(tr("Source:"));
+  ui.textSource->setReadOnly(false);
+  ui.textSource->setToolTip(QString());
+  ui.checkDeleteExcluded->show();
+}
+
+QList<TransferDialog::Run> TransferDialog::runs() {
+  JobOptions jo = *getJobOptions();
+  QList<Run> out;
+  if (!vault().isEmpty() && jo.dest.isEmpty()) {
+    return out; // not unlocked
+  }
+  if (!severalItems()) {
+    const QString title = mIsDownload ? tr("%1 %2") : tr("%1 from %2");
+    out.append({title.arg(titleMode(), jo.source), jo.source, jo.dest, jo.getOptions()});
+    return out;
+  }
+  jo.deleteExcluded = false;
+  const QString dest = jo.dest;
+  const int depth = jo.maxDepth;
+  auto add = [&](const QString &title, const QStringList &filters) {
+    QStringList args = jo.getOptions();
+    const auto beforePaths = [&args]() { return args.size() - 2; };
+    for (const QString &f : filters) {
+      args.insert(beforePaths(), f);
+    }
+    if (jo.sync) {
+      // also when it is among the default options or in the environment: it
+      // would delete everything at the destination that was not chosen
+      args.insert(beforePaths(), "--delete-excluded=false");
+    }
+#ifdef Q_OS_MACOS
+    if (!mIsDownload) {
+      // names on this Mac are compared and uploaded with "ü" as one character
+      args.insert(beforePaths(), "--local-unicode-normalization");
+    }
+#endif
+    out.append({title, jo.source, jo.dest, args});
+  };
+  const auto count = [](const QStringList &filters) { return int(filters.size() / 2) - 1; };
+
+  if (mIsDownload) {
+    jo.source = mItemsFolder;
+    jo.maxDepth = depth > 0 ? depth + 1 : 0; // counted from the folder they are in
+    for (const QStringList &filters : DropUpload::filtersFor(mItems)) {
+      add(tr("%1 %n item(s) from %2", nullptr, count(filters)).arg(titleMode(), mItemsFolder),
+          filters);
+    }
+    return out;
+  }
+  for (const DropUpload::Run &run : DropUpload::plan(mLocalItems)) {
+    jo.source = run.source;
+    jo.dest = inFolder(dest, run.destSuffix);
+    const QString shown = QDir::toNativeSeparators(run.source);
+    add(tr("%1 from %2").arg(titleMode(), run.filters.isEmpty()
+                                            ? shown
+                                            : tr("%n file(s) in %1", nullptr, count(run.filters))
+                                                  .arg(shown)),
+        run.filters);
+  }
+  return out;
+}
+
+// A saved task is one run: the items become filter rules in its extra options.
+bool TransferDialog::putItemsInTask(JobOptions *task) const {
+  QString folder = mItemsFolder;
+  QVector<DropUpload::Item> items = mItems;
+  bool one = true;
+  if (!mIsDownload) {
+    folder = QFileInfo(mLocalItems.front()).path();
+    for (const QString &p : mLocalItems) {
+      const QFileInfo f(p);
+      one = one && f.path() == folder && !f.fileName().isEmpty();
+      items.append({f.fileName(), f.isDir()});
+    }
+  }
+  const QVector<QStringList> filters = DropUpload::filtersFor(items);
+  if (!one || filters.size() != 1) {
+    Theme::warn(const_cast<TransferDialog *>(this), windowTitle(),
+                tr("These items don't fit in one task."),
+                one ? tr("There are too many. Save a task for their folder instead.")
+                    : tr("They are in different folders. Save a task for each folder."));
+    return false;
+  }
+  QStringList extra = filters.front();
+#ifdef Q_OS_MACOS
+  if (!mIsDownload) {
+    extra << "--local-unicode-normalization";
+  }
+#endif
+  if (task->sync) {
+    extra << "--delete-excluded=false";
+  }
+  task->source = mIsDownload ? folder : QDir::toNativeSeparators(folder);
+  task->isFolder = true;
+  task->deleteExcluded = false;
+  task->maxDepth = task->maxDepth > 0 ? task->maxDepth + 1 : 0;
+  task->extra = (task->extra + ' ' + joinArguments(extra)).trimmed();
+  return true;
+}
+
+void TransferDialog::explain() {
+  const QString text = (mIsDownload ? ui.textSource : ui.textDest)->text();
+  QString cloud;
+  if (!Encryption::splitRemotePath(text, &cloud, nullptr) || cloud.isEmpty()) {
+    cloud = tr("the remote");
+  }
+  const QString pc = tr("this computer");
+  const bool intoVault = !vault().isEmpty();
+  if (intoVault) {
+    cloud = tr("the vault %1").arg(vaultName(vault()));
+  }
+  const QString from = mIsDownload ? cloud : pc, to = mIsDownload ? pc : cloud;
+
+  QList<ExplainBox::Line> lines;
+  if (ui.rbSync->isChecked()) {
+    lines << ExplainBox::Line{"forward", tr("The folder on %1 becomes the same as the one on %2.")
+                                             .arg(to, from)}
+          << ExplainBox::Line{"delete", tr("Files that are only in the folder on %1 are deleted.").arg(to)};
+    if (!mIsEditMode) {
+      lines << ExplainBox::Line{"info", tr("Not sure? Press Dry run first: it only shows what would "
+                                           "happen.")};
+    }
+  } else if (intoVault) {
+    lines << ExplainBox::Line{"lock", tr("Files are encrypted on this computer, then uploaded into %1.")
+                                          .arg(cloud)}
+          << ExplainBox::Line{"checkmark", tr("Nothing is deleted on either side.")}
+          << ExplainBox::Line{"info", tr("They need free space on this computer until they are "
+                                         "uploaded.")};
+  } else {
+    lines << ExplainBox::Line{
+        "forward", ui.checkSkipExisting->isChecked()
+                       ? tr("New files are copied to %1. Files already there stay as they are.").arg(to)
+                       : tr("New and changed files are copied to %1.").arg(to)};
+    if (ui.rbMove->isChecked()) {
+      lines << ExplainBox::Line{"delete", tr("Then they are deleted from %1.").arg(from)};
+      if (!ui.checkSkipExisting->isChecked()) {
+        lines << ExplainBox::Line{"info", tr("Files that %1 already has are deleted from %2 too.")
+                                              .arg(to, from)};
+      }
+    } else {
+      lines << ExplainBox::Line{"checkmark", tr("Nothing is deleted on either side.")};
+    }
+  }
+  mExplain->setLines(lines);
+}
+
 QString TransferDialog::getMode() const {
   if (ui.rbCopy->isChecked()) {
     return "Copy";
@@ -347,9 +618,12 @@ QString TransferDialog::getMode() const {
   return QString();
 }
 
-QString TransferDialog::getSource() const { return ui.textSource->text(); }
-
-QString TransferDialog::getDest() const { return finalDest(); }
+// how the card of a run starts
+QString TransferDialog::titleMode() const {
+  const QString mode =
+      vault().isEmpty() ? getMode() : tr("%1 into the vault %2").arg(getMode(), vaultName(vault()));
+  return mDryRun ? tr("Dry run: %1").arg(mode) : mode;
+}
 
 // --------------------------------------------------- encrypted uploads --
 
@@ -377,10 +651,16 @@ void TransferDialog::addStoreAs() {
   mStoreNote->setTextFormat(Qt::PlainText);
   mStoreNote->setWordWrap(true);
   mStoreNote->setProperty("secondary", true);
+  mLockAfter = new QCheckBox(tr("Lock the vault again afterwards"));
+  mLockAfter->setToolTip(tr("Its drive goes away as soon as the files are in it. The upload goes on "
+                            "until everything has reached the cloud."));
+  mLockAfter->setChecked(true);
+  mLockAfter->hide();
   const int row = grid->rowCount();
   grid->addWidget(label, row, 0);
   grid->addWidget(mStoreAs, row, 1);
   grid->addWidget(mStoreNote, row, 2, 1, grid->columnCount() - 2);
+  grid->addWidget(mLockAfter, row + 1, 1, 1, grid->columnCount() - 1);
 
   {
     auto settings = GetSettings();
@@ -392,6 +672,10 @@ void TransferDialog::addStoreAs() {
     }
   }
   QObject::connect(mStoreAs, &QComboBox::activated, this, [this, remote](int index) {
+    showVault();
+    if (!vault().isEmpty()) {
+      return;
+    }
     QString destRemote = remote;
     QString destPath;
     if (!Encryption::splitRemotePath(ui.textDest->text(), &destRemote, &destPath)) {
@@ -401,7 +685,7 @@ void TransferDialog::addStoreAs() {
     Encryption::Link link;
     if (index == 1 && !Encryption::pick(Encryption::links(), destRemote, destPath, &link)) {
       // none yet: set one up first
-      EncryptionDialog d(destRemote, Encryption::remoteNames(), this);
+      EncryptionDialog d({destRemote}, Encryption::remoteNames(), this);
       if (d.exec() != QDialog::Accepted) {
         mStoreAs->setCurrentIndex(0);
       }
@@ -413,8 +697,96 @@ void TransferDialog::addStoreAs() {
   updateStoreAs();
 }
 
+void TransferDialog::setVaults(const QHash<QString, QString> &open, const QString &uploadsTo) {
+  if (!mStoreAs) {
+    return;
+  }
+  mOpenVaults = open;
+  mVaultFolder = uploadsTo;
+  QStringList vaults = EncryptionPage::vaults();
+  if (!uploadsTo.isEmpty() && !vaults.contains(uploadsTo)) {
+    vaults.prepend(uploadsTo);
+  }
+  const QStringList remotes = Encryption::remoteNames();
+  for (const QString &spec : std::as_const(vaults)) {
+    QString remote, path;
+    if (!Encryption::splitRemotePath(spec, &remote, &path) ||
+        (spec != uploadsTo && !remotes.contains(remote))) {
+      continue;
+    }
+    const bool isOpen = mOpenVaults.contains(spec);
+    mStoreAs->addItem(Theme::icon(isOpen ? "unlock" : "lock"),
+                      tr("In vault: %1").arg(vaultName(spec)), spec);
+    mStoreAs->setItemData(mStoreAs->count() - 1, PlainToolTip(spec), Qt::ToolTipRole);
+  }
+  if (!uploadsTo.isEmpty()) {
+    mStoreAs->setCurrentIndex(mStoreAs->findData(uploadsTo));
+    showVault();
+  }
+}
+
+QString TransferDialog::vault() const {
+  return mStoreAs ? mStoreAs->currentData().toString() : QString();
+}
+
+bool TransferDialog::locksVaultAfter() const {
+  return !vault().isEmpty() && !mOpenVaults.contains(vault()) && mLockAfter->isChecked();
+}
+
+// Files go to the folder this window was opened for, a folder to one of its
+// own name there. In a vault: from its top.
+void TransferDialog::putDest(const QString &name) {
+  mPlainDest = remotePath(mRemote, QDir(mPath), name);
+  ui.textDest->setText(vault().isEmpty() ? mPlainDest : "/" + name);
+}
+
+void TransferDialog::showVault() {
+  const bool into = !vault().isEmpty();
+  const bool was = !ui.rbMove->isEnabled();
+  if (into && !was) {
+    const QFileInfo source(ui.textSource->text());
+    mPlainDest = ui.textDest->text();
+    ui.textDest->setText(!severalItems() && source.isDir() ? "/" + source.fileName() : "/");
+  } else if (!into && was) {
+    ui.textDest->setText(mPlainDest);
+  }
+  // the files are in the drive before they are on the cloud: too early to
+  // delete them here
+  if (into && ui.rbMove->isChecked()) {
+    ui.rbCopy->setChecked(true);
+  }
+  ui.rbMove->setEnabled(!into);
+  ui.rbMove->setToolTip(into ? tr("Not for vaults: the files would be deleted here before they have "
+                                  "reached the cloud.")
+                             : QString());
+  const bool locked = into && !mOpenVaults.contains(vault());
+  mLockAfter->setVisible(locked);
+  if (mRun) {
+    mRun->setText(locked ? tr("Unlock and upload") : tr("&Run"));
+  }
+  updateStoreAs();
+  explain();
+  FitDialogHeight(this);
+}
+
+bool TransferDialog::pathInVault(QString *path) const {
+  QString typed = ui.textDest->text().trimmed();
+#ifdef Q_OS_WIN
+  typed.replace('\\', '/');
+#endif
+  const QStringList parts = typed.split('/', Qt::SkipEmptyParts);
+  *path = parts.join('/');
+  return !parts.contains(QLatin1String(".."));
+}
+
 void TransferDialog::updateStoreAs() {
   if (!mStoreAs) {
+    return;
+  }
+  if (!vault().isEmpty()) {
+    const QString openAt = mOpenVaults.value(vault());
+    mStoreNote->setText(openAt.isEmpty() ? tr("Locked: it asks for the vault's password first.")
+                                         : tr("Unlocked, at %1").arg(QDir::toNativeSeparators(openAt)));
     return;
   }
   QString remote, path;
@@ -440,6 +812,11 @@ void TransferDialog::updateStoreAs() {
 
 QString TransferDialog::finalDest() const {
   const QString dest = ui.textDest->text();
+  if (!vault().isEmpty()) {
+    QString path;
+    // never the vault's own folder on the cloud
+    return pathInVault(&path) && !mVaultPlace.isEmpty() ? inFolder(mVaultPlace, path) : QString();
+  }
   if (!mStoreAs || mStoreAs->currentIndex() != 1) {
     return dest;
   }
@@ -452,10 +829,25 @@ QString TransferDialog::finalDest() const {
   return dest;
 }
 
-QStringList TransferDialog::getOptions() {
-  JobOptions *jobo = getJobOptions();
-  QStringList newWay = jobo->getOptions();
-  return newWay;
+// "Encrypted" must never end as a normal upload.
+bool TransferDialog::canStoreAsChosen() {
+  if (!vault().isEmpty()) {
+    if (QString path; !pathInVault(&path)) {
+      Theme::warn(this, windowTitle(), tr("Type a folder in the vault, such as /Photos."), QString());
+      return false;
+    }
+    return true;
+  }
+  if (!mVaultFolder.isEmpty() && ui.textDest->text().startsWith(mVaultFolder) &&
+      !ConfirmUploadBesideVault(this)) {
+    return false;
+  }
+  if (!mStoreAs || mStoreAs->currentIndex() != 1 || finalDest() != ui.textDest->text()) {
+    return true;
+  }
+  Theme::warn(this, windowTitle(), tr("This destination can't be stored encrypted."),
+              tr("Choose Normal, or a folder on a remote that has encryption set up."));
+  return false;
 }
 
 /*
@@ -642,13 +1034,20 @@ void TransferDialog::done(int r) {
       (noSource ? ui.textSource : ui.textDest)->setFocus();
       return;
     }
-    if (!mIsDownload && mStoreAs && mStoreAs->currentIndex() == 1 &&
-        finalDest() == ui.textDest->text()) {
+    if (!canStoreAsChosen()) {
       mDryRun = false;
-      QMessageBox::warning(this, tr("Upload"),
-                           tr("This destination can't be stored encrypted. Choose Normal, "
-                              "or a folder on a remote that has encryption set up."));
       return;
+    }
+    if (severalItems()) {
+      const QString option = DropUpload::optionBeyondItems(
+          splitArguments(ui.textExtra->text()) + GetDefaultRcloneOptionsList());
+      if (!option.isEmpty()) {
+        mDryRun = false;
+        Theme::warn(this, windowTitle(), tr("%1 can't be used with several items.").arg(option),
+                    tr("It would also copy files you did not choose. Remove it from the extra "
+                       "options, or from the default rclone options in Settings."));
+        return;
+      }
     }
     // Sync makes the destination match the source: files that are only at
     // the destination get deleted. Say so once before a real run.
@@ -659,7 +1058,11 @@ void TransferDialog::done(int r) {
       confirm.setObjectName("ConfirmBox");
       confirm.setTextFormat(Qt::PlainText);
       confirm.setInformativeText(
-          tr("Files in %1 that aren't in %2 will be deleted. Use Dry run to see what "
+          severalItems()
+              ? tr("In the chosen folders, files at %1 that aren't in the source will be "
+                   "deleted. Use Dry run to see what would change first.")
+                    .arg(ForMessage(ui.textDest->text()))
+              : tr("Files in %1 that aren't in %2 will be deleted. Use Dry run to see what "
              "would change first.")
               .arg(ForMessage(ui.textDest->text()), ForMessage(ui.textSource->text())));
       QPushButton *go = confirm.addButton(tr("Sync"), QMessageBox::DestructiveRole);

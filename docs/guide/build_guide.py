@@ -221,7 +221,7 @@ story += [Spacer(1, 18 * mm), logo, Spacer(1, 8),
           Paragraph(f"User guide · version {VERSION}", ParagraphStyle(
               "s", parent=BODY, fontSize=13, leading=18, textColor=AMBER)),
           Rule(width=50 * mm),
-          Paragraph(md("The rclone GUI for Windows and Linux: browse, transfer, "
+          Paragraph(md("The rclone GUI for Windows, Linux and Mac: browse, transfer, "
                        "sync and mirror all your cloud storage. An improved fork of *Rclone Browser*."),
                     ParagraphStyle("lead", parent=BODY, fontSize=11, leading=16)),
           Spacer(1, 10 * mm)]
@@ -237,7 +237,8 @@ p("Rclone Explorer gives rclone a full graphical interface. rclone is the comman
   "appear automatically.")
 h2("Requirements")
 bullets("Windows 10 (version 1809 or newer) or Windows 11, 64-bit; or a 64-bit Linux distribution "
-        "from 2022 or newer, such as Ubuntu 22.04, Debian 12 or Fedora 35.",
+        "from 2022 or newer, such as Ubuntu 22.04, Debian 12 or Fedora 36; or a Mac with macOS 14.4 or "
+        "newer (Apple or Intel chip).",
         "About 150 MB of disk space for the app and the bundled rclone.",
         "Optional: WinFsp (winfsp.dev) on Windows or FUSE 3 on Linux to mount remotes as drives; "
         "a media player such as VLC or mpv to stream.")
@@ -258,17 +259,38 @@ table(["Download", "What it does"], [
      "`scoop bucket add rclone-explorer https://github.com/Jackpison/RcloneExplorer`, then "
      "`scoop install rclone-explorer`. Update it with `scoop update rclone-explorer`."],
 ], (0.36, 0.64))
-p("The app is not code-signed yet, so Windows may show *Windows protected your PC* the first time. "
-  "Click **More info**, then **Run anyway**.")
 note("Tip", "To check that a download is genuine, compare its SHA-256 checksum with `SHA256SUMS.txt` "
      "on the release page. In PowerShell: `Get-FileHash <file>`.")
 h2("Installing on Linux")
+table(["System", "What to do"], [
+    ["Ubuntu 22.04+, Debian 12+, Mint 21+", f"Download `RcloneExplorer-{VERSION}-x86_64.deb` and open it, or "
+     "`sudo apt install ./RcloneExplorer-*-x86_64.deb`."],
+    ["Fedora", f"Download `RcloneExplorer-{VERSION}-x86_64.rpm` and open it, or "
+     "`sudo dnf install ./RcloneExplorer-*-x86_64.rpm`."],
+    ["openSUSE Tumbleweed", "`sudo zypper install --allow-unsigned-rpm ./RcloneExplorer-*-x86_64.rpm`"],
+    ["ARM (Raspberry Pi, ARM laptops)", "The same files, ending in `aarch64` instead of `x86_64`. They "
+     "need Ubuntu 24.04, Debian 13 (also as Raspberry Pi OS), Fedora 40 or newer."],
+    ["Others", "The AppImage, below."],
+], (0.36, 0.64))
+p("A new version is installed the same way, over the old one. Your settings are kept.")
 steps(f"Download `RcloneExplorer-{VERSION}-x86_64.AppImage` from the latest release.",
       "Make it executable: `chmod +x RcloneExplorer-*.AppImage`, or in your file manager "
       "*Properties → Allow executing as program*.",
       "Run it.")
-p("If it does not start, install FUSE 2 (`libfuse2t64` on Ubuntu 24.04 and newer, `libfuse2` on "
+p("If the AppImage does not start, install FUSE 2 (`libfuse2t64` on Ubuntu 24.04 and newer, `libfuse2` on "
   "older releases) or start it with `--appimage-extract-and-run`.")
+h2("Installing on a Mac")
+steps(f"Open `RcloneExplorer-{VERSION}-macos-universal.dmg` and drag **Rclone Explorer** onto "
+      "**Applications**.",
+      "Open it from *Applications*. macOS says that it cannot check the app, because it is not "
+      "registered with Apple. Click **Done**.",
+      "Open *System Settings → Privacy & Security*, scroll down to *Rclone Explorer* and click "
+      "**Open Anyway**. On macOS 14 you can also right-click the app and choose **Open**.")
+p("This is needed once for each version. To update, download the new version, quit the app and drag "
+  "the new one onto *Applications*. Your settings are kept.")
+p("With Homebrew: `brew tap jackpison/rclone-explorer https://github.com/Jackpison/RcloneExplorer`, then "
+  "`brew install --cask jackpison/rclone-explorer/rclone-explorer`. Update it with "
+  "`brew upgrade --cask rclone-explorer`.")
 h2("First start")
 p("Your rclone remotes appear on the Home page and in the sidebar. If you have none yet, click "
   "**New remote** on the Home page, or **+** next to *Remotes* in the sidebar, pick your service "
@@ -301,21 +323,24 @@ p("Rclone Explorer is an improved fork of Rclone Browser, so settings and saved 
   "`Rclone Explorer.exe`; they are picked up on the first start and the old file stays as a backup.")
 
 chapter("The window at a glance")
-shot("home.png", "The Home page: a card for each remote with its storage, Get started, recent activity and what runs next.")
+shot("home.png", "The Home page: a card for each remote with its storage, pinned folders, recent activity and what runs next.")
 table(["Area", "What it does"], [
     ["Sidebar: **Home**", "All remotes as cards, pinned folders, recent activity and what runs "
      "next. Double-click a card to browse it."],
+    ["Sidebar: **Mirror**", "Folders kept identical on your other remotes (see *Mirror*)."],
+    ["Sidebar: **Encryption**", "Folders on your clouds that only you can read (see *Encryption*). "
+     "The number shows how many vaults are unlocked."],
     ["Sidebar: **Transfers**", "Running and finished copies, syncs, mounts and streams. The "
      "number shows how many are running."],
     ["Sidebar: **Saved tasks**", "Transfers you saved to run again, by hand or on a schedule."],
-    ["Sidebar: **Mirror**", "Folders kept identical on your other remotes (see *Mirror*)."],
     ["Sidebar: **Remotes**", "Every remote with its logo. Click to open it; right-click for "
      "*Open in new tab*, *Close all tabs*, *Sign in again*, *Edit in rclone config*, *Remove* "
      "and *Reload remotes*. **+** adds a remote, the sort "
      "button orders the list."],
     ["Sun / moon button", "Next to the app name: switches between light and dark. The new theme "
      "spreads in a circle from the button."],
-    ["Sidebar footer", "**Settings** and **Help**: *Check for updates…*, the user guide, "
+    ["Sidebar footer", "**Features** lists everything the app can do; click one to try it. "
+     "Below it are **Settings** and **Help**: *Check for updates…*, the user guide, "
      "GitHub, About and Quit. A gold dot on Help means an update is ready; it is then listed "
      "first in the menu."],
     ["Status bar", "The app version and messages on the left, the rclone version on the right. "
@@ -371,12 +396,15 @@ bullets("Clicking a remote in the sidebar opens it in a tab, or switches to it i
         "example to work in two folders side by side.",
         "Close a tab with its **×**, **Ctrl+W** or a middle-click. Drag tabs to reorder them.")
 h2("Icons and Details views")
-p("The two buttons at the right of the command bar switch the view. **Icons** (Ctrl+Shift+1) shows "
-  "large icons, and photos as small pictures of themselves; Ctrl + mouse wheel makes them bigger "
-  "or smaller. **Details** (Ctrl+Shift+2) is a list of the current folder with name, size, "
-  "modified date and type: click a column header to sort, right-click it to also show "
-  "*Extension* and *Path*. In both, double-click a folder or press Enter to open it. The choice "
+p("The two buttons at the right of the command bar switch the view. **Details** (Ctrl+Shift+2), the "
+  "view you start with, is a list of the current folder with name, size, modified date and type: "
+  "click a column header to sort, right-click it to also show *Extension* and *Path*. **Icons** "
+  "(Ctrl+Shift+1) shows large icons, and photos as small pictures of themselves; Ctrl + mouse "
+  "wheel makes them bigger or smaller. In both, double-click a folder or press Enter to open it. The choice "
   "is remembered.")
+p("A click on the arrow next to a folder in the Details view shows what is in it, without leaving "
+  "the folder you are in, and you can select items in several folders at once. If you don't want "
+  "the arrows, turn off **⋯ → Show → Arrows to unfold folders**.")
 h2("The command bar")
 p("With nothing selected, the bar offers **New folder**, **Upload** and **Mount**. Select something "
   "and it shows how many items are selected, with **Download**, **Rename** (one item), **Move** "
@@ -470,8 +498,15 @@ table(["Tool", "What it does"], [
      "picked with a folder browser."],
     ["**Two-way sync…**", "Keeps two folders in step in both directions (rclone bisync). The "
      "first run builds the starting point; try a dry run first."],
+    ["**What takes up space…**", "Lists the biggest folders and files first, with how much of the "
+     "whole each one is. Double-click a folder to look into it; *Show in folder* takes you there. "
+     "It counts in the background and changes nothing."],
+    ["**Download from a link…**", "Paste a web link: the file goes straight into this folder, "
+     "without being saved on this computer first. It never replaces a file that is there. If the "
+     "website gives no file name, the app asks for one."],
     ["**Remove duplicates…**", "Finds files with the same name in one folder (some services allow "
-     "that) and keeps the newest, oldest, largest or smallest, or renames them."],
+     "that) and keeps the newest, oldest, largest or smallest, or renames them. *Dry run* is on at first: "
+     "it only shows what would happen."],
     ["**Empty trash / clean up…**", "Empties the remote's trash or removes old file versions, "
      "where the service supports it."],
 ], (0.3, 0.7))
@@ -482,11 +517,14 @@ p("Upload, Download and saved tasks share one dialog. **Mode** chooses *Copy* (k
   "*Transfer* tab sets parallel transfers, retries and timeouts; *Exclude* takes rclone filter "
   "patterns such as `*.tmp`. **Run** starts the transfer, **Dry run** only shows what would "
   "happen, **Save task** keeps the settings for next time.")
+p("With several files or folders selected, the same dialog works on all of them. The destination "
+  "can also be another remote: type `remote:folder`. **Sync** then only deletes inside the "
+  "folders you chose.")
 note("Important", "Always try a **Dry run** before a **Sync**: sync deletes files on the "
      "destination that are not in the source.")
 
 chapter("Transfers")
-shot("transfers-dark.png", "A running transfer with its statistics and per-file progress.")
+shot("transfers-dark.png", "Two running transfers with their statistics and per-file progress.")
 bullets("The coloured pill shows the state: *Running* (gold), *Paused*, *Done* (green) or an "
         "error (red). Click it to show or hide the details.",
         "The header line shows progress, speed and time left, even when the card is collapsed.",
@@ -506,10 +544,11 @@ p("**Settings → Transfers → Limit the speed** sets one limit for every trans
   "and turn on *Only during these hours* to limit it only during the day, for example. Other "
   "rclone limits, such as `10M:2M`, can be typed under **Settings → Advanced**. A saved task "
   "with its own `--bwlimit` keeps it.")
-h2("Encrypted uploads")
+h2("Encryption")
 p("Files can be scrambled on your computer before they go to the cloud, so the service only "
-  "ever stores encrypted data. Right-click a remote and choose **Set up encryption…**: pick a "
-  "folder on that remote, a name for the new encrypted remote and a password, and choose "
+  "ever stores encrypted data. The **Encryption** page offers two ways and lists all your "
+  "encrypted folders. For rclone's own encryption click **New encrypted folder…** (or "
+  "right-click a remote and choose **Set up encryption…**): pick a cloud, a folder on it, a name for the new encrypted remote and a password, and choose "
   "whether file and folder names are hidden too. This uses rclone's own crypt, so the files "
   "can also be opened with rclone on any computer.")
 p("After that, the upload window has **Store as: Normal / Encrypted**. *Encrypted* sends the "
@@ -518,6 +557,34 @@ p("After that, the upload window has **Store as: Normal / Encrypted**. *Encrypte
   "right-click the original remote and choose **Open encrypted files**.")
 p("Keep the password safe: without it nobody can open the files again. It is also stored in "
   "rclone.conf, so protect that file too (see *A password-protected configuration*).")
+shot("encryption.png", "The Encryption page: two Cryptomator vaults and a folder encrypted by rclone.")
+h2("Cryptomator vaults")
+p("If you keep a Cryptomator vault on a cloud, click **Open a vault…** on the **Encryption** page. "
+  "The first time, it "
+  "shows what is needed step by step, such as downloading Cryptomator's own tool, which does the "
+  "encryption. Then choose the vault's folder, type its password and "
+  "choose a drive letter (on Linux, a folder; a Mac picks the place itself), and use the files as usual. While browsing, a "
+  "line above the files says when a folder is a vault, with **Unlock vault…** next to it.")
+p("No vault yet? Click **Create a vault…**, give it a name, choose a cloud and a password, and "
+  "it is made and opened as a drive. Tick **Open it in File Explorer** if you want to see it there "
+  "at once; otherwise click **Open** later. It always becomes a new folder; nothing that is already on "
+  "the cloud is changed. Write the password down: a new vault has no recovery key until you let "
+  "the free Cryptomator app show you one.")
+p("Your vaults stay on that page, to unlock them again. An unlocked vault shows the number of "
+  "files still uploading. **Lock** closes it and waits until everything has been uploaded. If you quit "
+  "earlier, the rest stays encrypted on this computer and is uploaded the next time you unlock "
+  "the vault.")
+p("To add files without opening the vault first, choose it under **Store as** in the Upload window "
+  "(it is chosen already when you upload from the vault's folder). The app asks for the password, "
+  "copies the files in and locks the vault again. They need free space on this computer until they "
+  "are uploaded. A saved task can't do this, because it would need the password.")
+p("The same vault opens in Cryptomator's own phone and desktop apps. Press **Lock** here first, then "
+  "choose *Add existing vault* there. It asks for the encrypted folder, the one with "
+  "vault.cryptomator in it, not for the unlocked drive. On a computer you reach that folder through "
+  "your cloud's sync app, or by mounting the cloud here.")
+p("Your password is never saved. If you lose it and the recovery key, nobody can open the "
+  "files, so keep both safe. On Windows this needs "
+  "WinFsp, like mounting; the Flatpak version can't open vaults.")
 h2("Finishing up")
 p("When a transfer finishes or fails, the app can show a desktop notification and play a sound, "
   "and it keeps the computer awake while transfers run. All three can be turned off in Settings "
@@ -527,16 +594,20 @@ chapter("Saved tasks and schedules")
 p("A task is a saved transfer: source, destination and all options. Use tasks for jobs you "
   "repeat, such as a weekly backup.")
 bullets("Create one with **Save task** in the transfer dialog, and give it a description.",
-        "On the **Saved tasks** page, select a task and use **Run**, **Dry run**, **Edit** or "
-        "**Delete**. Deleting asks first; it removes the task and its schedule, never your files.",
+        "The **Saved tasks** page shows a card for each task: where it copies from and to, its schedule, "
+        "and how the last run went, with the reason when it failed.",
+        "Click **Run** to start it. **⋯**, or a right-click, has **Dry run**, **Edit…**, **Schedule…** "
+        "and **Delete…**. Deleting asks first; it removes the task and its schedule, never your files.",
         "**Sort by** shows the tasks in the order they were saved, by name or by type "
         "(downloads first). Numbers sort naturally, so *Task 2* comes before *Task 10*.")
+shot("tasks.png", "The Saved tasks page: how each task ran last, and which ones have a schedule.")
 h2("Running a task on a schedule")
-p("Select a task and click **Schedule…**. Choose *Repeat every…* a number of minutes or hours, "
+p("Choose **Schedule…** in the **⋯** menu of the task. Choose *Repeat every…* a number of minutes or hours, "
   "*Every day* at a time, or *On selected days* at a time. *Not scheduled* switches it off.")
 note("Good to know", "Schedules run while Rclone Explorer is running, also when it is minimised "
-     "to the system tray (turn on *Close to system tray* in Settings for that). Times missed "
-     "while the app was closed are skipped, not caught up later. Turn on *Start when I log in* "
+     "to the system tray (turn on *Close to system tray* in Settings for that). A run "
+     "missed while the app was closed is made up for once, about a minute after the next start "
+     "(*Settings → General → Run missed schedules* turns that off). Turn on *Start when I log in* "
      "so the app is running after a restart too.")
 
 chapter("Mirror")
@@ -605,6 +676,7 @@ p("Select a folder and click **Mount**.")
 bullets("**Windows:** install WinFsp from winfsp.dev first. Choose a free drive letter such as "
         "`Z:` and, optionally, the name File Explorer shows for it.",
         "**Linux:** install FUSE 3 (package `fuse3`) and choose an empty folder as the mount point.",
+        "**Mac:** nothing extra is needed. Choose an empty folder as the mount point.",
         "**Cache:** *Writes (recommended)* suits most uses; *Full* is best for apps and media "
         "players; *Off* and *Minimal* use less disk but files cannot be edited in place. "
         "*Read-only* prevents changes.",
@@ -679,7 +751,7 @@ bullets("Once a day the app asks GitHub whether there is a new version, and offe
         "The app restarts to update, so it waits until running transfers, mounts and streams "
         "have finished or been stopped.",
         "A copy installed with Scoop points you to `scoop update rclone-explorer` instead. On "
-        "Linux the release page opens.")
+        "Linux and Mac the release page opens; install the new version over the old one.")
 h2("rclone")
 bullets("Once a day the app asks downloads.rclone.org (GitHub as a fallback) for the newest rclone "
         "and offers it. **Help → Check for updates…** checks it by hand.",
@@ -729,6 +801,13 @@ table(["What", "Where"], [
      "(for example `RcloneExplorer-<version>-x86_64.AppImage.config`); everything then stays "
      "beside the AppImage."],
 ])
+h2("Mac")
+table(["What", "Where"], [
+    ["Settings", "`~/Library/Preferences/com.rclone-browser.rclone-browser.plist`"],
+    ["Saved tasks, mirrors, an updated rclone, remote logos",
+     "`~/Library/Application Support/rclone-browser/rclone-browser/`"],
+    ["Your rclone configuration", "`~/.config/rclone/rclone.conf`"],
+])
 p("The folders are still called *rclone-browser* on purpose, so settings from Rclone Browser "
   "carry over.")
 
@@ -742,9 +821,12 @@ table(["Version", "How to remove it"], [
     ["Windows, portable", "Delete the folder. Everything the app wrote is in it."],
     ["Scoop", "`scoop uninstall rclone-explorer` keeps your settings, saved tasks and mirrors; "
      "`scoop uninstall --purge rclone-explorer` deletes them too."],
+    ["Linux, .deb or .rpm", "`sudo apt remove rclone-explorer`, `sudo dnf remove rclone-explorer` or "
+     "`sudo zypper remove rclone-explorer`. Your settings stay."],
     ["Linux, AppImage", "Delete the `.AppImage` file. To also delete your settings, saved tasks and "
      "mirrors, delete `~/.config/rclone-browser/` and `~/.local/share/rclone-browser/` (or the "
      "`.config` folder next to a portable AppImage)."],
+    ["Mac", "Quit the app and move it from *Applications* to the Trash. Your settings stay."],
     ["Linux, Flatpak", "`flatpak uninstall io.github.jackpison.RcloneExplorer` keeps your settings; "
      "add `--delete-data` to delete them too."],
 ])
@@ -755,6 +837,7 @@ p("To use your own picture for a storage type, put a file named after the type i
 bullets("**Windows:** `icons\\remotes` next to `Rclone Explorer.exe`.",
         "**Linux:** `~/.local/share/rclone-browser/rclone-browser/icons/remotes/`, or "
         "`icons/remotes/` next to the AppImage in portable mode.",
+        "**Mac:** `~/Library/Application Support/rclone-browser/rclone-browser/icons/remotes/`.",
         "Use `<type>.png`, `.svg` or `.ico` (PNG wins if there are several): square, ideally SVG "
         "or a 256 × 256 px PNG with a transparent background.",
         "The icon applies to every remote of that type. The type is shown under each remote's "
@@ -789,7 +872,7 @@ h2("A transfer fails")
 p("Open its card on the Transfers page and click **Show Output** to see rclone's log. Include "
   "it when you report the problem.")
 h2("Mounting does not work")
-p("On Windows install WinFsp; on Linux install FUSE 3 and choose an empty folder.")
+p("On Windows install WinFsp; on Linux install FUSE 3 and choose an empty folder. A Mac needs nothing extra.")
 h2("The AppImage does not start")
 p("Install FUSE 2, or run it with `--appimage-extract-and-run`. It needs a distribution from "
   "2022 or newer.")
@@ -844,9 +927,9 @@ table(["Path", "Contents"], [
      "`ctest`."],
     ["`docs/`", "Screenshots, `remote-icons.md` and this guide. The guide is built by "
      "`docs/guide/build_guide.py`, the screenshots by `tools/screenshots/demo.sh`."],
-    ["`packaging/`", "Windows installer, Linux desktop files, Flatpak, Scoop and winget."],
+    ["`packaging/`", "Windows installer, Linux packages, Mac disk image, Flatpak, Scoop and winget."],
     ["`site/`", "The website, published by `.github/workflows/pages.yml`."],
-    ["`.github/workflows/`", "Builds for Windows, Linux and the Flatpak on every push; a `v*` "
+    ["`.github/workflows/`", "Builds for Windows, Linux, Mac and the Flatpak on every push; a `v*` "
      "tag publishes a release."],
 ])
 h2("Building")

@@ -1,3 +1,4 @@
+#include "exact_names.h"
 #include "remote_setup.h"
 
 #include <QJsonArray>
@@ -203,6 +204,7 @@ private slots:
                             "a,b",     "日本"};
     for (const QString &n : names) {
       QProcess p;
+      KeepExactArguments(&p); // as the app does on a Mac
       p.start(rclone(), {"config", "create", n, "alias", "remote=" + aliasTarget,
                          "--non-interactive", "--config", conf});
       QVERIFY(p.waitForFinished(30000));

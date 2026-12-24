@@ -1,4 +1,7 @@
 #include "main_window.h"
+#ifdef Q_OS_MACOS
+#include "mac_app.h"
+#endif
 #include "transfer_history.h"
 #include "autostart.h"
 #include "remembered_mounts.h"
@@ -19,14 +22,17 @@
 #include "list_of_job_options.h"
 #include "mount_widget.h"
 #include "notifier.h"
-#include "preferences_dialog.h"
 #include "remote_widget.h"
 #include "schedule_dialog.h"
+#include "link_dialog.h"
+#include "link_download.h"
 #include "sound_player.h"
 #include "stream_widget.h"
 #include "thumbnails.h"
 #include "transfer_dialog.h"
 #include "utils.h"
+#include "task_runs.h"
+#include "vault_widget.h"
 #include "data_store.h"
 #include "encryption.h"
 #include "encryption_dialog.h"
@@ -106,104 +112,7 @@ MainWindow::MainWindow() {
     };
   }
 
-  QObject::connect(ui.preferences, &QAction::triggered, this, [=, this]() {
-    PreferencesDialog dialog(this);
-    QObject::connect(&dialog, &PreferencesDialog::importRequested, this,
-                     [this, &dialog] { importFromFolder(&dialog); });
-    if (dialog.exec() == QDialog::Accepted) {
-      auto settings = GetSettings();
-      settings->setValue("Settings/rclone", dialog.getRclone().trimmed());
-      settings->setValue("Settings/rcloneConf",
-                         dialog.getRcloneConf().trimmed());
-      settings->setValue("Settings/stream", dialog.getStream());
-      settings->setValue("Settings/mount", dialog.getMount());
-      settings->setValue("Settings/defaultDownloadDir",
-                         dialog.getDefaultDownloadDir().trimmed());
-      settings->setValue("Settings/defaultUploadDir",
-                         dialog.getDefaultUploadDir().trimmed());
-      settings->setValue("Settings/defaultDownloadOptions",
-                         dialog.getDefaultDownloadOptions().trimmed());
-      settings->setValue("Settings/defaultUploadOptions",
-                         dialog.getDefaultUploadOptions().trimmed());
-      settings->setValue("Settings/defaultRcloneOptions",
-                         dialog.getDefaultRcloneOptions().trimmed());
-
-      settings->setValue("Settings/checkAppUpdates",
-                         dialog.getCheckAppUpdates());
-      settings->setValue("Settings/checkRcloneUpdates",
-                         dialog.getCheckRcloneUpdates());
-
-      settings->setValue("Settings/alwaysShowInTray",
-                         dialog.getAlwaysShowInTray());
-      settings->setValue("Settings/closeToTray", dialog.getCloseToTray());
-      if (dialog.getStartAtLogin() != Autostart::isOn()) {
-        // the setting changes only once it worked
-        Autostart::set(dialog.getStartAtLogin(), this,
-                       [this](bool ok, const QString &error) {
-                         if (!ok) {
-                           Theme::warn(this, tr("Start when I log in"),
-                                       tr("This could not be changed."), error);
-                         }
-                       });
-      }
-      settings->setValue("Settings/notifyFinishedTransfers",
-                         dialog.getNotifyFinishedTransfers());
-      settings->setValue("Settings/bandwidthLimit", dialog.getBandwidthLimit());
-      const RcloneCommands::TransferDefaults transfer = dialog.getTransferDefaults();
-      settings->setValue("Settings/transfers", transfer.transfers);
-      settings->setValue("Settings/retries", transfer.retries);
-      settings->setValue("Settings/checksum", transfer.checksum);
-      settings->setValue("Settings/existingFiles", transfer.existing);
-      settings->setValue("Mount/cacheMode", dialog.getMountCacheMode());
-      settings->setValue("Mount/readOnly", dialog.getMountReadOnly());
-      settings->setValue("Settings/playSounds", dialog.getPlaySounds());
-      settings->setValue("Settings/keepAwake", dialog.getKeepAwake());
-
-      settings->setValue("Settings/showFolderIcons",
-                         dialog.getShowFolderIcons());
-      settings->setValue("Settings/showFileIcons", dialog.getShowFileIcons());
-      settings->setValue("Settings/rowColors", dialog.getRowColors());
-      settings->setValue("Settings/showHidden", dialog.getShowHidden());
-      settings->setValue("Settings/homeGetStarted", dialog.getHomeGetStarted());
-      updateHome();
-      if (dialog.getPhotoPreviews() != Thumbnails::enabled()) {
-        Thumbnails::setEnabled(dialog.getPhotoPreviews());
-      }
-      const bool newIcons = dialog.getFileIconStyle() != FileIcons::style();
-      if (newIcons) {
-        FileIcons::setStyle(dialog.getFileIconStyle());
-      }
-      if (dialog.getTheme() != Theme::load()) {
-        Theme::save(dialog.getTheme());
-        Theme::apply(); // styles every widget again: only when it is needed
-        updateThemeButton();
-      } else if (newIcons) {
-        emit Theme::notifier()->changed(); // icons in labels
-        update();                          // and in the lists
-      }
-      settings->setValue("Settings/iconSize", dialog.getIconSize().trimmed());
-
-      settings->setValue("Settings/useProxy", dialog.getUseProxy());
-      settings->setValue("Settings/http_proxy",
-                         dialog.getHttpProxy().trimmed());
-      settings->setValue("Settings/https_proxy",
-                         dialog.getHttpsProxy().trimmed());
-      settings->setValue("Settings/no_proxy", dialog.getNoProxy().trimmed());
-
-      SetRclone(dialog.getRclone());
-      SetRcloneConf(dialog.getRcloneConf());
-      mFirstTime = true;
-      rcloneGetVersion();
-
-      mAlwaysShowInTray = dialog.getAlwaysShowInTray();
-      mCloseToTray = dialog.getCloseToTray();
-      mNotifyFinishedTransfers = dialog.getNotifyFinishedTransfers();
-      mPlaySounds = dialog.getPlaySounds();
-      mKeepAwake = dialog.getKeepAwake();
-
-      mSystemTray.setVisible(mAlwaysShowInTray);
-    }
-  });
+  QObject::connect(ui.preferences, &QAction::triggered, this, [this]() { showPreferences(); });
 
   QObject::connect(ui.quit, &QAction::triggered, this, [=, this]() {
     mQuitRequested = true;
@@ -307,64 +216,12 @@ MainWindow::MainWindow() {
   });
 
 
-  QObject::connect(ui.tasksListWidget, &QListWidget::currentItemChanged, this,
-                   [=, this](QListWidgetItem *current) {
-                     ui.buttonDeleteTask->setEnabled(current != nullptr);
-                     ui.buttonEditTask->setEnabled(current != nullptr);
-                     ui.buttonRunTask->setEnabled(current != nullptr);
-                     ui.buttonDryrunTask->setEnabled(current != nullptr);
-                     if (mButtonSchedule) {
-                       mButtonSchedule->setEnabled(current != nullptr);
-                     }
-                   });
-
-  QObject::connect(ui.buttonRunTask, &QPushButton::clicked, this, [=, this]() {
-    JobOptionsListWidgetItem *item = static_cast<JobOptionsListWidgetItem *>(
-        ui.tasksListWidget->currentItem());
-    runItem(item);
-  });
-  QObject::connect(ui.buttonDryrunTask, &QPushButton::clicked, this, [=, this]() {
-    JobOptionsListWidgetItem *item = static_cast<JobOptionsListWidgetItem *>(
-        ui.tasksListWidget->currentItem());
-    runItem(item, true);
-  });
-
-  //    QObject::connect(ui.tasksListWidget, &QListWidget::itemDoubleClicked,
-  //    this, [=]()
-  //    {
-  //        editSelectedTask();
-  //    });
-
-  QObject::connect(ui.buttonEditTask, &QPushButton::clicked, this,
-                   [=, this]() { editSelectedTask(); });
-
-  loadSchedules();
+  mSchedules.load();
   mScheduleTimer = new QTimer(this);
   mScheduleTimer->setInterval(20 * 1000);
   QObject::connect(mScheduleTimer, &QTimer::timeout, this,
                    &MainWindow::scheduleTick);
   mScheduleTimer->start();
-
-  QObject::connect(ui.buttonDeleteTask, &QPushButton::clicked, this, [=, this]() {
-    JobOptionsListWidgetItem *item = static_cast<JobOptionsListWidgetItem *>(
-        ui.tasksListWidget->currentItem());
-    if (!item) {
-      return;
-    }
-    JobOptions *jo = item->GetData();
-    if (!Theme::confirm(this, tr("Delete task"),
-                        tr("Delete the task \u201C%1\u201D?")
-                            .arg(jo->description.isEmpty()
-                                     ? jo->source + QString::fromUtf8(" \u2192 ") + jo->dest
-                                     : jo->description),
-                        tr("Its schedule is removed too. Files are not touched."),
-                        tr("Delete"), tr("Cancel"))) {
-      return;
-    }
-    if (ListOfJobOptions::getInstance()->Forget(jo)) {
-      delete jo; // the list (and its items) no longer point to it
-    }
-  });
 
   QObject::connect(ListOfJobOptions::getInstance(), &ListOfJobOptions::saveFailed, this,
                    [this](const QString &path) {
@@ -388,6 +245,10 @@ MainWindow::MainWindow() {
 
   QObject::connect(&mSystemTray, &QSystemTrayIcon::activated, this,
                    [=, this](QSystemTrayIcon::ActivationReason reason) {
+#ifdef Q_OS_MACOS
+                     Q_UNUSED(reason); // a click opens the icon's menu, as everywhere on a Mac
+                     return;
+#endif
                      if (reason == QSystemTrayIcon::DoubleClick ||
                          reason == QSystemTrayIcon::Trigger) {
                        showNormal();
@@ -413,6 +274,25 @@ MainWindow::MainWindow() {
   QObject::connect(trayMenu->addAction("&Quit"), &QAction::triggered, ui.quit,
                    &QAction::trigger);
   mSystemTray.setContextMenu(trayMenu);
+
+#ifdef Q_OS_MACOS
+  MacApp::watch(
+      this,
+      [this]() {
+        // a visible window asks in closeEvent(); a hidden one is not closed by
+        // Qt, so running transfers are asked about here
+        if (!mQuitRequested && !isVisible() && !canClose()) {
+          return false;
+        }
+        mQuitRequested = true;
+        return true;
+      },
+      [this]() {
+        if (!isVisible() && !mQuitRequested) {
+          bringToFront();
+        }
+      });
+#endif
 
   mStatusMessage = new QLabel();
   mStatusMessage->setTextFormat(Qt::PlainText); // it can show rclone's own words
@@ -464,6 +344,108 @@ MainWindow::MainWindow() {
     }
   } else {
     QTimer::singleShot(0, this, &MainWindow::rcloneGetVersion);
+  }
+}
+
+// The Settings window, open at `setting`; saves everything after OK.
+void MainWindow::showPreferences(PreferencesDialog::Setting setting) {
+  PreferencesDialog dialog(this);
+  QObject::connect(&dialog, &PreferencesDialog::importRequested, this,
+                   [this, &dialog] { importFromFolder(&dialog); });
+  dialog.showSetting(setting);
+  if (dialog.exec() == QDialog::Accepted) {
+    auto settings = GetSettings();
+    settings->setValue("Settings/rclone", dialog.getRclone().trimmed());
+    settings->setValue("Settings/rcloneConf",
+                       dialog.getRcloneConf().trimmed());
+    settings->setValue("Settings/stream", dialog.getStream());
+    settings->setValue("Settings/mount", dialog.getMount());
+    settings->setValue("Settings/defaultDownloadDir",
+                       dialog.getDefaultDownloadDir().trimmed());
+    settings->setValue("Settings/defaultUploadDir",
+                       dialog.getDefaultUploadDir().trimmed());
+    settings->setValue("Settings/defaultDownloadOptions",
+                       dialog.getDefaultDownloadOptions().trimmed());
+    settings->setValue("Settings/defaultUploadOptions",
+                       dialog.getDefaultUploadOptions().trimmed());
+    settings->setValue("Settings/defaultRcloneOptions",
+                       dialog.getDefaultRcloneOptions().trimmed());
+
+    settings->setValue("Settings/checkAppUpdates",
+                       dialog.getCheckAppUpdates());
+    settings->setValue("Settings/checkRcloneUpdates",
+                       dialog.getCheckRcloneUpdates());
+
+    settings->setValue("Settings/alwaysShowInTray",
+                       dialog.getAlwaysShowInTray());
+    settings->setValue("Settings/closeToTray", dialog.getCloseToTray());
+    ScheduleBook::setCatchesUp(dialog.getRunMissedSchedules());
+    if (dialog.getStartAtLogin() != Autostart::isOn()) {
+      // the setting changes only once it worked
+      Autostart::set(dialog.getStartAtLogin(), this,
+                     [this](bool ok, const QString &error) {
+                       if (!ok) {
+                         Theme::warn(this, tr("Start when I log in"),
+                                     tr("This could not be changed."), error);
+                       }
+                     });
+    }
+    settings->setValue("Settings/notifyFinishedTransfers",
+                       dialog.getNotifyFinishedTransfers());
+    settings->setValue("Settings/bandwidthLimit", dialog.getBandwidthLimit());
+    const RcloneCommands::TransferDefaults transfer = dialog.getTransferDefaults();
+    settings->setValue("Settings/transfers", transfer.transfers);
+    settings->setValue("Settings/retries", transfer.retries);
+    settings->setValue("Settings/checksum", transfer.checksum);
+    settings->setValue("Settings/existingFiles", transfer.existing);
+    settings->setValue("Mount/cacheMode", dialog.getMountCacheMode());
+    settings->setValue("Mount/readOnly", dialog.getMountReadOnly());
+    settings->setValue("Settings/playSounds", dialog.getPlaySounds());
+    settings->setValue("Settings/keepAwake", dialog.getKeepAwake());
+
+    settings->setValue("Settings/showFolderIcons",
+                       dialog.getShowFolderIcons());
+    settings->setValue("Settings/showFileIcons", dialog.getShowFileIcons());
+    settings->setValue("Settings/rowColors", dialog.getRowColors());
+    settings->setValue("Settings/showHidden", dialog.getShowHidden());
+    settings->setValue("Settings/homeGetStarted", dialog.getHomeGetStarted());
+    updateHome();
+    if (dialog.getPhotoPreviews() != Thumbnails::enabled()) {
+      Thumbnails::setEnabled(dialog.getPhotoPreviews());
+    }
+    const bool newIcons = dialog.getFileIconStyle() != FileIcons::style();
+    if (newIcons) {
+      FileIcons::setStyle(dialog.getFileIconStyle());
+    }
+    if (dialog.getTheme() != Theme::load()) {
+      Theme::save(dialog.getTheme());
+      Theme::apply(); // styles every widget again: only when it is needed
+      updateThemeButton();
+    } else if (newIcons) {
+      emit Theme::notifier()->changed(); // icons in labels
+      update();                          // and in the lists
+    }
+    settings->setValue("Settings/iconSize", dialog.getIconSize().trimmed());
+
+    settings->setValue("Settings/useProxy", dialog.getUseProxy());
+    settings->setValue("Settings/http_proxy",
+                       dialog.getHttpProxy().trimmed());
+    settings->setValue("Settings/https_proxy",
+                       dialog.getHttpsProxy().trimmed());
+    settings->setValue("Settings/no_proxy", dialog.getNoProxy().trimmed());
+
+    SetRclone(dialog.getRclone());
+    SetRcloneConf(dialog.getRcloneConf());
+    mFirstTime = true;
+    rcloneGetVersion();
+
+    mAlwaysShowInTray = dialog.getAlwaysShowInTray();
+    mCloseToTray = dialog.getCloseToTray();
+    mNotifyFinishedTransfers = dialog.getNotifyFinishedTransfers();
+    mPlaySounds = dialog.getPlaySounds();
+    mKeepAwake = dialog.getKeepAwake();
+
+    mSystemTray.setVisible(mAlwaysShowInTray);
   }
 }
 
@@ -618,6 +600,11 @@ void MainWindow::rcloneConfig() {
   // rclone's own questions in a terminal window; the remotes are listed again
   // when it ends
   QStringList args = QStringList() << "config" << GetRcloneConf();
+#ifdef Q_OS_MACOS
+  if (!MacApp::runInTerminal(QStringList(GetRclone()) + args, this, [this]() { rcloneListRemotes(); })) {
+    Theme::warn(this, tr("rclone config"), tr("Could not start rclone config."), QString());
+  }
+#else
   auto *p = new QProcess(this);
   QPointer<QProcess> proc(p);
   auto done = std::make_shared<bool>(false);
@@ -684,6 +671,7 @@ void MainWindow::rcloneConfig() {
 
   UseRclonePassword(p);
   p->start(QIODevice::NotOpen);
+#endif
 }
 
 void MainWindow::addRemote() {
@@ -720,11 +708,17 @@ void MainWindow::signInAgain(const QString &name, const QString &type) {
 }
 
 void MainWindow::removeRemote(const QString &name) {
+  const bool encrypted = remoteType(name) == QLatin1String("crypt");
   if (!Theme::confirm(this, tr("Remove remote"),
                       tr("Remove the remote \u201C%1\u201D?").arg(name),
-                      tr("This only removes it from rclone.conf. The files stored there are "
-                         "not touched, and you can add it again later. Tasks, mirrors and "
-                         "drives that use it stop working."),
+                      encrypted
+                          ? tr("The encrypted files stay on the cloud, but the app forgets their "
+                               "password. Without it nobody can open them again, so make sure you "
+                               "have it written down. Tasks, mirrors and drives that use this "
+                               "remote stop working.")
+                          : tr("This only removes it from rclone.conf. The files stored there are "
+                               "not touched, and you can add it again later. Tasks, mirrors and "
+                               "drives that use it stop working."),
                       tr("Remove"), tr("Cancel"))) {
     return;
   }
@@ -778,7 +772,7 @@ void MainWindow::addRemoteActions(QMenu *menu, const QString &name, const QStrin
     }
     menu->addAction(Theme::icon("t_lock"),
                     on.isEmpty() ? tr("Set up encryption…") : tr("Set up another encrypted folder…"),
-                    this, [=, this]() { setUpEncryption(name); });
+                    this, [=, this]() { setUpEncryption({name}); });
   }
   menu->addAction(Theme::icon("edit"), tr("Edit in rclone config"), this,
                   &MainWindow::rcloneConfig);
@@ -786,12 +780,12 @@ void MainWindow::addRemoteActions(QMenu *menu, const QString &name, const QStrin
                   [=, this]() { removeRemote(name); });
 }
 
-void MainWindow::setUpEncryption(const QString &remote) {
+void MainWindow::setUpEncryption(const QStringList &clouds) {
   QStringList names;
   for (int i = 0; i < ui.remotes->count(); ++i) {
     names << ui.remotes->item(i)->text();
   }
-  auto *d = new EncryptionDialog(remote, names, this);
+  auto *d = new EncryptionDialog(clouds, names, this);
   d->setAttribute(Qt::WA_DeleteOnClose);
   QObject::connect(d, &QDialog::accepted, this, [this, d]() {
     const QString crypt = d->cryptName();
@@ -980,13 +974,16 @@ bool MainWindow::canClose() {
                              tr("The update is being installed. This takes a moment."));
     return false;
   }
-  if (mJobCount == 0) {
+  const int vaults = openVaultCount();
+  // already answered with "Stop and quit": a job that is still stopping is no
+  // reason to ask again (macOS asks the window and the app)
+  if ((mJobCount == 0 && vaults == 0) || mQuitting) {
     return true;
   }
 
   bool wasVisible = isVisible();
 
-  showPage(1);
+  showPage(mJobCount == 0 ? EncryptionTab : TransfersPage);
   showNormal();
 
   bool remembered = false;
@@ -994,17 +991,35 @@ bool MainWindow::canClose() {
     auto settings = GetSettings();
     remembered = !RememberedMounts::load(*settings).isEmpty();
   }
+  int vaultUploads = 0;
+  for (const VaultWidget *vault : vaultCards()) {
+    vaultUploads += vault->uploadsLeft();
+  }
   mConfirmingClose = true;
-  const bool stop = Theme::confirm(
-      this, tr("Rclone Explorer"),
-      mJobCount == 1 ? tr("Stop the running job and quit?")
-                     : tr("Stop %1 running jobs and quit?").arg(mJobCount),
-      tr("Transfers, mounts and streams that are still running will be "
-         "stopped.") +
-          (remembered ? "\n\n" + tr("Drives set to mount again come back "
-                                     "when Rclone Explorer starts.")
-                      : QString()),
-      tr("Stop and quit"), tr("Keep running"));
+  QString question, details;
+  if (mJobCount == 0) {
+    question = vaults == 1 ? tr("Lock your vault and quit?")
+                           : tr("Lock %1 vaults and quit?").arg(vaults);
+    details = tr("Save and close the files you opened from it first.");
+  } else {
+    question = mJobCount == 1 ? tr("Stop the running job and quit?")
+                              : tr("Stop %1 running jobs and quit?").arg(mJobCount);
+    details = tr("Transfers, mounts and streams that are still running will be stopped.");
+    if (vaults > 0) {
+      details += " " + tr("Unlocked vaults are locked.");
+    }
+    if (remembered) {
+      details += "\n\n" + tr("Drives set to mount again come back when Rclone Explorer starts.");
+    }
+  }
+  if (vaultUploads > 0) {
+    details += "\n\n" + tr("%n file(s) not uploaded to the vault yet. What is left stays encrypted "
+                           "on this computer and is uploaded the next time you unlock it.",
+                           nullptr, vaultUploads);
+  }
+  const bool stop = Theme::confirm(this, tr("Rclone Explorer"), question, details,
+                                   mJobCount == 0 ? tr("Lock and quit") : tr("Stop and quit"),
+                                   tr("Keep running"));
   mConfirmingClose = false;
 
   if (!wasVisible) {
@@ -1021,12 +1036,17 @@ bool MainWindow::canClose() {
         cards << widget;
       }
     }
+    for (VaultWidget *vault : vaultCards()) {
+      cards << vault;
+    }
     for (const QPointer<QWidget> &widget : std::as_const(cards)) {
       if (!widget) {
         continue;
       }
       if (auto mount = qobject_cast<MountWidget *>(widget)) {
         mount->cancel(true); // quitting: unmount before the app exits
+      } else if (auto vault = qobject_cast<VaultWidget *>(widget)) {
+        vault->closeNow();
       } else if (auto transfer = qobject_cast<JobWidget *>(widget)) {
         transfer->cancel();
       } else if (auto stream = qobject_cast<StreamWidget *>(widget)) {
@@ -1056,87 +1076,90 @@ void MainWindow::closeEvent(QCloseEvent *ev) {
   }
 }
 
+// The tasks or their schedules changed.
 void MainWindow::listTasks() {
-  // keep the selection across a re-sort
-  QUuid selected;
-  if (auto *cur = static_cast<JobOptionsListWidgetItem *>(
-          ui.tasksListWidget->currentItem())) {
-    selected = cur->GetData()->uniqueId;
+  // nothing is kept of tasks that were deleted
+  QSet<QUuid> known;
+  const QList<JobOptions *> tasks = ListOfJobOptions::getInstance()->getTasks();
+  for (const JobOptions *jo : tasks) {
+    known.insert(jo->uniqueId);
   }
-
-  ui.tasksListWidget->clear();
-
-  ListOfJobOptions *ljo = ListOfJobOptions::getInstance();
-  QList<JobOptions *> tasks = ljo->getTasks();
-
-  const QString mode =
-      mTasksSort ? mTasksSort->currentData().toString() : QString("saved");
-  if (mode != "saved") {
-    auto byName = [](const JobOptions *a, const JobOptions *b) {
-      return naturalCompare(a->description, b->description) < 0;
-    };
-    if (mode == "name_asc") {
-      std::stable_sort(tasks.begin(), tasks.end(), byName);
-    } else if (mode == "name_desc") {
-      std::stable_sort(tasks.begin(), tasks.end(),
-                       [&](const JobOptions *a, const JobOptions *b) {
-                         return byName(b, a);
-                       });
-    } else if (mode == "type") {
-      std::stable_sort(tasks.begin(), tasks.end(),
-                       [&](const JobOptions *a, const JobOptions *b) {
-                         if (a->jobType != b->jobType) {
-                           return a->jobType == JobOptions::JobType::Download;
-                         }
-                         return byName(a, b);
-                       });
+  const QList<QUuid> scheduled = mSchedules.ids();
+  for (const QUuid &id : scheduled) {
+    if (!known.contains(id)) {
+      mSchedules.remove(id);
     }
   }
+  mTasks->rebuild();
+}
 
-  // forget schedules of tasks that were deleted
-  {
-    QSet<QUuid> known;
-    for (JobOptions *jo : tasks) {
-      known.insert(jo->uniqueId);
-    }
-    const QList<QUuid> scheduled = mSchedules.keys();
-    for (const QUuid &id : scheduled) {
-      if (!known.contains(id)) {
-        GetSettings()->remove("Schedules/" + id.toString(QUuid::WithoutBraces));
-        mSchedules.remove(id);
-        mNextRun.remove(id);
-      }
-    }
+// What a button of the Saved tasks page asks for.
+void MainWindow::onTask(TasksPage::Action action, const QUuid &id) {
+  const QList<JobOptions *> tasks = ListOfJobOptions::getInstance()->getTasks();
+  const auto found = std::find_if(tasks.cbegin(), tasks.cend(),
+                                  [&id](const JobOptions *t) { return t->uniqueId == id; });
+  if (found == tasks.cend()) {
+    return;
   }
-
-  for (JobOptions *jo : tasks) {
-    const auto sched = mSchedules.constFind(jo->uniqueId);
-    const bool scheduled = sched != mSchedules.constEnd();
-    JobOptionsListWidgetItem *item = new JobOptionsListWidgetItem(
-        jo,
-        jo->jobType == JobOptions::JobType::Download ? mDownloadIcon
-                                                     : mUploadIcon,
-        scheduled ? QString("%1   ·   %2").arg(jo->description,
-                                               sched->describe())
-                  : jo->description);
-    ui.tasksListWidget->addItem(item);
-    if (!selected.isNull() && jo->uniqueId == selected) {
-      ui.tasksListWidget->setCurrentItem(item);
+  JobOptions *jo = *found;
+  switch (action) {
+  case TasksPage::Action::Run:
+    runTask(jo, false);
+    break;
+  case TasksPage::Action::DryRun:
+    runTask(jo, true);
+    break;
+  case TasksPage::Action::ShowTransfer:
+    showPage(TransfersPage);
+    break;
+  case TasksPage::Action::Edit:
+    editTask(jo);
+    break;
+  case TasksPage::Action::Schedule: {
+    ScheduleDialog dialog(TasksPage::titleOf(jo), mSchedules.value(id), this);
+    if (dialog.exec() == QDialog::Accepted) {
+      mSchedules.set(id, dialog.schedule());
+      listTasks();
     }
+    break;
   }
-  // nothing to act on: an explanation instead of greyed-out buttons
-  const bool none = ui.tasksListWidget->count() == 0;
-  if (mNoTasks) {
-    mNoTasks->setVisible(none);
-    ui.tasksActionBar->setVisible(!none);
-    ui.tasksArea->setVisible(!none);
+  case TasksPage::Action::Delete:
+    if (Theme::confirm(this, tr("Delete task"),
+                       tr("Delete the task \u201C%1\u201D?").arg(ForMessage(TasksPage::titleOf(jo))),
+                       tr("Its schedule is removed too. Files are not touched."), tr("Delete"),
+                       tr("Cancel")) &&
+        ListOfJobOptions::getInstance()->Forget(jo)) {
+      TaskRuns::remove(id);
+      delete jo;
+    }
+    break;
   }
 }
 
-JobWidget *MainWindow::runItem(JobOptionsListWidgetItem *item, bool dryrun) {
-  if (item == nullptr)
-    return nullptr;
-  return runTask(item->GetData(), dryrun);
+// Shows on the page of a saved task that it runs, and later how that ended.
+void MainWindow::followTask(JobWidget *job, const QUuid &id) {
+  job->setProperty("task", id); // for Retry
+  auto ended = [id, job](bool success) {
+    const QList<JobOptions *> tasks = ListOfJobOptions::getInstance()->getTasks();
+    if (std::none_of(tasks.cbegin(), tasks.cend(),
+                     [&id](const JobOptions *t) { return t->uniqueId == id; })) {
+      return; // deleted while it ran
+    }
+    const QString summary = job->summaryText();
+    TaskRuns::save(id, {QDateTime::currentDateTime(),
+                        success ? "done" : job->wasCancelled() ? "stopped" : "failed",
+                        success ? summary.section(QStringLiteral(" · "), 1) : job->lastError()});
+  };
+  if (!job->isRunning()) { // Windows says at once that rclone could not start
+    ended(false);
+    mTasks->rebuild();
+    return;
+  }
+  mTasks->setRunning(id, true);
+  QObject::connect(job, &JobWidget::finished, this, [this, id, ended](const QString &, bool success) {
+    ended(success);
+    mTasks->setRunning(id, false);
+  });
 }
 
 JobWidget *MainWindow::runTask(JobOptions *jo, bool dryrun) {
@@ -1147,38 +1170,13 @@ JobWidget *MainWindow::runTask(JobOptions *jo, bool dryrun) {
   const QString mode = jo->operation == JobOptions::Move   ? QString("Move")
                        : jo->operation == JobOptions::Sync ? QString("Sync")
                                                            : QString("Copy");
-  return addTransfer(QString("%1 %2").arg(mode).arg(jo->source), jo->source,
-                     jo->dest, args, false);
-}
-
-void MainWindow::loadSchedules() {
-  mSchedules.clear();
-  mNextRun.clear();
-  auto settings = GetSettings();
-  settings->beginGroup("Schedules");
-  for (const QString &key : settings->childKeys()) {
-    const QUuid id(key);
-    const Schedule s = Schedule::parse(settings->value(key).toString());
-    if (!id.isNull() && s.enabled()) {
-      mSchedules.insert(id, s);
-    }
+  JobWidget *job =
+      addTransfer((dryrun ? tr("Dry run: %1 %2") : QString("%1 %2")).arg(mode, jo->source),
+                  jo->source, jo->dest, args, false);
+  if (!dryrun) {
+    followTask(job, jo->uniqueId);
   }
-  settings->endGroup();
-}
-
-void MainWindow::setSchedule(const QUuid &task, const Schedule &s) {
-  auto settings = GetSettings();
-  const QString key =
-      "Schedules/" + task.toString(QUuid::WithoutBraces);
-  if (s.enabled()) {
-    settings->setValue(key, s.serialize());
-    mSchedules.insert(task, s);
-  } else {
-    settings->remove(key);
-    mSchedules.remove(task);
-  }
-  mNextRun.remove(task);
-  listTasks();
+  return job;
 }
 
 void MainWindow::scheduleTick() {
@@ -1189,22 +1187,10 @@ void MainWindow::scheduleTick() {
   const QList<JobOptions *> tasks = ListOfJobOptions::getInstance()->getTasks();
   for (JobOptions *jo : tasks) {
     const QUuid id = jo->uniqueId;
-    const auto sched = mSchedules.constFind(id);
-    if (sched == mSchedules.constEnd()) {
+    if (!mSchedules.isDue(id, now)) {
       continue;
     }
-    auto next = mNextRun.find(id);
-    if (next == mNextRun.end() || !next.value().isValid()) {
-      const QDateTime t = sched->next(now);
-      if (t.isValid()) {
-        mNextRun.insert(id, t);
-      }
-      continue;
-    }
-    if (now < next.value()) {
-      continue;
-    }
-    mNextRun[id] = sched->next(now);
+    mSchedules.hadItsTurn(id, now);
     if (mScheduledRunning.contains(id)) {
       continue; // the previous run is not finished yet
     }
@@ -1227,44 +1213,70 @@ void MainWindow::scheduleTick() {
   }
 }
 
-void MainWindow::editSelectedSchedule() {
-  auto *item = static_cast<JobOptionsListWidgetItem *>(
-      ui.tasksListWidget->currentItem());
-  if (!item) {
-    return;
-  }
-  JobOptions *jo = item->GetData();
-  ScheduleDialog dialog(jo->description, mSchedules.value(jo->uniqueId), this);
-  if (dialog.exec() == QDialog::Accepted) {
-    setSchedule(jo->uniqueId, dialog.schedule());
-  }
+void MainWindow::editTask(JobOptions *jo) {
+  const bool isDownload = jo->jobType == JobOptions::Download;
+  // saves the task itself when its Save button is clicked
+  TransferDialog(isDownload, false, isDownload ? jo->source : jo->dest,
+                 isDownload ? jo->dest : jo->source, jo->isFolder, this, jo, true)
+      .exec();
 }
 
-void MainWindow::editSelectedTask() {
-  auto selection = ui.tasksListWidget->selectionModel()->currentIndex();
-  JobOptionsListWidgetItem *item = static_cast<JobOptionsListWidgetItem *>(
-      ui.tasksListWidget->currentItem());
-  if (!item) {
-    return; // nothing selected (a double-click on empty space, a shortcut)
+void MainWindow::downloadLink(const QUrl &url, const QString &name, const QString &folder,
+                              const QString &where) {
+  // a private folder, as the link may hold a key to the file
+  auto files = std::make_shared<QTemporaryDir>();
+  QFile list(files->filePath("link.csv"));
+  if (!files->isValid() || !list.open(QIODevice::WriteOnly) ||
+      list.write(LinkDownload::list(url, name)) < 0 || !list.flush()) {
+    Theme::warn(this, tr("Download from a link"), tr("The download could not be started."),
+                list.errorString());
+    return;
   }
-  JobOptions *jo = item->GetData();
-  bool isDownload = (jo->jobType == JobOptions::Download);
-  QString remote = isDownload ? jo->source : jo->dest;
-  QString path = isDownload ? jo->dest : jo->source;
-  TransferDialog td(isDownload, false, remote, path, jo->isFolder, this, jo,
-                    true);
-  td.exec();
-  // restore the selection to help user keep track of what s/he was doing
-  ui.tasksListWidget->selectionModel()->select(selection,
-                                               QItemSelectionModel::Select);
-  // edit mode on the TransferDialog suppresses the usual Accept buttons
-  // and the Save Task button closes it... so there is nothing more to do here
+  list.close();
+  // cards and the history show the website, not the link
+  const QString site = url.host();
+  JobWidget *job =
+      addTransfer(name.isEmpty() ? tr("Download a file from %1").arg(site)
+                                 : tr("Download %1 from %2").arg(name, site),
+                  site, folder,
+                  LinkDownload::args(list.fileName(), folder, !name.isEmpty()) +
+                      GetDefaultRcloneOptionsList(),
+                  false, files);
+  if (!name.isEmpty()) {
+    return;
+  }
+  // the website may not say what the file is called: only then it is asked
+  QObject::connect(job, &JobWidget::outputLine, job, [job](const QString &line) {
+    if (LinkDownload::hasNoName(line)) {
+      job->setProperty("noFileName", true);
+    }
+  });
+  QObject::connect(
+      job, &JobWidget::finished, this,
+      [this, url, folder, where, job = QPointer<JobWidget>(job)](const QString &, bool success) {
+        if (success || !job || !job->property("noFileName").toBool() || job->wasCancelled()) {
+          return;
+        }
+        job->setRetryable(false); // it would fail the same way
+        if (mQuitting || !isVisible()) {
+          return;
+        }
+        LinkDialog dialog(where, this);
+        dialog.askForName(url);
+        if (dialog.exec() == QDialog::Accepted) {
+          downloadLink(dialog.url(), dialog.name(), folder, where);
+          if (job) {
+            job->emitClosedOnce();
+          }
+        }
+      },
+      Qt::QueuedConnection);
 }
 
 JobWidget *MainWindow::addTransfer(const QString &message,
                                    const QString &source, const QString &dest,
                                    const QStringList &args,
-                                   bool applyDefaults) {
+                                   bool applyDefaults, std::shared_ptr<QTemporaryDir> files) {
   QProcess *transfer = new QProcess(this);
   transfer->setProcessChannelMode(QProcess::MergedChannels);
 
@@ -1303,6 +1315,13 @@ JobWidget *MainWindow::addTransfer(const QString &message,
       widget, &JobWidget::finished, this,
       [=, this](const QString &info, bool success) {
         releasePower();
+        if (success && files) { // from a link: the file appears where it is waited for
+          for (int i = 0; i < ui.tabs->count(); ++i) {
+            if (auto *w = qobject_cast<RemoteWidget *>(ui.tabs->widget(i))) {
+              w->refreshIfShown(dest);
+            }
+          }
+        }
         // a mirror says it once for the whole run (MirrorPage::runFinished)
         const bool ofMirror = widget->property("partOfMirror").toBool();
         if (mPlaySounds && !ofMirror) {
@@ -1346,7 +1365,25 @@ JobWidget *MainWindow::addTransfer(const QString &message,
 
   // the same command again, in a new card; the failed one goes away
   QObject::connect(widget, &JobWidget::retryRequested, this, [=, this]() {
-    addTransfer(message, source, dest, withDefaults, false);
+    const QString vault = widget->property("vault").toString();
+    if (!vault.isEmpty()) {
+      // locked meanwhile: the files would end up in a plain folder
+      const VaultWidget *card = vaultCard(vault);
+      if (!card || card->session()->state() != VaultSession::Open ||
+          !dest.startsWith(card->session()->openPath())) {
+        Theme::warn(this, tr("Retry"), tr("The vault is locked."),
+                    tr("Start the upload again from the Upload window: it unlocks the vault first."));
+        widget->setRetryable(true);
+        return;
+      }
+    }
+    JobWidget *again = addTransfer(message, source, dest, withDefaults, false, files);
+    if (!vault.isEmpty()) {
+      followVaultJob(again, vault);
+    }
+    if (const QUuid task = widget->property("task").toUuid(); !task.isNull()) {
+      followTask(again, task);
+    }
     widget->emitClosedOnce();
   });
 
@@ -1380,6 +1417,13 @@ JobWidget *MainWindow::addTransfer(const QString &message,
 }
 
 void MainWindow::bringToFront() {
+  // Started in the tray, the window has never been shown. macOS then gives it
+  // a size of its own instead of the last one.
+  if (!mHiddenGeometry.isEmpty()) {
+    const QByteArray geometry = std::exchange(mHiddenGeometry, QByteArray());
+    show();
+    restoreGeometry(geometry);
+  }
   setWindowState((windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
   show();
   raise();
@@ -1390,6 +1434,7 @@ void MainWindow::bringToFront() {
 void MainWindow::startInTray() {
   if (QSystemTrayIcon::isSystemTrayAvailable()) {
     mSystemTray.show(); // the window stays hidden; the icon brings it back
+    mHiddenGeometry = saveGeometry();
   } else {
     showMinimized();
   }
@@ -1564,7 +1609,11 @@ void MainWindow::startMount(const QString &remote, const QString &folder,
   auto settings = GetSettings();
 
   QStringList args;
+#ifdef Q_OS_MACOS
+  args << "nfsmount"; // built into rclone and macOS: no macFUSE to install
+#else
   args << "mount";
+#endif
 
   UseRclonePassword(mount);
 
@@ -1602,8 +1651,14 @@ void MainWindow::startMount(const QString &remote, const QString &folder,
   };
 
   args.append(GetRcloneConf());
+  RcloneCommands::MountOptions used = options;
+#ifdef Q_OS_MACOS
+  if (used.cacheMode == "off" && !used.readOnly) {
+    used.cacheMode = "writes"; // without a cache this kind of mount cannot be written to
+  }
+#endif
   args.append(RcloneCommands::mountArgs(
-      options, settings->value("Settings/mount").toString()));
+      used, settings->value("Settings/mount").toString()));
   args << remote << folder;
 
   mount->start(GetRclone(), args, QIODevice::ReadOnly);
@@ -1629,7 +1684,7 @@ void MainWindow::addStream(const QString &remote, const QString &stream) {
       QTimer::singleShot(0, this, [this, stream]() {
         Theme::warn(this, tr("Stream"), tr("The player could not be started."),
                     ForMessage(stream) + "\n\n" +
-                        tr("Choose another one in Preferences."));
+                        tr("Choose another one in Settings."));
       });
       auto settings = GetSettings();
       settings->remove("Settings/streamConfirmed");
@@ -1754,7 +1809,7 @@ void MainWindow::setupAppUpdater() {
     return; // a Flatpak is updated by Flathub
   }
   mAppUpdater = new AppUpdater(this);
-  mAppUpdater->setMayRestart([this]() { return mJobCount == 0; });
+  mAppUpdater->setMayRestart([this]() { return mJobCount == 0 && openVaultCount() == 0; });
   QObject::connect(mAppVersion, &QLabel::linkActivated, this, [this](const QString &link) {
     if (link == "app-update") {
       offerAppUpdate(true);
@@ -1892,6 +1947,7 @@ void MainWindow::offerAppUpdate(bool interactive) {
                   .arg(mLatestApp.version.toHtmlEscaped(), current));
   QString info;
   const bool install = AppUpdater::canInstall();
+  const QString command = AppUpdate::updateCommand(AppUpdater::kind());
   if (AppUpdater::kind() == AppUpdate::Kind::PortableZip) {
     info = tr("It is downloaded from GitHub, checked against its published checksum and "
               "installed into this folder; Rclone Explorer then restarts. Your settings, "
@@ -1899,9 +1955,21 @@ void MainWindow::offerAppUpdate(bool interactive) {
   } else if (install) {
     info = tr("Its setup is downloaded from GitHub, checked against its published "
               "checksum and run; Rclone Explorer then restarts. Your settings are kept.");
-  } else if (AppUpdater::kind() == AppUpdate::Kind::Scoop) {
-    info = tr("Rclone Explorer was installed with Scoop, so update it with Scoop, which keeps "
-              "your settings, tasks and mirrors:<br><br><code>scoop update rclone-explorer</code>");
+  } else if (AppUpdater::kind() == AppUpdate::Kind::Aur) {
+    info = tr("Rclone Explorer was installed from the AUR, so update it there, with yay or the "
+              "helper you use. Your settings, tasks and mirrors are kept:"
+              "<br><br><code>%1</code>").arg(command);
+  } else if (!command.isEmpty()) {
+    info = tr("Rclone Explorer was installed with %1, so update it with %1, which keeps "
+              "your settings, tasks and mirrors:<br><br><code>%2</code>")
+               .arg(AppUpdate::managerName(AppUpdater::kind()), command);
+  } else if (AppUpdater::kind() == AppUpdate::Kind::Package) {
+    info = tr("Download the .deb or .rpm from the release page and install it over this version. "
+              "Your settings, tasks and mirrors are kept.");
+  } else if (AppUpdater::kind() == AppUpdate::Kind::MacApp) {
+    info = tr("Download the disk image from the release page, quit Rclone Explorer and drag the "
+              "new one onto Applications. Your settings, tasks and mirrors are kept. macOS may ask "
+              "you to allow it again in System Settings → Privacy & Security.").toHtmlEscaped();
   } else {
     info = tr("Download it from the release page.");
   }
@@ -1911,10 +1979,9 @@ void MainWindow::offerAppUpdate(bool interactive) {
                      mLatestApp.version.toHtmlEscaped());
   }
   box.setInformativeText(info);
-  const bool scoop = AppUpdater::kind() == AppUpdate::Kind::Scoop;
-  auto *go = box.addButton(install  ? tr("Update now")
-                           : scoop  ? tr("Copy command")
-                                    : tr("Open download page"),
+  auto *go = box.addButton(install              ? tr("Update now")
+                           : command.isEmpty() ? tr("Open download page")
+                                               : tr("Copy command"),
                            QMessageBox::AcceptRole);
   auto *skip = box.addButton(tr("Skip this version"), QMessageBox::RejectRole);
   box.addButton(tr("Later"), QMessageBox::RejectRole);
@@ -1925,8 +1992,8 @@ void MainWindow::offerAppUpdate(bool interactive) {
   } else if (box.clickedButton() == go) {
     if (install) {
       installAppUpdate();
-    } else if (scoop) {
-      QGuiApplication::clipboard()->setText(QStringLiteral("scoop update rclone-explorer"));
+    } else if (!command.isEmpty()) {
+      QGuiApplication::clipboard()->setText(command);
     } else {
       QDesktopServices::openUrl(mLatestApp.page.isValid()
                                     ? mLatestApp.page
@@ -1936,11 +2003,11 @@ void MainWindow::offerAppUpdate(bool interactive) {
 }
 
 void MainWindow::installAppUpdate() {
-  if (mJobCount > 0) {
+  if (mJobCount > 0 || openVaultCount() > 0) {
     QMessageBox::information(
         this, tr("Rclone Explorer update"),
         tr("Rclone Explorer restarts to update. Wait for the running transfers, mounts and "
-           "streams to finish, or stop them, then update."));
+           "streams to finish, or stop them, and lock your vaults, then update."));
     return;
   }
   auto *dlg = new QProgressDialog(tr("Preparing…"), tr("Cancel"), 0, 0, this);
@@ -2377,7 +2444,7 @@ void MainWindow::importData(const QString &dir, QWidget *parent, bool offered) {
 
   const int addedTasks = ListOfJobOptions::getInstance()->importTasks(tasks); // owns them now
   for (auto it = taskSchedules.cbegin(); it != taskSchedules.cend(); ++it) {
-    setSchedule(it.key(), it.value());
+    mSchedules.set(it.key(), it.value());
   }
   const int addedPlans = mMirror ? mMirror->importPlans(plans, mirrorSchedules) : 0;
   MirrorStore::importHistory(dir);

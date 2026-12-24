@@ -1,5 +1,6 @@
 #include "encryption_dialog.h"
 #include "encryption.h"
+#include "explain_box.h"
 #include "rclone_rc.h"
 #include "remote_setup.h"
 #include "theme.h"
@@ -18,32 +19,29 @@ QString cleanFolder(QString f) {
 }
 } // namespace
 
-EncryptionDialog::EncryptionDialog(const QString &remote, const QStringList &existing,
+EncryptionDialog::EncryptionDialog(const QStringList &clouds, const QStringList &existing,
                                    QWidget *parent)
-    : QDialog(parent), mRemote(remote), mExisting(existing) {
-  setWindowTitle(tr("Encrypt files on %1").arg(remote));
-  setMinimumWidth(520);
+    : QDialog(parent), mExisting(existing) {
+  setMinimumWidth(600);
 
   auto *v = new QVBoxLayout(this);
   v->setSpacing(12);
 
-  auto *intro = new QLabel(
-      tr("Files you upload encrypted are scrambled on your computer before they leave it, "
-         "names too if you like. %1 only ever sees the scrambled files. You see them as "
-         "normal in Rclone Explorer, through a new remote.")
-          .arg(remote));
-  intro->setTextFormat(Qt::PlainText);
-  intro->setWordWrap(true);
-  v->addWidget(intro);
+  mIntro = new ExplainBox;
+  v->addWidget(mIntro);
 
   auto *form = new QFormLayout;
   form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-  mFolder = new QLineEdit(Encryption::suggestedFolder(Encryption::links(), remote));
-  mFolder->setToolTip(tr("The folder on %1 that holds the encrypted files. It is made when "
-                         "the first file is uploaded.")
-                          .arg(remote));
-  form->addRow(tr("Folder on %1").arg(remote), mFolder);
-  mName = new QLineEdit(Encryption::suggestedName(remote, existing));
+  mCloud = new QComboBox;
+  mCloud->addItems(clouds);
+  form->addRow(tr("Cloud"), mCloud);
+  form->setRowVisible(mCloud, clouds.size() > 1);
+  QObject::connect(mCloud, &QComboBox::currentTextChanged, this, &EncryptionDialog::setRemote);
+  mFolder = new QLineEdit;
+  mFolderLabel = new QLabel;
+  mFolderLabel->setTextFormat(Qt::PlainText);
+  form->addRow(mFolderLabel, mFolder);
+  mName = new QLineEdit;
   mName->setToolTip(tr("The new remote you open to see the files as normal."));
   form->addRow(tr("Name of the new remote"), mName);
   mPassword = new QLineEdit;
@@ -61,15 +59,13 @@ EncryptionDialog::EncryptionDialog(const QString &remote, const QStringList &exi
   form->addRow(QString(), show);
   mHideNames = new QCheckBox(tr("Also hide file and folder names"));
   mHideNames->setChecked(true);
-  mHideNames->setToolTip(tr("Off: the contents are encrypted, the names stay readable on %1.")
-                             .arg(remote));
   form->addRow(QString(), mHideNames);
+  QObject::connect(mHideNames, &QCheckBox::toggled, this, [this]() { explain(); });
   v->addLayout(form);
 
   auto *warn = new QLabel(
-      tr("Keep this password safe. Without it nobody can open these files again, not even "
-         "you. It is also kept in rclone.conf, so anyone with a copy of that file can open "
-         "them too, unless rclone.conf has its own password."));
+      tr("The password is also kept in rclone.conf on this computer. Anyone with a copy of that "
+         "file can open the files too, unless rclone.conf has its own password."));
   warn->setObjectName("SettingsNote");
   warn->setTextFormat(Qt::PlainText);
   warn->setWordWrap(true);
@@ -91,6 +87,7 @@ EncryptionDialog::EncryptionDialog(const QString &remote, const QStringList &exi
   QObject::connect(mCreate, &QPushButton::clicked, this, [this]() { create(); });
   v->addWidget(buttons);
 
+  setRemote(clouds.value(0));
   for (QLineEdit *e : {mFolder, mName, mPassword, mRepeat}) {
     QObject::connect(e, &QLineEdit::textChanged, this, [this]() { refresh(); });
   }
@@ -112,6 +109,37 @@ EncryptionDialog::EncryptionDialog(const QString &remote, const QStringList &exi
       send();
     }
   });
+}
+
+void EncryptionDialog::explain() {
+  mIntro->setLines(
+      {{"lock", tr("Files you put in are encrypted before they leave this computer.")},
+       {"cloud", mHideNames->isChecked()
+                     ? tr("On %1, their names and contents are unreadable.").arg(mRemote)
+                     : tr("On %1, their contents are unreadable. The names can be read.").arg(mRemote)},
+       {"eye", tr("Here you see them as normal, through a new remote.")},
+       {"info", tr("Without the password nobody can open them again, not even you.")}});
+}
+
+void EncryptionDialog::setRemote(const QString &remote) {
+  // what the user typed stays, what was suggested follows the cloud
+  const bool ownFolder = mFolder->isModified(), ownName = mName->isModified();
+  mRemote = remote;
+  setWindowTitle(tr("Encrypt files on %1").arg(remote));
+  explain();
+  mFolderLabel->setText(tr("Folder on %1").arg(remote));
+  mFolder->setToolTip(tr("The folder on %1 that holds the encrypted files. It is made when "
+                         "the first file is uploaded.")
+                          .arg(remote));
+  mHideNames->setToolTip(
+      tr("Off: the contents are encrypted, the names stay readable on %1.").arg(remote));
+  if (!ownFolder) {
+    mFolder->setText(Encryption::suggestedFolder(Encryption::links(), remote));
+  }
+  if (!ownName) {
+    mName->setText(Encryption::suggestedName(remote, mExisting));
+  }
+  refresh();
 }
 
 QString EncryptionDialog::check() const {
@@ -247,8 +275,8 @@ void EncryptionDialog::reject() {
 }
 
 void EncryptionDialog::setFieldsEnabled(bool on) {
-  for (QWidget *w : std::initializer_list<QWidget *>{mFolder, mName, mPassword, mRepeat,
-                                                     mHideNames, mUnderstood}) {
+  for (QWidget *w : std::initializer_list<QWidget *>{mCloud, mFolder, mName, mPassword,
+                                                     mRepeat, mHideNames, mUnderstood}) {
     w->setEnabled(on);
   }
 }

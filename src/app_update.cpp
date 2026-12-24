@@ -35,6 +35,32 @@ const Asset *Release::asset(const QString &name) const {
   return nullptr;
 }
 
+QString packageFolder() { return QStringLiteral("/usr/lib/rclone-explorer/bin"); }
+
+QString updateCommand(Kind kind) {
+  switch (kind) {
+  case Kind::Scoop:
+    return QStringLiteral("scoop update rclone-explorer");
+  case Kind::Homebrew:
+    return QStringLiteral("brew upgrade --cask rclone-explorer");
+  case Kind::Aur:
+    return QStringLiteral("yay -S rclone-explorer-bin");
+  default:
+    return QString();
+  }
+}
+
+QString managerName(Kind kind) {
+  switch (kind) {
+  case Kind::Scoop:
+    return QStringLiteral("Scoop");
+  case Kind::Homebrew:
+    return QStringLiteral("Homebrew");
+  default:
+    return QString();
+  }
+}
+
 bool isScoopFolder(const QString &appDir) {
   // Scoop writes these two files into every version folder of an app, also
   // when Scoop lives somewhere other than ...\scoop
@@ -62,8 +88,19 @@ Kind kind(bool portableMode, const QString &appDir) {
   return portableMode ? Kind::PortableZip : Kind::Installer;
 #else
   Q_UNUSED(portableMode);
-  Q_UNUSED(appDir);
-  return Kind::Other;
+#ifdef Q_OS_MACOS
+  if (appDir.endsWith(QLatin1String(".app/Contents/MacOS"))) {
+    // Homebrew keeps its record of the app here, on Apple and on Intel Macs
+    const bool brew = QFileInfo::exists("/opt/homebrew/Caskroom/rclone-explorer") ||
+                      QFileInfo::exists("/usr/local/Caskroom/rclone-explorer");
+    return brew ? Kind::Homebrew : Kind::MacApp;
+  }
+#endif
+  if (appDir != packageFolder()) {
+    return Kind::Other;
+  }
+  // the AUR package puts the .deb's files on systems that use pacman
+  return QFileInfo::exists("/var/lib/pacman/local") ? Kind::Aur : Kind::Package;
 #endif
 }
 

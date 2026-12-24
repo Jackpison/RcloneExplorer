@@ -1,6 +1,7 @@
 #include "rclone_rc.h"
 #include "remote_setup.h"
 #include "utils.h"
+#include "vault_guard.h"
 
 RcloneRc::RcloneRc(QObject *parent) : QObject(parent), mNet(new QNetworkAccessManager(this)) {
   // 127.0.0.1 must never go through a proxy set for the system
@@ -26,6 +27,7 @@ void RcloneRc::start() {
   env.insert("RCLONE_RC_USER", mUser);
   env.insert("RCLONE_RC_PASS", mPass);
   mProcess->setProcessEnvironment(env);
+  VaultGuard::endWithApp(mProcess); // it may hold an open vault
 
   QObject::connect(mProcess, &QProcess::readyReadStandardError, this,
                    [this]() { readLog(false); });
@@ -38,7 +40,7 @@ void RcloneRc::start() {
         p->deleteLater();
       }
       mPort = 0;
-      emit failed(tr("rclone could not be started. Check its location in Preferences."));
+      emit failed(tr("rclone could not be started. Check its location in Settings."));
     }
   });
   QObject::connect(mProcess, &QProcess::finished, this, [this](int, QProcess::ExitStatus) {
@@ -63,7 +65,7 @@ void RcloneRc::start() {
 
   QStringList args;
   args << "rcd" << "--rc-addr" << "127.0.0.1:0" << "--ask-password=false";
-  args << GetRcloneConf();
+  args << mExtraArgs << GetRcloneConf();
   mProcess->start(GetRclone(), args, QIODevice::ReadOnly);
 }
 
@@ -214,4 +216,17 @@ void RcloneRc::stop() {
     }
     p->deleteLater();
   }
+}
+
+void RcloneRc::stopGently(int waitMs) {
+#ifndef Q_OS_WIN // where terminate() does nothing to a program without a window
+  if (mProcess && mProcess->state() != QProcess::NotRunning) {
+    QObject::disconnect(mProcess, nullptr, this, nullptr);
+    mProcess->terminate();
+    mProcess->waitForFinished(waitMs);
+  }
+#else
+  Q_UNUSED(waitMs);
+#endif
+  stop();
 }

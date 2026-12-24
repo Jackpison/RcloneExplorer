@@ -1,5 +1,42 @@
 # Changelog
 
+## [6.0.0] - 2026-12-24
+
+### Added
+-   **Features page**, above *Settings* in the sidebar: everything the app can do in one list, with what is new, the user guide and the keyboard shortcuts on top. A click takes you there, or shows on your remote how it is done
+-   **Encryption page**: both ways to keep files unreadable on a cloud, next to each other: rclone's own encryption, which works right away, and Cryptomator vaults. Every encrypted folder is listed there, to open, unlock or mount
+-   **Cryptomator vaults**: create or open an encrypted vault on any of your clouds and use it as a normal drive (a folder on Linux). The app takes you through it, downloads Cryptomator's own tool with one click (and checks it first), and lists your vaults with *Unlock*, *Open* and *Lock*. The app also notices a vault while you browse. Files you change are uploaded by themselves, and *Lock* waits until everything has arrived. Your password is never saved, and a vault never stays open when the app is closed, not even after a crash. Not available in the Flatpak
+-   **Upload straight into a vault**: choose the vault under *Store as* in the Upload window, or press *Upload* in the vault's folder. It asks for the password, copies the files in, and locks the vault again
+-   **Arrows to unfold folders** in the list view, as in Rclone Browser (off under **⋯ → Show**). A click on an arrow shows what is in that folder without leaving the one you are in. You can select files in several folders at once, and the filter looks into the unfolded folders too
+-   **What takes up space** (Tools, and in the details pane): the biggest folders and files of a cloud or folder first. It counts in the background, and you can look into folders while it does
+-   **Download from a link** (Tools): paste a web link and the file goes straight into the folder on your cloud. It never replaces a file that is already there
+-   **Missed schedules are made up for**: a task or mirror that was due while the app was closed runs once, about a minute after the next start. Turn it off in *Settings → General → Run missed schedules*
+-   **Mac version** (new): one download for Apple and Intel chips, macOS 14.4 or later, with everything the other versions have, such as mirrors, clouds as drives and Cryptomator vaults. It is not registered with Apple, so the first time you have to allow it in *System Settings → Privacy & Security*
+-   **`.deb` and `.rpm` packages for Linux**: install Rclone Explorer on Ubuntu, Debian, Mint, Fedora and openSUSE like any other program, with a menu entry and rclone included. The AppImage stays for all other systems
+-   **Linux on ARM** (new), such as Raspberry Pi and ARM laptops: `.deb`, `.rpm` and AppImage, for Ubuntu 24.04, Debian 13, Fedora 40 or newer
+-   **Homebrew** (new): install and update the Mac version by command
+-   **A few short lines say what will happen** in the Upload and Download windows (for Copy, Move and Sync), Mount, Two-way sync and New encrypted folder, like in New mirror
+
+### Changed
+-   **Smoother scrolling** with the mouse wheel on Home, Mirror, Encryption, Settings and in the details pane. It also works beside the list and over the page's title. Home uses the whole height of the window, and its cards line up
+-   **Several files or folders open the full transfer window**, like a single one: copy, move or sync, limits, excludes, a dry run, another cloud as the destination (`remote:folder`) and saving it as a task. The upload window can also take several files
+-   **Saved tasks** are cards now: where each one copies from and to, its schedule, and how the last run went, with the reason when it failed. **Run** is one click; *Dry run*, *Edit*, *Schedule* and *Delete* are in its **⋯** menu
+-   New users start with the list view. If you already use the app, your view stays as it is
+-   The sidebar order is now Home, Mirror, Encryption, Transfers, Saved tasks
+-   Hints and explanations are a little bigger, and questions and warnings have icons in the app's own style
+-   On Windows a vault shows under its own name in File Explorer
+-   Built with Qt 6.11.3 (on the Mac 6.12.1), and the Flatpak brings rclone 1.76.1
+-   Removing an encrypted remote now says that its files can't be opened again without the password
+
+### Fixed
+-   An upload with *Store as: Encrypted* to a place that can't be encrypted was refused by *Run*, but *Save task* saved it as a normal upload
+-   In a small window the list view no longer squeezes the file names away: the other columns scroll sideways instead
+-   Updating on Windows now removes a library file the new version no longer needs (`icuuc.dll`; Windows has its own)
+-   *Remove duplicates* starts as a dry run that only shows what would happen. Every dry run now says so on its card and in the history
+-   On a small screen, the buttons of the Upload and Download windows could end up below its edge
+-   Filtering in the list view no longer reads every folder on the screen from the cloud
+-   The app could crash when a stream ended by itself just while it asked whether to stop it. Such questions now close by themselves
+
 ## [5.7.1] - 2026-12-23
 
 ### Changed

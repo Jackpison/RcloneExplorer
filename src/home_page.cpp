@@ -335,7 +335,7 @@ Activity::Activity(QWidget *parent) : QFrame(parent) {
       h->addWidget(mSep[i]);
     }
   }
-  auto *link = new QPushButton(tr("Transfers ›"));
+  auto *link = mLink = new QPushButton(tr("Transfers ›"));
   link->setObjectName("HomeLink");
   link->setCursor(Qt::PointingHandCursor);
   connect(link, &QPushButton::clicked, this, &Activity::openTransfers);
@@ -351,6 +351,8 @@ void Activity::set(Part part, const QString &title, const QString &body) {
   relayout();
 }
 
+void Activity::setLink(const QString &page) { mLink->setText(page); }
+
 void Activity::relayout() {
   bool any = false;
   bool before = false; // a visible part already sits on the left
@@ -364,6 +366,9 @@ void Activity::relayout() {
     any = any || on;
   }
   setVisible(any);
+  if (parentWidget()) {
+    parentWidget()->setVisible(any); // the space around it, too
+  }
 }
 
 QString ago(const QDateTime &when) {
@@ -400,7 +405,8 @@ void onResize(QWidget *watched, std::function<void()> f) {
   watched->installEventFilter(new Filter(watched, std::move(f)));
 }
 
-void emptyState(QWidget *host, const QString &icon, const QString &title, const QString &text) {
+void emptyState(QWidget *host, const QString &icon, const QString &title, const QString &text,
+                QWidget *action) {
   if (auto *l = qobject_cast<QLabel *>(host)) {
     l->setText(QString());
   }
@@ -424,19 +430,26 @@ void emptyState(QWidget *host, const QString &icon, const QString &title, const 
   body->setAlignment(Qt::AlignCenter);
   body->setWordWrap(true);
   body->setProperty("secondary", true);
+  body->ensurePolished();
+  // a wrapping label asks for a narrow column by itself
+  body->setMinimumWidth(qMin(440, body->fontMetrics().horizontalAdvance(text) + 8));
   body->setMaximumWidth(560);
   auto *h = new QHBoxLayout;
   h->addStretch(1);
   h->addWidget(body, 0);
   h->addStretch(1);
   v->addLayout(h);
+  if (action) {
+    v->addSpacing(4);
+    v->addWidget(action, 0, Qt::AlignHCenter);
+  }
   v->addStretch(2);
 }
 
 // --------------------------------------------------------- remote cards --
 
 namespace {
-constexpr qreal kInset = 6.5; // half the gap between cards
+constexpr qreal kInset = CardGap + 0.5; // half the gap between cards
 constexpr qreal kPad = 16;
 constexpr qreal kSquare = 28; // the small buttons
 } // namespace

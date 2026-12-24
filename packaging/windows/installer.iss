@@ -83,6 +83,8 @@ Type: files; Name: "{app}\vccorlib140.dll"
 Type: files; Name: "{app}\vcruntime140_threads.dll"
 Type: files; Name: "{app}\msvcp140_atomic_wait.dll"
 Type: files; Name: "{app}\msvcp140_codecvt_ids.dll"
+; up to 5.7.1: Windows has its own, which must be the one that is loaded
+Type: files; Name: "{app}\icuuc.dll"
 
 [Icons]
 Name: "{autoprograms}\Rclone Explorer"; Filename: "{app}\Rclone Explorer.exe"

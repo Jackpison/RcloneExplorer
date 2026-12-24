@@ -1,4 +1,5 @@
 #include "preferences_dialog.h"
+#include "schedule_book.h"
 #include "motion.h"
 #include "autostart.h"
 #include "data_store.h"
@@ -169,6 +170,7 @@ PreferencesDialog::PreferencesDialog(QWidget *parent) : QDialog(parent) {
     auto *scroll = new QScrollArea;
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    Motion::smoothWheel(scroll);
     mResults = new QWidget;
     auto *v = new QVBoxLayout(mResults);
     v->setContentsMargins(28, 24, 28, 24);
@@ -232,6 +234,7 @@ QWidget *PreferencesDialog::addPage(const QString &id, const QString &icon,
   auto *scroll = new QScrollArea;
   scroll->setWidgetResizable(true);
   scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  Motion::smoothWheel(scroll);
   auto *page = new QWidget;
   auto *v = new QVBoxLayout(page);
   v->setContentsMargins(28, 22, 28, 24);
@@ -401,6 +404,10 @@ void PreferencesDialog::buildGeneral() {
                          tr("While transfers and mirrors are running."),
                          settings->value("Settings/keepAwake", true).toBool(),
                          tr("sleep power standby"));
+  mRunMissed = toggleRow(card, "history", tr("Run missed schedules"),
+                         tr("A task or mirror that was due while the app was closed runs once, "
+                            "a minute after the next start."),
+                         ScheduleBook::catchesUp(), tr("schedule task mirror catch up late"));
 
   card = section(page, tr("Folders"));
   mDownloadDir = pathRow(card, "download", tr("Download to"),
@@ -497,7 +504,7 @@ void PreferencesDialog::buildAppearance() {
 
   card = section(page, tr("Home"));
   mHomeGetStarted = toggleRow(card, "home", tr("Get started cards"),
-                              tr("Shortcuts to add a cloud, mirror a folder, use a drive "
+                              tr("Shortcuts to mirror a folder, use a drive, open a vault "
                                  "and schedule a task, under your remotes."),
                               settings->value("Settings/homeGetStarted", true).toBool(),
                               tr("home page start shortcuts"));
@@ -975,6 +982,18 @@ void PreferencesDialog::search(const QString &text) {
   mPages->setCurrentWidget(mResults->parentWidget()->parentWidget());
 }
 
+void PreferencesDialog::showSetting(Setting setting) {
+  const QWidget *control = setting == SpeedLimit     ? mLimit
+                           : setting == StartAtLogin ? mStartAtLogin
+                                                     : nullptr;
+  for (const Entry &e : std::as_const(mEntries)) {
+    if (control && e.row->isAncestorOf(control)) {
+      showEntry(Entry(e));
+      return;
+    }
+  }
+}
+
 void PreferencesDialog::showEntry(const Entry &e) {
   mSearch->blockSignals(true);
   mSearch->clear();
@@ -1086,6 +1105,7 @@ bool PreferencesDialog::getCloseToTray() const { return mCloseToTray->isChecked(
 bool PreferencesDialog::getStartAtLogin() const {
   return mStartAtLogin ? mStartAtLogin->isChecked() : Autostart::isOn();
 }
+bool PreferencesDialog::getRunMissedSchedules() const { return mRunMissed->isChecked(); }
 bool PreferencesDialog::getNotifyFinishedTransfers() const { return mNotify->isChecked(); }
 bool PreferencesDialog::getPlaySounds() const { return mSounds->isChecked(); }
 bool PreferencesDialog::getKeepAwake() const { return mKeepAwake->isChecked(); }

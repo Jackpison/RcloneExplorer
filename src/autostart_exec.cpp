@@ -30,4 +30,29 @@ QString desktopExec(const QString &program, const QStringList &args) {
   return line;
 }
 
+QByteArray launchAgent(const QString &app, const QStringList &args) {
+  // through `open`, so it starts just as from the Finder; -g: in the background
+  QString list;
+  for (const QString &arg : QStringList{"/usr/bin/open", "-g", app, "--args"} + args) {
+    list += "    <string>" + arg.toHtmlEscaped() + "</string>\n";
+  }
+  return QStringLiteral(
+             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+             "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" "
+             "\"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+             "<plist version=\"1.0\">\n"
+             "<dict>\n"
+             "  <key>Label</key>\n"
+             "  <string>io.github.jackpison.RcloneExplorer</string>\n"
+             "  <key>ProgramArguments</key>\n"
+             "  <array>\n")
+             .toUtf8() +
+         list.toUtf8() +
+         "  </array>\n"
+         "  <key>RunAtLoad</key>\n"
+         "  <true/>\n"
+         "</dict>\n"
+         "</plist>\n";
+}
+
 } // namespace Autostart

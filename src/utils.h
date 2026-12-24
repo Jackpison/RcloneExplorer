@@ -21,6 +21,10 @@ inline const char *WinFspUrl = "https://winfsp.dev/rel/";
 
 // "6.7 MB", "1 byte"
 QString NiceSize(qint64 bytes);
+// A name typed for a new folder or a rename: one name, not a path. Spaces at
+// the ends are dropped (Windows can't keep them); "", ".", "..", and names
+// with a slash would land somewhere else, so they are refused.
+QString CleanItemName(const QString &typed);
 
 // A path or file name for a message box: a stretch too long for one line is
 // shortened in the middle instead of being cut off at the edge (message
@@ -46,6 +50,8 @@ void SetRclone(const QString &rclone);
 QStringList GetRcloneConf();
 void SetRcloneConf(const QString &rcloneConf);
 
+// Called for every rclone before it starts: hands it the password of an
+// encrypted rclone.conf, and on a Mac its arguments unchanged (exact_names.h).
 void UseRclonePassword(QProcess *process);
 
 void SetRclonePassword(const QString &rclonePassword);
@@ -73,3 +79,6 @@ void SetKnownRemoteNames(const QStringList &names); // plain names, no ':'
 // A tooltip that shows `text` exactly: Qt would read a file name such as
 // "<b>x" as formatting.
 QString PlainToolTip(const QString &text);
+
+// Grows the window when a line appeared, instead of squeezing the others.
+void FitDialogHeight(QDialog *d);

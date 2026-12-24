@@ -1,5 +1,4 @@
 #pragma once
-#include <QListWidget>
 #include <qexception.h>
 #include <quuid.h>
 
@@ -84,18 +83,6 @@ public:
    * based on the version for reading in the new field(s)
    */
   static const qint32 classVersion;
-};
-
-class JobOptionsListWidgetItem : public QListWidgetItem {
-public:
-  JobOptionsListWidgetItem(JobOptions *jo, const QIcon &icon,
-                           const QString &text)
-      : QListWidgetItem(icon, text), mJobData(jo) {}
-
-  JobOptions *GetData() { return mJobData; }
-
-private:
-  JobOptions *mJobData;
 };
 
 class SerializationException : public QException {

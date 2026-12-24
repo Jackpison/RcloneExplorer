@@ -1,4 +1,5 @@
 #include "job_widget.h"
+#include "mirror_tools.h"
 #include "elided_label.h"
 #include "rclone_output.h"
 #include "stop_rclone.h"
@@ -209,6 +210,7 @@ JobWidget::JobWidget(QProcess *process, const QString &info,
 
     mRunning = false;
     mPaused = false;
+    Theme::withdrawQuestion(this);
     if (mPause) {
       mPause->hide();
     }
@@ -280,6 +282,10 @@ JobWidget::~JobWidget() {
 
 void JobWidget::showDetails() { ui.showDetails->setChecked(true); }
 
+QString JobWidget::lastError() const {
+  return MirrorUtil::lastError(ui.output->toPlainText());
+}
+
 QString JobWidget::summaryText() const { return mSummary ? mSummary->text() : QString(); }
 
 bool JobWidget::isRetryable() const {
@@ -289,6 +295,7 @@ bool JobWidget::isRetryable() const {
 void JobWidget::setRetryable(bool on) {
   if (mRetry) {
     mRetry->setVisible(on && !mRunning && !mClosing);
+    mRetry->setEnabled(true);
   }
 }
 

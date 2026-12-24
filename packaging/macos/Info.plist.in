@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleExecutable</key>
+  <string>Rclone Explorer</string>
+  <key>CFBundleIconFile</key>
+  <string>RcloneExplorer</string>
+  <key>CFBundleIdentifier</key>
+  <string>io.github.jackpison.RcloneExplorer</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleName</key>
+  <string>Rclone Explorer</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>@RCLONE_BROWSER_VERSION@</string>
+  <key>CFBundleVersion</key>
+  <string>@RCLONE_BROWSER_VERSION@</string>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.utilities</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>14.4</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSPrincipalClass</key>
+  <string>NSApplication</string>
+  <key>NSSupportsAutomaticGraphicsSwitching</key>
+  <true/>
+  <!-- shown when macOS asks whether the app may read these places -->
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>To copy files between this folder and your clouds.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>To copy files between this folder and your clouds.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>To copy files between this folder and your clouds.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>To copy files between this drive and your clouds.</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>To copy files between this drive and your clouds.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>To reach storage on your own network, such as a NAS.</string>
+</dict>
+</plist>
