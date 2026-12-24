@@ -22,7 +22,7 @@ QString cleanFolder(QString f) {
 EncryptionDialog::EncryptionDialog(const QStringList &clouds, const QStringList &existing,
                                    QWidget *parent)
     : QDialog(parent), mExisting(existing) {
-  setMinimumWidth(520);
+  setMinimumWidth(600);
 
   auto *v = new QVBoxLayout(this);
   v->setSpacing(12);

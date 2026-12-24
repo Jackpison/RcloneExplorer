@@ -108,7 +108,10 @@ private slots:
   }
 
   void arguments() {
-    const QStringList a = unlockArgs("m", "V:\\", "My Vault", "C:\\x y");
+    QStringList a = unlockArgs("m", "V:\\", "My Vault", "C:\\x y");
+#ifdef Q_OS_WIN
+    QCOMPARE(a.takeAt(4), QString("--volumeId=Vault-V"));
+#endif
     QCOMPARE(a, QStringList({"unlock", "--password:stdin", "--mounter=m", "--mountPoint=V:\\",
                              "--volumeName=My Vault", "C:\\x y"}));
     QCOMPARE(unlockArgs("m", QString(), "My Vault", "/x y"),

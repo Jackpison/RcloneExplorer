@@ -1733,7 +1733,7 @@ void MainWindow::addStream(const QString &remote, const QString &stream) {
       QTimer::singleShot(0, this, [this, stream]() {
         Theme::warn(this, tr("Stream"), tr("The player could not be started."),
                     ForMessage(stream) + "\n\n" +
-                        tr("Choose another one in Preferences."));
+                        tr("Choose another one in Settings."));
       });
       auto settings = GetSettings();
       settings->remove("Settings/streamConfirmed");

@@ -587,8 +587,11 @@ QString NiceSize(qint64 bytes) {
 
 void FitDialogHeight(QDialog *d) {
   d->layout()->activate();
-  const int need = d->layout()->hasHeightForWidth() ? d->layout()->heightForWidth(d->width())
-                                                    : d->layout()->sizeHint().height();
+  const int titleBar = 40;
+  const int room = d->screen()->availableGeometry().height() - titleBar;
+  const int need = qMin(room, d->layout()->hasHeightForWidth()
+                                  ? d->layout()->heightForWidth(d->width())
+                                  : d->layout()->sizeHint().height());
   if (d->height() < need) {
     d->resize(d->width(), need);
   }

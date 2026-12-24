@@ -88,6 +88,27 @@ private slots:
     QCOMPARE(s.state(), VaultSession::Idle);
   }
 
+#ifdef Q_OS_LINUX
+  void folderOfTheTryBefore() {
+    if (mVault.isEmpty()) {
+      QSKIP("needs Cryptomator's tool");
+    }
+    VaultSession::Request r = request();
+    r.localFolder = mVault;
+    r.mountPoint = mDir.path() + "/first";
+    const QString own = mDir.path() + "/my own";
+    QVERIFY(QDir().mkpath(own));
+    VaultSession s(r, mTool);
+    QVERIFY(!unlock(&s, "wrong"));
+    s.setMountPoint(own, false);
+    QVERIFY(!QFileInfo::exists(r.mountPoint)); // made by the app
+    QVERIFY(unlock(&s, mPassword));
+    s.lock();
+    QVERIFY(waitEnd(&s));
+    QVERIFY(QFileInfo::exists(own)); // not made by it
+  }
+#endif
+
   void settingsFileComesLate() {
     if (mVault.isEmpty()) {
       QSKIP("needs Cryptomator's tool");

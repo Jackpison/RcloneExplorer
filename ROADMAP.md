@@ -28,14 +28,14 @@ The next release, agreed with the owner on 23 December 2026.
   Tests: `tests/test_vault*.cpp` (`RB_CRYPTOMATOR` = path of the tool for the
   ones with a real vault) and `tools/windows-tests/vault.ps1`.
   `src/vault_maker.cpp` makes a new one here and copies it to the cloud.
-  Later: *Store as: Cryptomator vault* when uploading.
+  Wanted for 6.0.0: *Store as: Cryptomator vault* when uploading.
   On the Mac the drive needs nothing extra (`tools/mac-tests/walk.sh` tries it).
 - [ ] Mac with an Intel chip: now and then macOS doesn't tell screen readers which
   files are in a tab, though they are on the screen (error -25202 for the list;
   seen in the Mac test, never on Apple chips so far).
 
 - [x] Asked for by a user, in `dev`: arrows that unfold folders in the list
-  view, off by default (issue 8), and the full transfer window for several files
+  view (issue 8), like the list view on by default for new users, and the full transfer window for several files
   or folders (issue 9). Several items are filter rules (`src/drop_upload.cpp`);
   Sync gets `--delete-excluded=false`, or it would delete everything else at the
   destination.
@@ -90,21 +90,7 @@ wrong password, a backup from 5.6.0 restored into 5.7.0.
 
 ### 3. Translations
 
-*What you'll see*: *Settings → Appearance → Language* ("System default" plus
-the languages that exist); the app restarts in that language. The website
-and README say which languages exist and how to help.
-
-*How it works*: the text already goes through `tr()` (about 1 300 strings).
-Add `qt_add_translations` with `.ts` files in `translations/`, load
-`QTranslator` for the app and Qt's own (buttons such as Cancel), keep
-`EnglishPlurals` for English. A CI step fails if new text is missing from
-the `.ts` files. Number, date and size formats follow the chosen language.
-
-*Decision for the owner*: which first languages, and who checks them.
-Machine-made translations need a native speaker to check before shipping;
-start with one or two, marked "help wanted" for the rest. Also check that
-long words (German) don't cut off buttons: the walk takes screenshots in
-each language.
+Not wanted (owner, 24 December 2026).
 
 ### 4. Keyboard and screen-reader pass
 
@@ -136,7 +122,6 @@ Shipped in 5.7.0.
 
 ### Decisions needed from the owner
 - Backup: include remotes as an option (password-protected), or never?
-- Translations: which languages first, and is there someone to check them?
 - Linux: AUR and `.deb` both, or `.deb` only?
 
 ## Shipped in 5.7.1
@@ -250,7 +235,3 @@ which also hides the restyling pause; shadowed-name warnings tidied.
 ## Linux desktop
 
 - [ ] **Submit the Flatpak to Flathub** (an owner's step, see `packaging/flatpak/README.md`): take the `flathub-manifest-x.y.z` artifact of a release and open the pull request to `flathub/flathub`. Reviewers may ask about the home folder access and the bundled rclone binary.
-
-## Later
-
-- [ ] **Translations**, only if users ask for them.

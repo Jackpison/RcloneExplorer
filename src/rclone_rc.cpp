@@ -40,7 +40,7 @@ void RcloneRc::start() {
         p->deleteLater();
       }
       mPort = 0;
-      emit failed(tr("rclone could not be started. Check its location in Preferences."));
+      emit failed(tr("rclone could not be started. Check its location in Settings."));
     }
   });
   QObject::connect(mProcess, &QProcess::finished, this, [this](int, QProcess::ExitStatus) {

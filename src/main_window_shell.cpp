@@ -1052,6 +1052,9 @@ void MainWindow::buildShell() {
     ui.buttonDryrunTask->setIcon(Theme::icon("dryrun"));
     ui.buttonEditTask->setIcon(Theme::icon("edit"));
     ui.buttonDeleteTask->setIcon(Theme::icon("delete"));
+    for (QPushButton *b : {ui.buttonDryrunTask, ui.buttonEditTask, ui.buttonDeleteTask}) {
+      Theme::iconGap(b, true); // polished before it had an icon
+    }
   }
 
   mUploadIcon = Theme::icon("upload");

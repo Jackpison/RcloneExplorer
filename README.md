@@ -438,7 +438,7 @@ Every push is built and tested by GitHub Actions ([`update.yml`](.github/workflo
 **Windows:** Visual Studio 2022 or newer (C++ desktop development), CMake 3.21+, Ninja and Qt 6.10+ for MSVC 64-bit, including Qt SVG. From an *x64 Native Tools Command Prompt*:
 
 ```
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:\Qt\6.10.3\msvc2022_64
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:\Qt\6.11.3\msvc2022_64
 cmake --build build
 ctest --test-dir build
 ```

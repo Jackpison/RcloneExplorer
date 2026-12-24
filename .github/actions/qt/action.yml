@@ -4,19 +4,23 @@ description: Qt and what else the build needs, the same for every job (Windows, 
 runs:
   using: composite
   steps:
+    - if: runner.os == 'Windows'
+      shell: pwsh
+      run: packaging/windows/get-qt.ps1
+
     # aqtinstall (used to install Qt) needs compression libraries that may not
     # have packages for the very newest Python yet, so pin a known-good one.
-    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+    - if: runner.os != 'Windows'
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.14"
 
-    - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+    - if: runner.os != 'Windows'
+      uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
       with:
-        # Exact version for reproducible builds. 6.10.3 is the newest Qt the
-        # installer (aqtinstall 3.3) can read; 6.11+ metadata is not
-        # supported by it yet.
-        version: "6.10.3"
-        arch: ${{ runner.os == 'Windows' && 'win64_msvc2022_64' || runner.os == 'macOS' && 'clang_64' || 'linux_gcc_64' }}
+        # the same version as in packaging/windows/get-qt.ps1
+        version: "6.11.3"
+        arch: ${{ runner.os == 'macOS' && 'clang_64' || 'linux_gcc_64' }}
         setup-python: false
         cache: true
 

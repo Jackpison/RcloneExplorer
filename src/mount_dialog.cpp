@@ -21,7 +21,7 @@ QString freeDriveLetter() {
 MountDialog::MountDialog(const QString &remote, QWidget *parent)
     : QDialog(parent) {
   setWindowTitle(tr("Mount %1").arg(remote));
-  setMinimumWidth(460);
+  setMinimumWidth(560);
 
   auto settings = GetSettings();
   auto *form = new QFormLayout;

@@ -405,7 +405,8 @@ void onResize(QWidget *watched, std::function<void()> f) {
   watched->installEventFilter(new Filter(watched, std::move(f)));
 }
 
-void emptyState(QWidget *host, const QString &icon, const QString &title, const QString &text) {
+void emptyState(QWidget *host, const QString &icon, const QString &title, const QString &text,
+                QWidget *action) {
   if (auto *l = qobject_cast<QLabel *>(host)) {
     l->setText(QString());
   }
@@ -429,12 +430,19 @@ void emptyState(QWidget *host, const QString &icon, const QString &title, const 
   body->setAlignment(Qt::AlignCenter);
   body->setWordWrap(true);
   body->setProperty("secondary", true);
+  body->ensurePolished();
+  // a wrapping label asks for a narrow column by itself
+  body->setMinimumWidth(qMin(440, body->fontMetrics().horizontalAdvance(text) + 8));
   body->setMaximumWidth(560);
   auto *h = new QHBoxLayout;
   h->addStretch(1);
   h->addWidget(body, 0);
   h->addStretch(1);
   v->addLayout(h);
+  if (action) {
+    v->addSpacing(4);
+    v->addWidget(action, 0, Qt::AlignHCenter);
+  }
   v->addStretch(2);
 }
 

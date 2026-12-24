@@ -161,6 +161,7 @@ if ((Get-Content "$app\rclone\rclone.conf" -Raw) -match [regex]::Escape($new)) {
 Click "Encryption"; Click "Unlock$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $new; Click "Unlock"
 WaitFor "the vault is open" { Test-Path "V:\first.txt" }
 Start-Process explorer.exe "shell:MyComputerFolder"; Start-Sleep -Seconds 5; Shot "22-this-pc"
+if (-not ((DrivesShown) -match 'localhost\\Vault-V\)')) { throw "the drive has a different name" }
 Write-Host "File Explorer shows: $((DrivesShown | Sort-Object -Unique) -join ' | ')"
 Stop-Process -Id $script:p.Id -Force
 WaitFor "it is closed when the app is killed" { -not (Test-Path V:\) -and (Running) -eq 0 } 15

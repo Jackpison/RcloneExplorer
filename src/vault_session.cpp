@@ -161,6 +161,10 @@ void VaultSession::setMountPoint(const QString &folder, bool readOnly) {
       removeFolders();
     }
   }
+  if (mMadeFolder && folder != mRequest.mountPoint) {
+    QDir().rmdir(mRequest.mountPoint); // made for the try before
+    mMadeFolder = false;
+  }
   mRequest.mountPoint = folder;
   mRequest.readOnly = readOnly;
 }

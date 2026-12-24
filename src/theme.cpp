@@ -300,7 +300,7 @@ QScrollArea > QWidget > QWidget { background: @layer; border: none; }
 
 QLabel#PageTitle { font-size: 28pt; font-weight: 700; padding: 0; }
 QLabel#AppTitle { color: @accentText; font-size: 14.5pt; font-weight: 700; }
-QLabel#AppVersion { color: @text2; font-size: 8.5pt; }
+QLabel#AppVersion { color: @text2; font-size: 9.5pt; }
 QLabel#NavSection { color: @text2; font-size: 10.5pt; font-weight: 700; padding: 0 0 0 14px; }
 QLabel#NavCount { color: @text2; background: @tile; border-radius: 10px; padding: 1px 8px; font-size: 10pt; font-weight: 600; }
 QFrame#NavDivider { background: @divider; max-height: 1px; min-height: 1px; border: none; }
@@ -315,7 +315,7 @@ QPushButton[destructive="true"] { color: @critical; border-color: @critical; }
 
 /* ---------- Home page ---------- */
 QLabel#HomeSection { font-size: 12.5pt; font-weight: 700; }
-QLabel#HomeHint { color: @text2; font-size: 9.5pt; }
+QLabel#HomeHint { color: @text2; font-size: 10.5pt; }
 QLabel#HomeRowTitle { font-weight: 600; }
 QLabel#HomeMarkOk { background: @successTint; border-radius: 12px; }
 QLabel#HomeMarkBad { background: @criticalTint; border-radius: 12px; }
@@ -333,7 +333,7 @@ QPushButton#FeatureRow:hover { background: @accentTint; }
 QPushButton#FeatureNew:focus, QPushButton#FeatureRow:focus { border-color: @accentText; }
 QLabel#FeatureGroup { color: @accentText; font-weight: 700; }
 QLabel#FeatureName { font-weight: 600; background: transparent; }
-QLabel#FeatureText { color: @text2; font-size: 10pt; background: transparent; }
+QLabel#FeatureText { color: @text2; font-size: 11pt; background: transparent; }
 QLabel#FeatureArrow { color: @text2; font-size: 13pt; background: transparent; }
 QLabel#FeatureBadge { color: @onAccent; background: @accentBtn; border-radius: 6px; padding: 1px 7px; font-size: 8.5pt; font-weight: 700; }
 QLabel#KeyChip { color: @text2; background: @layer; border: 1px solid @cardStroke; border-radius: 5px; padding: 1px 7px; font-size: 9pt; }
@@ -403,8 +403,9 @@ QLabel#DetailsName { font-size: 13.5pt; font-weight: 700; }
 QLabel#DetailsHeading { font-weight: 600; }
 QFrame#PaneCard { background: @tile; border: 1px solid @cardStroke; border-radius: 10px; }
 QFrame#ExplainBox { background: @accentTint; border-radius: 10px; }
-QFrame#ExplainBox QLabel, QFrame#PaneCard QLabel, QFrame#PaneCard QPushButton, QWidget#PaneChart { font-size: 10pt; }
-QToolButton#PaneAction { background: @tile; border: 1px solid @cardStroke; border-radius: 9px; padding: 7px 1px 5px 1px; font-size: 9pt; }
+QFrame#ExplainBox QLabel { font-size: 11pt; }
+QFrame#PaneCard QLabel, QFrame#PaneCard QPushButton, QWidget#PaneChart { font-size: 10.5pt; }
+QToolButton#PaneAction { background: @tile; border: 1px solid @cardStroke; border-radius: 9px; padding: 7px 1px 5px 1px; font-size: 9.5pt; }
 QToolButton#PaneAction:hover { background: @subtleHover; }
 QToolButton#PaneAction:pressed { background: @subtlePressed; }
 QToolButton#PaneCopy { background: transparent; border: none; border-radius: 6px; padding: 0; }
@@ -1297,6 +1298,34 @@ void polishText(QMessageBox &box) {
     }
   }
 }
+// The app's own icon in a tinted square, instead of the system's blue one. The
+// label is changed and not the box's icon, which also chooses the sound.
+void polishIcon(QMessageBox &box) {
+  const auto kind = box.icon();
+  auto *label = box.findChild<QLabel *>("qt_msgboxex_icon_label");
+  if (!label || kind == QMessageBox::NoIcon) {
+    return;
+  }
+  const bool bad = kind == QMessageBox::Critical;
+  const QString name = kind == QMessageBox::Question      ? "help"
+                       : kind == QMessageBox::Information ? "info"
+                                                          : "warning";
+  constexpr int side = 44, glyph = 24;
+  const qreal dpr = box.devicePixelRatioF();
+  QPixmap tile(QSize(side, side) * dpr);
+  tile.setDevicePixelRatio(dpr);
+  tile.fill(Qt::transparent);
+  QPainter p(&tile);
+  p.setRenderHint(QPainter::Antialiasing);
+  p.setPen(Qt::NoPen);
+  p.setBrush(color(bad ? "criticalTint" : "accentTint"));
+  p.drawRoundedRect(QRectF(0, 0, side, side), 10, 10);
+  const QRect middle((side - glyph) / 2, (side - glyph) / 2, glyph, glyph);
+  icon(name, color(bad ? "critical" : "accentText")).paint(&p, middle);
+  p.end();
+  label->setPixmap(tile);
+}
+
 // Every other message box (QMessageBox::information and friends) gets the
 // same treatment just before it measures itself, or a heading longer than the
 // box's minimum width was cut off.
@@ -1307,6 +1336,7 @@ public:
     if (e->type() == QEvent::Show) {
       if (auto *box = qobject_cast<QMessageBox *>(o)) {
         polishText(*box);
+        polishIcon(*box);
       }
     }
     return false;
@@ -1316,43 +1346,54 @@ public:
 void installMessageBoxFix() { qApp->installEventFilter(new MessageBoxFix(qApp)); }
 } // namespace
 
-bool confirm(QWidget *parent, const QString &title, const QString &question,
-             const QString &detail, const QString &acceptText,
-             const QString &rejectText, QMessageBox::Icon icon) {
-  QMessageBox box(parent);
-  box.setObjectName("ConfirmBox");
-  box.setWindowTitle(title);
-  box.setIcon(icon);
+namespace {
+// A message window for `asker`, a card or a page. It belongs to the window the
+// asker is in: a card can go away while it asks (the transfer ended by itself),
+// and then the question closes unanswered. Null once that window is gone too.
+QPointer<QMessageBox> messageBox(QWidget *asker, const QString &title, const QString &text,
+                                 const QString &detail, QMessageBox::Icon icon) {
+  auto *box = new QMessageBox(asker ? asker->window() : nullptr);
+  if (asker) {
+    QObject::connect(asker, &QObject::destroyed, box, &QDialog::reject);
+  }
+  box->setObjectName("ConfirmBox");
+  box->setWindowTitle(title);
+  box->setIcon(icon);
   // plain text, made bold by the style: bold markup was measured in the
   // normal weight, so the line could be cut off
-  box.setTextFormat(Qt::PlainText);
-  box.setText(question);
+  box->setTextFormat(Qt::PlainText);
+  box->setText(text);
   if (!detail.isEmpty()) {
     // plain text (setTextFormat covers this part too), often with folder
     // names: never read as HTML; its line breaks show as they are
-    box.setInformativeText(detail);
+    box->setInformativeText(detail);
   }
-  QPushButton *accept = box.addButton(acceptText, QMessageBox::AcceptRole);
-  QPushButton *reject = box.addButton(rejectText, QMessageBox::RejectRole);
-  box.setDefaultButton(accept);
-  box.setEscapeButton(reject);
-  polishText(box);
-  box.exec();
-  return box.clickedButton() == accept;
+  return box;
+}
+} // namespace
+
+bool confirm(QWidget *parent, const QString &title, const QString &question,
+             const QString &detail, const QString &acceptText,
+             const QString &rejectText, QMessageBox::Icon icon) {
+  const QPointer<QWidget> asker(parent);
+  const QPointer<QMessageBox> box = messageBox(parent, title, question, detail, icon);
+  QPushButton *accept = box->addButton(acceptText, QMessageBox::AcceptRole);
+  QPushButton *reject = box->addButton(rejectText, QMessageBox::RejectRole);
+  box->setDefaultButton(accept);
+  box->setEscapeButton(reject);
+  polishText(*box);
+  box->exec();
+  // an asker that is gone gets a no, so its code does not go on
+  const bool yes = box && box->clickedButton() == accept && (asker || !parent);
+  delete box;
+  return yes;
 }
 
 void warn(QWidget *parent, const QString &title, const QString &text, const QString &detail) {
-  QMessageBox box(parent);
-  box.setObjectName("ConfirmBox");
-  box.setWindowTitle(title);
-  box.setIcon(QMessageBox::Warning);
-  // plain text, made bold by the style: bold markup was measured in the
-  // normal weight, so the line could be cut off
-  box.setTextFormat(Qt::PlainText);
-  box.setText(text);
-  box.setInformativeText(detail); // plain text, like the heading
-  polishText(box);
-  box.exec();
+  const QPointer<QMessageBox> box = messageBox(parent, title, text, detail, QMessageBox::Warning);
+  polishText(*box);
+  box->exec();
+  delete box;
 }
 
 QString breakable(const QString &text, const QFontMetrics &fm, int width, int lines) {

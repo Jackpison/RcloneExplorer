@@ -17,7 +17,11 @@ public:
   // room for this many short lines, also while there are fewer
   void reserveLines(int count);
 
+protected:
+  void showEvent(QShowEvent *e) override;
+
 private:
+  void fitDialog();
   struct Row {
     QLabel *icon = nullptr;
     QLabel *text = nullptr;

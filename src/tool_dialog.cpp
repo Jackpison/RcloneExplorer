@@ -7,7 +7,7 @@
 
 ToolDialog::ToolDialog(Tool tool, const QString &source, QWidget *parent)
     : QDialog(parent), mTool(tool), mSource(source) {
-  setMinimumWidth(480);
+  setMinimumWidth(560);
 
   auto *layout = new QVBoxLayout(this);
   auto *form = new QFormLayout;

@@ -98,6 +98,10 @@ QStringList unlockArgs(const QString &mounter, const QString &mountPoint,
   if (!mountPoint.isEmpty()) {
     args << "--mountPoint=" + mountPoint;
   }
+#ifdef Q_OS_WIN
+  // File Explorer shows this next to the name; without it, a long random code
+  args << "--volumeId=Vault-" + mountPoint.left(1);
+#endif
   return args << "--volumeName=" + volumeName << vaultFolder;
 }
 

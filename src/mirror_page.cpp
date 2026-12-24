@@ -1057,34 +1057,20 @@ void MirrorPage::updateBanner() {
 
 QWidget *MirrorPage::emptyState() {
   auto *w = new QWidget;
-  auto *v = new QVBoxLayout(w);
-  v->addStretch(1);
-  auto *icon = new QLabel;
-  icon->setPixmap(Theme::icon("mirror", Theme::accent()).pixmap(56, 56));
-  icon->setAlignment(Qt::AlignCenter);
-  v->addWidget(icon);
-  const bool enough = !mRemotes.isEmpty(); // one remote and this PC are enough
-  auto *text = new QLabel(
-      enough ? tr("<b>No mirrors yet</b><br><br>Pick a folder, or any sub-folder, of a remote or "
-                  "of this PC, and choose where its copies should live. You can also drag a "
-                  "folder from your file manager onto this page.")
-             : tr("<b>Add a remote first</b><br><br>A mirror keeps copies of a folder on your "
-                  "remotes and this PC. Click <b>New remote</b> on the Home page."));
-  text->setAlignment(Qt::AlignCenter);
-  text->setProperty("secondary", true);
-  text->setWordWrap(true);
-  v->addWidget(text);
-  if (enough) {
-    auto *b = new QPushButton(Theme::icon("add", QColor("#1A1405")), tr("New mirror"));
-    b->setProperty("accent", true);
-    QObject::connect(b, &QPushButton::clicked, this, [this]() { editPlan(QUuid()); });
-    auto *h = new QHBoxLayout;
-    h->addStretch(1);
-    h->addWidget(b);
-    h->addStretch(1);
-    v->addLayout(h);
+  if (mRemotes.isEmpty()) { // one remote and this PC are enough
+    Home::emptyState(w, QStringLiteral("mirror"), tr("Add a remote first"),
+                     tr("A mirror keeps copies of a folder on your remotes and this PC. Click "
+                        "New remote on the Home page."));
+    return w;
   }
-  v->addStretch(2);
+  auto *add = new QPushButton(Theme::icon("add", QColor("#1A1405")), tr("New mirror"));
+  add->setProperty("accent", true);
+  QObject::connect(add, &QPushButton::clicked, this, [this]() { editPlan(QUuid()); });
+  Home::emptyState(w, QStringLiteral("mirror"), tr("No mirrors yet"),
+                   tr("Pick a folder, or any sub-folder, of a remote or of this PC, and choose "
+                      "where its copies should live. You can also drag a folder from your file "
+                      "manager onto this page."),
+                   add);
   return w;
 }
 

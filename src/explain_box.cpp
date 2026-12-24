@@ -1,6 +1,7 @@
 #include "explain_box.h"
 
 #include "theme.h"
+#include "utils.h"
 
 ExplainBox::ExplainBox(QWidget *parent) : QFrame(parent) {
   setObjectName("ExplainBox");
@@ -32,6 +33,23 @@ void ExplainBox::setLines(const QList<Line> &lines) {
     mRows[i].text->setVisible(used);
   }
   paintIcons();
+  if (isVisible()) {
+    fitDialog();
+  }
+}
+
+void ExplainBox::showEvent(QShowEvent *e) {
+  QFrame::showEvent(e);
+  fitDialog();
+}
+
+// Qt opens a window at most two thirds of the screen high, and then squeezes
+// the fields below a text that wraps.
+void ExplainBox::fitDialog() {
+  auto *dialog = qobject_cast<QDialog *>(window());
+  if (dialog && dialog->layout()) {
+    FitDialogHeight(dialog);
+  }
 }
 
 void ExplainBox::reserveLines(int count) {

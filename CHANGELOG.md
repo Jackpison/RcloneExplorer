@@ -19,6 +19,9 @@
 -   **Several files or folders open the full transfer window**, like a single one: copy, move or sync, limits, excludes, a dry run, another cloud as the destination (`remote:folder`) and saving it as a task. The upload window can also take several files
 -   New users start with the list view. If you already use the app, your view stays as it is
 -   The sidebar order is now Home, Mirror, Encryption, Transfers, Saved tasks
+-   Hints and explanations are a little bigger, and questions and warnings have icons in the app's own style
+-   On Windows a vault shows under its own name in File Explorer
+-   Built with Qt 6.11.3, and the Flatpak brings rclone 1.76.1
 -   Removing an encrypted remote now says that its files can't be opened again without the password
 
 ### Fixed
@@ -26,6 +29,7 @@
 -   *Remove duplicates* starts as a dry run that only shows what would happen. Every dry run now says so on its card and in the history
 -   On a small screen, the buttons of the Upload and Download windows could end up below its edge
 -   Filtering in the list view no longer reads every folder on the screen from the cloud
+-   The app could crash when a transfer, stream or mount ended by itself just while its card asked whether to stop it
 
 
 ## [5.7.1] - 2026-12-23

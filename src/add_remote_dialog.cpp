@@ -397,7 +397,7 @@ void AddRemoteDialog::choose(const QString &type) {
     } else {
       Theme::warn(this, tr("Add a remote"),
                   tr("This version of rclone doesn't know this service."),
-                  tr("Update rclone in Preferences, or choose another service."));
+                  tr("Update rclone in Settings, or choose another service."));
     }
     return;
   }
