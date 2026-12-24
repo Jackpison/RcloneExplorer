@@ -5,9 +5,9 @@
 <p align="center"><b>All your clouds in one window.</b><br>A modern rclone GUI for Windows, Linux and Mac: browse, transfer, mirror, mount and schedule,<br>with the full power of <a href="https://rclone.org/">rclone</a> and no command line.</p>
 
 <p align="center">
-  <a href="https://jackpison.github.io/RcloneExplorer/download.html#windows"><img alt="Download for Windows" src="https://img.shields.io/badge/DOWNLOAD-WINDOWS-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
-  <a href="https://jackpison.github.io/RcloneExplorer/download.html#linux"><img alt="Download for Linux" src="https://img.shields.io/badge/DOWNLOAD-LINUX-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
-  <a href="https://jackpison.github.io/RcloneExplorer/download.html#mac"><img alt="Download for Mac" src="https://img.shields.io/badge/DOWNLOAD-MAC-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
+  <a href="https://jackpison.github.io/RcloneExplorer/download#windows"><img alt="Download for Windows" src="https://img.shields.io/badge/DOWNLOAD-WINDOWS-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
+  <a href="https://jackpison.github.io/RcloneExplorer/download#linux"><img alt="Download for Linux" src="https://img.shields.io/badge/DOWNLOAD-LINUX-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
+  <a href="https://jackpison.github.io/RcloneExplorer/download#mac"><img alt="Download for Mac" src="https://img.shields.io/badge/DOWNLOAD-MAC-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
   <a href="https://jackpison.github.io/RcloneExplorer/"><img alt="Website" src="https://img.shields.io/badge/WEBSITE-1C1C1C?style=for-the-badge"></a>
   <a href="docs/Rclone-Explorer-Guide.pdf"><img alt="User guide (PDF)" src="https://img.shields.io/badge/USER_GUIDE-1C1C1C?style=for-the-badge"></a>
   <a href="https://github.com/sponsors/Jackpison"><img alt="Sponsor" src="https://img.shields.io/badge/SPONSOR-1C1C1C?style=for-the-badge&logo=githubsponsors&logoColor=EA4AAA"></a>
@@ -128,7 +128,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 
 ## Download and install
 
-**[Open the download page](https://jackpison.github.io/RcloneExplorer/download.html)**: it picks out your system and has a button for every file. Everything is also on the [latest release](../../releases/latest) here on GitHub. rclone is included.
+**[Open the download page](https://jackpison.github.io/RcloneExplorer/download)**: it picks out your system and has a button for every file. Everything is also on the [latest release](../../releases/latest) here on GitHub. rclone is included.
 
 | System | Choose this | Good to know |
 |---|---|---|
@@ -155,7 +155,7 @@ The Windows downloads are for 64-bit Intel and AMD computers. Each release has `
 
 Missing yours? [Ask for it](../../issues).
 
-**The Mac version, Linux on ARM and Homebrew are new.** Every version is tested automatically, but these have not been on many real computers yet. If something doesn't work, please [open an issue](../../issues/new).
+**The Mac version, Linux on ARM and Homebrew are new.** If something doesn't work, please [tell us](../../issues/new).
 
 ### Windows
 
@@ -380,7 +380,7 @@ To check that a download is genuine, compare its SHA-256 checksum with `SHA256SU
 
 ## Upgrading from Rclone Browser
 
-Rclone Explorer is an improved fork of Rclone Browser (4.x and older), so your settings and saved tasks carry over. See [Rclone Explorer, an improved Rclone Browser](https://jackpison.github.io/RcloneExplorer/rclone-browser.html) for what's new.
+Rclone Explorer is an improved fork of Rclone Browser (4.x and older), so your settings and saved tasks carry over. See [Rclone Explorer, an improved Rclone Browser](https://jackpison.github.io/RcloneExplorer/rclone-browser) for what's new.
 
 - **Windows, portable:** extract the new zip to a new folder, then copy your old `RcloneBrowser.ini` (4.x) or `RcloneExplorer.ini` (5.0), and `tasks.bin`, next to `Rclone Explorer.exe`. The settings are picked up on the first start; the old file stays untouched as a backup.
 - **Windows, not portable:** nothing to do, your settings are kept.
