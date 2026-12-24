@@ -217,7 +217,18 @@ private slots:
       QFile late(s.openPath() + "/late.bin");
       const bool opens = late.open(QIODevice::ReadOnly);
       qInfo() << "not there at first:" << back.size() << opens << late.errorString()
-              << QDir(s.openPath()).entryList();
+              << QDir(s.openPath()).entryList() << s.openPath() << "state" << s.state();
+#ifndef Q_OS_WIN
+      for (const QString &command : {QStringLiteral("mount"), QStringLiteral("ls -la /Volumes"),
+                                     QStringLiteral("ps -axo pid,ppid,etime,command | grep -i "
+                                                    "'mount\\|webdav\\|cryptomator\\|rclone'")}) {
+        QProcess sh;
+        sh.setProcessChannelMode(QProcess::MergedChannels);
+        sh.start("/bin/sh", {"-c", command});
+        sh.waitForFinished(10000);
+        qInfo().noquote() << "$" << command << "\n" << sh.readAll();
+      }
+#endif
       for (const QString &where : {mVault + "/d", mDir.path() + "/cache"}) {
         QDirIterator it(where, QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext()) {
@@ -228,7 +239,7 @@ private slots:
       for (int i = 0; i < 20 && back != data; ++i) {
         QTest::qWait(500);
         back = read(s.openPath() + "/late.bin");
-        qInfo() << i << back.size();
+        qInfo() << i << back.size() << "state" << s.state();
       }
     }
     qInfo() << "came back:" << back.size() << "of" << data.size() << "bytes";

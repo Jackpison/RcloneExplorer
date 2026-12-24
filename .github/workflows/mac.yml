@@ -5,6 +5,10 @@ name: Mac
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      repeat:
+        description: "How often to quit with a vault open and unlock it again"
+        default: "1"
 
 permissions:
   contents: read
@@ -52,7 +56,9 @@ jobs:
           PATH="$PWD/tools-bin:$PATH" ctest --test-dir build --output-on-failure -j3
 
       - name: Vaults with Cryptomator's own tool
-        timeout-minutes: 10
+        timeout-minutes: ${{ inputs.repeat > 1 && 40 || 10 }}
+        env:
+          REPEAT: ${{ inputs.repeat || 1 }}
         run: |
           # the version and checksum the app uses
           version=$(sed -nE 's/.*version = QStringLiteral\("([0-9.]+)"\).*/\1/p' src/vault.cpp)
@@ -60,8 +66,15 @@ jobs:
           curl -sSfL --retry 5 --retry-all-errors -o cryptomator.zip "https://github.com/cryptomator/cli/releases/download/$version/cryptomator-cli-$version-mac-x64.zip"
           echo "$sum  cryptomator.zip" | shasum -a 256 -c
           unzip -q cryptomator.zip -d cryptomator
-          RB_CRYPTOMATOR="$PWD/cryptomator/cryptomator-cli.app/Contents/MacOS/cryptomator-cli" \
-            PATH="$PWD/tools-bin:$PATH" build/tests/test_vault_session
+          export RB_CRYPTOMATOR="$PWD/cryptomator/cryptomator-cli.app/Contents/MacOS/cryptomator-cli"
+          export PATH="$PWD/tools-bin:$PATH"
+          build/tests/test_vault_session
+          bad=0
+          for ((i = 2; i <= REPEAT; i++)); do
+            echo "== again: $i"
+            build/tests/test_vault_session quitWhileUploading > again.txt 2>&1 || { bad=$((bad + 1)); cat again.txt; }
+          done
+          echo "$bad of $((REPEAT - 1)) more tries failed"; [ "$bad" = 0 ]
 
   use:
     name: Use it (${{ matrix.mac }})
