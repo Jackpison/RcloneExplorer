@@ -188,7 +188,10 @@ if until_ 60 "the vault is a drive" drive; then
   until_ 60 "it opens once more" drive
   [ -z "$sent" ] || { grep -q "sent into the vault" "$drv/send/sent.txt" "$drv/sent.txt" 2>/dev/null && ok "the uploaded file is in the vault" || { ls -R "$drv"; bad "the uploaded file is not in the vault"; }; }
   sleep 5; ui front; sleep 1; ui key 12 cmd; sleep 2; shot 11h-quit-with-vault
-  click "Lock and quit"
+  # Sometimes, on Intel Macs only, macOS does not tell the helper about one of
+  # the buttons, though it is on the screen. It is the default one: Return then.
+  if ui find "Lock and quit" 5; then click "Lock and quit"
+  else echo "NOTE: macOS did not report the button Lock and quit"; ui key 36; fi
   until_ 40 "it quits" gone
   until_ 10 "nothing is left mounted" bash -c '! mount | grep -q "webdav\|rclone-explorer-vaults"'
   until_ 10 "nothing is left running" bash -c '! pgrep -x rclone && ! pgrep -f "cryptomator-cli unlock"'
