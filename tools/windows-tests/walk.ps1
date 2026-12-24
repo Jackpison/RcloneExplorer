@@ -80,7 +80,7 @@ function NotOnCancel($when) {
   Write-Host "focus $when : '$($on.Name)' $($on.ControlType.ProgrammaticName)"
   if ($on.Name -eq "Cancel") { Shot "focus-on-cancel"; $script:problems += "$when : the focus is on Cancel" }
 }
-Front; Click "Upload"; Start-Sleep -Seconds 2; NotOnCancel "in the new Upload window"
+Front; Click "Photos"; Start-Sleep -Seconds 2; Click "Upload"; Start-Sleep -Seconds 2; NotOnCancel "in the new Upload window"
 $send::SendWait("{TAB} "); Start-Sleep -Seconds 3; Shot "06b4-choose-file" # the button next to Source
 $send::SendWait("C:\twoway\cloud1.txt{ENTER}"); Start-Sleep -Seconds 2
 Check "06b5-file-chosen" 2; NotOnCancel "after choosing a file"
@@ -90,6 +90,7 @@ Shot "06b6-back-in-upload"; NotOnCancel "after another program"
 Stop-Process -Id $note.Id -ErrorAction SilentlyContinue
 [W]::SetForegroundWindow([W]::FindWindow($null, "Upload")) | Out-Null; Start-Sleep -Seconds 1
 $send::SendWait("{ESC}"); Start-Sleep -Seconds 1
+Click "Docs"; Start-Sleep -Seconds 1
 # ---- what takes up space, and a web link straight into the folder
 Front; Click "Tools"; Click "What takes up space…"; Find "Done. The trash is not counted." | Out-Null
 Check "06c-space" 2
