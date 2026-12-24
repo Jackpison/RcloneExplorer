@@ -206,7 +206,6 @@ QString root = isLocal ? "/" : QString();
   buildFluentUi(remote, isLocal);
 
   QObject::connect(model, &QAbstractItemModel::layoutChanged, this, [=, this]() {
-    ui.tree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
     for (int c = 1; c < model->columnCount(QModelIndex()); ++c) {
       ui.tree->resizeColumnToContents(c);
     }
@@ -218,6 +217,7 @@ QString root = isLocal ? "/" : QString();
     if (hdr->sectionSize(1) < wide) {
       hdr->resizeSection(1, wide);
     }
+    fitNameColumn();
   });
 
   QObject::connect(ui.tree->selectionModel(), &QItemSelectionModel::selectionChanged,
@@ -1623,6 +1623,12 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   {
     QHeaderView *hdr = ui.tree->header();
     hdr->setMinimumSectionSize(72);
+    // another column got wider, narrower, hidden or shown
+    auto *fit = new QTimer(this);
+    fit->setSingleShot(true);
+    fit->setInterval(0);
+    QObject::connect(fit, &QTimer::timeout, this, &RemoteWidget::fitNameColumn);
+    QObject::connect(hdr, &QHeaderView::sectionResized, fit, qOverload<>(&QTimer::start));
     hdr->setContextMenuPolicy(Qt::CustomContextMenu);
     const QStringList hidden =
         GetSettings()->value("Settings/hiddenColumns", QStringList{"4", "5"}).toStringList();
@@ -2638,6 +2644,24 @@ void RemoteWidget::makeCopy(const QModelIndex &indexIn) {
 // events, views
 // ---------------------------------------------------------------------------
 
+// The name gets the room the other columns leave. In a narrow window that can
+// be nothing: then it keeps enough to be read, and the others scroll sideways.
+void RemoteWidget::fitNameColumn() {
+  constexpr int kReadable = 220;
+  QHeaderView *hdr = ui.tree->header();
+  if (hdr->count() == 0) {
+    return;
+  }
+  const int left = ui.tree->viewport()->width() - (hdr->length() - hdr->sectionSize(0));
+  const auto mode = left < kReadable ? QHeaderView::Fixed : QHeaderView::Stretch;
+  if (hdr->sectionResizeMode(0) != mode) {
+    hdr->setSectionResizeMode(0, mode);
+  }
+  if (mode == QHeaderView::Fixed && hdr->sectionSize(0) != kReadable) {
+    hdr->resizeSection(0, kReadable);
+  }
+}
+
 bool RemoteWidget::eventFilter(QObject *o, QEvent *e) {
   if (o == ui.tree && e->type() == QEvent::KeyPress &&
       static_cast<QKeyEvent *>(e)->key() == Qt::Key_Asterisk) {
@@ -2667,6 +2691,9 @@ bool RemoteWidget::eventFilter(QObject *o, QEvent *e) {
         }
       });
     }
+  }
+  if (o == ui.tree->viewport() && e->type() == QEvent::Resize) {
+    fitNameColumn();
   }
   if ((mGrid && o == mGrid->viewport()) || o == ui.tree->viewport()) {
     if (e->type() == QEvent::MouseButtonPress) {

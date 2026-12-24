@@ -28,6 +28,7 @@
 
 ### Fixed
 -   An upload with *Store as: Encrypted* to a place that can't be encrypted was refused by *Run*, but *Save task* saved it as a normal upload
+-   In a small window the list view no longer squeezes the file names away: the other columns scroll sideways instead
 -   Updating on Windows now removes a library file the new version no longer needs (`icuuc.dll`; Windows has its own)
 -   *Remove duplicates* starts as a dry run that only shows what would happen. Every dry run now says so on its card and in the history
 -   On a small screen, the buttons of the Upload and Download windows could end up below its edge

@@ -132,6 +132,7 @@ private:
   // what is in it, right there. Off: a flat list, like File Explorer.
   QAction *mUnfold = nullptr;
   void setUnfold(bool on);
+  void fitNameColumn();
   bool unfolds() const { return mUnfold && mUnfold->isChecked(); }
   bool isBelow(QModelIndex index, const QModelIndex &folder) const;
   void refreshFolder(); // with the folders unfolded in it
