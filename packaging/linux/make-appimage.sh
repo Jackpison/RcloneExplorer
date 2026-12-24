@@ -7,8 +7,8 @@ ver=$(head -1 VERSION | tr -d '[:space:]')
 export APPIMAGE_EXTRACT_AND_RUN=1 # no FUSE on build machines
 
 # AppImage tooling, pinned to releases and verified by checksum
-curl -fsSLo linuxdeploy https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
-curl -fsSLo linuxdeploy-plugin-qt https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage
+curl --retry 5 --retry-all-errors -fsSLo linuxdeploy https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage
+curl --retry 5 --retry-all-errors -fsSLo linuxdeploy-plugin-qt https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage
 echo "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  linuxdeploy" | sha256sum -c -
 echo "15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724  linuxdeploy-plugin-qt" | sha256sum -c -
 mv linuxdeploy linuxdeploy-x86_64.AppImage
@@ -28,10 +28,10 @@ mkdir -p AppDir/usr/share/rclone-browser/icons/remotes
 cp icons/remotes/*.png AppDir/usr/share/rclone-browser/icons/remotes/
 
 # latest official rclone, checksum-verified
-tag=$(curl -fsSL https://downloads.rclone.org/version.txt | sed 's/^rclone //' | tr -d '[:space:]')
+tag=$(curl --retry 5 --retry-all-errors -fsSL https://downloads.rclone.org/version.txt | sed 's/^rclone //' | tr -d '[:space:]')
 zip="rclone-$tag-linux-amd64.zip"
-curl -fsSLO "https://downloads.rclone.org/$tag/$zip"
-curl -fsSLO "https://downloads.rclone.org/$tag/SHA256SUMS"
+curl --retry 5 --retry-all-errors -fsSLO "https://downloads.rclone.org/$tag/$zip"
+curl --retry 5 --retry-all-errors -fsSLO "https://downloads.rclone.org/$tag/SHA256SUMS"
 grep -E "^[0-9a-f]{64}  $zip\$" SHA256SUMS | sha256sum -c -
 python3 -m zipfile -e "$zip" rclone-x
 install -m 755 "$(find rclone-x -name rclone -type f | head -1)" AppDir/usr/bin/rclone

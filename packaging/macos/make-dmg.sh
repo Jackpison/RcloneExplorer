@@ -13,12 +13,12 @@ cp packaging/macos/RcloneExplorer.icns "$app/Contents/Resources/"
 cp icons/remotes/*.png "$app/Contents/Resources/icons/remotes/"
 
 # latest official rclone for both kinds of Mac, checksum-verified, as one program
-tag=$(curl -fsSL https://downloads.rclone.org/version.txt | sed 's/^rclone //' | tr -d '[:space:]')
+tag=$(curl --retry 5 --retry-all-errors -fsSL https://downloads.rclone.org/version.txt | sed 's/^rclone //' | tr -d '[:space:]')
 rm -rf rclone-x && mkdir rclone-x
-curl -fsSLo rclone-x/SHA256SUMS "https://downloads.rclone.org/$tag/SHA256SUMS"
+curl --retry 5 --retry-all-errors -fsSLo rclone-x/SHA256SUMS "https://downloads.rclone.org/$tag/SHA256SUMS"
 for cpu in arm64 amd64; do
   zip="rclone-$tag-osx-$cpu.zip"
-  curl -fsSLo "rclone-x/$zip" "https://downloads.rclone.org/$tag/$zip"
+  curl --retry 5 --retry-all-errors -fsSLo "rclone-x/$zip" "https://downloads.rclone.org/$tag/$zip"
   (cd rclone-x && grep -E "^[0-9a-f]{64}  $zip\$" SHA256SUMS | shasum -a 256 -c - && unzip -q "$zip")
 done
 lipo -create rclone-x/rclone-*-osx-arm64/rclone rclone-x/rclone-*-osx-amd64/rclone \
