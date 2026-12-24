@@ -100,7 +100,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 - **Pause and resume** transfers, with live progress, speed and time left, and an optional **speed limit** (`10M`, or a timetable such as `08:00,2M 19:00,off`).
 - **Transfer history**: **Transfers → History** lists finished transfers, also from earlier days, with **Clear history**. A failed transfer has a **Retry** button that runs it again.
 - **Encrypted uploads**: choose *Store as: Encrypted* when uploading, and the files (names too, if you like) are scrambled before they leave your computer, using rclone's own crypt. Turn it on in a few clicks on the **Encryption** page. It works right away, and the files open in the app like any other remote.
-- **Saved tasks**: store a transfer once, run it again with one click or as a dry run, or **schedule** it (every N minutes or hours, daily, or on chosen weekdays). A run missed while the app was closed is made up for after the next start.
+- **Saved tasks**: store a transfer once, run it again with one click or as a dry run, see how its last run went, or **schedule** it (every N minutes or hours, daily, or on chosen weekdays). A run missed while the app was closed is made up for after the next start.
 - **What takes up space**: the biggest folders and files of a cloud first, counted in the background.
 - **Download from a link**: paste a web link and the file goes straight into a folder on your cloud.
 - **Tools** on every remote: compare folders, copy to another remote, two-way sync (bisync), remove duplicates, empty the trash.
@@ -115,7 +115,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 
 **Drives and media**
 - **Mount** a remote as a drive (a drive letter on Windows, a folder on Linux and Mac) with a choice of cache mode. Drives can **mount again by themselves** when the app starts.
-- **Cryptomator vaults**: an encrypted folder on any of your clouds, opened as a normal drive (a folder on Linux). The **Encryption** page takes you through it: download Cryptomator's own tool with one click, then **create** a vault or **open** one you have. Your vaults are listed there, ready to unlock (the app remembers where they are, never the password). **Lock** waits until every file is uploaded.
+- **Cryptomator vaults**: an encrypted folder on any of your clouds, opened as a normal drive (a folder on Linux). The **Encryption** page takes you through it: download Cryptomator's own tool with one click, then **create** a vault or **open** one you have. Your vaults are listed there, ready to unlock (the app remembers where they are, never the password). **Lock** waits until every file is uploaded. Or upload straight into a vault: choose it under **Store as** in the Upload window.
 - **Stream** media to a player such as [VLC](https://www.videolan.org/).
 
 **On your desktop**

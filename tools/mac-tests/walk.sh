@@ -169,9 +169,23 @@ if until_ 60 "the vault is a drive" drive; then
   sleep 5
   diskutil unmount "$drv" || umount "$drv"
   until_ 40 "ejecting the drive locks the vault" bash -c '! mount | grep -q rclone-explorer-vaults && ! pgrep -f "cryptomator-cli unlock"'
+  # an upload straight into the locked vault
+  mkdir -p work/send; echo "sent into the vault" > work/send/sent.txt
+  before=$(find "$vault/d" -type f | wc -l); sent=""
+  sleep 2; ui front; click "Docs"; sleep 2
+  if ui find "Upload" 3; then # (see above: an Intel Mac may not tell)
+    click "Upload"; paste "$root/work/send"; sleep 0.5; click "Normal"; click "In vault: Secret ü"
+    sees "Lock the vault again afterwards"; count 11i-upload 2
+    click "Unlock and upload"; sleep 1; paste "$pass"; sleep 0.5; ui key 36
+    more() { [ "$(find "$vault/d" -type f | wc -l)" -gt "$before" ]; }
+    until_ 60 "the file reached the cloud" more && sent=yes
+    until_ 40 "the vault is locked again" bash -c '! mount | grep -q "webdav\|rclone-explorer-vaults"'
+    ui front; click "Transfers"; count 11j-uploaded 1
+  fi
   # quitting with a vault open
-  sleep 2; ui front; click "Unlock…"; sleep 1; paste "$pass"; sleep 0.5; ui key 36
+  click "Encryption"; click "Unlock…"; sleep 1; paste "$pass"; sleep 0.5; ui key 36
   until_ 60 "it opens once more" drive
+  [ -z "$sent" ] || { grep -q "sent into the vault" "$drv/send/sent.txt" "$drv/sent.txt" 2>/dev/null && ok "the uploaded file is in the vault" || { ls -R "$drv"; bad "the uploaded file is not in the vault"; }; }
   sleep 5; ui front; sleep 1; ui key 12 cmd; sleep 2; shot 11h-quit-with-vault
   click "Lock and quit"
   until_ 40 "it quits" gone

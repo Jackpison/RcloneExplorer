@@ -15,6 +15,10 @@ QString DefaultVaultPlace(const QString &name, const QStringList &used);
 QCheckBox *NewShowFilesBox();
 bool ShowsVaultFiles();
 
+// Asks before files go to a vault's folder on the cloud, next to its scrambled
+// files, instead of into the vault.
+bool ConfirmUploadBesideVault(QWidget *parent);
+
 // "Get Cryptomator": what opening vaults needs, step by step. Shown the first
 // time someone makes or opens one.
 class VaultSetupDialog : public QDialog {

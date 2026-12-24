@@ -113,8 +113,19 @@ Start-Sleep -Seconds 8
 # this time from the vault's folder
 Front; Click "Docs"; Start-Sleep -Seconds 3; Click "Private" -Double
 Find "This folder is a Cryptomator vault" | Out-Null; Check "13-folder" 1
+# an upload there goes into the vault: it is unlocked, gets the files and is locked again
+New-Item -ItemType Directory C:\send | Out-Null; Set-Content C:\send\sent.txt "sent into the vault"
+$before = @(Get-ChildItem $vault -Recurse -File).Count
+Click "Upload"; Find "Lock the vault again afterwards" | Out-Null
+Paste "C:\send"; Check "13a-upload" 2
+Click "Unlock and upload"; Start-Sleep -Seconds 1; Paste $password; Click "Unlock"
+WaitFor "the file went into the vault, which is locked again" {
+  @(Get-ChildItem $vault -Recurse -File).Count -gt $before -and -not (Test-Path V:\) -and (Running) -eq 0 } 90
+if (@(Get-ChildItem $vault -Recurse -File | ForEach-Object Name) -match 'sent') { throw "it can be read in the cloud" }
+AppFront; Check "13b-uploaded" 1
 Click "Unlock vault$([char]0x2026)"; Start-Sleep -Seconds 1; Paste $password; Click "Unlock"
 WaitFor "V: a third time" { Test-Path "V:\renamed.txt" }
+if ((Get-Content "V:\sent.txt") -ne "sent into the vault") { throw "sent.txt is wrong" }
 Start-Sleep -Seconds 5 # the tool says a moment later that it is done
 Get-Process cryptomator-cli | Stop-Process -Force
 WaitFor "V: is gone after the tool was killed" { -not (Test-Path V:\) -and (Running) -eq 0 }

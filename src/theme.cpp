@@ -555,6 +555,7 @@ QAbstractSpinBox::down-arrow { image: url(@imgDown); width: 10px; height: 10px; 
 
 /* ---------- check boxes & radio buttons ---------- */
 QCheckBox, QRadioButton { spacing: 8px; padding: 2px 0; }
+QCheckBox:disabled, QRadioButton:disabled { color: @text3; }
 QCheckBox::indicator, QTreeView::indicator, QListView::indicator {
   width: 18px; height: 18px; border-radius: 4px;
   border: 1px solid @checkStroke; background: @ctrl;
@@ -566,6 +567,7 @@ QCheckBox::indicator:checked, QTreeView::indicator:checked, QListView::indicator
 QCheckBox::indicator:disabled:!checked { border-color: @ctrlStroke; background: @ctrlDisabled; }
 QRadioButton::indicator { width: 18px; height: 18px; border-radius: 10px; border: 1px solid @checkStroke; background: @ctrl; }
 QRadioButton::indicator:hover { background: @ctrlHover; }
+QRadioButton::indicator:disabled:!checked { border-color: @ctrlStroke; background: @ctrlDisabled; }
 QRadioButton::indicator:checked { border: 5px solid @accentBtn; background: @onAccent; width: 10px; height: 10px; }
 
 /* ---------- lists & trees ---------- */
@@ -601,13 +603,6 @@ QListWidget#remotes::item {
 }
 QListWidget#remotes::item:hover { background: @cardHover; }
 QListWidget#remotes::item:selected { background: @cardHover; border: 1px solid @accentText; color: @text; }
-
-QListWidget#tasksListWidget { background: transparent; border: none; }
-QListWidget#tasksListWidget::item {
-  background: @card; border: 1px solid @cardStroke; border-radius: 10px; margin: 3px 0; padding: 8px 10px;
-}
-QListWidget#tasksListWidget::item:hover { background: @cardHover; }
-QListWidget#tasksListWidget::item:selected { background: @cardHover; border: 1px solid @accentText; color: @text; }
 
 /* ---------- menus, tooltips ---------- */
 QMenuBar { background: @bg; }

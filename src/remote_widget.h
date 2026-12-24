@@ -52,6 +52,8 @@ signals:
   // the folder in front is a vault: unlock it, or open its drive
   void unlockVault(const QString &path);
   void openVault(const QString &path);
+  // the vault has to be unlocked before the window knows what to run
+  void uploadIntoVault(TransferDialog *dialog);
   void addTransfer(const QString &message, const QString &source,
                    const QString &remote, const QStringList &args);
   // a web link, saved straight to `folder` ("remote:path"); no `name`: the
@@ -153,6 +155,7 @@ private:
   QString folderPath() const; // of the folder in front, "" for the top
   // Files put into a vault's own folder are not encrypted: asks first.
   bool uploadHereAnyway(const QString &folder);
+  QString vaultAt(const QString &folder) const;
   QTimer *mSelectionTimer = nullptr;
 
   void applyIconSize(int px);

@@ -73,6 +73,17 @@ QString DefaultVaultPlace(const QString &name, const QStringList &used) {
 }
 #endif
 
+bool ConfirmUploadBesideVault(QWidget *parent) {
+  return Theme::confirm(
+      parent, QObject::tr("Upload"),
+      QObject::tr("Upload into the vault's folder without encryption?"),
+      VaultTool::isSupported()
+          ? QObject::tr("Files uploaded here are not encrypted and don't appear in the vault. To add "
+                        "files to the vault, choose it under Store as.")
+          : QObject::tr("Files uploaded here are not encrypted and don't appear in the vault."),
+      QObject::tr("Upload anyway"), QObject::tr("Cancel"), QMessageBox::Warning);
+}
+
 bool ShowsVaultFiles() { return GetSettings()->value("Vault/showFiles", false).toBool(); }
 
 QCheckBox *NewShowFilesBox() {

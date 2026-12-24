@@ -18,6 +18,7 @@
 #include "progress_dialog.h"
 #include "transfer_dialog.h"
 #include "utils.h"
+#include "vault_dialogs.h"
 #include "vault_tool.h"
 #include "vault_widget.h"
 #include "batch_dialog.h"
@@ -657,6 +658,7 @@ QString root = isLocal ? "/" : QString();
     }
 
     TransferDialog t(false, false, remote, path, true, this);
+    t.setVaults(mOpenVaults, vaultAt(path.path()));
     runTransfer(&t);
   });
 
@@ -1917,16 +1919,22 @@ void RemoteWidget::uploadDropped(const QStringList &localPaths, const QString &f
     }
     TransferDialog t(false, true, remote, dest, true, this);
     t.setSource(path);
+    t.setVaults(mOpenVaults, vaultAt(folder));
     runTransfer(&t);
     return;
   }
   TransferDialog t(false, true, remote, folderPath, false, this);
   t.setLocalItems(paths);
+  t.setVaults(mOpenVaults, vaultAt(folder));
   runTransfer(&t);
 }
 
 void RemoteWidget::runTransfer(TransferDialog *dialog) {
   if (dialog->exec() != QDialog::Accepted) {
+    return;
+  }
+  if (!dialog->vault().isEmpty()) {
+    emit uploadIntoVault(dialog);
     return;
   }
   for (const TransferDialog::Run &run : dialog->runs()) {
@@ -2283,16 +2291,20 @@ void RemoteWidget::updateVaultBanner() {
                      mMountSupported && !IsFlatpak());
 }
 
+// The vault whose own folder on the cloud this is, if files can be put into it.
+QString RemoteWidget::vaultAt(const QString &folder) const {
+  const QString path = folder == QLatin1String(".") ? QString() : folder;
+  return mVaultKind == Vault::Kind::Vault && path == folderPath() && VaultTool::isSupported()
+             ? mRemote + ":" + path
+             : QString();
+}
+
+// A vault that can't be opened here. For others the Upload window offers to
+// put the files into the vault.
 bool RemoteWidget::uploadHereAnyway(const QString &folder) {
   const QString path = folder == QLatin1String(".") ? QString() : folder;
-  if (mVaultKind == Vault::Kind::None || path != folderPath()) {
-    return true;
-  }
-  return Theme::confirm(
-      this, tr("Upload"), tr("Upload into the vault's folder without encryption?"),
-      tr("Files uploaded here are not encrypted and don't appear in the vault. To add files to "
-         "the vault, unlock it and copy them to its drive."),
-      tr("Upload anyway"), tr("Cancel"), QMessageBox::Warning);
+  return mVaultKind == Vault::Kind::None || path != folderPath() || !vaultAt(folder).isEmpty() ||
+         ConfirmUploadBesideVault(this);
 }
 
 void RemoteWidget::updateFooter() {

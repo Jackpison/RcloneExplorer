@@ -28,7 +28,9 @@ The next release, agreed with the owner on 23 December 2026.
   Tests: `tests/test_vault*.cpp` (`RB_CRYPTOMATOR` = path of the tool for the
   ones with a real vault) and `tools/windows-tests/vault.ps1`.
   `src/vault_maker.cpp` makes a new one here and copies it to the cloud.
-  Wanted for 6.0.0: *Store as: Cryptomator vault* when uploading.
+  *Store as: In vault* in the Upload window (`MainWindow::uploadIntoVault`): an ordinary
+  rclone copy into the unlocked drive, then locked again. Never *Move* (the files are in the
+  drive before they are on the cloud) and never a saved task (needs the password).
   On the Mac the drive needs nothing extra (`tools/mac-tests/walk.sh` tries it).
 - [ ] Mac with an Intel chip: now and then macOS doesn't tell screen readers which
   files are in a tab, though they are on the screen (error -25202 for the list;

@@ -102,7 +102,7 @@ void MainWindow::showFeature(int feature, QWidget *row) {
     tool(RemoteWidget::Tool::Duplicates, true);
     break;
   case FeaturesPage::Schedules:
-    showPage(TasksPage);
+    showPage(TasksTab);
     break;
   case FeaturesPage::Drive:
     withRemote(row, false, [this](const QString &name, const QString &) { mountRemote(name); });

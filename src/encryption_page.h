@@ -22,6 +22,9 @@ public:
   void remember(const QString &vault);
   QList<VaultWidget *> cards() const { return mCards; }
 
+  // The vaults this app knows, "remote:folder".
+  static QStringList vaults();
+
 signals:
   // rclone's own encryption
   void newFolder();
@@ -56,7 +59,6 @@ private:
   QList<VaultWidget *> mCards;
   QList<QWidget *> mRows; // all but the unlocked vaults
 
-  static QStringList load();
   static void save(const QStringList &vaults);
   void forget(const QString &vault);
   QWidget *vaultRow(const QString &vault);

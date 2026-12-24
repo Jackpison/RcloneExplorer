@@ -570,6 +570,10 @@ p("Your vaults stay on that page, to unlock them again. An unlocked vault shows 
   "files still uploading. **Lock** closes it and waits until everything has been uploaded. If you quit "
   "earlier, the rest stays encrypted on this computer and is uploaded the next time you unlock "
   "the vault.")
+p("To add files without opening the vault first, choose it under **Store as** in the Upload window "
+  "(it is chosen already when you upload from the vault's folder). The app asks for the password, "
+  "copies the files in and locks the vault again. They need free space on this computer until they "
+  "are uploaded. A saved task can't do this, because it would need the password.")
 p("Your password is never saved. If you lose it and the recovery key, nobody can open the "
   "files, so keep both safe. On Windows this needs "
   "WinFsp, like mounting; the Flatpak version can't open vaults.")
@@ -582,12 +586,14 @@ chapter("Saved tasks and schedules")
 p("A task is a saved transfer: source, destination and all options. Use tasks for jobs you "
   "repeat, such as a weekly backup.")
 bullets("Create one with **Save task** in the transfer dialog, and give it a description.",
-        "On the **Saved tasks** page, select a task and use **Run**, **Dry run**, **Edit** or "
-        "**Delete**. Deleting asks first; it removes the task and its schedule, never your files.",
+        "The **Saved tasks** page shows a card for each task: where it copies from and to, its schedule, "
+        "and how the last run went, with the reason when it failed.",
+        "Click **Run** to start it. **⋯**, or a right-click, has **Dry run**, **Edit…**, **Schedule…** "
+        "and **Delete…**. Deleting asks first; it removes the task and its schedule, never your files.",
         "**Sort by** shows the tasks in the order they were saved, by name or by type "
         "(downloads first). Numbers sort naturally, so *Task 2* comes before *Task 10*.")
 h2("Running a task on a schedule")
-p("Select a task and click **Schedule…**. Choose *Repeat every…* a number of minutes or hours, "
+p("Choose **Schedule…** in the **⋯** menu of the task. Choose *Repeat every…* a number of minutes or hours, "
   "*Every day* at a time, or *On selected days* at a time. *Not scheduled* switches it off.")
 note("Good to know", "Schedules run while Rclone Explorer is running, also when it is minimised "
      "to the system tray (turn on *Close to system tray* in Settings for that). A run "

@@ -20,6 +20,7 @@
 #include "utils.h"
 #include "encryption.h"
 #include "encryption_page.h"
+#include "tasks_page.h"
 #include "vault_widget.h"
 #include "transfer_history.h"
 #include "add_remote_dialog.h"
@@ -250,7 +251,7 @@ void MainWindow::buildShell() {
   addPage("mirror", tr("Mirror"), MirrorTab);
   mNavEncryption = addPage("lock", tr("Encryption"), EncryptionTab);
   mNavTransfers = addPage("transfers", tr("Transfers"), TransfersPage);
-  addPage("tasks", tr("Saved tasks"), TasksPage);
+  addPage("tasks", tr("Saved tasks"), TasksTab);
   mNav->setFixedHeight(mNav->count() * 42 + 4);
   mNav->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   navLayout->addWidget(mNav);
@@ -421,17 +422,20 @@ void MainWindow::buildShell() {
   cl->setContentsMargins(1, 1, 0, 0);
   cl->setSpacing(0);
 
-  // Home, Transfers and Tasks are pages of their own; the tab widget holds
-  // only the open remotes (Explorer-style tabs).
+  // Home and Transfers are pages of their own; the tab widget holds only the
+  // open remotes (Explorer-style tabs).
   mPages = new QStackedWidget;
   mPages->setObjectName("Pages");
-  QWidget *pageWidgets[3] = {ui.tabs->widget(0), ui.tabs->widget(1), ui.tabs->widget(2)};
-  for (int i = 2; i >= 0; --i) {
+  QWidget *pageWidgets[2] = {ui.tabs->widget(0), ui.tabs->widget(1)};
+  for (int i = 1; i >= 0; --i) {
     ui.tabs->removeTab(i);
   }
   for (QWidget *w : pageWidgets) {
     mPages->addWidget(w);
   }
+  mTasks = new TasksPage([this](const QString &remote) { return remoteType(remote); }, mSchedules);
+  QObject::connect(mTasks, &TasksPage::requested, this, &MainWindow::onTask);
+  mPages->addWidget(mTasks);
   mPages->addWidget(ui.tabs);
   // Mirror: folders kept identical on other remotes (mirror_page.cpp). Syncs
   // run as ordinary transfers, so they get the usual cards, sounds and
@@ -754,7 +758,7 @@ void MainWindow::buildShell() {
       add("encrypt", "lock", tr("Encrypt files"), tr("Keep private files unreadable on your cloud."),
           [this]() { showPage(EncryptionTab); });
       add("schedule", "tasks", tr("Schedule a task"), tr("Copy or sync every day, week or hour."),
-          [this]() { showPage(TasksPage); });
+          [this]() { showPage(TasksTab); });
       // the cards not used yet, in one row on a wide window and two on a
       // narrow one; all as tall as the longest text
       auto columns = std::make_shared<int>(-1);
@@ -971,95 +975,6 @@ void MainWindow::buildShell() {
     ui.noJobsAvailable->setMinimumHeight(260);
   }
 
-  // --------------------------------------------------------- Tasks page --
-  {
-    QWidget *page = mPages->widget(TasksPage);
-    auto *v = qobject_cast<QVBoxLayout *>(page->layout());
-    setPageMargins(v);
-    // Sort control (view only: tasks.bin keeps the order tasks were saved in)
-    auto *sortBox = new QWidget;
-    auto *sortLayout = new QHBoxLayout(sortBox);
-    sortLayout->setContentsMargins(0, 0, 0, 0);
-    sortLayout->setSpacing(8);
-    auto *sortLabel = new QLabel(tr("Sort by"));
-    sortLabel->setProperty("secondary", true);
-    sortLayout->addWidget(sortLabel);
-    mTasksSort = new QComboBox;
-    mTasksSort->addItem(tr("Order saved"), "saved");
-    mTasksSort->addItem(tr("Name (A to Z)"), "name_asc");
-    mTasksSort->addItem(tr("Name (Z to A)"), "name_desc");
-    mTasksSort->addItem(tr("Type (downloads first)"), "type");
-    {
-      const int ix = mTasksSort->findData(
-          GetSettings()->value("Settings/tasksSort", "saved").toString());
-      mTasksSort->setCurrentIndex(ix >= 0 ? ix : 0);
-    }
-    sortLayout->addWidget(mTasksSort);
-    QObject::connect(mTasksSort, &QComboBox::currentIndexChanged, this,
-                     [this](int) {
-                       GetSettings()->setValue("Settings/tasksSort",
-                                               mTasksSort->currentData());
-                       listTasks();
-                     });
-    v->insertWidget(0, makePageHeader(tr("Saved tasks"),
-                                      tr("Saved transfers you can run again "
-                                         "with one click."),
-                                      nullptr, {sortBox}));
-    ui.tasksArea->setFrameShape(QFrame::NoFrame);
-    ui.tasksListWidget->setFrameShape(QFrame::NoFrame);
-    ui.tasksListWidget->setSpacing(0);
-    ui.tasksListWidget->setIconSize(QSize(20, 20));
-
-    // Action bar sits right under the title, above the list. It used to be
-    // inside the scroll area with a 32 px height cap from the .ui file,
-    // which cut the buttons off at the bottom of the page.
-    v->insertWidget(1, ui.tasksActionBar);
-    mNoTasks = new QLabel;
-    Home::emptyState(mNoTasks, QStringLiteral("tasks"), tr("No saved tasks yet"),
-                     tr("In an upload, download or transfer window, click Save task to keep "
-                        "it here. Run it again with one click, try it as a dry run, or "
-                        "schedule it."));
-    mNoTasks->setMinimumHeight(260);
-    mNoTasks->hide();
-    v->insertWidget(2, mNoTasks, 1); // takes the list's room while the list is hidden
-    ui.tasksActionBar->setMinimumSize(0, 0);
-    ui.tasksActionBar->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
-    ui.tasksActionBar->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-    if (auto *bar = qobject_cast<QHBoxLayout *>(ui.tasksActionBar->layout())) {
-      bar->setContentsMargins(0, 0, 0, 8);
-      bar->setSpacing(8);
-      // Run is the main action, so it goes first.
-      bar->removeWidget(ui.buttonRunTask);
-      bar->insertWidget(0, ui.buttonRunTask);
-      bar->addStretch(1);
-    }
-    ui.buttonDryrunTask->setText(tr("Dry run"));
-    mButtonSchedule = new QPushButton(tr("Schedule…"));
-    mButtonSchedule->setIcon(Theme::icon("tasks"));
-    mButtonSchedule->setEnabled(false);
-    mButtonSchedule->setToolTip(
-        tr("Run the selected task by itself on a schedule"));
-    if (auto *bar = qobject_cast<QHBoxLayout *>(ui.tasksActionBar->layout())) {
-      bar->insertWidget(bar->indexOf(ui.buttonEditTask) + 1, mButtonSchedule);
-    }
-    QObject::connect(mButtonSchedule, &QPushButton::clicked, this,
-                     [this]() { editSelectedSchedule(); });
-
-    ui.buttonRunTask->setProperty("accent", true);
-    // already polished by the time we get here, so restyle it
-    ui.buttonRunTask->style()->unpolish(ui.buttonRunTask);
-    ui.buttonRunTask->style()->polish(ui.buttonRunTask);
-    ui.buttonDryrunTask->setIcon(Theme::icon("dryrun"));
-    ui.buttonEditTask->setIcon(Theme::icon("edit"));
-    ui.buttonDeleteTask->setIcon(Theme::icon("delete"));
-    for (QPushButton *b : {ui.buttonDryrunTask, ui.buttonEditTask, ui.buttonDeleteTask}) {
-      Theme::iconGap(b, true); // polished before it had an icon
-    }
-  }
-
-  mUploadIcon = Theme::icon("upload");
-  mDownloadIcon = Theme::icon("download");
-
   // ------------------------------------------------------- navigation ----
   auto onNav = [this](QListWidgetItem *item) {
     if (!item || mSyncingNav) {
@@ -1146,6 +1061,7 @@ void MainWindow::openRemote(const QString &name, const QString &type,
                             const QString &dest, const QStringList &args) {
                        addTransfer(message, source, dest, args, false);
                      });
+    QObject::connect(remote, &RemoteWidget::uploadIntoVault, this, &MainWindow::uploadIntoVault);
     QObject::connect(remote, &RemoteWidget::downloadLink, this, &MainWindow::downloadLink);
     QObject::connect(remote, &RemoteWidget::closeRequested, this,
                      [this, remote]() { closeRemoteWidget(remote); });

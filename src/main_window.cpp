@@ -31,6 +31,7 @@
 #include "thumbnails.h"
 #include "transfer_dialog.h"
 #include "utils.h"
+#include "task_runs.h"
 #include "vault_widget.h"
 #include "data_store.h"
 #include "encryption.h"
@@ -215,64 +216,12 @@ MainWindow::MainWindow() {
   });
 
 
-  QObject::connect(ui.tasksListWidget, &QListWidget::currentItemChanged, this,
-                   [=, this](QListWidgetItem *current) {
-                     ui.buttonDeleteTask->setEnabled(current != nullptr);
-                     ui.buttonEditTask->setEnabled(current != nullptr);
-                     ui.buttonRunTask->setEnabled(current != nullptr);
-                     ui.buttonDryrunTask->setEnabled(current != nullptr);
-                     if (mButtonSchedule) {
-                       mButtonSchedule->setEnabled(current != nullptr);
-                     }
-                   });
-
-  QObject::connect(ui.buttonRunTask, &QPushButton::clicked, this, [=, this]() {
-    JobOptionsListWidgetItem *item = static_cast<JobOptionsListWidgetItem *>(
-        ui.tasksListWidget->currentItem());
-    runItem(item);
-  });
-  QObject::connect(ui.buttonDryrunTask, &QPushButton::clicked, this, [=, this]() {
-    JobOptionsListWidgetItem *item = static_cast<JobOptionsListWidgetItem *>(
-        ui.tasksListWidget->currentItem());
-    runItem(item, true);
-  });
-
-  //    QObject::connect(ui.tasksListWidget, &QListWidget::itemDoubleClicked,
-  //    this, [=]()
-  //    {
-  //        editSelectedTask();
-  //    });
-
-  QObject::connect(ui.buttonEditTask, &QPushButton::clicked, this,
-                   [=, this]() { editSelectedTask(); });
-
   mSchedules.load();
   mScheduleTimer = new QTimer(this);
   mScheduleTimer->setInterval(20 * 1000);
   QObject::connect(mScheduleTimer, &QTimer::timeout, this,
                    &MainWindow::scheduleTick);
   mScheduleTimer->start();
-
-  QObject::connect(ui.buttonDeleteTask, &QPushButton::clicked, this, [=, this]() {
-    JobOptionsListWidgetItem *item = static_cast<JobOptionsListWidgetItem *>(
-        ui.tasksListWidget->currentItem());
-    if (!item) {
-      return;
-    }
-    JobOptions *jo = item->GetData();
-    if (!Theme::confirm(this, tr("Delete task"),
-                        tr("Delete the task \u201C%1\u201D?")
-                            .arg(jo->description.isEmpty()
-                                     ? jo->source + QString::fromUtf8(" \u2192 ") + jo->dest
-                                     : jo->description),
-                        tr("Its schedule is removed too. Files are not touched."),
-                        tr("Delete"), tr("Cancel"))) {
-      return;
-    }
-    if (ListOfJobOptions::getInstance()->Forget(jo)) {
-      delete jo; // the list (and its items) no longer point to it
-    }
-  });
 
   QObject::connect(ListOfJobOptions::getInstance(), &ListOfJobOptions::saveFailed, this,
                    [this](const QString &path) {
@@ -1127,84 +1076,90 @@ void MainWindow::closeEvent(QCloseEvent *ev) {
   }
 }
 
+// The tasks or their schedules changed.
 void MainWindow::listTasks() {
-  // keep the selection across a re-sort
-  QUuid selected;
-  if (auto *cur = static_cast<JobOptionsListWidgetItem *>(
-          ui.tasksListWidget->currentItem())) {
-    selected = cur->GetData()->uniqueId;
+  // nothing is kept of tasks that were deleted
+  QSet<QUuid> known;
+  const QList<JobOptions *> tasks = ListOfJobOptions::getInstance()->getTasks();
+  for (const JobOptions *jo : tasks) {
+    known.insert(jo->uniqueId);
   }
-
-  ui.tasksListWidget->clear();
-
-  ListOfJobOptions *ljo = ListOfJobOptions::getInstance();
-  QList<JobOptions *> tasks = ljo->getTasks();
-
-  const QString mode =
-      mTasksSort ? mTasksSort->currentData().toString() : QString("saved");
-  if (mode != "saved") {
-    auto byName = [](const JobOptions *a, const JobOptions *b) {
-      return naturalCompare(a->description, b->description) < 0;
-    };
-    if (mode == "name_asc") {
-      std::stable_sort(tasks.begin(), tasks.end(), byName);
-    } else if (mode == "name_desc") {
-      std::stable_sort(tasks.begin(), tasks.end(),
-                       [&](const JobOptions *a, const JobOptions *b) {
-                         return byName(b, a);
-                       });
-    } else if (mode == "type") {
-      std::stable_sort(tasks.begin(), tasks.end(),
-                       [&](const JobOptions *a, const JobOptions *b) {
-                         if (a->jobType != b->jobType) {
-                           return a->jobType == JobOptions::JobType::Download;
-                         }
-                         return byName(a, b);
-                       });
+  const QList<QUuid> scheduled = mSchedules.ids();
+  for (const QUuid &id : scheduled) {
+    if (!known.contains(id)) {
+      mSchedules.remove(id);
     }
   }
+  mTasks->rebuild();
+}
 
-  // forget schedules of tasks that were deleted
-  {
-    QSet<QUuid> known;
-    for (JobOptions *jo : tasks) {
-      known.insert(jo->uniqueId);
-    }
-    const QList<QUuid> scheduled = mSchedules.ids();
-    for (const QUuid &id : scheduled) {
-      if (!known.contains(id)) {
-        mSchedules.remove(id);
-      }
-    }
+// What a button of the Saved tasks page asks for.
+void MainWindow::onTask(TasksPage::Action action, const QUuid &id) {
+  const QList<JobOptions *> tasks = ListOfJobOptions::getInstance()->getTasks();
+  const auto found = std::find_if(tasks.cbegin(), tasks.cend(),
+                                  [&id](const JobOptions *t) { return t->uniqueId == id; });
+  if (found == tasks.cend()) {
+    return;
   }
-
-  for (JobOptions *jo : tasks) {
-    JobOptionsListWidgetItem *item = new JobOptionsListWidgetItem(
-        jo,
-        jo->jobType == JobOptions::JobType::Download ? mDownloadIcon
-                                                     : mUploadIcon,
-        mSchedules.contains(jo->uniqueId)
-            ? QString("%1   ·   %2").arg(jo->description,
-                                         mSchedules.value(jo->uniqueId).describe())
-            : jo->description);
-    ui.tasksListWidget->addItem(item);
-    if (!selected.isNull() && jo->uniqueId == selected) {
-      ui.tasksListWidget->setCurrentItem(item);
+  JobOptions *jo = *found;
+  switch (action) {
+  case TasksPage::Action::Run:
+    runTask(jo, false);
+    break;
+  case TasksPage::Action::DryRun:
+    runTask(jo, true);
+    break;
+  case TasksPage::Action::ShowTransfer:
+    showPage(TransfersPage);
+    break;
+  case TasksPage::Action::Edit:
+    editTask(jo);
+    break;
+  case TasksPage::Action::Schedule: {
+    ScheduleDialog dialog(TasksPage::titleOf(jo), mSchedules.value(id), this);
+    if (dialog.exec() == QDialog::Accepted) {
+      mSchedules.set(id, dialog.schedule());
+      listTasks();
     }
+    break;
   }
-  // nothing to act on: an explanation instead of greyed-out buttons
-  const bool none = ui.tasksListWidget->count() == 0;
-  if (mNoTasks) {
-    mNoTasks->setVisible(none);
-    ui.tasksActionBar->setVisible(!none);
-    ui.tasksArea->setVisible(!none);
+  case TasksPage::Action::Delete:
+    if (Theme::confirm(this, tr("Delete task"),
+                       tr("Delete the task \u201C%1\u201D?").arg(ForMessage(TasksPage::titleOf(jo))),
+                       tr("Its schedule is removed too. Files are not touched."), tr("Delete"),
+                       tr("Cancel")) &&
+        ListOfJobOptions::getInstance()->Forget(jo)) {
+      TaskRuns::remove(id);
+      delete jo;
+    }
+    break;
   }
 }
 
-JobWidget *MainWindow::runItem(JobOptionsListWidgetItem *item, bool dryrun) {
-  if (item == nullptr)
-    return nullptr;
-  return runTask(item->GetData(), dryrun);
+// Shows on the page of a saved task that it runs, and later how that ended.
+void MainWindow::followTask(JobWidget *job, const QUuid &id) {
+  job->setProperty("task", id); // for Retry
+  auto ended = [id, job](bool success) {
+    const QList<JobOptions *> tasks = ListOfJobOptions::getInstance()->getTasks();
+    if (std::none_of(tasks.cbegin(), tasks.cend(),
+                     [&id](const JobOptions *t) { return t->uniqueId == id; })) {
+      return; // deleted while it ran
+    }
+    const QString summary = job->summaryText();
+    TaskRuns::save(id, {QDateTime::currentDateTime(),
+                        success ? "done" : job->wasCancelled() ? "stopped" : "failed",
+                        success ? summary.section(QStringLiteral(" · "), 1) : job->lastError()});
+  };
+  if (!job->isRunning()) { // Windows says at once that rclone could not start
+    ended(false);
+    mTasks->rebuild();
+    return;
+  }
+  mTasks->setRunning(id, true);
+  QObject::connect(job, &JobWidget::finished, this, [this, id, ended](const QString &, bool success) {
+    ended(success);
+    mTasks->setRunning(id, false);
+  });
 }
 
 JobWidget *MainWindow::runTask(JobOptions *jo, bool dryrun) {
@@ -1215,8 +1170,13 @@ JobWidget *MainWindow::runTask(JobOptions *jo, bool dryrun) {
   const QString mode = jo->operation == JobOptions::Move   ? QString("Move")
                        : jo->operation == JobOptions::Sync ? QString("Sync")
                                                            : QString("Copy");
-  return addTransfer((dryrun ? tr("Dry run: %1 %2") : QString("%1 %2")).arg(mode, jo->source), jo->source,
-                     jo->dest, args, false);
+  JobWidget *job =
+      addTransfer((dryrun ? tr("Dry run: %1 %2") : QString("%1 %2")).arg(mode, jo->source),
+                  jo->source, jo->dest, args, false);
+  if (!dryrun) {
+    followTask(job, jo->uniqueId);
+  }
+  return job;
 }
 
 void MainWindow::scheduleTick() {
@@ -1253,39 +1213,12 @@ void MainWindow::scheduleTick() {
   }
 }
 
-void MainWindow::editSelectedSchedule() {
-  auto *item = static_cast<JobOptionsListWidgetItem *>(
-      ui.tasksListWidget->currentItem());
-  if (!item) {
-    return;
-  }
-  JobOptions *jo = item->GetData();
-  ScheduleDialog dialog(jo->description, mSchedules.value(jo->uniqueId), this);
-  if (dialog.exec() == QDialog::Accepted) {
-    mSchedules.set(jo->uniqueId, dialog.schedule());
-    listTasks();
-  }
-}
-
-void MainWindow::editSelectedTask() {
-  auto selection = ui.tasksListWidget->selectionModel()->currentIndex();
-  JobOptionsListWidgetItem *item = static_cast<JobOptionsListWidgetItem *>(
-      ui.tasksListWidget->currentItem());
-  if (!item) {
-    return; // nothing selected (a double-click on empty space, a shortcut)
-  }
-  JobOptions *jo = item->GetData();
-  bool isDownload = (jo->jobType == JobOptions::Download);
-  QString remote = isDownload ? jo->source : jo->dest;
-  QString path = isDownload ? jo->dest : jo->source;
-  TransferDialog td(isDownload, false, remote, path, jo->isFolder, this, jo,
-                    true);
-  td.exec();
-  // restore the selection to help user keep track of what s/he was doing
-  ui.tasksListWidget->selectionModel()->select(selection,
-                                               QItemSelectionModel::Select);
-  // edit mode on the TransferDialog suppresses the usual Accept buttons
-  // and the Save Task button closes it... so there is nothing more to do here
+void MainWindow::editTask(JobOptions *jo) {
+  const bool isDownload = jo->jobType == JobOptions::Download;
+  // saves the task itself when its Save button is clicked
+  TransferDialog(isDownload, false, isDownload ? jo->source : jo->dest,
+                 isDownload ? jo->dest : jo->source, jo->isFolder, this, jo, true)
+      .exec();
 }
 
 void MainWindow::downloadLink(const QUrl &url, const QString &name, const QString &folder,
@@ -1432,7 +1365,25 @@ JobWidget *MainWindow::addTransfer(const QString &message,
 
   // the same command again, in a new card; the failed one goes away
   QObject::connect(widget, &JobWidget::retryRequested, this, [=, this]() {
-    addTransfer(message, source, dest, withDefaults, false, files);
+    const QString vault = widget->property("vault").toString();
+    if (!vault.isEmpty()) {
+      // locked meanwhile: the files would end up in a plain folder
+      const VaultWidget *card = vaultCard(vault);
+      if (!card || card->session()->state() != VaultSession::Open ||
+          !dest.startsWith(card->session()->openPath())) {
+        Theme::warn(this, tr("Retry"), tr("The vault is locked."),
+                    tr("Start the upload again from the Upload window: it unlocks the vault first."));
+        widget->setRetryable(true);
+        return;
+      }
+    }
+    JobWidget *again = addTransfer(message, source, dest, withDefaults, false, files);
+    if (!vault.isEmpty()) {
+      followVaultJob(again, vault);
+    }
+    if (const QUuid task = widget->property("task").toUuid(); !task.isNull()) {
+      followTask(again, task);
+    }
     widget->emitClosedOnce();
   });
 

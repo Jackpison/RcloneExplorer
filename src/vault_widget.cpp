@@ -103,6 +103,19 @@ void VaultWidget::open() {
   }
 }
 
+void VaultWidget::setTransfers(int running, int left) {
+  mTransfers = running;
+  if (left == 0 && mLockAfterTransfers) {
+    mLockAfterTransfers = false;
+    if (mSession->state() == VaultSession::Open) {
+      mSession->lock(); // which waits until everything has been uploaded
+    }
+  }
+  if (!isEnded()) {
+    refresh();
+  }
+}
+
 void VaultWidget::refresh() {
   const VaultSession::Request &r = mSession->request();
   const VaultSession::State state = mSession->state();
@@ -115,7 +128,10 @@ void VaultWidget::refresh() {
   mUnlocked->setVisible(open);
   mLocked->setVisible(!open);
   QString text, look = "new";
-  if (left > 0) {
+  if (open && mTransfers > 0) {
+    text = mLockAfterTransfers ? tr("Locks after the transfer") : tr("Copying files…");
+    look = "warn";
+  } else if (left > 0) {
     text = mLockWhenDone ? tr("Locks after %n upload(s)", nullptr, left)
                          : tr("Uploading %n file(s)", nullptr, left);
     look = "warn";
@@ -135,7 +151,7 @@ void VaultWidget::refresh() {
   mOpen->setVisible(open);
   mLock->setEnabled(open || (state == VaultSession::Sending && left != 0));
   mLock->setText(state == VaultSession::Sending ? tr("Upload later")
-                 : mLockWhenDone                ? tr("Keep unlocked")
+                 : mLockWhenDone || mLockAfterTransfers ? tr("Keep unlocked")
                                                 : tr("Lock"));
   emit stateChanged();
 }
@@ -156,9 +172,23 @@ void VaultWidget::lock() {
     }
     return;
   }
-  if (mLockWhenDone) {
-    mLockWhenDone = false;
+  if (mLockWhenDone || mLockAfterTransfers) {
+    mLockWhenDone = mLockAfterTransfers = false;
     refresh();
+    return;
+  }
+  if (mTransfers > 0) {
+    if (Theme::confirm(this, tr("Lock vault"), tr("Files are still being copied into it."),
+                       tr("%1 locks by itself when that is done. To lock it now, cancel the transfer "
+                          "first.").arg(ForMessage(mSession->request().name)),
+                       tr("Lock when done"), tr("Keep it unlocked"))) {
+      if (mTransfers > 0) {
+        lockAfterTransfers();
+        refresh();
+      } else {
+        mSession->lock(); // done while the question was open
+      }
+    }
     return;
   }
   // files copied a moment ago may not be counted yet

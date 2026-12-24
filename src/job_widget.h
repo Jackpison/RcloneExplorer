@@ -18,6 +18,7 @@ public:
   bool isRunning() const { return mRunning; }
   bool wasCancelled() const { return mClosing; }
   QString summaryText() const;
+  QString lastError() const; // what rclone said last, without its statistics
   // a "Retry" button on a failed card; it asks the window to run the same
   // command again in a new card
   void setRetryable(bool on);

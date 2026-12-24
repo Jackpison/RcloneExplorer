@@ -65,7 +65,12 @@ Check "06a-unfolded" 1
 Find "2 selected" | Out-Null
 $send::SendWait("^d"); Find "2 items:" | Out-Null
 $send::SendWait("^a"); $send::SendWait("C:\picked"); Check "06b-download-two" 2
+$send::SendWait("%s"); Find "Give the task a name first." | Out-Null; $send::SendWait("{ENTER}"); Start-Sleep -Milliseconds 500
+$send::SendWait("Fetch two files"); Click "Save task"; Start-Sleep -Seconds 1
+Click "Saved tasks"; Find "Fetch two files" | Out-Null; Check "06b2-saved-task" 1
 Click "Run"
+Find "Done" | Out-Null; Check "06b3-task-done" 1
+Click "Docs"; Start-Sleep -Seconds 1
 WaitFor "both files arrived" { (Test-Path "C:\picked\Folder A\inside.txt") -and (Test-Path "C:\picked\hello.txt") }
 if ((Get-ChildItem C:\picked -Recurse -File).Count -ne 2) { throw "more than the two chosen files arrived" }
 # ---- what takes up space, and a web link straight into the folder

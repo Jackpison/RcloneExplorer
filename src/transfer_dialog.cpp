@@ -2,9 +2,11 @@
 #include "explain_box.h"
 #include "command_args.h"
 #include "encryption_dialog.h"
+#include "encryption_page.h"
 #include "list_of_job_options.h"
 #include "theme.h"
 #include "utils.h"
+#include "vault_dialogs.h"
 
 namespace {
 // "remote:folder/name", with the top of the remote ("." here) as "remote:"
@@ -39,6 +41,11 @@ QString downloadFolder(QSettings *settings) {
   return QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
 }
 
+QString vaultName(const QString &spec) {
+  const QString path = spec.section(':', 1);
+  return path.isEmpty() ? spec.section(':', 0, 0) : path.section('/', -1);
+}
+
 // A tab page that is as tall as it needs, or scrolls on a screen so small that
 // the buttons under it would end up below its edge.
 class TabScroll : public QScrollArea {
@@ -69,7 +76,7 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
                                bool isFolder, QWidget *parent, JobOptions *task,
                                bool editMode)
     : QDialog(parent), mIsDownload(isDownload), mIsFolder(isFolder),
-      mIsEditMode(editMode), mJobOptions(task) {
+      mIsEditMode(editMode), mJobOptions(task), mRemote(remote), mPath(path.path()) {
   ui.setupUi(this);
   for (int i = 0; i < ui.tabWidget->count(); ++i) {
     const QString name = ui.tabWidget->tabText(i);
@@ -103,16 +110,15 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
   ui.buttonDefaultDest->setIcon(Theme::icon("home"));
 
   QPushButton *dryRun = nullptr;
-  QPushButton *runButton = nullptr;
   if (!mIsEditMode) {
     dryRun = ui.buttonBox->addButton(tr("&Dry run"), QDialogButtonBox::AcceptRole);
-    runButton = ui.buttonBox->addButton(tr("&Run"), QDialogButtonBox::AcceptRole);
-    runButton->setDefault(true); // Enter runs the transfer, not a dry run
+    mRun = ui.buttonBox->addButton(tr("&Run"), QDialogButtonBox::AcceptRole);
+    mRun->setDefault(true); // Enter runs the transfer, not a dry run
     QObject::connect(ui.buttonBox, &QDialogButtonBox::clicked, this,
-                     [this, dryRun, runButton](QAbstractButton *button) {
+                     [this, dryRun](QAbstractButton *button) {
                        if (button == dryRun) {
                          mDryRun = true;
-                       } else if (button == runButton) {
+                       } else if (button == mRun) {
                          mDryRun = false;
                        }
                      });
@@ -120,6 +126,9 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
 
   QPushButton *saveTask = ui.buttonBox->addButton(
       tr("&Save task"), QDialogButtonBox::ButtonRole::ActionRole);
+  if (mIsEditMode) {
+    saveTask->setDefault(true); // not Restore defaults, the first button
+  }
 
   QObject::connect(
       ui.buttonBox->button(QDialogButtonBox::RestoreDefaults),
@@ -193,6 +202,12 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
                   QString());
       return;
     }
+    if (!vault().isEmpty()) {
+      Theme::warn(this, windowTitle(), tr("A task can't upload into a vault."),
+                  tr("It would need the vault's password, which is never saved. Press Run for "
+                     "this upload, or choose Normal or Encrypted for the task."));
+      return;
+    }
     if (!canStoreAsChosen()) {
       return;
     }
@@ -223,7 +238,7 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
     } else {
       setLocalItems(files);
     }
-    ui.textDest->setText(remotePath(remote, path));
+    putDest(QString());
   });
 
   QObject::connect(ui.buttonSourceFolder, &QToolButton::clicked, this, [=, this]() {
@@ -238,7 +253,7 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
       settings->setValue("Settings/lastUsedSourceFolder", folder);
       showOneSource();
       ui.textSource->setText(QDir::toNativeSeparators(folder));
-      ui.textDest->setText(remotePath(remote, path, QFileInfo(folder).fileName()));
+      putDest(QFileInfo(folder).fileName());
     }
   });
 
@@ -250,11 +265,7 @@ TransferDialog::TransferDialog(bool isDownload, bool isDrop,
     settings->setValue("Settings/lastUsedSourceFolder", default_folder);
     showOneSource();
     ui.textSource->setText(QDir::toNativeSeparators(default_folder));
-    if (!default_folder.isEmpty()) {
-      ui.textDest->setText(remotePath(remote, path, QFileInfo(default_folder).fileName()));
-    } else {
-      ui.textDest->setText(remotePath(remote, path));
-    };
+    putDest(default_folder.isEmpty() ? QString() : QFileInfo(default_folder).fileName());
   });
 
   QObject::connect(ui.buttonDest, &QToolButton::clicked, this, [=, this]() {
@@ -457,6 +468,9 @@ void TransferDialog::showOneSource() {
 QList<TransferDialog::Run> TransferDialog::runs() {
   JobOptions jo = *getJobOptions();
   QList<Run> out;
+  if (!vault().isEmpty() && jo.dest.isEmpty()) {
+    return out; // not unlocked
+  }
   if (!severalItems()) {
     const QString title = mIsDownload ? tr("%1 %2") : tr("%1 from %2");
     out.append({title.arg(titleMode(), jo.source), jo.source, jo.dest, jo.getOptions()});
@@ -553,6 +567,10 @@ void TransferDialog::explain() {
     cloud = tr("the remote");
   }
   const QString pc = tr("this computer");
+  const bool intoVault = !vault().isEmpty();
+  if (intoVault) {
+    cloud = tr("the vault %1").arg(vaultName(vault()));
+  }
   const QString from = mIsDownload ? cloud : pc, to = mIsDownload ? pc : cloud;
 
   QList<ExplainBox::Line> lines;
@@ -564,6 +582,12 @@ void TransferDialog::explain() {
       lines << ExplainBox::Line{"info", tr("Not sure? Press Dry run first: it only shows what would "
                                            "happen.")};
     }
+  } else if (intoVault) {
+    lines << ExplainBox::Line{"lock", tr("Files are encrypted on this computer, then uploaded into %1.")
+                                          .arg(cloud)}
+          << ExplainBox::Line{"checkmark", tr("Nothing is deleted on either side.")}
+          << ExplainBox::Line{"info", tr("They need free space on this computer until they are "
+                                         "uploaded.")};
   } else {
     lines << ExplainBox::Line{
         "forward", ui.checkSkipExisting->isChecked()
@@ -596,7 +620,9 @@ QString TransferDialog::getMode() const {
 
 // how the card of a run starts
 QString TransferDialog::titleMode() const {
-  return mDryRun ? tr("Dry run: %1").arg(getMode()) : getMode();
+  const QString mode =
+      vault().isEmpty() ? getMode() : tr("%1 into the vault %2").arg(getMode(), vaultName(vault()));
+  return mDryRun ? tr("Dry run: %1").arg(mode) : mode;
 }
 
 // --------------------------------------------------- encrypted uploads --
@@ -625,10 +651,16 @@ void TransferDialog::addStoreAs() {
   mStoreNote->setTextFormat(Qt::PlainText);
   mStoreNote->setWordWrap(true);
   mStoreNote->setProperty("secondary", true);
+  mLockAfter = new QCheckBox(tr("Lock the vault again afterwards"));
+  mLockAfter->setToolTip(tr("Its drive goes away as soon as the files are in it. The upload goes on "
+                            "until everything has reached the cloud."));
+  mLockAfter->setChecked(true);
+  mLockAfter->hide();
   const int row = grid->rowCount();
   grid->addWidget(label, row, 0);
   grid->addWidget(mStoreAs, row, 1);
   grid->addWidget(mStoreNote, row, 2, 1, grid->columnCount() - 2);
+  grid->addWidget(mLockAfter, row + 1, 1, 1, grid->columnCount() - 1);
 
   {
     auto settings = GetSettings();
@@ -640,6 +672,10 @@ void TransferDialog::addStoreAs() {
     }
   }
   QObject::connect(mStoreAs, &QComboBox::activated, this, [this, remote](int index) {
+    showVault();
+    if (!vault().isEmpty()) {
+      return;
+    }
     QString destRemote = remote;
     QString destPath;
     if (!Encryption::splitRemotePath(ui.textDest->text(), &destRemote, &destPath)) {
@@ -661,8 +697,96 @@ void TransferDialog::addStoreAs() {
   updateStoreAs();
 }
 
+void TransferDialog::setVaults(const QHash<QString, QString> &open, const QString &uploadsTo) {
+  if (!mStoreAs) {
+    return;
+  }
+  mOpenVaults = open;
+  mVaultFolder = uploadsTo;
+  QStringList vaults = EncryptionPage::vaults();
+  if (!uploadsTo.isEmpty() && !vaults.contains(uploadsTo)) {
+    vaults.prepend(uploadsTo);
+  }
+  const QStringList remotes = Encryption::remoteNames();
+  for (const QString &spec : std::as_const(vaults)) {
+    QString remote, path;
+    if (!Encryption::splitRemotePath(spec, &remote, &path) ||
+        (spec != uploadsTo && !remotes.contains(remote))) {
+      continue;
+    }
+    const bool isOpen = mOpenVaults.contains(spec);
+    mStoreAs->addItem(Theme::icon(isOpen ? "unlock" : "lock"),
+                      tr("In vault: %1").arg(vaultName(spec)), spec);
+    mStoreAs->setItemData(mStoreAs->count() - 1, PlainToolTip(spec), Qt::ToolTipRole);
+  }
+  if (!uploadsTo.isEmpty()) {
+    mStoreAs->setCurrentIndex(mStoreAs->findData(uploadsTo));
+    showVault();
+  }
+}
+
+QString TransferDialog::vault() const {
+  return mStoreAs ? mStoreAs->currentData().toString() : QString();
+}
+
+bool TransferDialog::locksVaultAfter() const {
+  return !vault().isEmpty() && !mOpenVaults.contains(vault()) && mLockAfter->isChecked();
+}
+
+// Files go to the folder this window was opened for, a folder to one of its
+// own name there. In a vault: from its top.
+void TransferDialog::putDest(const QString &name) {
+  mPlainDest = remotePath(mRemote, QDir(mPath), name);
+  ui.textDest->setText(vault().isEmpty() ? mPlainDest : "/" + name);
+}
+
+void TransferDialog::showVault() {
+  const bool into = !vault().isEmpty();
+  const bool was = !ui.rbMove->isEnabled();
+  if (into && !was) {
+    const QFileInfo source(ui.textSource->text());
+    mPlainDest = ui.textDest->text();
+    ui.textDest->setText(!severalItems() && source.isDir() ? "/" + source.fileName() : "/");
+  } else if (!into && was) {
+    ui.textDest->setText(mPlainDest);
+  }
+  // the files are in the drive before they are on the cloud: too early to
+  // delete them here
+  if (into && ui.rbMove->isChecked()) {
+    ui.rbCopy->setChecked(true);
+  }
+  ui.rbMove->setEnabled(!into);
+  ui.rbMove->setToolTip(into ? tr("Not for vaults: the files would be deleted here before they have "
+                                  "reached the cloud.")
+                             : QString());
+  const bool locked = into && !mOpenVaults.contains(vault());
+  mLockAfter->setVisible(locked);
+  if (mRun) {
+    mRun->setText(locked ? tr("Unlock and upload") : tr("&Run"));
+  }
+  updateStoreAs();
+  explain();
+  FitDialogHeight(this);
+}
+
+bool TransferDialog::pathInVault(QString *path) const {
+  QString typed = ui.textDest->text().trimmed();
+#ifdef Q_OS_WIN
+  typed.replace('\\', '/');
+#endif
+  const QStringList parts = typed.split('/', Qt::SkipEmptyParts);
+  *path = parts.join('/');
+  return !parts.contains(QLatin1String(".."));
+}
+
 void TransferDialog::updateStoreAs() {
   if (!mStoreAs) {
+    return;
+  }
+  if (!vault().isEmpty()) {
+    const QString openAt = mOpenVaults.value(vault());
+    mStoreNote->setText(openAt.isEmpty() ? tr("Locked: it asks for the vault's password first.")
+                                         : tr("Unlocked, at %1").arg(QDir::toNativeSeparators(openAt)));
     return;
   }
   QString remote, path;
@@ -688,6 +812,11 @@ void TransferDialog::updateStoreAs() {
 
 QString TransferDialog::finalDest() const {
   const QString dest = ui.textDest->text();
+  if (!vault().isEmpty()) {
+    QString path;
+    // never the vault's own folder on the cloud
+    return pathInVault(&path) && !mVaultPlace.isEmpty() ? inFolder(mVaultPlace, path) : QString();
+  }
   if (!mStoreAs || mStoreAs->currentIndex() != 1) {
     return dest;
   }
@@ -702,6 +831,17 @@ QString TransferDialog::finalDest() const {
 
 // "Encrypted" must never end as a normal upload.
 bool TransferDialog::canStoreAsChosen() {
+  if (!vault().isEmpty()) {
+    if (QString path; !pathInVault(&path)) {
+      Theme::warn(this, windowTitle(), tr("Type a folder in the vault, such as /Photos."), QString());
+      return false;
+    }
+    return true;
+  }
+  if (!mVaultFolder.isEmpty() && ui.textDest->text().startsWith(mVaultFolder) &&
+      !ConfirmUploadBesideVault(this)) {
+    return false;
+  }
   if (!mStoreAs || mStoreAs->currentIndex() != 1 || finalDest() != ui.textDest->text()) {
     return true;
   }

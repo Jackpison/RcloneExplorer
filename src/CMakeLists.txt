@@ -51,6 +51,8 @@ set(SOURCES
   vault_dialogs.cpp vault_dialogs.h
   encryption_page.cpp encryption_page.h
   vault_setup.cpp vault_setup.h
+  task_runs.cpp task_runs.h
+  tasks_page.cpp tasks_page.h
   vault_widget.cpp vault_widget.h
   unzip.cpp unzip.h
   app_network.cpp app_network.h
@@ -219,13 +221,14 @@ if(RB_BUILD_TESTS)
     # these need the graphics part of Qt too
     rb_test(job_options job_options list_of_job_options data_store safe_file utils exact_names legacy_ini)
     rb_test(vault_guard vault_guard utils exact_names legacy_ini)
+    rb_test(task_runs task_runs utils exact_names legacy_ini)
     rb_test(rclone_rc rclone_rc vault_guard remote_setup utils exact_names legacy_ini)
     rb_test(vault_session vault_session vault_guard vault rclone_rc remote_setup rclone_commands stop_rclone utils exact_names legacy_ini)
     rb_test(item_model item_model file_icons rclone_output theme utils exact_names legacy_ini)
     rb_test(file_icons file_icons theme utils exact_names legacy_ini)
     add_icons(test_file_icons)
     rb_test(questions theme utils exact_names legacy_ini)
-    foreach(name job_options rclone_rc vault_guard vault_session item_model file_icons questions)
+    foreach(name job_options task_runs rclone_rc vault_guard vault_session item_model file_icons questions)
       target_link_libraries(test_${name} PRIVATE Qt::Gui Qt::Widgets Qt::Network Qt::Svg)
       if(NOT WIN32)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

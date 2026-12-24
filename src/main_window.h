@@ -4,8 +4,10 @@
 #include "job_options.h"
 #include "power_inhibitor.h"
 #include "schedule_book.h"
+#include "tasks_page.h"
 #include "pch.h"
 
+class TransferDialog;
 class RcloneUpdater;
 class AppUpdater;
 #include "app_update.h"
@@ -86,6 +88,12 @@ private:
   void chooseVault(); // its folder, then unlock it
   void createVault();
   void showUnlocked(VaultSession *session);
+  // Copies what was chosen in the Upload window into a vault, unlocked first.
+  void uploadIntoVault(TransferDialog *dialog);
+  // Transfers that copy into a vault, failed ones too while their card is there.
+  QHash<QString, QSet<JobWidget *>> mVaultJobs;
+  void followVaultJob(JobWidget *job, const QString &vault);
+  void vaultJobsChanged(const QString &vault);
   QStringList usedVaultPlaces() const;
   int openVaultCount() const;
   VaultWidget *vaultCard(const QString &spec) const;
@@ -161,25 +169,21 @@ private:
   // cancelled or was already told.
   bool getConfigPassword(QProcess *p, QString *why = nullptr);
 
-
-  JobWidget *runItem(JobOptionsListWidgetItem *item, bool dryrun = false);
-  void editSelectedTask();
+  void onTask(TasksPage::Action action, const QUuid &id);
+  void followTask(JobWidget *job, const QUuid &id);
+  void editTask(JobOptions *jo);
   JobWidget *runTask(JobOptions *jo, bool dryrun);
 
   // Scheduled tasks: a timer checks once in a while whether a task is due.
   QTimer *mScheduleTimer = nullptr;
   ScheduleBook mSchedules{"Schedules"};
   QSet<QUuid> mScheduledRunning; // still running: do not start it again
-  QPushButton *mButtonSchedule = nullptr;
   void scheduleTick();
-  void editSelectedSchedule();
   // Saved tasks and mirrors of another copy (see data_store.h)
   void importFromFolder(QWidget *parent);
   void importData(const QString &dir, QWidget *parent, bool offered);
   void offerImport();
   QPointer<QThread> mImportThread;
-  QIcon mUploadIcon;
-  QIcon mDownloadIcon;
 
   // Windows 11 shell (main_window_shell.cpp)
   QListWidget *mNav = nullptr;
@@ -191,7 +195,7 @@ private:
   QLabel *mNavRemoteCount = nullptr;
   QToolButton *mThemeButton = nullptr;
   // in the order of mPages
-  enum Page { HomePage, TransfersPage, TasksPage, BrowserPage, MirrorTab, EncryptionTab, FeaturesTab };
+  enum Page { HomePage, TransfersPage, TasksTab, BrowserPage, MirrorTab, EncryptionTab, FeaturesTab };
   QStackedWidget *mPages = nullptr;
   MirrorPage *mMirror = nullptr;
   EncryptionPage *mEncryption = nullptr;
@@ -199,8 +203,7 @@ private:
   QToolButton *mNewTab = nullptr;
   void updateNewTabButton();
   void updateThemeButton();
-  QComboBox *mTasksSort = nullptr;
-  QLabel *mNoTasks = nullptr; // shown instead of the list while there are no tasks
+  TasksPage *mTasks = nullptr;
   QLabel *mHomeTitle = nullptr;
   QLabel *mHomeSubtitle = nullptr;
   QWidget *mHomeWelcome = nullptr;     // shown while there are no remotes

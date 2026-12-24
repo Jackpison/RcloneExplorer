@@ -20,6 +20,11 @@ public:
   int uploadsLeft() const;
   void open();
   void lock();
+  // Transfers that copy into the vault: `running` now, `left` with those that
+  // failed and can be tried again.
+  void setTransfers(int running, int left);
+  // Locks once those transfers are through.
+  void lockAfterTransfers() { mLockAfterTransfers = true; }
   void closeNow() { mSession->closeNow(); } // quitting
 
 signals:
@@ -38,6 +43,8 @@ private:
   QPushButton *mOpen = nullptr;
   QPushButton *mLock = nullptr;
   bool mLockWhenDone = false;
+  bool mLockAfterTransfers = false;
+  int mTransfers = 0;
 
   void refresh();
   void askToLock();

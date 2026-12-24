@@ -1,12 +1,14 @@
 // The Encryption page, and the windows that make and open Cryptomator vaults.
 // See vault_session.h for how a vault works.
 #include "main_window.h"
+#include "job_widget.h"
 #include "mirror_tools.h"
 #include "nav_delegate.h"
 #include "notifier.h"
 #include "remote_folder_dialog.h"
 #include "remote_widget.h"
 #include "theme.h"
+#include "transfer_dialog.h"
 #include "utils.h"
 #include "vault_create_dialog.h"
 #include "vault_dialogs.h"
@@ -232,6 +234,18 @@ void MainWindow::showUnlocked(VaultSession *session) {
   mEncryption->addCard(card);
   QObject::connect(card, &VaultWidget::stateChanged, this, &MainWindow::showOpenVaults);
   QObject::connect(card, &VaultWidget::finished, this, &MainWindow::showOpenVaults);
+  // its drive is gone (ejected, for example): what is left must not end up in
+  // the empty folder it was shown in
+  QObject::connect(session, &VaultSession::stateChanged, this, [this, session, spec = r.remote]() {
+    if (session->state() != VaultSession::Open) {
+      const QSet<JobWidget *> jobs = mVaultJobs.value(spec);
+      for (JobWidget *job : jobs) {
+        if (job->isRunning()) {
+          job->cancel();
+        }
+      }
+    }
+  });
   QObject::connect(card, &VaultWidget::failed, this, [this, r](const QString &error) {
     if (!mQuitting) {
       mNotifier->notify(tr("%1 was locked").arg(r.name), error, true);
@@ -240,5 +254,72 @@ void MainWindow::showUnlocked(VaultSession *session) {
   showOpenVaults();
   if (ShowsVaultFiles()) {
     card->open();
+  }
+}
+
+// ------------------------------------------------- uploads into a vault ----
+
+void MainWindow::uploadIntoVault(TransferDialog *dialog) {
+  const QString spec = dialog->vault();
+  auto openCard = [this, &spec]() {
+    VaultWidget *card = vaultCard(spec);
+    return card && card->session()->state() == VaultSession::Open ? card : nullptr;
+  };
+  const bool lockAfter = dialog->locksVaultAfter();
+  if (!openCard()) {
+    if (vaultCard(spec)) {
+      Theme::warn(this, tr("Upload"), tr("This vault is being locked."),
+                  tr("Try again when its last files have been uploaded."));
+      showPage(EncryptionTab);
+      return;
+    }
+    const QString remote = spec.section(':', 0, 0);
+    unlockVault(remote, remoteType(remote), spec.section(':', 1));
+  }
+  VaultWidget *card = openCard();
+  if (!card) {
+    return; // not unlocked after all
+  }
+  if (card->session()->request().readOnly) {
+    Theme::warn(this, tr("Upload"), tr("This vault was opened to read only."),
+                tr("Lock it and unlock it again without that tick to add files."));
+    return;
+  }
+  dialog->setVaultPlace(card->session()->openPath());
+  if (lockAfter) {
+    card->lockAfterTransfers();
+  }
+  for (const TransferDialog::Run &run : dialog->runs()) {
+    QStringList args = run.args; // ends with the two paths
+    args.insert(args.size() - 2, "--local-no-preallocate"); // its drive has no blocks to reserve
+    followVaultJob(addTransfer(run.title, run.source, run.dest, args, false), spec);
+  }
+}
+
+void MainWindow::followVaultJob(JobWidget *job, const QString &vault) {
+  job->setProperty("vault", vault); // for Retry
+  mVaultJobs[vault].insert(job);
+  QObject::connect(job, &JobWidget::finished, this, [this, job, vault](const QString &, bool ok) {
+    if (ok) {
+      mVaultJobs[vault].remove(job);
+    }
+    vaultJobsChanged(vault);
+  });
+  QObject::connect(job, &JobWidget::closed, this, [this, job, vault]() {
+    mVaultJobs[vault].remove(job);
+    vaultJobsChanged(vault);
+  });
+  vaultJobsChanged(vault);
+}
+
+void MainWindow::vaultJobsChanged(const QString &vault) {
+  const QSet<JobWidget *> jobs = mVaultJobs.value(vault);
+  if (jobs.isEmpty()) {
+    mVaultJobs.remove(vault);
+  }
+  if (VaultWidget *card = vaultCard(vault)) {
+    card->setTransfers(int(std::count_if(jobs.cbegin(), jobs.cend(),
+                                         [](const JobWidget *j) { return j->isRunning(); })),
+                       int(jobs.size()));
   }
 }

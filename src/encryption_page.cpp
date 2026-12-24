@@ -217,7 +217,7 @@ EncryptionPage::EncryptionPage(std::function<QString(const QString &)> typeOf, Q
   rebuild();
 }
 
-QStringList EncryptionPage::load() {
+QStringList EncryptionPage::vaults() {
   return VaultTool::isSupported()
              ? Vault::rememberedVaults(GetSettings()->value(kVaults).toStringList())
              : QStringList();
@@ -232,7 +232,7 @@ void EncryptionPage::save(const QStringList &vaults) {
 }
 
 void EncryptionPage::remember(const QString &vault) {
-  QStringList vaults = load();
+  QStringList vaults = EncryptionPage::vaults();
   if (!vaults.contains(vault)) {
     vaults.prepend(vault);
     save(vaults);
@@ -241,7 +241,7 @@ void EncryptionPage::remember(const QString &vault) {
 }
 
 void EncryptionPage::forget(const QString &vault) {
-  QStringList vaults = load();
+  QStringList vaults = EncryptionPage::vaults();
   vaults.removeAll(vault);
   save(vaults);
   rebuild();
@@ -314,7 +314,7 @@ void EncryptionPage::rebuild() {
     row->show();
   };
   QList<VaultWidget *> left = mCards;
-  const QStringList vaults = load();
+  const QStringList vaults = EncryptionPage::vaults();
   for (const QString &vault : vaults) {
     const auto card = std::find_if(left.cbegin(), left.cend(), [&vault](const VaultWidget *c) {
       return c->session()->request().remote == vault;
