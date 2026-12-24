@@ -1,9 +1,9 @@
-name: Scoop and winget
+name: Scoop, winget and Homebrew
 
 # Installs, updates and uninstalls a published release on a real Windows
-# machine, the way Scoop and winget users do. Runs by itself after every
+# machine and a Mac, the way Scoop, winget and Homebrew users do. Runs by itself after every
 # release, and on dev when these tests themselves change. By hand: Actions →
-# Scoop and winget → Run workflow. The winget files of the release are in the
+# Scoop, winget and Homebrew → Run workflow. The winget files of the release are in the
 # "package-test-winget" artifact, ready for a pull request to
 # microsoft/winget-pkgs.
 on:
@@ -53,3 +53,19 @@ jobs:
           name: package-test-${{ matrix.test }}
           path: shots
           if-no-files-found: ignore
+
+  homebrew:
+    name: homebrew
+    # before a release, mac.yml tests the cask with the new build
+    if: github.ref_type == 'tag'
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test
+        env:
+          TAG: ${{ github.ref_name }}
+        run: tools/mac-tests/homebrew.sh "${TAG#v}"

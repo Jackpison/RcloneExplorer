@@ -137,23 +137,25 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 | | [Scoop](#with-scoop) | Install and update by command |
 | **Ubuntu 22.04+, Debian 12+, Mint 21+** | `…-x86_64.deb` | Installs like any other program |
 | **Fedora, openSUSE Tumbleweed** | `…-x86_64.rpm` | The same for these systems |
-| **Any other Linux** | `…-x86_64.AppImage` | One file, nothing to install, updates itself |
+| **Any other Linux** | `…-x86_64.AppImage` | One file, nothing to install |
+| **Linux on ARM** (new), such as Raspberry Pi | `…-aarch64.deb`, `.rpm` or `.AppImage` | Ubuntu 24.04+, Debian 13+, Raspberry Pi OS based on it, Fedora |
 | **Mac, macOS 14.4 or later** (new) | `…-macos-universal.dmg` | For Apple and Intel chips |
+| | [Homebrew](#with-homebrew) (new) | Install and update by command |
 
-The Windows and Linux downloads are for 64-bit Intel and AMD computers. Each release has `SHA256SUMS.txt` to [check your download](#security).
+The Windows downloads are for 64-bit Intel and AMD computers. Each release has `SHA256SUMS.txt` to [check your download](#check-your-download).
 
 **More ways to install, not ready yet**
 
 | | For | Where it stands |
 |---|---|---|
 | winget | Windows | Sent to Microsoft, waiting for approval |
-| Homebrew | Mac | Coming soon |
 | AUR | Arch, Manjaro, EndeavourOS | Coming soon |
 | Chocolatey | Windows | Coming soon |
 | Windows on ARM | Snapdragon laptops | Being looked at; the normal version runs there too, only slower |
-| Linux on ARM | Raspberry Pi, ARM laptops | Being looked at |
 
 Missing yours? [Ask for it](../../issues).
+
+**The Mac version, Linux on ARM and Homebrew are new.** Every version is tested automatically, but these have not been on many real computers yet. If something doesn't work, please [open an issue](../../issues/new).
 
 ### Windows
 
@@ -166,7 +168,7 @@ Missing yours? [Ask for it](../../issues).
 
 **Portable zip.** Extract it to any folder and run `Rclone Explorer.exe`. Everything stays in that folder.
 
-Windows may show "Windows protected your PC" because the app is not code-signed yet: click **More info**, then **Run anyway**. To mount remotes as drive letters, install [WinFsp](https://winfsp.dev/).
+To mount remotes as drive letters, install [WinFsp](https://winfsp.dev/).
 
 #### With Scoop
 
@@ -178,6 +180,8 @@ scoop install rclone-explorer
 `scoop update rclone-explorer` updates it and keeps your settings, saved tasks, mirrors and rclone. A copy installed with Scoop points you to Scoop instead of updating itself.
 
 ### Linux
+
+On an ARM computer the files end in `aarch64` instead of `x86_64`.
 
 **Ubuntu, Debian, Mint.** Open the downloaded `.deb` and choose *Install*, or in a terminal:
 
@@ -191,7 +195,7 @@ sudo apt install ./RcloneExplorer-*-x86_64.deb
 sudo dnf install ./RcloneExplorer-*-x86_64.rpm
 ```
 
-**openSUSE.** The package is not signed, so zypper has to be told that this is fine:
+**openSUSE.** Zypper only installs a downloaded package when told so:
 
 ```
 sudo zypper install --allow-unsigned-rpm ./RcloneExplorer-*-x86_64.rpm
@@ -209,13 +213,20 @@ If the AppImage doesn't start, install FUSE 2 (`sudo apt install libfuse2t64` on
 
 ### Mac
 
-The Mac version is new. If something doesn't work, please [open an issue](../../issues).
-
 1. Open the downloaded `.dmg` and drag **Rclone Explorer** onto **Applications**.
 2. Open it from *Applications*. macOS says that it can't check the app, because it isn't registered with Apple (that needs a paid account). Click **Done**.
 3. Open *System Settings → Privacy & Security*, scroll down to *Rclone Explorer* and click **Open Anyway**. On macOS 14 you can also right-click the app and choose **Open**.
 
 This is needed once for each version. Mounting a cloud and Cryptomator vaults need nothing extra. To update, download the new version, quit the app and drag the new one onto *Applications*; your settings, saved tasks and mirrors are kept.
+
+#### With Homebrew
+
+```
+brew tap jackpison/rclone-explorer https://github.com/Jackpison/RcloneExplorer
+brew install --cask jackpison/rclone-explorer/rclone-explorer
+```
+
+`brew upgrade --cask rclone-explorer` updates it and keeps your settings, saved tasks and mirrors. The first start of each version has to be allowed in the same way (step 3 above).
 
 ## First steps
 
@@ -320,9 +331,6 @@ First press **Lock** in Rclone Explorer, so the vault is not open in two places.
 **Is there a Mac version?**
 Yes, since version 6.0.0, for macOS 14.4 or later on Apple and Intel chips. See [Mac](#mac) for the first start.
 
-**Why does Windows warn about an unknown app?**
-Releases are not code-signed yet. Click **More info**, then **Run anyway**. See [Code signing policy](#code-signing-policy) for how to check a download.
-
 **Where are my saved tasks and mirrors?**
 Each copy keeps its own, and a portable copy keeps them in its own folder. **Settings → Tasks & mirrors** shows where, and imports them from another copy. See [Where things are stored](#where-things-are-stored).
 
@@ -355,9 +363,9 @@ Both update checks can be turned off in **Settings → Updates**. Settings, save
 
 To report a security problem, see [SECURITY.md](SECURITY.md).
 
-### Code signing policy
+### Check your download
 
-Releases are not code-signed yet, so Windows may warn the first time `Rclone Explorer.exe` runs (see [Windows](#windows)), and macOS asks you to allow the app (see [Mac](#mac)). To check that a download is genuine, compare its SHA-256 checksum with `SHA256SUMS.txt` on the release page (in PowerShell: `Get-FileHash <file>`; on a Mac: `shasum -a 256 <file>`).
+To check that a download is genuine, compare its SHA-256 checksum with `SHA256SUMS.txt` on the release page (in PowerShell: `Get-FileHash <file>`; on a Mac: `shasum -a 256 <file>`).
 
 - Every release is built from this repository by the [Build and release workflow](.github/workflows/update.yml) on GitHub Actions.
 - Committers, reviewers and release approvers: [Jackpison](https://github.com/Jackpison)

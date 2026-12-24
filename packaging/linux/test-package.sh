@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs, starts and removes the .deb or .rpm on the Linux this runs on
+# Installs, starts and removes the .deb, .rpm or Arch package on the Linux this runs on
 # (as root, in a throw-away container):
 #   packaging/linux/test-package.sh <folder with the packages>
 set -euo pipefail
@@ -19,6 +19,10 @@ elif command -v dnf >/dev/null; then
   install() { quiet dnf install -y "$@"; }
   remove() { quiet dnf remove -y "$1"; }
   pkg=$(ls "$1"/*.rpm); extra="xorg-x11-server-Xvfb"
+elif command -v pacman >/dev/null; then
+  install() { if [ -f "$1" ]; then quiet pacman -U --noconfirm "$@"; else quiet pacman -S --noconfirm "$@"; fi; }
+  remove() { quiet pacman -Rns --noconfirm "$1-bin"; }
+  pkg=$(ls "$1"/*.pkg.tar.zst); extra="xorg-server-xvfb"
 else
   install() { quiet zypper --non-interactive install --allow-unsigned-rpm "$@"; }
   remove() { quiet zypper --non-interactive remove "$1"; }
@@ -62,6 +66,7 @@ echo "started, with its own rclone"
 # installing it again (as an update does) and removing it
 if command -v dnf >/dev/null; then quiet dnf reinstall -y "$(realpath "$pkg")"
 elif command -v apt-get >/dev/null; then quiet apt-get install -y --reinstall "$(realpath "$pkg")"
+elif command -v pacman >/dev/null; then quiet pacman -U --noconfirm "$(realpath "$pkg")"
 else quiet zypper --non-interactive install --force --allow-unsigned-rpm "$(realpath "$pkg")"; fi
 remove rclone-explorer
 left=$(find /usr -name '*rclone-explorer*' -o -name '*RcloneExplorer*' | head)

@@ -22,7 +22,8 @@ runs:
         # newer systems than Ubuntu 22.04. Mac: up to 6.11, a list that changes
         # takes itself away from screen readers, which can also crash (fixed in 6.12).
         version: ${{ runner.os == 'macOS' && '6.12.1' || '6.11.3' }}
-        arch: ${{ runner.os == 'macOS' && 'clang_64' || 'linux_gcc_64' }}
+        host: ${{ runner.os == 'macOS' && 'mac' || (runner.arch == 'ARM64' && 'linux_arm64' || 'linux') }}
+        arch: ${{ runner.os == 'macOS' && 'clang_64' || (runner.arch == 'ARM64' && 'linux_gcc_arm64' || 'linux_gcc_64') }}
         setup-python: false
         cache: true
 

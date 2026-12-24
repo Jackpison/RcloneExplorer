@@ -89,6 +89,10 @@ jobs:
       - name: Use the app
         run: tools/mac-tests/walk.sh
 
+      - name: Homebrew
+        timeout-minutes: 10
+        run: tools/mac-tests/homebrew.sh dist
+
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -32,11 +32,17 @@ enum class Kind {
   MacApp,      // Mac disk image: the download page opens
   Flatpak,     // Flathub updates it: no checks at all
   Scoop,       // Windows zip installed by Scoop: `scoop update` updates it
+  Homebrew,    // Mac app installed by Homebrew: `brew upgrade` updates it
+  Aur,         // Arch package from the AUR: an AUR helper updates it
   Other        // built from source: the download page opens
 };
 Kind kind(bool portableMode, const QString &appDir = QString());
 // Where the .deb and .rpm put the program (packaging/linux/make-packages.sh).
 QString packageFolder();
+// The command that updates a copy which came through a package manager (empty
+// for every other kind), and the name of the manager when it is always the same.
+QString updateCommand(Kind kind);
+QString managerName(Kind kind);
 // The app folder is one of Scoop's: it holds Scoop's install.json and
 // manifest.json, or lies in …\scoop\apps\<name>\<version or current>.
 bool isScoopFolder(const QString &appDir);

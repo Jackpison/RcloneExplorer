@@ -259,8 +259,6 @@ table(["Download", "What it does"], [
      "`scoop bucket add rclone-explorer https://github.com/Jackpison/RcloneExplorer`, then "
      "`scoop install rclone-explorer`. Update it with `scoop update rclone-explorer`."],
 ], (0.36, 0.64))
-p("The app is not code-signed yet, so Windows may show *Windows protected your PC* the first time. "
-  "Click **More info**, then **Run anyway**.")
 note("Tip", "To check that a download is genuine, compare its SHA-256 checksum with `SHA256SUMS.txt` "
      "on the release page. In PowerShell: `Get-FileHash <file>`.")
 h2("Installing on Linux")
@@ -270,6 +268,8 @@ table(["System", "What to do"], [
     ["Fedora", f"Download `RcloneExplorer-{VERSION}-x86_64.rpm` and open it, or "
      "`sudo dnf install ./RcloneExplorer-*-x86_64.rpm`."],
     ["openSUSE Tumbleweed", "`sudo zypper install --allow-unsigned-rpm ./RcloneExplorer-*-x86_64.rpm`"],
+    ["ARM (Raspberry Pi, ARM laptops)", "The same files, ending in `aarch64` instead of `x86_64`. They "
+     "need Ubuntu 24.04, Debian 13 (also as Raspberry Pi OS), Fedora 40 or newer."],
     ["Others", "The AppImage, below."],
 ], (0.36, 0.64))
 p("A new version is installed the same way, over the old one. Your settings are kept.")
@@ -288,6 +288,9 @@ steps(f"Open `RcloneExplorer-{VERSION}-macos-universal.dmg` and drag **Rclone Ex
       "**Open Anyway**. On macOS 14 you can also right-click the app and choose **Open**.")
 p("This is needed once for each version. To update, download the new version, quit the app and drag "
   "the new one onto *Applications*. Your settings are kept.")
+p("With Homebrew: `brew tap jackpison/rclone-explorer https://github.com/Jackpison/RcloneExplorer`, then "
+  "`brew install --cask jackpison/rclone-explorer/rclone-explorer`. Update it with "
+  "`brew upgrade --cask rclone-explorer`.")
 h2("First start")
 p("Your rclone remotes appear on the Home page and in the sidebar. If you have none yet, click "
   "**New remote** on the Home page, or **+** next to *Remotes* in the sidebar, pick your service "

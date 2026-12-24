@@ -13,6 +13,8 @@
 -   **Missed schedules are made up for**: a task or mirror that was due while the app was closed runs once, about a minute after the next start. Turn it off in *Settings → General → Run missed schedules*
 -   **Mac version** (new): one download for Apple and Intel chips, macOS 14.4 or later, with everything the other versions have, such as mirrors, clouds as drives and Cryptomator vaults. It is not registered with Apple, so the first time you have to allow it in *System Settings → Privacy & Security*
 -   **`.deb` and `.rpm` packages for Linux**: install Rclone Explorer on Ubuntu, Debian, Mint, Fedora and openSUSE like any other program, with a menu entry and rclone included. The AppImage stays for all other systems
+-   **Linux on ARM** (new), such as Raspberry Pi and ARM laptops: `.deb`, `.rpm` and AppImage, for Ubuntu 24.04, Debian 13, Fedora 40 or newer
+-   **Homebrew** (new): install and update the Mac version by command
 -   **A few short lines say what will happen** in the Upload and Download windows (for Copy, Move and Sync), Mount, Two-way sync and New encrypted folder, like in New mirror
 
 ### Changed

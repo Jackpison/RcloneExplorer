@@ -13,9 +13,15 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 url="https://jackpison.github.io/RcloneExplorer/"
 summary="Browse, transfer and sync files on all your cloud storage with rclone"
 home=usr/lib/rclone-explorer
+cpu=$(uname -m)
+case $cpu in # the oldest system it runs on, see make-appimage.sh
+  x86_64) deb_cpu=amd64 glibc=2.35 ;;
+  aarch64) deb_cpu=arm64 glibc=2.39 ;;
+  *) echo "::error::no packages for $cpu"; exit 1 ;;
+esac
 
 # ---- the files
-(cd "$work" && "$top/dist/RcloneExplorer-$ver-x86_64.AppImage" --appimage-extract >/dev/null)
+(cd "$work" && "$top/dist/RcloneExplorer-$ver-$cpu.AppImage" --appimage-extract >/dev/null)
 app="$work/squashfs-root/usr"
 root="$work/root"
 mkdir -p "$root/$home/share" "$root/usr/bin"
@@ -31,12 +37,12 @@ chmod -R u=rwX,go=rX "$root"
 # ---- what the system has to provide: every library that is not in the package
 needed=$(find "$root/$home" -type f -exec sh -c 'objdump -p "$1" 2>/dev/null' _ {} \; |
          awk '/NEEDED/ {print $2}' | sort -u)
-deb="libc6 (>= 2.35), libssl3 | libssl3t64, ca-certificates"
-rpm=$'libc.so.6(GLIBC_2.35)(64bit)\nlibssl.so.3()(64bit)\nca-certificates'
+deb="libc6 (>= $glibc), libssl3 | libssl3t64, ca-certificates"
+rpm="libc.so.6(GLIBC_$glibc)(64bit)"$'\nlibssl.so.3()(64bit)\nca-certificates'
 for lib in $needed; do
   [ -e "$root/$home/lib/$lib" ] && continue
   case $lib in
-    ld-linux-x86-64.so.2|libc.so.6|libm.so.6|libdl.so.2|libpthread.so.0|libresolv.so.2|librt.so.1) continue ;;
+    ld-linux-x86-64.so.2|ld-linux-aarch64.so.1|libc.so.6|libm.so.6|libdl.so.2|libpthread.so.0|libresolv.so.2|librt.so.1) continue ;;
     libEGL.so.1) p=libegl1 ;;
     libGL.so.1) p=libgl1 ;;
     libGLX.so.0) p=libglx0 ;;
@@ -67,7 +73,7 @@ mkdir "$work/deb/DEBIAN"
 cat > "$work/deb/DEBIAN/control" <<END
 Package: rclone-explorer
 Version: $ver
-Architecture: amd64
+Architecture: $deb_cpu
 Maintainer: Jackpison <Jackpison@users.noreply.github.com>
 Installed-Size: $(du -sk "$root" | cut -f1)
 Depends: $deb
@@ -78,7 +84,7 @@ Homepage: $url
 Description: $summary
 $(sed 's/^/ /' <<<"$about")
 END
-dpkg-deb --root-owner-group -Zxz --build "$work/deb" "dist/RcloneExplorer-$ver-x86_64.deb" &
+dpkg-deb --root-owner-group -Zxz --build "$work/deb" "dist/RcloneExplorer-$ver-$cpu.deb" &
 making_deb=$! # both take a minute
 
 # ---- .rpm (libraries are named by their files: Fedora and openSUSE call the packages differently)
@@ -111,7 +117,7 @@ cp -a "$root/." "%{buildroot}/"
 /usr/share/metainfo/io.github.jackpison.RcloneExplorer.metainfo.xml
 /usr/share/doc/rclone-explorer
 END
-rpmbuild -bb --quiet --target x86_64 --define "_topdir $work/rpm" "$work/app.spec"
-mv "$work"/rpm/RPMS/x86_64/*.rpm "dist/RcloneExplorer-$ver-x86_64.rpm"
+rpmbuild -bb --quiet --target "$cpu" --define "_topdir $work/rpm" "$work/app.spec"
+mv "$work/rpm/RPMS/$cpu/"*.rpm "dist/RcloneExplorer-$ver-$cpu.rpm"
 wait $making_deb
 ls -l dist/*.deb dist/*.rpm

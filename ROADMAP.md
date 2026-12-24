@@ -223,11 +223,26 @@ source; This PC screenshots; animated light/dark switch (inspired by Magic UI's
 [Animated Theme Toggler](https://magicui.design/docs/components/animated-theme-toggler)),
 which also hides the restyling pause; shadowed-name warnings tidied.
 
+## Package managers
+
+- [ ] **AUR** (Arch, Manjaro, EndeavourOS): every push tests the package in an
+  Arch container, and each release has its files in the `aur-<version>`
+  artifact. Publishing is an owner's step, see `packaging/aur/README.md`; then
+  change "Coming soon" in README.md and `site/download.html`.
+- [ ] **Chocolatey**, after 6.0.0: needs an account and their review.
+- [x] **Homebrew**: this repository is the tap. The release job writes
+  `Casks/rclone-explorer.rb`; `tools/mac-tests/homebrew.sh` tests it on both
+  Macs with each build, and from GitHub after a release.
+- [x] **Linux on ARM** (6.0.0): `.deb`, `.rpm` and AppImage, built and tested on
+  GitHub's ARM machines, not on a real Raspberry Pi. Qt's ARM build needs glibc
+  2.38, so Ubuntu 24.04 and Debian 13 are the oldest.
+- [ ] **Windows on ARM**: only if people ask; the normal version runs there.
+
 ## Windows
 
 - [ ] **winget** (`winget install Jackpison.RcloneExplorer`): the release
   workflow writes the files (manifest version 1.28.0), and the manual
-  *Scoop and winget* workflow checks them with the latest winget and installs and
+  *Scoop, winget and Homebrew* workflow checks them with the latest winget and installs and
   uninstalls through winget for both scopes on a real Windows machine (passed
   for 5.5.1). Submitted 17 December 2026 as microsoft/winget-pkgs#509122,
   waiting for Microsoft's checks. Later versions can be submitted with

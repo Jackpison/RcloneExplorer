@@ -1947,6 +1947,7 @@ void MainWindow::offerAppUpdate(bool interactive) {
                   .arg(mLatestApp.version.toHtmlEscaped(), current));
   QString info;
   const bool install = AppUpdater::canInstall();
+  const QString command = AppUpdate::updateCommand(AppUpdater::kind());
   if (AppUpdater::kind() == AppUpdate::Kind::PortableZip) {
     info = tr("It is downloaded from GitHub, checked against its published checksum and "
               "installed into this folder; Rclone Explorer then restarts. Your settings, "
@@ -1954,9 +1955,14 @@ void MainWindow::offerAppUpdate(bool interactive) {
   } else if (install) {
     info = tr("Its setup is downloaded from GitHub, checked against its published "
               "checksum and run; Rclone Explorer then restarts. Your settings are kept.");
-  } else if (AppUpdater::kind() == AppUpdate::Kind::Scoop) {
-    info = tr("Rclone Explorer was installed with Scoop, so update it with Scoop, which keeps "
-              "your settings, tasks and mirrors:<br><br><code>scoop update rclone-explorer</code>");
+  } else if (AppUpdater::kind() == AppUpdate::Kind::Aur) {
+    info = tr("Rclone Explorer was installed from the AUR, so update it there, with yay or the "
+              "helper you use. Your settings, tasks and mirrors are kept:"
+              "<br><br><code>%1</code>").arg(command);
+  } else if (!command.isEmpty()) {
+    info = tr("Rclone Explorer was installed with %1, so update it with %1, which keeps "
+              "your settings, tasks and mirrors:<br><br><code>%2</code>")
+               .arg(AppUpdate::managerName(AppUpdater::kind()), command);
   } else if (AppUpdater::kind() == AppUpdate::Kind::Package) {
     info = tr("Download the .deb or .rpm from the release page and install it over this version. "
               "Your settings, tasks and mirrors are kept.");
@@ -1973,10 +1979,9 @@ void MainWindow::offerAppUpdate(bool interactive) {
                      mLatestApp.version.toHtmlEscaped());
   }
   box.setInformativeText(info);
-  const bool scoop = AppUpdater::kind() == AppUpdate::Kind::Scoop;
-  auto *go = box.addButton(install  ? tr("Update now")
-                           : scoop  ? tr("Copy command")
-                                    : tr("Open download page"),
+  auto *go = box.addButton(install              ? tr("Update now")
+                           : command.isEmpty() ? tr("Open download page")
+                                               : tr("Copy command"),
                            QMessageBox::AcceptRole);
   auto *skip = box.addButton(tr("Skip this version"), QMessageBox::RejectRole);
   box.addButton(tr("Later"), QMessageBox::RejectRole);
@@ -1987,8 +1992,8 @@ void MainWindow::offerAppUpdate(bool interactive) {
   } else if (box.clickedButton() == go) {
     if (install) {
       installAppUpdate();
-    } else if (scoop) {
-      QGuiApplication::clipboard()->setText(QStringLiteral("scoop update rclone-explorer"));
+    } else if (!command.isEmpty()) {
+      QGuiApplication::clipboard()->setText(command);
     } else {
       QDesktopServices::openUrl(mLatestApp.page.isValid()
                                     ? mLatestApp.page
