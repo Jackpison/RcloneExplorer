@@ -455,7 +455,7 @@ None of these delete your rclone remotes (`rclone.conf`). To remove a remote too
 
 ## Building from source
 
-Pull requests are welcome, please against the `dev` branch. Every push is built and tested by GitHub Actions ([`update.yml`](.github/workflows/update.yml)) for Windows, Linux (also on ARM), Mac and the Flatpak. Builds of `dev` are then opened and used like a person would on real Windows machines and Macs ([`windows-tests.yml`](.github/workflows/windows-tests.yml), [`mac.yml`](.github/workflows/mac.yml)), and the Linux packages are installed on six systems. Pushing a tag that matches `VERSION`, such as `v5.5.0`, publishes a release with the Windows installer and portable zip, the Linux packages, the Mac disk image and their checksums, which is then installed and updated through Scoop and winget ([`packages.yml`](.github/workflows/packages.yml)).
+Pull requests are welcome, please against the `dev` branch. Every push is built and tested by GitHub Actions ([`update.yml`](.github/workflows/update.yml)) for Windows, Linux (also on ARM), Mac and the Flatpak. Builds of `dev` are then opened and used like a person would on real Windows machines and Macs ([`windows-tests.yml`](.github/workflows/windows-tests.yml), [`mac.yml`](.github/workflows/mac.yml)), and the Linux packages are installed on ten systems, the Mac version also with Homebrew. Pushing a tag that matches `VERSION`, such as `v5.5.0`, publishes a release with the Windows installer and portable zip, the Linux packages, the Mac disk image and their checksums, which is then installed and updated through Scoop and winget ([`packages.yml`](.github/workflows/packages.yml)).
 
 <details>
 <summary><b>Build it on Windows or Linux</b></summary>
