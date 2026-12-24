@@ -5,9 +5,9 @@
 <p align="center"><b>All your clouds in one window.</b><br>A modern rclone GUI for Windows, Linux and Mac: browse, transfer, mirror, mount and schedule,<br>with the full power of <a href="https://rclone.org/">rclone</a> and no command line.</p>
 
 <p align="center">
-  <a href="../../releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/DOWNLOAD-WINDOWS-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
-  <a href="../../releases/latest"><img alt="Download for Linux" src="https://img.shields.io/badge/DOWNLOAD-LINUX-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
-  <a href="../../releases/latest"><img alt="Download for Mac" src="https://img.shields.io/badge/DOWNLOAD-MAC-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
+  <a href="https://jackpison.github.io/RcloneExplorer/download.html#windows"><img alt="Download for Windows" src="https://img.shields.io/badge/DOWNLOAD-WINDOWS-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
+  <a href="https://jackpison.github.io/RcloneExplorer/download.html#linux"><img alt="Download for Linux" src="https://img.shields.io/badge/DOWNLOAD-LINUX-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
+  <a href="https://jackpison.github.io/RcloneExplorer/download.html#mac"><img alt="Download for Mac" src="https://img.shields.io/badge/DOWNLOAD-MAC-F5B70A?style=for-the-badge&labelColor=1C1C1C"></a>
   <a href="https://jackpison.github.io/RcloneExplorer/"><img alt="Website" src="https://img.shields.io/badge/WEBSITE-1C1C1C?style=for-the-badge"></a>
   <a href="docs/Rclone-Explorer-Guide.pdf"><img alt="User guide (PDF)" src="https://img.shields.io/badge/USER_GUIDE-1C1C1C?style=for-the-badge"></a>
   <a href="https://github.com/sponsors/Jackpison"><img alt="Sponsor" src="https://img.shields.io/badge/SPONSOR-1C1C1C?style=for-the-badge&logo=githubsponsors&logoColor=EA4AAA"></a>
@@ -128,21 +128,32 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 
 ## Download and install
 
-All downloads are on the [latest release](../../releases/latest). rclone is included; you don't need to install it separately.
+**[Open the download page](https://jackpison.github.io/RcloneExplorer/download.html)**: it picks out your system and has a button for every file. Everything is also on the [latest release](../../releases/latest) here on GitHub. rclone is included.
 
-| System | Download | Notes |
+| System | Choose this | Good to know |
 |---|---|---|
-| Windows 10 / 11 | `RcloneExplorer-<version>-windows-x64-setup.exe` | Installer, with Start menu entry and uninstaller |
-| Windows 10 / 11 | `RcloneExplorer-<version>-windows-x64-portable.zip` | Portable: unzip anywhere, even a USB stick |
-| Windows 10 / 11 | [Scoop](#with-scoop) | `scoop install rclone-explorer` |
-| Ubuntu 22.04+, Debian 12+, Mint 21+ | `RcloneExplorer-<version>-x86_64.deb` | Installs like any other program, with a menu entry |
-| Fedora, openSUSE Tumbleweed | `RcloneExplorer-<version>-x86_64.rpm` | The same for these systems |
-| Any Linux | `RcloneExplorer-<version>-x86_64.AppImage` | One file, nothing to install, runs on most distributions |
-| Mac, macOS 14.4 or later (new) | `RcloneExplorer-<version>-macos-universal.dmg` | For Apple and Intel chips |
+| **Windows 10 / 11** | Setup `…-windows-x64-setup.exe` | Start menu entry, updates itself |
+| | Portable `…-windows-x64-portable.zip` | Unzip anywhere, even on a USB stick |
+| | [Scoop](#with-scoop) | Install and update by command |
+| **Ubuntu 22.04+, Debian 12+, Mint 21+** | `…-x86_64.deb` | Installs like any other program |
+| **Fedora, openSUSE Tumbleweed** | `…-x86_64.rpm` | The same for these systems |
+| **Any other Linux** | `…-x86_64.AppImage` | One file, nothing to install, updates itself |
+| **Mac, macOS 14.4 or later** (new) | `…-macos-universal.dmg` | For Apple and Intel chips |
 
-The Linux downloads are for 64-bit Intel and AMD computers (x86_64).
+The Windows and Linux downloads are for 64-bit Intel and AMD computers. Each release has `SHA256SUMS.txt` to [check your download](#security).
 
-Each release also has `SHA256SUMS.txt` to check your download.
+**More ways to install, not ready yet**
+
+| | For | Where it stands |
+|---|---|---|
+| winget | Windows | Sent to Microsoft, waiting for approval |
+| Homebrew | Mac | Coming soon |
+| AUR | Arch, Manjaro, EndeavourOS | Coming soon |
+| Chocolatey | Windows | Coming soon |
+| Windows on ARM | Snapdragon laptops | Being looked at; the normal version runs there too, only slower |
+| Linux on ARM | Raspberry Pi, ARM laptops | Being looked at |
+
+Missing yours? [Ask for it](../../issues).
 
 ### Windows
 
@@ -296,6 +307,12 @@ Every storage type rclone supports: Google Drive, OneDrive, Dropbox, pCloud, Koo
 
 **Can it open Cryptomator vaults?**
 Yes, on Windows, Linux (not the Flatpak) and Mac, on any cloud rclone supports. It can make new vaults too. Recovery keys, forgotten passwords and vaults of Cryptomator Hub need the Cryptomator app. Keep your password and recovery key safe: without them nobody can open the files. Rclone Explorer is not made or endorsed by the Cryptomator team.
+
+**How do I open the same vault in the Cryptomator app?**
+First press **Lock** in Rclone Explorer, so the vault is not open in two places. The Cryptomator app needs the *encrypted* folder, the one with `vault.cryptomator` in it, not the unlocked drive.
+
+- **On a phone:** choose *Add existing vault*, sign in to your cloud and pick the vault's folder.
+- **On a computer:** the folder has to be reachable as files, through your cloud's own sync app or by mounting the cloud in Rclone Explorer (**Mount**). Then choose *Add existing vault* and select `vault.cryptomator` in that folder.
 
 **How is it different from rclone's built-in web GUI?**
 `rclone gui` runs in your web browser. Rclone Explorer is a desktop app with tabs, saved tasks and schedules, mirrors across clouds, drive mounting, a tray icon, start at login and self-updates, and it comes with rclone included.

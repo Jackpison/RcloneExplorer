@@ -574,6 +574,10 @@ p("To add files without opening the vault first, choose it under **Store as** in
   "(it is chosen already when you upload from the vault's folder). The app asks for the password, "
   "copies the files in and locks the vault again. They need free space on this computer until they "
   "are uploaded. A saved task can't do this, because it would need the password.")
+p("The same vault opens in Cryptomator's own phone and desktop apps. Press **Lock** here first, then "
+  "choose *Add existing vault* there. It asks for the encrypted folder, the one with "
+  "vault.cryptomator in it, not for the unlocked drive. On a computer you reach that folder through "
+  "your cloud's sync app, or by mounting the cloud here.")
 p("Your password is never saved. If you lose it and the recovery key, nobody can open the "
   "files, so keep both safe. On Windows this needs "
   "WinFsp, like mounting; the Flatpak version can't open vaults.")
