@@ -51,6 +51,21 @@ private slots:
     Theme::warn(card, "Vault", "A program still uses the vault.", QString());
   }
 
+  // the transfer finished: "Cancel it?" makes no sense any more
+  void withdrawn() {
+    QWidget window;
+    window.show();
+    auto *card = new QWidget(&window), *other = new QWidget(&window);
+    bool stayed = false;
+    QTimer::singleShot(100, card, [&, card, other]() {
+      Theme::withdrawQuestion(other);
+      stayed = shown() && shown()->isVisible();
+      Theme::withdrawQuestion(card);
+    });
+    QVERIFY(!Theme::confirm(card, "Transfer", "Cancel it?", QString(), "Cancel", "Keep"));
+    QVERIFY(stayed);
+  }
+
   void askedByAWindowThatGoesAway() {
     auto *window = new QWidget;
     window->show();

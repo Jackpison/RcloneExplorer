@@ -74,6 +74,7 @@ VaultWidget::VaultWidget(VaultSession *session, QWidget *parent)
                 tr("Close the files and folders you opened from it, then lock it again."));
   });
   connect(mSession, &VaultSession::ended, this, [this](const QString &error) {
+    Theme::withdrawQuestion(this);
     emit finished();
     if (error.isEmpty()) {
       emit closed();

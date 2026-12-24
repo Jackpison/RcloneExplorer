@@ -209,6 +209,7 @@ JobWidget::JobWidget(QProcess *process, const QString &info,
 
     mRunning = false;
     mPaused = false;
+    Theme::withdrawQuestion(this);
     if (mPause) {
       mPause->hide();
     }

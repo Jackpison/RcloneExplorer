@@ -79,6 +79,7 @@ MountWidget::MountWidget(QProcess *process, const QString &remote,
       mProcess->deleteLater();
     }
     mRunning = false;
+    Theme::withdrawQuestion(this);
     const bool ok = !failedToStart && exitStatus == QProcess::NormalExit && status == 0;
     if (ok) {
       Theme::setStatus(ui.showDetails, "done");

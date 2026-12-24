@@ -101,4 +101,8 @@ bool confirm(QWidget *parent, const QString &title, const QString &question,
              const QString &rejectText,
              QMessageBox::Icon icon = QMessageBox::Question);
 
+// Closes what `asker` is asking, as a no: it ended by itself, so there is
+// nothing left to stop.
+void withdrawQuestion(QWidget *asker);
+
 } // namespace Theme

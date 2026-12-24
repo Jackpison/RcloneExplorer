@@ -1347,6 +1347,8 @@ void installMessageBoxFix() { qApp->installEventFilter(new MessageBoxFix(qApp));
 } // namespace
 
 namespace {
+constexpr char kAsker[] = "asker";
+
 // A message window for `asker`, a card or a page. It belongs to the window the
 // asker is in: a card can go away while it asks (the transfer ended by itself),
 // and then the question closes unanswered. Null once that window is gone too.
@@ -1357,6 +1359,7 @@ QPointer<QMessageBox> messageBox(QWidget *asker, const QString &title, const QSt
     QObject::connect(asker, &QObject::destroyed, box, &QDialog::reject);
   }
   box->setObjectName("ConfirmBox");
+  box->setProperty(kAsker, QVariant::fromValue(asker));
   box->setWindowTitle(title);
   box->setIcon(icon);
   // plain text, made bold by the style: bold markup was measured in the
@@ -1387,6 +1390,15 @@ bool confirm(QWidget *parent, const QString &title, const QString &question,
   const bool yes = box && box->clickedButton() == accept && (asker || !parent);
   delete box;
   return yes;
+}
+
+void withdrawQuestion(QWidget *asker) {
+  const auto boxes = asker->window()->findChildren<QMessageBox *>("ConfirmBox");
+  for (QMessageBox *box : boxes) {
+    if (box->property(kAsker).value<QWidget *>() == asker) {
+      box->reject();
+    }
+  }
 }
 
 void warn(QWidget *parent, const QString &title, const QString &text, const QString &detail) {
