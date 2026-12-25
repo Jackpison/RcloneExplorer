@@ -18,6 +18,15 @@ in a release, and mention it in `CHANGELOG.md`.
 - [ ] macOS 26: not tried yet, GitHub had no free machine. Run the *Mac* workflow by
   hand with `run_id` and `repeat` set.
 
+## Maybe later
+
+Ideas from users. Nothing is planned or promised.
+
+- **Dual panel**: two folders side by side in the file browser, to drag files
+  and folders between two clouds. Asked for by a user in December 2026.
+  Today: *Tools → Copy to another remote…*. If it is ever built: off by
+  default, and a mockup first.
+
 ## Plan on hold
 
 **On hold** (owner, 20 December 2026): not to be built until users
