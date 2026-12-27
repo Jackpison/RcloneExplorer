@@ -128,6 +128,7 @@ private:
 
 
   bool mFirstTime = true;
+  bool mLookingForRclone = true; // until the first answer: neither found nor missing
 
   // rclone download / update
   RcloneUpdater *mUpdater = nullptr;

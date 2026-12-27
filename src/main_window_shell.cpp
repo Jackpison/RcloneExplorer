@@ -1365,7 +1365,8 @@ void MainWindow::fitHomeTitle() {
   const int width = qMax(room, mHomeTitle->fontMetrics().horizontalAdvance("afternoon"));
   for (QLabel *label : {mHomeTitle, mHomeSubtitle}) {
     if (label) {
-      label->setMinimumHeight(label->wordWrap() ? label->heightForWidth(width) : 0);
+      // -1 for a label that is still empty
+      label->setMinimumHeight(label->wordWrap() ? qMax(0, label->heightForWidth(width)) : 0);
     }
   }
 }

@@ -2,9 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Upload into a selected folder**: select a folder and *Upload* is there next to *Download*, also in the right-click menu and with Ctrl+U. Before, you had to open the folder first ([#13](https://github.com/Jackpison/RcloneExplorer/issues/13))
+
 ### Fixed
 
 - Home fits small windows: on a new setup the welcome text, its boxes and the "Open the user guide" button were cut off on the right, and with remotes added the greeting could lose its last letters.
+- A slow first start no longer says "rclone not found" while the app is still looking for it.
 
 ## [6.0.0] - 2026-12-24
 

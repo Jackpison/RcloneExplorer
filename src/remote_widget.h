@@ -117,6 +117,7 @@ private:
   QAction *mCopyPath = nullptr;
   QAction *mMakeCopy = nullptr;
   QAction *mNewTab = nullptr;
+  QToolButton *mUploadInto = nullptr; // next to Download, for one selected folder
   QAction *mMirror = nullptr;
   QAction *mPin = nullptr; // "Pin to Home" / "Unpin from Home"
   void addPinAction(QMenu *menu);

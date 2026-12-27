@@ -643,7 +643,7 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    QModelIndex index = currentFolder();
+    QModelIndex index = targetFolder(); // the selected folder, or this one
     if (!index.isValid()) {
       return; // the list of drives: nothing to do here
     }
@@ -972,7 +972,9 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   }
   ui.upload->setShortcut(QKeySequence(tr("Ctrl+U")));
   ui.download->setShortcut(QKeySequence(tr("Ctrl+D")));
-  addAction(ui.download); // the key works with nothing selected too: this folder
+  // the keys work whether their buttons are shown or not
+  addAction(ui.download);
+  addAction(ui.upload);
   ui.refresh->setShortcut(QKeySequence::Refresh);
 #ifdef Q_OS_MACOS
   // MacBooks have no Del key: Command+Backspace deletes, as in the Finder
@@ -1193,6 +1195,14 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   selRow->addWidget(mCount);
   selRow->addSpacing(4);
   primary(ui.buttonDownload, selRow);
+  // Upload's own icon is drawn for the gold button, not for this one
+  auto *into = new QAction(Theme::icon("upload"), ui.upload->text(), this);
+  into->setToolTip(tr("Upload files or a folder into the selected folder (Ctrl+U)"));
+  QObject::connect(into, &QAction::triggered, ui.upload, &QAction::trigger);
+  mUploadInto = new QToolButton;
+  mUploadInto->setAutoRaise(ui.buttonDownload->autoRaise());
+  mUploadInto->setDefaultAction(into);
+  primary(mUploadInto, selRow);
   primary(ui.buttonRename, selRow);
   primary(ui.buttonMove, selRow);
   ui.buttonPurge->setProperty("danger", true);
@@ -2246,7 +2256,7 @@ void RemoteWidget::updateSelectionUi() {
 
   ui.refresh->setEnabled(folder.isValid());
   ui.mkdir->setEnabled(folder.isValid() && !shared);
-  ui.upload->setEnabled(folder.isValid() && !shared);
+  ui.upload->setEnabled(tf.isValid() && !shared);
   ui.download->setEnabled(n > 0 || folder.isValid());
   ui.rename->setEnabled(one && !anyTop && !shared);
   ui.move->setEnabled(n > 0 && !anyTop && !shared);
@@ -2271,6 +2281,7 @@ void RemoteWidget::updateSelectionUi() {
   if (auto *clear = ui.buttons->findChild<QToolButton *>("ClearSelection")) {
     clear->setVisible(n > 0);
   }
+  mUploadInto->setVisible(oneFolder && ui.upload->isEnabled());
   ui.buttonRename->setVisible(one);
   ui.buttonMount->setVisible(!IsFlatpak());
   mCount->setText(tr("%n selected", nullptr, n));
@@ -2430,14 +2441,18 @@ void RemoteWidget::fillMoreMenu(QMenu *menu, bool forContextMenu) {
     return ForMessage(t);
   };
 
+  auto addUpload = [this, menu]() {
+    // the button's own icon is drawn for the gold button, not for a menu
+    auto *upload = menu->addAction(Theme::icon("upload"), ui.upload->text(), ui.upload,
+                                   &QAction::trigger);
+    upload->setShortcut(ui.upload->shortcut());
+    upload->setEnabled(ui.upload->isEnabled());
+  };
+
   if (forContextMenu) {
     if (n == 0) {
       menu->addAction(ui.mkdir);
-      // the button's own icon is drawn for the gold button, not for a menu
-      auto *upload = menu->addAction(Theme::icon("upload"), ui.upload->text(), ui.upload,
-                                     &QAction::trigger);
-      upload->setShortcut(ui.upload->shortcut());
-      upload->setEnabled(ui.upload->isEnabled());
+      addUpload();
       menu->addAction(ui.refresh);
     } else {
       if (oneFile) {
@@ -2455,6 +2470,9 @@ void RemoteWidget::fillMoreMenu(QMenu *menu, bool forContextMenu) {
         QObject::connect(open, &QAction::triggered, this, [this, f]() { navigateTo(f); });
       }
       menu->addAction(ui.download);
+      if (oneFolder) {
+        addUpload();
+      }
       if (n == 1) {
         menu->addAction(ui.rename);
       }
@@ -2727,7 +2745,7 @@ bool RemoteWidget::eventFilter(QObject *o, QEvent *e) {
 
 void RemoteWidget::updateCommandBar() {
   // Step down gracefully as the window gets narrower so buttons never
-  // overlap: all labels -> the first few -> icons only. Labels that are
+  // overlap: labels go one by one from the end, then icons only. Labels that are
   // hidden stay available as tooltips.
   QList<QToolButton *> shown;
   for (QToolButton *b : std::as_const(mPrimaryButtons)) {
@@ -2743,12 +2761,18 @@ void RemoteWidget::updateCommandBar() {
   const int fixed = (mCount && mCount->isVisible() ? mCount->sizeHint().width() + 8 : 0) +
                     3 * 40 + 130 + 90 + labelWidth(mToolsButton);
   const int avail = ui.buttons->width();
-  int full = fixed, partial = fixed;
-  for (int i = 0; i < shown.size(); ++i) {
-    full += labelWidth(shown[i]);
-    partial += i < 2 ? labelWidth(shown[i]) : iconWidth(shown[i]);
+  int need = fixed;
+  for (QToolButton *b : std::as_const(shown)) {
+    need += labelWidth(b);
   }
-  const int labelled = avail >= full ? int(shown.size()) : avail >= partial ? 2 : 0;
+  int labelled = int(shown.size());
+  while (labelled > 0 && need > avail) {
+    --labelled;
+    need += iconWidth(shown[labelled]) - labelWidth(shown[labelled]);
+  }
+  if (labelled < 2 && labelled < shown.size()) {
+    labelled = 0; // a single label looks odd
+  }
   for (int i = 0; i < shown.size(); ++i) {
     QToolButton *b = shown[i];
     const bool text = i < labelled;
