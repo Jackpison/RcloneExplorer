@@ -7,8 +7,15 @@ set -euo pipefail
 log=/tmp/packages.log
 screen=$((100 + RANDOM % 800))
 fail() { tail -30 "$log"; echo "::error::$PRETTY_NAME: $1"; exit 1; }
-# twice, since a mirror can be busy
-quiet() { "$@" >"$log" 2>&1 || { sleep 5; "$@" >"$log" 2>&1; } || fail "$*"; }
+# up to three times, since a mirror can be busy or slow
+quiet() {
+  local pause
+  for pause in 10 60 0; do
+    "$@" >"$log" 2>&1 && return
+    sleep $pause
+  done
+  fail "$*"
+}
 if command -v apt-get >/dev/null; then
   export DEBIAN_FRONTEND=noninteractive
   quiet apt-get update
