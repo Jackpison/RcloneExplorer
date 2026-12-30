@@ -27,6 +27,13 @@ Ideas from users. Nothing is planned or promised.
   Today: *Tools → Copy to another remote…*. If it is ever built: off by
   default, and a mockup first.
 
+## Waiting for rclone
+
+- **FileLu, files at the top**: worked around in the app (`fileSpec()` and
+  `cat()` in `src/rclone_commands.cpp`), reported as
+  [rclone/rclone#10811](https://github.com/rclone/rclone/issues/10811). Once it is
+  fixed there and every rclone the app supports has the fix, both can go.
+
 ## Plan on hold
 
 **On hold** (owner, 20 December 2026): not to be built until users
