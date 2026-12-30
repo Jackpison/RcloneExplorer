@@ -198,4 +198,7 @@ private:
   void openItem(const QModelIndex &index);
   void makeCopy(const QModelIndex &index);
   QString spec(const QModelIndex &index) const; // "remote:path"
+  // the same for a file or folder rclone is asked to change, also of this PC
+  QString itemSpec(const QModelIndex &index) const;
+  QString mType; // of the remote, such as "drive"
 };

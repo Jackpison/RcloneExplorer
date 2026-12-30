@@ -314,7 +314,7 @@ QString root = isLocal ? "/" : QString();
       process.setProgram(GetRclone());
       process.setArguments(
           QStringList() << "moveto" << GetRcloneConf() << GetDriveSharedWithMe()
-                        << GetDefaultRcloneOptionsList() << remote + ":" + path
+                        << GetDefaultRcloneOptionsList() << itemSpec(index)
                         << remote + ":" + parentDir.filePath(name));
       process.setProcessChannelMode(QProcess::MergedChannels);
 
@@ -406,7 +406,7 @@ QString root = isLocal ? "/" : QString();
         continue; // this one is there already
       }
       steps.append({ForMessage(name),
-                    {"moveto", remote + ":" + p,
+                    {"moveto", itemSpec(i),
                      destSpec + (dest.isEmpty() ? QString() : "/") + name}});
     }
     if (steps.isEmpty()) {
@@ -499,8 +499,7 @@ QString root = isLocal ? "/" : QString();
       if (p.isEmpty() || p == "." || p == "/" || model->isTopLevel(i)) {
         continue; // never the top of a remote, whatever the buttons said
       }
-      steps.append({names[k], {model->isFolder(i) ? "purge" : "deletefile",
-                               remote + ":" + p}});
+      steps.append({names[k], {model->isFolder(i) ? "purge" : "deletefile", itemSpec(i)}});
       items << i;
     }
     if (steps.isEmpty()) {
@@ -589,7 +588,7 @@ QString root = isLocal ? "/" : QString();
       settings->setValue("Settings/streamConfirmed", true);
     }
 
-    emit addStream(remote + ":" + path, stream);
+    emit addStream(itemSpec(index), stream);
   });
 
   QObject::connect(ui.checkBoxShared, &QCheckBox::toggled, ui.shared,
@@ -628,7 +627,7 @@ QString root = isLocal ? "/" : QString();
     process.setProgram(GetRclone());
     process.setArguments(
         QStringList() << "link" << GetRcloneConf() << GetDriveSharedWithMe()
-                      << GetDefaultRcloneOptionsList() << remote + ":" + path);
+                      << GetDefaultRcloneOptionsList() << itemSpec(index));
     process.setProcessChannelMode(QProcess::MergedChannels);
     ProgressDialog progress("Fetch Public Link", "Fetching link for...",
                             pathMsg, &process, this, false, true);
@@ -676,6 +675,9 @@ QString root = isLocal ? "/" : QString();
         return;
       }
       TransferDialog t(true, false, remote, model->path(index), model->isFolder(index), this);
+      if (!model->isFolder(index)) {
+        t.setRemoteSource(itemSpec(index));
+      }
       runTransfer(&t);
       return;
     }
@@ -886,6 +888,10 @@ RemoteWidget::~RemoteWidget() {}
 // ---------------------------------------------------------------------------
 
 void RemoteWidget::setRemoteType(const QString &type) {
+  mType = type;
+  if (mPane) {
+    mPane->setRemoteType(type);
+  }
   if (mTypeLabel) {
     mTypeLabel->setText(type);
   }
@@ -1779,7 +1785,14 @@ QString RemoteWidget::spec(const QModelIndex &index) const {
   if (p == ".") {
     p.clear();
   }
-  return mRemote + ":" + p;
+  return mModel->isFolder(index) ? mRemote + ":" + p
+                                 : RcloneCommands::fileSpec(mType, mRemote, p);
+}
+
+QString RemoteWidget::itemSpec(const QModelIndex &index) const {
+  const QString p = mModel->path(index).path();
+  return mModel->isFolder(index) ? mRemote + ":" + p
+                                 : RcloneCommands::fileSpec(mType, mRemote, p);
 }
 
 void RemoteWidget::navigateTo(const QModelIndex &folderIn, bool remember) {
@@ -2641,7 +2654,6 @@ void RemoteWidget::makeCopy(const QModelIndex &indexIn) {
   }
   const QString name = mModel->data(index, Qt::DisplayRole).toString();
   const QString copyName = OpenLocally::copyName(name, mModel->isFolder(index), taken);
-  const QString from = mModel->path(index).path();
   const QString parent = mModel->path(folder).path();
   const QString to = (parent == "." ? QString() : parent + "/") + copyName;
   QProcess process;
@@ -2649,7 +2661,7 @@ void RemoteWidget::makeCopy(const QModelIndex &indexIn) {
   process.setProgram(GetRclone());
   process.setArguments(QStringList() << (mModel->isFolder(index) ? "copy" : "copyto")
                                      << GetRcloneConf() << GetDriveSharedWithMe()
-                                     << GetDefaultRcloneOptionsList() << mRemote + ":" + from
+                                     << GetDefaultRcloneOptionsList() << itemSpec(index)
                                      << mRemote + ":" + to);
   process.setProcessChannelMode(QProcess::MergedChannels);
   ProgressDialog progress(tr("Make a copy"), tr("Copying…"), ForMessage(copyName), &process, this);

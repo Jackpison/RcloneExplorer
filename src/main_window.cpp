@@ -1769,7 +1769,7 @@ void MainWindow::addStream(const QString &remote, const QString &stream) {
   }
   UseRclonePassword(rclone);
   rclone->start(GetRclone(),
-                QStringList() << "cat" << GetRcloneConf() << remote,
+                GetRcloneConf() + RcloneCommands::cat(remote),
                 QIODevice::ReadOnly);
 }
 

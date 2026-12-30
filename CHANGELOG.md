@@ -10,6 +10,7 @@
 
 - Home fits small windows: on a new setup the welcome text, its boxes and the "Open the user guide" button were cut off on the right, and with remotes added the greeting could lose its last letters.
 - A slow first start no longer says "rclone not found" while the app is still looking for it.
+- **FileLu**: files at the top of the account can be opened, previewed, downloaded, renamed, moved and deleted. rclone took them for folders and answered "directory not found".
 
 ## [6.0.0] - 2026-12-24
 

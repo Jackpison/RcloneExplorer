@@ -15,6 +15,21 @@ private slots:
     QCOMPARE(RcloneCommands::globEscape("a[b]*?{c}\\"),
              QString("a\\[b\\]\\*\\?\\{c\\}\\\\"));
   }
+  void fileLuTop() {
+    using namespace RcloneCommands;
+    // only a file at the top of FileLu is written differently
+    QCOMPARE(fileSpec("filelu", "F", "a b.jpg"), QString("F:./a b.jpg"));
+    QCOMPARE(fileSpec("filelu", "F", "Docs/a.jpg"), QString("F:Docs/a.jpg"));
+    QCOMPARE(fileSpec("filelu", "F", ""), QString("F:"));
+    QCOMPARE(fileSpec("filelu", "F", "."), QString("F:."));
+    QCOMPARE(fileSpec("drive", "F", "a.jpg"), QString("F:a.jpg"));
+    QCOMPARE(fileSpec("", "F", "a.jpg"), QString("F:a.jpg"));
+    QCOMPARE(cat("F:./a [1].jpg", {"--count", "9"}),
+             QStringList({"cat", "--count", "9", "--include", "/a \\[1\\].jpg", "--max-depth", "1", "--", "F:"}));
+    for (const char *plain : {"F:Docs/a.jpg", "F:a.jpg", "F:./Docs/a.jpg", "/home/x:./b.jpg", "C:\\x:./b.jpg", "-odd"}) {
+      QCOMPARE(cat(plain), QStringList({"cat", "--", plain}));
+    }
+  }
   void bandwidthLimits() {
     for (const char *ok : {"", "10M", "512k", "1.5M", "off", "10M:2M", "08:00,2M 19:00,off",
                            "Mon-08:00,1M Sat-00:00,off", "  4M  ", "1MiB", "1Mi"}) {

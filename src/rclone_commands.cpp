@@ -98,6 +98,24 @@ QString globEscape(const QString &text) {
   return out;
 }
 
+QString fileSpec(const QString &type, const QString &remote, const QString &path) {
+  const bool atTop = !path.isEmpty() && path != QLatin1String(".") && !path.contains('/');
+  return remote + ":" + (atTop && type == QLatin1String("filelu") ? "./" : "") + path;
+}
+
+QStringList cat(const QString &fileSpec, const QStringList &options) {
+  QStringList l = QStringList{"cat"} + options;
+  // the remote's name has no slash: a local path is never taken for one
+  static const QRegularExpression top(R"(^([^:/\\]+:)\./([^/]+)$)",
+                                      QRegularExpression::DotMatchesEverythingOption);
+  const auto m = top.match(fileSpec);
+  if (m.hasMatch()) {
+    return l << "--include" << "/" + globEscape(m.captured(2)) << "--max-depth" << "1"
+             << "--" << m.captured(1);
+  }
+  return l << "--" << fileSpec;
+}
+
 bool validBandwidth(const QString &limit) {
   const QString l = limit.trimmed();
   if (l.isEmpty()) {
