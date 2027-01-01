@@ -2,20 +2,24 @@
 
 ## [Unreleased]
 
+Most of this version comes from your feedback and issues on GitHub and Reddit. Thank you, and keep it coming!
+
 ### Added
 
-- **Upload into a selected folder**: select a folder and *Upload* is there next to *Download*, also in the right-click menu and with Ctrl+U. Before, you had to open the folder first ([#13](https://github.com/Jackpison/RcloneExplorer/issues/13))
-- **New folder inside a selected folder**: the same for *New folder* (F7)
+- **Upload into a selected folder**: select a folder and *Upload* is there next to *Download*, also in the right-click menu and with Ctrl+U. Before, you had to open the folder first (asked for on GitHub, [#13](https://github.com/Jackpison/RcloneExplorer/issues/13))
+- **New folder inside a selected folder**: *New folder* (F7) now does the same (asked for on GitHub, [#13](https://github.com/Jackpison/RcloneExplorer/issues/13))
 
 ### Fixed
 
-- Home fits small windows: on a new setup the welcome text, its boxes and the "Open the user guide" button were cut off on the right, and with remotes added the greeting could lose its last letters.
-- *New folder* at the top of a remote names the remote; it asked "Create folder in" and then nothing.
-- In a small window the buttons for selected files no longer squeeze each other.
-- With two copies of the app on one computer, *Start when I log in* kept starting the old one after you had moved on to a newer version. Now the newest one starts.
-- **Cryptomator vaults on the Mac**: when Cryptomator's tool stopped by itself, its drive stayed behind and programs that looked at it hung. Quitting right after saving a file also waits until the file has been handed on. A vault on a remote that is a folder on the same Mac could look empty when it was unlocked again right away.
-- A slow first start no longer says "rclone not found" while the app is still looking for it.
-- **FileLu**: files at the top of the account can be opened, previewed, downloaded, renamed, moved and deleted. rclone took them for folders and answered "directory not found".
+- **Start when I log in**: with two copies of the app on one computer, the old version could come back after every restart. Now the newest one starts (reported on Reddit)
+- **FileLu**: files at the top of the account can be opened, previewed, downloaded, renamed, moved and deleted. Before, they failed with "directory not found" (reported on Reddit)
+- **Cryptomator vaults on the Mac**:
+  - When Cryptomator's tool stopped by itself, its drive stayed behind, and programs that looked at it hung
+  - Quitting right after saving a file now waits until the file has been handed on
+  - A vault on a remote that is a folder on the same Mac could look empty when it was unlocked again right away
+- **Small windows**: Home fits without cut-off text or buttons, and the buttons for selected files no longer squeeze each other
+- A slow first start no longer says "rclone not found" while the app is still looking for it
+- *New folder* at the top of a remote now says which remote it is for
 
 ## [6.0.0] - 2026-12-24
 
