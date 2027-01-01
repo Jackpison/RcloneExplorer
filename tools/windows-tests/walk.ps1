@@ -85,6 +85,16 @@ $send::SendWait("{TAB} "); Start-Sleep -Seconds 3; Shot "06b4-choose-file" # the
 $send::SendWait("C:\twoway\cloud1.txt{ENTER}"); Start-Sleep -Seconds 2
 Check "06b5-file-chosen" 2; NotOnCancel "after choosing a file"
 $send::SendWait("{ESC}"); Start-Sleep -Seconds 1
+# ---- Upload with a folder selected goes into that folder
+Click "Folder A"; Find "1 selected" | Out-Null; Click "Upload"; Start-Sleep -Seconds 2
+$send::SendWait("C:\twoway\cloud1.txt"); Check "06b6-upload-into-folder" 2; $send::SendWait("{ENTER}")
+WaitFor "the file is in the selected folder" { Test-Path "C:\clouds\Photos\Folder A\cloud1.txt" }
+if (Test-Path "C:\clouds\Photos\cloud1.txt") { throw "the file went into the folder around it" }
+# ---- so does New folder
+Click "Folder A"; Find "1 selected" | Out-Null; Click "New folder"; Start-Sleep -Seconds 2
+$send::SendWait("made inside"); Check "06b7-new-folder-inside" 2; $send::SendWait("{ENTER}")
+WaitFor "the new folder is in the selected folder" { Test-Path "C:\clouds\Photos\Folder A\made inside" }
+if (Test-Path "C:\clouds\Photos\made inside") { throw "the new folder went into the folder around it" }
 Click "Docs"; Start-Sleep -Seconds 1
 # ---- what takes up space, and a web link straight into the folder
 Front; Click "Tools"; Click "What takes up space…"; Find "Done. The trash is not counted." | Out-Null

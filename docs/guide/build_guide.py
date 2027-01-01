@@ -407,8 +407,8 @@ p("A click on the arrow next to a folder in the Details view shows what is in it
   "the arrows, turn off **⋯ → Show → Arrows to unfold folders**.")
 h2("The command bar")
 p("With nothing selected, the bar offers **New folder**, **Upload** and **Mount**. Select something "
-  "and it shows how many items are selected, with **Download**, **Rename** (one item), **Move** "
-  "and **Delete**; the **×** clears the selection. Everything else is under **⋯**, and the "
+  "and it shows how many items are selected, with **Download**, **Upload** and **New folder** (into one "
+  "selected folder), **Rename** (one item), **Move** and **Delete**; the **×** clears the selection. Everything else is under **⋯**, and the "
   "right-click menu offers the same.")
 h2("The details pane")
 p("The **ⓘ** button (Alt+P) shows or hides a pane on the right. With nothing selected it describes "
@@ -465,8 +465,8 @@ p("Search lists every folder below the starting point, so on a big cloud remote 
 chapter("Working with files")
 p("Select one or more items, then use the command bar, the right-click menu or a shortcut.")
 table(["Command", "What happens"], [
-    ["**New folder** (F7)", "Creates a folder in the current folder."],
-    ["**Upload** (Ctrl+U)", "Opens the transfer dialog to copy files from your computer. You "
+    ["**New folder** (F7)", "Creates a folder in this folder, or in the one you have selected."],
+    ["**Upload** (Ctrl+U)", "Opens the transfer dialog to copy files from your computer to this folder, or into the one you have selected. You "
      "can also drag files and folders from your file manager onto the file list, or straight onto a folder in it."],
     ["**Download** (Ctrl+D)", "Opens the transfer dialog to copy the selection to your computer."],
     ["**Rename** (F2)", "Renames the selected file or folder."],

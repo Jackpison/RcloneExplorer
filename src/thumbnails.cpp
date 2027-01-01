@@ -1,4 +1,5 @@
 #include "thumbnails.h"
+#include "rclone_commands.h"
 #include "utils.h"
 
 namespace {
@@ -230,7 +231,7 @@ void Thumbnails::startNext() {
         p->setProcessChannelMode(QProcess::SeparateChannels);
         p->setStandardErrorFile(QProcess::nullDevice());
         p->start(GetRclone(), GetRcloneConf() + GetDriveSharedWithMe() +
-                                  QStringList{"cat", "--ask-password=false", job.spec},
+                                  RcloneCommands::cat(job.spec, {"--ask-password=false"}),
                  QIODevice::ReadOnly);
       }, Qt::QueuedConnection);
     });

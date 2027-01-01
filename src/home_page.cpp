@@ -169,6 +169,46 @@ QFrame *card() {
   f->setObjectName("HomeCard");
   return f;
 }
+
+// The cards next to each other, in as many columns of `columns` (most first)
+// as leave each one `chars` letters wide, so a narrow window cuts nothing off.
+QWidget *cardGrid(const QList<QWidget *> &cards, const QList<int> &columns, int chars) {
+  auto *box = new QWidget;
+  box->setMinimumWidth(1); // not the width of the columns it has just now
+  auto *grid = new QGridLayout(box);
+  grid->setContentsMargins(0, 0, 0, 0);
+  grid->setSpacing(14);
+  for (int i = 0; i < cards.size(); ++i) {
+    grid->addWidget(cards.at(i), 0, i);
+    grid->setColumnStretch(i, 1);
+  }
+  auto now = std::make_shared<int>(int(cards.size()));
+  onResize(box, [box, grid, cards, columns, chars, now]() {
+    int least = chars * box->fontMetrics().averageCharWidth();
+    for (QWidget *c : cards) {
+      least = qMax(least, c->minimumSizeHint().width());
+    }
+    int want = columns.last();
+    for (int n : columns) {
+      if (n * least + (n - 1) * grid->horizontalSpacing() <= box->width()) {
+        want = n;
+        break;
+      }
+    }
+    if (want == *now) {
+      return;
+    }
+    *now = want;
+    for (QWidget *c : cards) {
+      grid->removeWidget(c);
+    }
+    for (int i = 0; i < cards.size(); ++i) {
+      grid->addWidget(cards.at(i), i / want, i % want);
+      grid->setColumnStretch(i, i < want ? 1 : 0);
+    }
+  });
+  return box;
+}
 } // namespace
 
 QPushButton *actionCard(const QString &icon, const QString &title, const QString &body) {
@@ -203,8 +243,7 @@ QWidget *makeWelcome(const std::function<void()> &addCloud,
   v->setSpacing(14);
 
   // three steps
-  auto *steps = new QHBoxLayout;
-  steps->setSpacing(14);
+  QList<QWidget *> steps;
   const struct {
     const char *title;
     const char *body;
@@ -231,7 +270,7 @@ QWidget *makeWelcome(const std::function<void()> &addCloud,
     num->setFixedSize(28, 28);
     num->setAlignment(Qt::AlignCenter);
     head->addWidget(num);
-    head->addWidget(text(QCoreApplication::translate("Home", items[i].title), "HomeCardTitle", false), 1);
+    head->addWidget(text(QCoreApplication::translate("Home", items[i].title), "HomeCardTitle"), 1);
     cv->addLayout(head);
     cv->addWidget(text(QCoreApplication::translate("Home", items[i].body), "HomeCardText"));
     if (i == 0) {
@@ -245,9 +284,9 @@ QWidget *makeWelcome(const std::function<void()> &addCloud,
       cv->addLayout(row);
     }
     cv->addStretch();
-    steps->addWidget(c, 1);
+    steps << c;
   }
-  v->addLayout(steps);
+  v->addWidget(cardGrid(steps, {3, 1}, 27));
 
   // already use rclone?
   {
@@ -258,7 +297,7 @@ QWidget *makeWelcome(const std::function<void()> &addCloud,
     h->addWidget(Theme::iconTile("info", 40), 0, Qt::AlignVCenter);
     auto *tv = new QVBoxLayout;
     tv->setSpacing(2);
-    tv->addWidget(text(QObject::tr("Already use rclone?"), "HomeCardTitle", false));
+    tv->addWidget(text(QObject::tr("Already use rclone?"), "HomeCardTitle"));
     tv->addWidget(text(QObject::tr("Your existing remotes from rclone.conf show up here by "
                                    "themselves. Coming from Rclone Browser? Your settings and "
                                    "saved tasks carry over."),
@@ -274,8 +313,7 @@ QWidget *makeWelcome(const std::function<void()> &addCloud,
   // what it can do
   v->addSpacing(4);
   v->addWidget(text(QObject::tr("What it can do"), "HomeSection", false));
-  auto *feats = new QHBoxLayout;
-  feats->setSpacing(14);
+  QList<QWidget *> feats;
   const QList<QPair<QString, QString>> features = {
       {"transfers", QObject::tr("Pause, resume and limit speed")},
       {"mirror", QObject::tr("Mirrors with a check first")},
@@ -291,9 +329,9 @@ QWidget *makeWelcome(const std::function<void()> &addCloud,
     h->setSpacing(10);
     h->addWidget(Theme::iconTile(f.first, 32), 0, Qt::AlignVCenter);
     h->addWidget(text(f.second, "HomeCardText"), 1);
-    feats->addWidget(c, 1);
+    feats << c;
   }
-  v->addLayout(feats);
+  v->addWidget(cardGrid(feats, {5, 3, 2}, 23));
   return w;
 }
 

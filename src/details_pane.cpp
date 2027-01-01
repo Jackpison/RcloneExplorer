@@ -5,6 +5,7 @@
 #include "home_page.h"
 #include "theme.h"
 #include "thumbnails.h"
+#include "rclone_commands.h"
 #include "utils.h"
 
 namespace {
@@ -272,7 +273,8 @@ QString DetailsPane::specOf(const QModelIndex &index) const {
   if (p == ".") {
     p.clear();
   }
-  return mRemote + ":" + p;
+  return mModel->isFolder(index) ? mRemote + ":" + p
+                                 : RcloneCommands::fileSpec(mType, mRemote, p);
 }
 
 void DetailsPane::stopJobs() {

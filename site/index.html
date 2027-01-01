@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' __SCRIPTS__; style-src 'self'; img-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Rclone Explorer – free rclone GUI for Windows, Linux and Mac, an improved Rclone Browser</title>
 <meta name="description" content="Rclone Explorer, an improved fork of Rclone Browser, is a free, open-source rclone GUI for Windows, Linux and Mac: browse, upload, download, sync and mirror files on Google Drive, OneDrive, Dropbox, pCloud, S3 and 70+ cloud services. Portable, no install.">
 <meta name="keywords" content="rclone gui, rclone explorer, rclone browser, rclone gui windows, rclone gui linux, rclone gui mac, rclone frontend, rclone graphical interface, cloud file manager, mirror folders between clouds, cloud to cloud sync, cloud backup, google drive, onedrive, dropbox, pcloud, s3">
@@ -144,7 +146,7 @@
 </script>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<svg class="symbols" width="0" height="0" aria-hidden="true">
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" x2="12" y1="15" y2="3" /></symbol>
   <symbol id="i-browse" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></symbol>
   <symbol id="i-cloud_add" viewBox="0 0 24 24"><path d="M12 13v8" /><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" /><path d="m8 17 4-4 4 4" /></symbol>

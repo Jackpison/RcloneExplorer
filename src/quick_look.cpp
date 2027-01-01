@@ -1,6 +1,7 @@
 #include "quick_look.h"
 #include "thumbnails.h"
 #include "theme.h"
+#include "rclone_commands.h"
 #include "utils.h"
 
 #include <mutex>
@@ -155,12 +156,13 @@ QuickLook::QuickLook(const QString &spec, const QString &name, quint64 size, QWi
   });
   mProcess->setProcessChannelMode(QProcess::SeparateChannels);
   mProcess->setStandardErrorFile(QProcess::nullDevice());
-  QStringList args = GetRcloneConf() + GetDriveSharedWithMe() +
-                     QStringList{"cat", "--ask-password=false"};
+  QStringList options{"--ask-password=false"};
   if (k == Text) {
-    args << "--count" << QString::number(limit);
+    options << "--count" << QString::number(limit);
   }
-  mProcess->start(GetRclone(), args << "--" << spec, QIODevice::ReadOnly);
+  mProcess->start(GetRclone(),
+                  GetRcloneConf() + GetDriveSharedWithMe() + RcloneCommands::cat(spec, options),
+                  QIODevice::ReadOnly);
 }
 
 QuickLook::~QuickLook() {

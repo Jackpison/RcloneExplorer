@@ -5,7 +5,7 @@ name: Scoop, winget and Homebrew
 # release, and on dev when these tests themselves change. By hand: Actions →
 # Scoop, winget and Homebrew → Run workflow. The winget files of the release are in the
 # "package-test-winget" artifact, ready for a pull request to
-# microsoft/winget-pkgs.
+# microsoft/winget-pkgs; the Chocolatey package is in "package-test-chocolatey".
 on:
   workflow_call:
   workflow_dispatch:
@@ -16,8 +16,10 @@ on:
       - tools/windows-tests/helpers.ps1
       - tools/windows-tests/scoop.ps1
       - tools/windows-tests/winget.ps1
+      - tools/windows-tests/chocolatey.ps1
       - packaging/scoop/**
       - packaging/winget/**
+      - packaging/chocolatey/**
 
 permissions:
   contents: read
@@ -30,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [scoop, winget]
+        test: [scoop, winget, chocolatey]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

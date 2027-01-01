@@ -107,16 +107,21 @@ private:
   QWidget *mHereGroup = nullptr;
   QWidget *mSelectionGroup = nullptr;
   QLabel *mCount = nullptr;
+  QString mCountText; // "1 selected", shown shorter when there is no room
   QToolButton *mMore = nullptr;
   QMenu *mMoreMenu = nullptr;
   QMenu *mToolsMenu = nullptr;
   QToolButton *mToolsButton = nullptr;
+  QToolButton *mSearchButton = nullptr;
   QToolButton *mPaneButton = nullptr;
   QList<QAction *> mFolderTools; // compare, copy to, two-way sync
   QAction *mOpen = nullptr;
   QAction *mCopyPath = nullptr;
   QAction *mMakeCopy = nullptr;
   QAction *mNewTab = nullptr;
+  // next to Download, for one selected folder
+  QToolButton *mUploadInto = nullptr;
+  QToolButton *mMkdirInto = nullptr;
   QAction *mMirror = nullptr;
   QAction *mPin = nullptr; // "Pin to Home" / "Unpin from Home"
   void addPinAction(QMenu *menu);
@@ -197,4 +202,7 @@ private:
   void openItem(const QModelIndex &index);
   void makeCopy(const QModelIndex &index);
   QString spec(const QModelIndex &index) const; // "remote:path"
+  // the same for a file or folder rclone is asked to change, also of this PC
+  QString itemSpec(const QModelIndex &index) const;
+  QString mType; // of the remote, such as "drive"
 };

@@ -49,6 +49,15 @@ QStringList mountArgs(const MountOptions &o, const QString &globalOptions);
 // (*, ?, [, ], {, } and \ have meanings there).
 QString globEscape(const QString &text);
 
+// "remote:path" of one file, for a remote of that type. rclone (up to 1.76.1 at
+// least) takes a file at the top of a FileLu account for a folder and answers
+// "directory not found"; written as "remote:./name" it finds the file.
+QString fileSpec(const QString &type, const QString &remote, const QString &path);
+// Arguments that write one file, as fileSpec() gives it, to the output. `cat`
+// looks into the folder "." of FileLu for such a name, which is not there: it is
+// asked for that one file of the top instead.
+QStringList cat(const QString &fileSpec, const QStringList &options = {});
+
 // The speed limit from Preferences, in rclone's --bwlimit form: "10M",
 // "off", "10M:2M" (upload:download) or a timetable such as
 // "08:00,2M 19:00,off" or "Mon-08:00,1M Sat-00:00,off". Empty means none.

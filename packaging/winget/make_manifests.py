@@ -90,6 +90,7 @@ PackageVersion: {ver}
 PackageLocale: en-US
 Publisher: Jackpison
 PublisherUrl: https://github.com/Jackpison
+PrivacyUrl: {REPO}/blob/main/README.md#privacy
 PackageName: Rclone Explorer
 PackageUrl: https://jackpison.github.io/RcloneExplorer/
 License: MIT

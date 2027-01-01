@@ -17,6 +17,8 @@ const char *kSetting = "Settings/startAtLogin";
 const QStringList kArgs{QStringLiteral("--tray")};
 
 const char *kProgramSetting = "Settings/startAtLoginProgram";
+const char *kNoteSetting = "Settings/startAtLoginNote";
+const QString kVersion = QStringLiteral(RCLONE_BROWSER_VERSION);
 
 // The program the entry starts is kept too, to notice when it was moved.
 QString startedProgram();
@@ -25,8 +27,10 @@ void saveSetting(bool on) {
   settings->setValue(kSetting, on);
   if (on) {
     settings->setValue(kProgramSetting, startedProgram());
+    settings->setValue(kNoteSetting, startNote(kVersion, startedProgram()));
   } else {
     settings->remove(kProgramSetting);
+    settings->remove(kNoteSetting);
   }
 }
 
@@ -287,10 +291,16 @@ void refresh() {
     saveSetting(false); // removed outside the app: it is off now
     return;
   }
-  // moved (an AppImage file, a portable folder): start this copy instead;
-  // while the earlier copy is still there, its entry is left alone
+  // Moved (an AppImage file, a portable folder), or an older copy is still there
+  // and would come back at every login: start this copy instead. A copy that is
+  // as new or newer keeps its entry.
   const QString before = GetSettings()->value(kProgramSetting).toString();
-  if (before != startedProgram() && !QFile::exists(before)) {
+  const QString note = GetSettings()->value(kNoteSetting).toString();
+  if (before == startedProgram()) {
+    if (note != startNote(kVersion, before)) {
+      saveSetting(true); // updated in place: remember the new version
+    }
+  } else if (takesOver(before, QFile::exists(before), note, startedProgram(), kVersion)) {
     QString error;
     if (write(true, &error)) {
       saveSetting(true);

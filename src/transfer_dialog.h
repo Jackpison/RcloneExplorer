@@ -18,6 +18,8 @@ public:
   ~TransferDialog();
 
   void setSource(const QString &path);
+  // a file on a remote, as rclone finds it
+  void setRemoteSource(const QString &spec);
 
   // Several items at once, instead of one source.
   // Download: they are in `folder` ("remote:path").

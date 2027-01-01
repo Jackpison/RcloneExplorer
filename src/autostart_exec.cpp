@@ -1,8 +1,24 @@
-// The quoting part of autostart.cpp, on its own so the tests can use it
+// The parts of autostart.cpp that only think, on their own so the tests can use it
 // without the rest of the app.
 #include "autostart.h"
 
 namespace Autostart {
+
+QString startNote(const QString &version, const QString &program) {
+  return version + ' ' + program;
+}
+
+bool takesOver(const QString &before, bool beforeExists, const QString &note,
+               const QString &self, const QString &version) {
+  if (before == self) {
+    return false;
+  }
+  const QString noted = note.section(' ', 0, 0);
+  if (!beforeExists || note != startNote(noted, before)) {
+    return true;
+  }
+  return QVersionNumber::fromString(noted) < QVersionNumber::fromString(version);
+}
 
 QString desktopExec(const QString &program, const QStringList &args) {
   QStringList parts;

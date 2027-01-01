@@ -415,6 +415,8 @@ void TransferDialog::setSource(const QString &path) {
   ui.textSource->setText(QDir::toNativeSeparators(path));
 }
 
+void TransferDialog::setRemoteSource(const QString &spec) { ui.textSource->setText(spec); }
+
 // -------------------------------------------------- several items at once --
 
 void TransferDialog::setItems(const QString &folder, const QVector<DropUpload::Item> &items) {

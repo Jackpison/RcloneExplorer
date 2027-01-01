@@ -8,12 +8,31 @@ in a release, and mention it in `CHANGELOG.md`.
 
 - [ ] A real expired Google Drive or OneDrive sign-in, to confirm *Sign-in
   expired* and *Reconnect* on Windows.
-- [ ] Intel Macs only: macOS sometimes stops telling other programs, such as a
-  screen reader, about one item of a window (error -25202, seen for a button and
-  for a row of the sidebar). It is on the screen and works. `walk.sh` prints a
-  NOTE when it happens.
-- [ ] After 6.0.0 is out: publish the AUR package (`packaging/aur/README.md`), and
-  update the winget submission.
+- [ ] Mac: macOS sometimes stops telling other programs, such as a screen reader,
+  about one item of a window (error -25202; seen for a button, for a row of the
+  sidebar and for a whole tab with its files, on Intel and Apple chips). It is on
+  the screen and works. `walk.sh` prints a NOTE when it happens.
+
+## Maybe later
+
+Ideas from users. Nothing is planned or promised.
+
+- **Dual panel**: two folders side by side in the file browser, to drag files
+  and folders between two clouds. Asked for by a user in December 2026.
+  Today: *Tools → Copy to another remote…*. If it is ever built: off by
+  default, and a mockup first.
+
+- **Translations**: asked for in issue
+  [#15](https://github.com/Jackpison/RcloneExplorer/issues/15) (German, French,
+  Spanish). The owner decided against them on 24 December 2026.
+
+## Waiting for rclone
+
+- **FileLu, files at the top**: worked around in the app (`fileSpec()` and
+  `cat()` in `src/rclone_commands.cpp`), reported as
+  [rclone/rclone#10811](https://github.com/rclone/rclone/issues/10811). Once it is
+  fixed there and every rclone the app supports has the fix, both can go. Two
+  other people opened a fix there on 30 December 2026 (#10814 and #10815).
 
 ## Plan on hold
 
@@ -90,9 +109,22 @@ Shipped in 5.7.0.
 - Backup: include remotes as an option (password-protected), or never?
 - Linux: AUR and `.deb` both, or `.deb` only?
 
+## Shipped in 6.0.1
+
+- [x] *Upload* and *New folder* into a selected folder (issue
+  [#13](https://github.com/Jackpison/RcloneExplorer/issues/13)).
+- [x] *Start when I log in* with two copies of the app: the newest one starts.
+- [x] FileLu: files at the top of the account (see *Waiting for rclone*).
+- [x] Mac: a vault unlocked right after quitting during an upload could look empty for
+  minutes (3 of 70 tries on GitHub's Mac, 1 January 2027; the encrypted file was always
+  complete). rclone listed the file while it cloned it to its place and kept the wrong
+  size. Only for remotes that are a folder on the same Mac, as in the test;
+  `RCLONE_LOCAL_NO_CLONE` in `rclone_rc.cpp` avoids it: 90 of 90 tries passed with it.
+- [x] macOS 26: the *Mac* workflow's walk passed on an Apple chip (1 January 2027).
+
 ## Shipped in 6.0.0
 
-Agreed with the owner on 23 December 2026.
+Released 24 December 2026.
 
 - [x] Ideas taken from Rclone UI (own code): missed schedules are made up
   for (`src/schedule_book.cpp`), *What takes up space* (`src/space_tree.cpp`,
@@ -236,8 +268,11 @@ which also hides the restyling pause; shadowed-name warnings tidied.
 - [ ] **AUR** (Arch, Manjaro, EndeavourOS): every push tests the package in an
   Arch container, and each release has its files in the `aur-<version>`
   artifact. Publishing is an owner's step, see `packaging/aur/README.md`; then
-  change "Coming soon" in README.md and `site/download.html`.
-- [ ] **Chocolatey**, after 6.0.0: needs an account and their review.
+  change "Coming soon" in README.md and `site/download.html`. New accounts
+  were closed on 24 December 2026; https://archlinux.org/news/ says when they open.
+- [ ] **Chocolatey**: the package is made and tested after each release. Publishing is
+  an owner's step, see `packaging/chocolatey/README.md`; then change "Coming soon" in
+  README.md and `site/download.html`.
 - [x] **Homebrew**: this repository is the tap. The release job writes
   `Casks/rclone-explorer.rb`; `tools/mac-tests/homebrew.sh` tests it on both
   Macs with each build, and from GitHub after a release.
@@ -253,7 +288,9 @@ which also hides the restyling pause; shadowed-name warnings tidied.
   *Scoop, winget and Homebrew* workflow checks them with the latest winget and installs and
   uninstalls through winget for both scopes on a real Windows machine (passed
   for 5.5.1). Submitted 17 December 2026 as microsoft/winget-pkgs#509122,
-  waiting for Microsoft's checks. Later versions can be submitted with
+  all checks passed. On 1 January 2027 a moderator
+  asked for a `PrivacyUrl` line (policy 1.5.1); `make_manifests.py` writes it for later
+  versions, the owner adds it to the pull request. Later versions can be submitted with
   `wingetcreate update`.
 - [ ] **Code signing with SignPath, once the app has grown.** SignPath Foundation offers free signing for open-source projects but turned down the first request (November 2026); apply again when the project has more users. Until then releases are unsigned and users check downloads against `SHA256SUMS.txt`.
 

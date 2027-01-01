@@ -238,7 +238,7 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    QModelIndex index = currentFolder();
+    QModelIndex index = targetFolder(); // the selected folder, or this one
     if (!index.isValid()) {
       return; // the list of drives: nothing to do here
     }
@@ -250,6 +250,9 @@ QString root = isLocal ? "/" : QString();
     QDir path = model->path(index);
     QString pathMsg =
         isLocal ? QDir::toNativeSeparators(path.path()) : path.path();
+    if (pathMsg.isEmpty() || pathMsg == QLatin1String(".")) {
+      pathMsg = remote; // the top of the remote has no name of its own
+    }
     bool ok = false;
     const QString typed = QInputDialog::getText(this, tr("New folder"),
                                                 tr("Create folder in %1").arg(pathMsg),
@@ -314,7 +317,7 @@ QString root = isLocal ? "/" : QString();
       process.setProgram(GetRclone());
       process.setArguments(
           QStringList() << "moveto" << GetRcloneConf() << GetDriveSharedWithMe()
-                        << GetDefaultRcloneOptionsList() << remote + ":" + path
+                        << GetDefaultRcloneOptionsList() << itemSpec(index)
                         << remote + ":" + parentDir.filePath(name));
       process.setProcessChannelMode(QProcess::MergedChannels);
 
@@ -406,7 +409,7 @@ QString root = isLocal ? "/" : QString();
         continue; // this one is there already
       }
       steps.append({ForMessage(name),
-                    {"moveto", remote + ":" + p,
+                    {"moveto", itemSpec(i),
                      destSpec + (dest.isEmpty() ? QString() : "/") + name}});
     }
     if (steps.isEmpty()) {
@@ -499,8 +502,7 @@ QString root = isLocal ? "/" : QString();
       if (p.isEmpty() || p == "." || p == "/" || model->isTopLevel(i)) {
         continue; // never the top of a remote, whatever the buttons said
       }
-      steps.append({names[k], {model->isFolder(i) ? "purge" : "deletefile",
-                               remote + ":" + p}});
+      steps.append({names[k], {model->isFolder(i) ? "purge" : "deletefile", itemSpec(i)}});
       items << i;
     }
     if (steps.isEmpty()) {
@@ -589,7 +591,7 @@ QString root = isLocal ? "/" : QString();
       settings->setValue("Settings/streamConfirmed", true);
     }
 
-    emit addStream(remote + ":" + path, stream);
+    emit addStream(itemSpec(index), stream);
   });
 
   QObject::connect(ui.checkBoxShared, &QCheckBox::toggled, ui.shared,
@@ -628,7 +630,7 @@ QString root = isLocal ? "/" : QString();
     process.setProgram(GetRclone());
     process.setArguments(
         QStringList() << "link" << GetRcloneConf() << GetDriveSharedWithMe()
-                      << GetDefaultRcloneOptionsList() << remote + ":" + path);
+                      << GetDefaultRcloneOptionsList() << itemSpec(index));
     process.setProcessChannelMode(QProcess::MergedChannels);
     ProgressDialog progress("Fetch Public Link", "Fetching link for...",
                             pathMsg, &process, this, false, true);
@@ -643,7 +645,7 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    QModelIndex index = currentFolder();
+    QModelIndex index = targetFolder(); // the selected folder, or this one
     if (!index.isValid()) {
       return; // the list of drives: nothing to do here
     }
@@ -676,6 +678,9 @@ QString root = isLocal ? "/" : QString();
         return;
       }
       TransferDialog t(true, false, remote, model->path(index), model->isFolder(index), this);
+      if (!model->isFolder(index)) {
+        t.setRemoteSource(itemSpec(index));
+      }
       runTransfer(&t);
       return;
     }
@@ -886,6 +891,10 @@ RemoteWidget::~RemoteWidget() {}
 // ---------------------------------------------------------------------------
 
 void RemoteWidget::setRemoteType(const QString &type) {
+  mType = type;
+  if (mPane) {
+    mPane->setRemoteType(type);
+  }
   if (mTypeLabel) {
     mTypeLabel->setText(type);
   }
@@ -972,7 +981,10 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   }
   ui.upload->setShortcut(QKeySequence(tr("Ctrl+U")));
   ui.download->setShortcut(QKeySequence(tr("Ctrl+D")));
-  addAction(ui.download); // the key works with nothing selected too: this folder
+  // the keys work whether their buttons are shown or not
+  addAction(ui.download);
+  addAction(ui.upload);
+  addAction(ui.mkdir);
   ui.refresh->setShortcut(QKeySequence::Refresh);
 #ifdef Q_OS_MACOS
   // MacBooks have no Del key: Command+Backspace deletes, as in the Finder
@@ -1193,6 +1205,18 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   selRow->addWidget(mCount);
   selRow->addSpacing(4);
   primary(ui.buttonDownload, selRow);
+  // Upload's own icon is drawn for the gold button, not for this one
+  auto *into = new QAction(Theme::icon("upload"), ui.upload->text(), this);
+  into->setToolTip(tr("Upload files or a folder into the selected folder (Ctrl+U)"));
+  QObject::connect(into, &QAction::triggered, ui.upload, &QAction::trigger);
+  mUploadInto = new QToolButton;
+  mUploadInto->setAutoRaise(ui.buttonDownload->autoRaise());
+  mUploadInto->setDefaultAction(into);
+  primary(mUploadInto, selRow);
+  mMkdirInto = new QToolButton;
+  mMkdirInto->setAutoRaise(ui.buttonDownload->autoRaise());
+  mMkdirInto->setDefaultAction(ui.mkdir);
+  primary(mMkdirInto, selRow);
   primary(ui.buttonRename, selRow);
   primary(ui.buttonMove, selRow);
   ui.buttonPurge->setProperty("danger", true);
@@ -1241,6 +1265,7 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   search->setToolTip(tr("Find files and folders by name in this folder and "
                         "all its subfolders (Ctrl+Shift+F)"));
   bar->addWidget(search);
+  mSearchButton = search;
   auto *searchKey = new QShortcut(QKeySequence(tr("Ctrl+Shift+F")), this);
   auto openSearch = [this, model, remote, isLocal]() {
     QModelIndex folder = currentFolder();
@@ -1769,7 +1794,14 @@ QString RemoteWidget::spec(const QModelIndex &index) const {
   if (p == ".") {
     p.clear();
   }
-  return mRemote + ":" + p;
+  return mModel->isFolder(index) ? mRemote + ":" + p
+                                 : RcloneCommands::fileSpec(mType, mRemote, p);
+}
+
+QString RemoteWidget::itemSpec(const QModelIndex &index) const {
+  const QString p = mModel->path(index).path();
+  return mModel->isFolder(index) ? mRemote + ":" + p
+                                 : RcloneCommands::fileSpec(mType, mRemote, p);
 }
 
 void RemoteWidget::navigateTo(const QModelIndex &folderIn, bool remember) {
@@ -2245,8 +2277,10 @@ void RemoteWidget::updateSelectionUi() {
   const QModelIndex tf = targetFolder();
 
   ui.refresh->setEnabled(folder.isValid());
-  ui.mkdir->setEnabled(folder.isValid() && !shared);
-  ui.upload->setEnabled(folder.isValid() && !shared);
+  ui.mkdir->setEnabled(tf.isValid() && !shared);
+  ui.mkdir->setToolTip(oneFolder ? tr("New folder inside the selected folder (F7)")
+                                 : tr("New folder (F7)"));
+  ui.upload->setEnabled(tf.isValid() && !shared);
   ui.download->setEnabled(n > 0 || folder.isValid());
   ui.rename->setEnabled(one && !anyTop && !shared);
   ui.move->setEnabled(n > 0 && !anyTop && !shared);
@@ -2271,9 +2305,13 @@ void RemoteWidget::updateSelectionUi() {
   if (auto *clear = ui.buttons->findChild<QToolButton *>("ClearSelection")) {
     clear->setVisible(n > 0);
   }
+  mUploadInto->setVisible(oneFolder && ui.upload->isEnabled());
+  mMkdirInto->setVisible(oneFolder && ui.mkdir->isEnabled());
   ui.buttonRename->setVisible(one);
   ui.buttonMount->setVisible(!IsFlatpak());
-  mCount->setText(tr("%n selected", nullptr, n));
+  mCountText = tr("%n selected", nullptr, n);
+  mCount->setText(mCountText);
+  mCount->setAccessibleName(mCountText);
   updateCommandBar();
   updateFooter();
   if (mPane && mPane->isVisible()) {
@@ -2430,14 +2468,18 @@ void RemoteWidget::fillMoreMenu(QMenu *menu, bool forContextMenu) {
     return ForMessage(t);
   };
 
+  auto addUpload = [this, menu]() {
+    // the button's own icon is drawn for the gold button, not for a menu
+    auto *upload = menu->addAction(Theme::icon("upload"), ui.upload->text(), ui.upload,
+                                   &QAction::trigger);
+    upload->setShortcut(ui.upload->shortcut());
+    upload->setEnabled(ui.upload->isEnabled());
+  };
+
   if (forContextMenu) {
     if (n == 0) {
       menu->addAction(ui.mkdir);
-      // the button's own icon is drawn for the gold button, not for a menu
-      auto *upload = menu->addAction(Theme::icon("upload"), ui.upload->text(), ui.upload,
-                                     &QAction::trigger);
-      upload->setShortcut(ui.upload->shortcut());
-      upload->setEnabled(ui.upload->isEnabled());
+      addUpload();
       menu->addAction(ui.refresh);
     } else {
       if (oneFile) {
@@ -2455,6 +2497,10 @@ void RemoteWidget::fillMoreMenu(QMenu *menu, bool forContextMenu) {
         QObject::connect(open, &QAction::triggered, this, [this, f]() { navigateTo(f); });
       }
       menu->addAction(ui.download);
+      if (oneFolder) {
+        addUpload();
+        menu->addAction(ui.mkdir);
+      }
       if (n == 1) {
         menu->addAction(ui.rename);
       }
@@ -2623,7 +2669,6 @@ void RemoteWidget::makeCopy(const QModelIndex &indexIn) {
   }
   const QString name = mModel->data(index, Qt::DisplayRole).toString();
   const QString copyName = OpenLocally::copyName(name, mModel->isFolder(index), taken);
-  const QString from = mModel->path(index).path();
   const QString parent = mModel->path(folder).path();
   const QString to = (parent == "." ? QString() : parent + "/") + copyName;
   QProcess process;
@@ -2631,7 +2676,7 @@ void RemoteWidget::makeCopy(const QModelIndex &indexIn) {
   process.setProgram(GetRclone());
   process.setArguments(QStringList() << (mModel->isFolder(index) ? "copy" : "copyto")
                                      << GetRcloneConf() << GetDriveSharedWithMe()
-                                     << GetDefaultRcloneOptionsList() << mRemote + ":" + from
+                                     << GetDefaultRcloneOptionsList() << itemSpec(index)
                                      << mRemote + ":" + to);
   process.setProcessChannelMode(QProcess::MergedChannels);
   ProgressDialog progress(tr("Make a copy"), tr("Copying…"), ForMessage(copyName), &process, this);
@@ -2727,7 +2772,7 @@ bool RemoteWidget::eventFilter(QObject *o, QEvent *e) {
 
 void RemoteWidget::updateCommandBar() {
   // Step down gracefully as the window gets narrower so buttons never
-  // overlap: all labels -> the first few -> icons only. Labels that are
+  // overlap: labels go one by one from the end, then icons only. Labels that are
   // hidden stay available as tooltips.
   QList<QToolButton *> shown;
   for (QToolButton *b : std::as_const(mPrimaryButtons)) {
@@ -2735,31 +2780,52 @@ void RemoteWidget::updateCommandBar() {
       shown << b;
     }
   }
-  auto labelWidth = [](QToolButton *b) {
-    return b->fontMetrics().horizontalAdvance(b->text()) + b->iconSize().height() + 36;
-  };
-  auto iconWidth = [](QToolButton *b) { return b->iconSize().height() + 22; };
-  // badge, ⋯, ×, Tools, Search, view switch, pane button and gaps
-  const int fixed = (mCount && mCount->isVisible() ? mCount->sizeHint().width() + 8 : 0) +
-                    3 * 40 + 130 + 90 + labelWidth(mToolsButton);
-  const int avail = ui.buttons->width();
-  int full = fixed, partial = fixed;
-  for (int i = 0; i < shown.size(); ++i) {
-    full += labelWidth(shown[i]);
-    partial += i < 2 ? labelWidth(shown[i]) : iconWidth(shown[i]);
-  }
-  const int labelled = avail >= full ? int(shown.size()) : avail >= partial ? 2 : 0;
-  for (int i = 0; i < shown.size(); ++i) {
-    QToolButton *b = shown[i];
-    const bool text = i < labelled;
+  // a button with its label is exactly as wide as it needs, so the gaps are even
+  auto label = [](QToolButton *b, bool text) {
     b->setToolButtonStyle(text ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
     Theme::iconGap(b, text);
-    b->setMinimumWidth(text ? labelWidth(b) : 0);
+    b->ensurePolished(); // the font of its style
+    const int width = b->fontMetrics().horizontalAdvance(b->text()) + b->iconSize().width() + 36;
+    b->setMinimumWidth(text ? width : 0);
+    b->setMaximumWidth(text ? width : QWIDGETSIZE_MAX);
+  };
+  auto fits = [this]() {
+    QLayout *bar = ui.buttons->layout();
+    for (QWidget *group : {mHereGroup, mSelectionGroup}) {
+      group->layout()->invalidate();
+      group->updateGeometry();
+    }
+    bar->invalidate();
+    return bar->totalSizeHint().width() <= ui.buttons->width();
+  };
+  if (mCount) {
+    mCount->setText(mCountText);
   }
-  // Tools keeps its label unless even the first buttons had to lose theirs
-  const bool toolsText = labelled > 0 || shown.isEmpty();
-  mToolsButton->setToolButtonStyle(toolsText ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
-  Theme::iconGap(mToolsButton, toolsText);
+  int labelled = int(shown.size());
+  for (int i = 0; i < labelled; ++i) {
+    label(shown[i], true);
+  }
+  label(mToolsButton, true);
+  label(mSearchButton, true);
+  while (labelled > 0 && !fits()) {
+    label(shown[--labelled], false);
+    if (labelled == 1 && shown.size() > 1) {
+      label(shown[--labelled], false); // a single label looks odd
+    }
+  }
+  if (labelled > 0 || shown.isEmpty()) {
+    return;
+  }
+  // In the smallest windows even the icons don't fit: Tools and Search give up
+  // their labels, then the badge keeps only its number (the line below the list
+  // has the rest).
+  label(mToolsButton, false);
+  if (!fits()) {
+    label(mSearchButton, false);
+    if (mCount && !fits()) {
+      mCount->setText(mCountText.section(' ', 0, 0));
+    }
+  }
 }
 
 void RemoteWidget::applyIconSize(int px) {

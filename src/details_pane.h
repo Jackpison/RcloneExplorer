@@ -16,6 +16,7 @@ class DetailsPane : public QFrame {
 public:
   DetailsPane(const QString &remote, bool isLocal, ItemModel *model, QWidget *parent = nullptr);
   ~DetailsPane() override;
+  void setRemoteType(const QString &type) { mType = type; }
 
   // `folder` is the folder being shown, `sel` the selected rows (column 0).
   void show(const QModelIndex &folder, const QModelIndexList &sel, bool shared);
@@ -34,6 +35,7 @@ signals:
 
 private:
   QString specOf(const QModelIndex &index) const;
+  QString mType; // of the remote, such as "drive"
   void clearRows();
   QLabel *addRow(const QString &key, const QString &value);
   void addWhere(const QString &spec);

@@ -469,6 +469,7 @@ void MainWindow::rcloneGetVersion() {
       return;
     }
     *done = true;
+    mLookingForRclone = false;
     const bool ok = !failedToStart && exitStatus == QProcess::NormalExit && code == 0;
     if (ok) {
       QString version = p->readAllStandardOutput().trimmed();
@@ -564,6 +565,7 @@ void MainWindow::rcloneGetVersion() {
       offerRcloneDownload();
       return;
     } else {
+      updateRcloneStatus();
       QMessageBox::information(this, "Error",
                                "Cannot check rclone version!\nPlease "
                                "verify rclone location.");
@@ -1767,7 +1769,7 @@ void MainWindow::addStream(const QString &remote, const QString &stream) {
   }
   UseRclonePassword(rclone);
   rclone->start(GetRclone(),
-                QStringList() << "cat" << GetRcloneConf() << remote,
+                GetRcloneConf() + RcloneCommands::cat(remote),
                 QIODevice::ReadOnly);
 }
 
@@ -2085,8 +2087,10 @@ void MainWindow::updateRcloneStatus() {
     return;
   }
   if (mRcloneVersion.isEmpty()) {
+    // a slow first start can take seconds: say nothing until it is known
     mRcloneStatus->setText(
-        tr("rclone not found — <a href=\"download\">download</a>"));
+        mLookingForRclone ? QString()
+                          : tr("rclone not found — <a href=\"download\">download</a>"));
     mRcloneStatus->setToolTip(QString());
     return;
   }
@@ -2231,6 +2235,8 @@ void MainWindow::checkRcloneUpdate(bool interactive) {
 }
 
 void MainWindow::offerRcloneDownload() {
+  mLookingForRclone = false;
+  updateRcloneStatus();
   QMessageBox box(this);
   box.setIcon(QMessageBox::Question);
   box.setWindowTitle(tr("rclone not found"));
