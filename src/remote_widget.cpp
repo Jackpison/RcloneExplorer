@@ -238,7 +238,7 @@ QString root = isLocal ? "/" : QString();
     (driveShared ? settings->setValue("Settings/driveShared", Qt::Checked)
                  : settings->setValue("Settings/driveShared", Qt::Unchecked));
 
-    QModelIndex index = currentFolder();
+    QModelIndex index = targetFolder(); // the selected folder, or this one
     if (!index.isValid()) {
       return; // the list of drives: nothing to do here
     }
@@ -250,6 +250,9 @@ QString root = isLocal ? "/" : QString();
     QDir path = model->path(index);
     QString pathMsg =
         isLocal ? QDir::toNativeSeparators(path.path()) : path.path();
+    if (pathMsg.isEmpty() || pathMsg == QLatin1String(".")) {
+      pathMsg = remote; // the top of the remote has no name of its own
+    }
     bool ok = false;
     const QString typed = QInputDialog::getText(this, tr("New folder"),
                                                 tr("Create folder in %1").arg(pathMsg),
@@ -981,6 +984,7 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   // the keys work whether their buttons are shown or not
   addAction(ui.download);
   addAction(ui.upload);
+  addAction(ui.mkdir);
   ui.refresh->setShortcut(QKeySequence::Refresh);
 #ifdef Q_OS_MACOS
   // MacBooks have no Del key: Command+Backspace deletes, as in the Finder
@@ -1209,6 +1213,10 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   mUploadInto->setAutoRaise(ui.buttonDownload->autoRaise());
   mUploadInto->setDefaultAction(into);
   primary(mUploadInto, selRow);
+  mMkdirInto = new QToolButton;
+  mMkdirInto->setAutoRaise(ui.buttonDownload->autoRaise());
+  mMkdirInto->setDefaultAction(ui.mkdir);
+  primary(mMkdirInto, selRow);
   primary(ui.buttonRename, selRow);
   primary(ui.buttonMove, selRow);
   ui.buttonPurge->setProperty("danger", true);
@@ -1257,6 +1265,7 @@ void RemoteWidget::buildFluentUi(const QString &remote, bool isLocal) {
   search->setToolTip(tr("Find files and folders by name in this folder and "
                         "all its subfolders (Ctrl+Shift+F)"));
   bar->addWidget(search);
+  mSearchButton = search;
   auto *searchKey = new QShortcut(QKeySequence(tr("Ctrl+Shift+F")), this);
   auto openSearch = [this, model, remote, isLocal]() {
     QModelIndex folder = currentFolder();
@@ -2268,7 +2277,9 @@ void RemoteWidget::updateSelectionUi() {
   const QModelIndex tf = targetFolder();
 
   ui.refresh->setEnabled(folder.isValid());
-  ui.mkdir->setEnabled(folder.isValid() && !shared);
+  ui.mkdir->setEnabled(tf.isValid() && !shared);
+  ui.mkdir->setToolTip(oneFolder ? tr("New folder inside the selected folder (F7)")
+                                 : tr("New folder (F7)"));
   ui.upload->setEnabled(tf.isValid() && !shared);
   ui.download->setEnabled(n > 0 || folder.isValid());
   ui.rename->setEnabled(one && !anyTop && !shared);
@@ -2295,9 +2306,12 @@ void RemoteWidget::updateSelectionUi() {
     clear->setVisible(n > 0);
   }
   mUploadInto->setVisible(oneFolder && ui.upload->isEnabled());
+  mMkdirInto->setVisible(oneFolder && ui.mkdir->isEnabled());
   ui.buttonRename->setVisible(one);
   ui.buttonMount->setVisible(!IsFlatpak());
-  mCount->setText(tr("%n selected", nullptr, n));
+  mCountText = tr("%n selected", nullptr, n);
+  mCount->setText(mCountText);
+  mCount->setAccessibleName(mCountText);
   updateCommandBar();
   updateFooter();
   if (mPane && mPane->isVisible()) {
@@ -2485,6 +2499,7 @@ void RemoteWidget::fillMoreMenu(QMenu *menu, bool forContextMenu) {
       menu->addAction(ui.download);
       if (oneFolder) {
         addUpload();
+        menu->addAction(ui.mkdir);
       }
       if (n == 1) {
         menu->addAction(ui.rename);
@@ -2769,6 +2784,9 @@ void RemoteWidget::updateCommandBar() {
     return b->fontMetrics().horizontalAdvance(b->text()) + b->iconSize().height() + 36;
   };
   auto iconWidth = [](QToolButton *b) { return b->iconSize().height() + 22; };
+  if (mCount) {
+    mCount->setText(mCountText);
+  }
   // badge, ⋯, ×, Tools, Search, view switch, pane button and gaps
   const int fixed = (mCount && mCount->isVisible() ? mCount->sizeHint().width() + 8 : 0) +
                     3 * 40 + 130 + 90 + labelWidth(mToolsButton);
@@ -2796,6 +2814,28 @@ void RemoteWidget::updateCommandBar() {
   const bool toolsText = labelled > 0 || shown.isEmpty();
   mToolsButton->setToolButtonStyle(toolsText ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
   Theme::iconGap(mToolsButton, toolsText);
+  // In the smallest windows even the icons don't fit: Search gives up its label,
+  // then the badge keeps only its number (the line below the list has the rest).
+  auto fits = [this, avail]() {
+    QLayout *bar = ui.buttons->layout();
+    for (QWidget *group : {mHereGroup, mSelectionGroup}) {
+      group->layout()->invalidate();
+      group->updateGeometry();
+    }
+    bar->invalidate();
+    return bar->totalSizeHint().width() <= avail;
+  };
+  auto search = [this](bool text) {
+    mSearchButton->setToolButtonStyle(text ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
+    Theme::iconGap(mSearchButton, text);
+  };
+  search(true);
+  if (!toolsText && !fits()) {
+    search(false);
+    if (mCount && !fits()) {
+      mCount->setText(mCountText.section(' ', 0, 0));
+    }
+  }
 }
 
 void RemoteWidget::applyIconSize(int px) {

@@ -107,17 +107,21 @@ private:
   QWidget *mHereGroup = nullptr;
   QWidget *mSelectionGroup = nullptr;
   QLabel *mCount = nullptr;
+  QString mCountText; // "1 selected", shown shorter when there is no room
   QToolButton *mMore = nullptr;
   QMenu *mMoreMenu = nullptr;
   QMenu *mToolsMenu = nullptr;
   QToolButton *mToolsButton = nullptr;
+  QToolButton *mSearchButton = nullptr;
   QToolButton *mPaneButton = nullptr;
   QList<QAction *> mFolderTools; // compare, copy to, two-way sync
   QAction *mOpen = nullptr;
   QAction *mCopyPath = nullptr;
   QAction *mMakeCopy = nullptr;
   QAction *mNewTab = nullptr;
-  QToolButton *mUploadInto = nullptr; // next to Download, for one selected folder
+  // next to Download, for one selected folder
+  QToolButton *mUploadInto = nullptr;
+  QToolButton *mMkdirInto = nullptr;
   QAction *mMirror = nullptr;
   QAction *mPin = nullptr; // "Pin to Home" / "Unpin from Home"
   void addPinAction(QMenu *menu);

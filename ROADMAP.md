@@ -27,10 +27,6 @@ Ideas from users. Nothing is planned or promised.
   Today: *Tools → Copy to another remote…*. If it is ever built: off by
   default, and a mockup first.
 
-- **New folder inside a selected folder** (added to issue
-  [#13](https://github.com/Jackpison/RcloneExplorer/issues/13) on 30 December 2026):
-  with a folder selected, *New folder* is missing from the buttons; it should make
-  one inside that folder, as *Upload* does now.
 - **Translations**: asked for in issue
   [#15](https://github.com/Jackpison/RcloneExplorer/issues/15) (German, French,
   Spanish). The owner decided against them on 24 December 2026.

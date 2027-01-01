@@ -5,10 +5,13 @@
 ### Added
 
 - **Upload into a selected folder**: select a folder and *Upload* is there next to *Download*, also in the right-click menu and with Ctrl+U. Before, you had to open the folder first ([#13](https://github.com/Jackpison/RcloneExplorer/issues/13))
+- **New folder inside a selected folder**: the same for *New folder* (F7)
 
 ### Fixed
 
 - Home fits small windows: on a new setup the welcome text, its boxes and the "Open the user guide" button were cut off on the right, and with remotes added the greeting could lose its last letters.
+- *New folder* at the top of a remote names the remote; it asked "Create folder in" and then nothing.
+- In a small window the buttons for selected files no longer squeeze each other.
 - A slow first start no longer says "rclone not found" while the app is still looking for it.
 - **FileLu**: files at the top of the account can be opened, previewed, downloaded, renamed, moved and deleted. rclone took them for folders and answered "directory not found".
 
