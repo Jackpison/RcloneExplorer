@@ -27,12 +27,21 @@ Ideas from users. Nothing is planned or promised.
   Today: *Tools → Copy to another remote…*. If it is ever built: off by
   default, and a mockup first.
 
+- **New folder inside a selected folder** (added to issue
+  [#13](https://github.com/Jackpison/RcloneExplorer/issues/13) on 30 December 2026):
+  with a folder selected, *New folder* is missing from the buttons; it should make
+  one inside that folder, as *Upload* does now.
+- **Translations**: asked for in issue
+  [#15](https://github.com/Jackpison/RcloneExplorer/issues/15) (German, French,
+  Spanish). The owner decided against them on 24 December 2026.
+
 ## Waiting for rclone
 
 - **FileLu, files at the top**: worked around in the app (`fileSpec()` and
   `cat()` in `src/rclone_commands.cpp`), reported as
   [rclone/rclone#10811](https://github.com/rclone/rclone/issues/10811). Once it is
-  fixed there and every rclone the app supports has the fix, both can go.
+  fixed there and every rclone the app supports has the fix, both can go. Two
+  other people opened a fix there on 30 December 2026 (#10814 and #10815).
 
 ## Plan on hold
 
@@ -275,7 +284,8 @@ which also hides the restyling pause; shadowed-name warnings tidied.
   *Scoop, winget and Homebrew* workflow checks them with the latest winget and installs and
   uninstalls through winget for both scopes on a real Windows machine (passed
   for 5.5.1). Submitted 17 December 2026 as microsoft/winget-pkgs#509122,
-  all checks passed, waiting for a moderator. Later versions can be submitted with
+  all checks passed. Since 1 January 2027 it has the label Needs-Author-Feedback:
+  a moderator waits for the owner's answer. Later versions can be submitted with
   `wingetcreate update`.
 - [ ] **Code signing with SignPath, once the app has grown.** SignPath Foundation offers free signing for open-source projects but turned down the first request (November 2026); apply again when the project has more users. Until then releases are unsigned and users check downloads against `SHA256SUMS.txt`.
 
