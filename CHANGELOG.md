@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [6.0.1] - 2027-01-01
 
 Most of this version comes from your feedback and issues on GitHub and Reddit. Thank you, and keep it coming!
 

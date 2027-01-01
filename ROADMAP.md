@@ -12,12 +12,6 @@ in a release, and mention it in `CHANGELOG.md`.
   about one item of a window (error -25202; seen for a button, for a row of the
   sidebar and for a whole tab with its files, on Intel and Apple chips). It is on
   the screen and works. `walk.sh` prints a NOTE when it happens.
-- [x] Mac: a vault unlocked right after quitting during an upload could look empty for
-  minutes (3 of 70 tries on GitHub's Mac, 1 January 2027; the encrypted file was always
-  complete). rclone listed the file while it cloned it to its place and kept the wrong
-  size. Only for remotes that are a folder on the same Mac, as in the test;
-  `RCLONE_LOCAL_NO_CLONE` in `rclone_rc.cpp` avoids it: 90 of 90 tries passed with it.
-- [x] macOS 26: the *Mac* workflow's walk passed on an Apple chip (1 January 2027).
 
 ## Maybe later
 
@@ -114,6 +108,19 @@ Shipped in 5.7.0.
 ### Decisions needed from the owner
 - Backup: include remotes as an option (password-protected), or never?
 - Linux: AUR and `.deb` both, or `.deb` only?
+
+## Shipped in 6.0.1
+
+- [x] *Upload* and *New folder* into a selected folder (issue
+  [#13](https://github.com/Jackpison/RcloneExplorer/issues/13)).
+- [x] *Start when I log in* with two copies of the app: the newest one starts.
+- [x] FileLu: files at the top of the account (see *Waiting for rclone*).
+- [x] Mac: a vault unlocked right after quitting during an upload could look empty for
+  minutes (3 of 70 tries on GitHub's Mac, 1 January 2027; the encrypted file was always
+  complete). rclone listed the file while it cloned it to its place and kept the wrong
+  size. Only for remotes that are a folder on the same Mac, as in the test;
+  `RCLONE_LOCAL_NO_CLONE` in `rclone_rc.cpp` avoids it: 90 of 90 tries passed with it.
+- [x] macOS 26: the *Mac* workflow's walk passed on an Apple chip (1 January 2027).
 
 ## Shipped in 6.0.0
 
