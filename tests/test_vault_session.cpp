@@ -21,6 +21,7 @@ class TestVaultSession : public QObject {
     r.mountPoint = mPlace;
     return r;
   }
+  QString rcloneLog() const { return mDir.path() + "/rclone.log"; }
   static bool isOpen(const VaultSession &s) { return s.state() == VaultSession::Open; }
   bool unlock(VaultSession *s, const QString &password) {
     QSignalSpy opened(s, &VaultSession::opened), refused(s, &VaultSession::refused);
@@ -45,6 +46,35 @@ class TestVaultSession : public QObject {
     return f.open(QIODevice::WriteOnly) && f.write(data) == data.size();
   }
 
+  // The blocks of the scrambled files that were never written: a file can have
+  // its full size and still have holes in it. "name: 23 24" for each such file.
+  QStringList holes() const {
+    constexpr qint64 header = 68, block = 32 * 1024 + 28;
+    QStringList out;
+    QDirIterator it(mVault + "/d", {"*.c9r"}, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+      QFile f(it.next());
+      if (f.size() <= header || !f.open(QIODevice::ReadOnly)) {
+        continue;
+      }
+      QStringList bad;
+      if (f.read(header).count('\0') == header) {
+        bad << "header";
+      }
+      for (qint64 i = 0; header + i * block < f.size(); ++i) {
+        f.seek(header + i * block);
+        const QByteArray nonce = f.read(28); // random, never all zero
+        if (nonce.count('\0') == nonce.size()) {
+          bad << QString::number(i);
+        }
+      }
+      if (!bad.isEmpty()) {
+        out << QFileInfo(f).fileName() + ": " + bad.join(' ');
+      }
+    }
+    return out;
+  }
+
 private slots:
   void initTestCase() {
     QStandardPaths::setTestModeEnabled(true);
@@ -56,7 +86,17 @@ private slots:
     if (rclone.isEmpty()) {
       QSKIP("rclone is not in the PATH");
     }
+#ifdef Q_OS_MACOS // what rclone did is kept, for a failure there
+    QFile keep(mDir.path() + "/rclone");
+    QVERIFY(keep.open(QIODevice::WriteOnly));
+    keep.write(QString("#!/bin/bash\nexec '%1' \"$@\" 2> >(tee -a '%2' >&2)\n").arg(rclone, rcloneLog()).toUtf8());
+    keep.close();
+    QVERIFY(keep.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+    qputenv("RCLONE_LOG_LEVEL", "DEBUG");
+    SetRclone(keep.fileName());
+#else
     SetRclone(rclone);
+#endif
     mTool = qEnvironmentVariable("RB_CRYPTOMATOR");
     if (mTool.isEmpty()) {
       return;
@@ -199,6 +239,7 @@ private slots:
       QSKIP("RB_CRYPTOMATOR is not set");
     }
     const QByteArray data(2'000'000, 'y');
+    QFile::remove(rcloneLog());
     {
       VaultSession s(request(), mTool);
       QVERIFY(unlock(&s, mPassword));
@@ -229,6 +270,11 @@ private slots:
         qInfo().noquote() << "$" << command << "\n" << sh.readAll();
       }
 #endif
+      qInfo() << "blocks that were never written:" << holes();
+      QFile log(rcloneLog());
+      if (log.open(QIODevice::ReadOnly)) {
+        qInfo().noquote() << "rclone:\n" << log.readAll().right(200'000);
+      }
       for (const QString &where : {mVault + "/d", mDir.path() + "/cache"}) {
         QDirIterator it(where, QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext()) {
@@ -254,6 +300,7 @@ private slots:
     QCOMPARE(read(direct.openPath() + "/late.bin"), data);
     direct.lock();
     QVERIFY(waitEnd(&direct));
+    QCOMPARE(holes(), QStringList());
   }
 
   // The end of a file saved a moment before the vault is closed was cut off.

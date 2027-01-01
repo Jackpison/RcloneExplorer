@@ -29,7 +29,15 @@ bad=0
 "$test" || bad=1
 for ((i = 2; i <= repeat; i++)); do
   echo "== again: $i"
+  busy=()
+  if ((i % 2)); then # every other time on a busy Mac, where files take longer to arrive
+    for ((c = 0; c < $(sysctl -n hw.ncpu); c++)); do
+      yes > /dev/null &
+      busy+=($!)
+    done
+  fi
   "$test" unlockUseLock quitWhileUploading > "$work/again.txt" 2>&1 || { bad=$((bad + 1)); cat "$work/again.txt"; }
+  ((${#busy[@]} == 0)) || kill "${busy[@]}"
 done
 echo "$bad of $repeat failed"
 [ "$bad" = 0 ]
