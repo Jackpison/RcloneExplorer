@@ -20,27 +20,29 @@ problems = []
 class Page(HTMLParser):
     def __init__(self, text):
         super().__init__()
-        self.ids, self.links, self.data, self.in_data = [], [], [], False
+        self.ids, self.links, self.data, self.scripts, self.blocked = [], [], [], [], []
+        self.into = None  # the list that the text of an open <script> goes to
         self.feed(text)
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        self.blocked += [k for k in a if k == "style" or k.startswith("on")]
         if a.get("id"):
             self.ids.append(a["id"])
         self.links += [a[k] for k in ("href", "src") if a.get(k)]
         if tag == "meta" and a.get("property") in ("og:image", "og:url"):
             self.links.append(a.get("content", ""))
-        if tag == "script" and a.get("type") == "application/ld+json":
-            self.in_data = True
-            self.data.append("")
+        if tag == "script" and "src" not in a:
+            self.into = self.data if a.get("type") == "application/ld+json" else self.scripts
+            self.into.append("")
 
     def handle_endtag(self, tag):
         if tag == "script":
-            self.in_data = False
+            self.into = None
 
     def handle_data(self, text):
-        if self.in_data:
-            self.data[-1] += text
+        if self.into is not None:
+            self.into[-1] += text
 
 
 def read(name):
@@ -54,23 +56,20 @@ def file_of(address):
     return address if os.path.isfile(os.path.join(top, address)) else address + ".html"
 
 
-def name_scripts(name):
+def name_scripts(name, page):
     text = read(name)
-    hashes = [base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()
-              for s in re.findall(r"<script>(.*?)</script>", text, re.S)]
+    hashes = [base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in page.scripts]
     if "script-src 'self' __SCRIPTS__;" not in text:
         problems.append(f"{name}: no Content-Security-Policy")
-    if re.search(r"<[^>]+\s(style|on[a-z]+)=", text):
-        problems.append(f"{name}: a style or on... attribute, which the policy blocks")
+    for attribute in page.blocked:
+        problems.append(f"{name}: the policy blocks the attribute {attribute}=")
     with open(os.path.join(top, name), "w", encoding="utf-8", newline="") as f:
         f.write(text.replace("__SCRIPTS__", " ".join(f"'sha256-{h}'" for h in hashes)))
 
 
-for name in sorted(os.listdir(top)):
-    if name.endswith(".html"):
-        name_scripts(name)
 pages = {n: Page(read(n)) for n in sorted(os.listdir(top)) if n.endswith(".html")}
 for name, page in pages.items():
+    name_scripts(name, page)
     if "__" in re.sub(r"\w__\w", "", " ".join(page.data)):
         problems.append(f"{name}: a placeholder was not filled in")
     for i in {i for i in page.ids if page.ids.count(i) > 1}:
