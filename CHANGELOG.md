@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **Updating on Windows, when the app is installed for everyone**: *Update now* updates that copy. Before, it put a second copy in your own user folder, and shortcuts kept opening the old version. If you already have two copies, uninstall the older one once (pointed out on Reddit)
+
 ## [6.0.1] - 2027-01-01
 
 Most of this version comes from your feedback and issues on GitHub and Reddit. Thank you, and keep it coming!

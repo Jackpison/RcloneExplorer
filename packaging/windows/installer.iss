@@ -31,9 +31,9 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ; Only /ALLUSERS or /CURRENTUSER: Inno's own "for me / for all users" box
 ; appeared before the wizard and looked out of place, so the question is a
-; page of the wizard instead (see [Code]). An update keeps the earlier choice.
+; page of the wizard instead (see [Code]). Inno would keep the earlier choice for
+; an update only together with that box, so InitializeSetup does it.
 PrivilegesRequiredOverridesAllowed=commandline
-UsePreviousPrivileges=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
@@ -125,6 +125,51 @@ begin
             not RegKeyExists(HKCU, UninstKey) and not RegKeyExists(HKLM, UninstKey);
 end;
 
+// Starts this setup file again with these parameters and waits for it. Setup's
+// own process may not open its file, so cmd starts it. With /ALLUSERS it asks
+// Windows for administrator permission itself (the same prompt as "Run as
+// administrator"). Exit code 0: installed; 2: cancelled in the new wizard;
+// anything else: for one, the permission prompt was answered No.
+function StartAgain(const Params: String; var Code: Integer): Boolean;
+begin
+  Result := Exec(ExpandConstant('{cmd}'), '/c start "" /wait "' + ExpandConstant('{srcexe}') + '" ' + Params,
+                 '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+// An app that is installed for everyone is updated for everyone. Without this, a
+// second copy was installed for this user only, and shortcuts kept opening the
+// old one. "Update now" in the app, also in older versions, starts this setup
+// without saying who it is for.
+function InitializeSetup: Boolean;
+var
+  Params, Param, Folder: String;
+  I, Code: Integer;
+begin
+  Result := IsAdminInstallMode or HasParam('/ALLUSERS') or HasParam('/CURRENTUSER') or
+            RegKeyExists(HKCU, UninstKey) or not RegKeyExists(HKLM, UninstKey);
+  if Result then
+    Exit;
+  Params := '/ALLUSERS';
+  for I := 1 to ParamCount do
+  begin
+    Param := ParamStr(I);
+    if Pos('/LOG=', UpperCase(Param)) = 1 then
+      Param := Param + '.everyone.log'; // this setup still writes to its own
+    Params := Params + ' "' + Param + '"';
+  end;
+  Log('Installed for everyone: starting again with ' + Params);
+  if StartAgain(Params, Code) and ((Code = 0) or (Code = 2)) then
+    Exit;
+  Log(Format('Updating for everyone did not go ahead (exit code %d)', [Code]));
+  if not WizardSilent then
+    MsgBox('Rclone Explorer is installed for everyone on this computer, so updating it ' +
+           'needs administrator permission.', mbInformation, MB_OK)
+  // "Update now" closed the app: bring it back as it was
+  else if not HasParam('/NOLAUNCH') and
+          RegQueryStringValue(HKLM, UninstKey, 'InstallLocation', Folder) then
+    Exec(AddBackslash(Folder) + 'Rclone Explorer.exe', '', '', SW_SHOWNORMAL, ewNoWait, Code);
+end;
+
 // one line under the choice, as other installers do
 procedure UpdateScopeNote(Sender: TObject);
 begin
@@ -200,12 +245,7 @@ begin
 end;
 
 // "Anyone who uses this computer" while running for this user only: start
-// this setup file again with /ALLUSERS, so Setup asks Windows for
-// administrator permission itself (the same prompt as "Run as
-// administrator"), and wait for it. Setup's own process may not open its
-// file, so cmd starts it. Exit code 0: installed; 2: cancelled in the new
-// wizard. Anything else (the permission prompt answered No, for one) brings
-// this wizard back.
+// this setup again for everyone. When that did not go ahead, this wizard comes back.
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
   Params: String;
@@ -219,8 +259,7 @@ begin
     if HasParam('/NOLAUNCH') then
       Params := Params + ' /NOLAUNCH';
     WizardForm.Hide;
-    if Exec(ExpandConstant('{cmd}'), '/c start "" /wait "' + ExpandConstant('{srcexe}') + '" ' + Params,
-            '', SW_HIDE, ewWaitUntilTerminated, Code) and ((Code = 0) or (Code = 2)) then
+    if StartAgain(Params, Code) and ((Code = 0) or (Code = 2)) then
     begin
       Log(Format('Installed for everyone by the new setup (exit code %d)', [Code]));
       Relaunched := True;

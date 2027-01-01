@@ -1,6 +1,8 @@
 # Installs the latest release, updates it with this build's setup the way the
 # app's own "Update now" does, and checks the result: no old files left, the
-# user's files untouched, and the app starts.
+# user's files untouched, and the app starts. With "everyone" the app is first
+# installed for all users: that copy must be updated, with no second one.
+param([ValidateSet("", "everyone")][string]$For = "")
 $ErrorActionPreference = "Stop"
 $repo = "Jackpison/RcloneExplorer"
 $tag = gh api "repos/$repo/releases/latest" --jq .tag_name
@@ -12,10 +14,13 @@ Invoke-WebRequest "https://github.com/$repo/releases/download/$tag/SHA256SUMS.tx
 $hash = (Get-FileHash "old\$name" -Algorithm SHA256).Hash.ToLower()
 if (-not (Select-String -Path old\SUMS -SimpleMatch $hash)) { throw "setup checksum mismatch" }
 
-function Setup($file, $what) {
+function Setup($file, $what, $more = @()) {
   # the flags "Update now" uses
-  $s = Start-Process $file -PassThru -ArgumentList "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/LOG=$PWD\$what.log"
+  $s = Start-Process $file -PassThru -ArgumentList (@("/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/LOG=$PWD\$what.log") + $more)
   if (-not $s.WaitForExit(180000)) { throw "$what setup did not finish" }
+  # 1: it started itself again for everyone and waited (what came of it is checked below)
+  $handedOver = $For -and $what -eq "new" -and $s.ExitCode -eq 1 -and (Test-Path "$what.log.everyone.log")
+  if ($handedOver) { Write-Host "the setup started again for everyone"; return }
   if ($s.ExitCode -ne 0) { Get-Content "$what.log" -Tail 40; throw "$what setup failed ($($s.ExitCode))" }
 }
 function AppRuns($what) {
@@ -35,11 +40,14 @@ function AppRuns($what) {
   if ($outside) { throw "$what : loaded from outside the app folder: $($outside.FileName -join ', ')" }
 }
 
-Setup "old\$name" "old"
-$key = Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall |
-  Get-ItemProperty | Where-Object { $_.DisplayName -eq "Rclone Explorer" } | Select-Object -First 1
-$app = $key.InstallLocation.TrimEnd('\')
+function Copies {
+  @(Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall |
+    Get-ItemProperty | Where-Object { $_.DisplayName -eq "Rclone Explorer" })
+}
+Setup "old\$name" "old" $(if ($For) { "/ALLUSERS" } else { "/CURRENTUSER" })
+$app = (Copies)[0].InstallLocation.TrimEnd('\')
 Write-Host "$tag installed in $app"
+if ($For -and $app -ne "$env:ProgramFiles\Rclone Explorer") { throw "not installed for everyone" }
 AppRuns "old"
 $before = @(Get-ChildItem $app -File | ForEach-Object Name)
 $data = "$env:LOCALAPPDATA\rclone-browser\rclone-browser"
@@ -51,7 +59,13 @@ Set-Content "$app\my-own-file.txt" "keep me"
 Start-Process "$app\Rclone Explorer.exe"; Start-Sleep -Seconds 8 # updated while it is open
 
 Setup (Get-ChildItem dist\*-setup.exe).FullName "new"
+$copies = Copies
+$copies | ForEach-Object { Write-Host "installed now: $($_.DisplayVersion) in $($_.InstallLocation)" }
+if ($copies.Count -ne 1 -or $copies[0].InstallLocation.TrimEnd('\') -ne $app) { throw "the update did not replace the installed copy" }
+$version = (Get-Content VERSION -TotalCount 1).Trim()
+if ($copies[0].DisplayVersion -ne $version) { throw "still version $($copies[0].DisplayVersion), not $version" }
 AppRuns "new"
+if ((Get-Process "Rclone Explorer").Path -ne "$app\Rclone Explorer.exe") { throw "another copy was started" }
 $after = @(Get-ChildItem $app -File | ForEach-Object Name)
 Write-Host "Removed by the update: $(($before | Where-Object { $after -notcontains $_ }) -join ', ')"
 Write-Host "Files at the top: $($before.Count) before, $($after.Count) after (with the test's own file and the uninstaller)"
