@@ -8,7 +8,7 @@ $repo = "Jackpison/RcloneExplorer"
 $tag = gh api "repos/$repo/releases/latest" --jq .tag_name
 if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^v\d+\.\d+\.\d+$') { throw "no latest release" }
 $name = "RcloneExplorer-$($tag.Substring(1))-windows-x64-setup.exe"
-New-Item -ItemType Directory old | Out-Null
+New-Item -ItemType Directory old, shots | Out-Null # shots: kept with the run
 Invoke-WebRequest "https://github.com/$repo/releases/download/$tag/$name" -OutFile "old\$name"
 Invoke-WebRequest "https://github.com/$repo/releases/download/$tag/SHA256SUMS.txt" -OutFile old\SUMS
 $hash = (Get-FileHash "old\$name" -Algorithm SHA256).Hash.ToLower()
@@ -16,18 +16,19 @@ if (-not (Select-String -Path old\SUMS -SimpleMatch $hash)) { throw "setup check
 
 function Setup($file, $what, $more = @()) {
   # the flags "Update now" uses
-  $s = Start-Process $file -PassThru -ArgumentList (@("/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/LOG=$PWD\$what.log") + $more)
+  $s = Start-Process $file -PassThru -ArgumentList (@("/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/LOG=$PWD\shots\$what.log") + $more)
   if (-not $s.WaitForExit(180000)) { throw "$what setup did not finish" }
   # 1: it started itself again for everyone and waited (what came of it is checked below)
-  $handedOver = $For -and $what -eq "new" -and $s.ExitCode -eq 1 -and (Test-Path "$what.log.everyone.log")
+  $handedOver = $For -and $what -eq "new" -and $s.ExitCode -eq 1 -and (Test-Path "shots\$what.log.everyone.log")
   if ($handedOver) { Write-Host "the setup started again for everyone"; return }
-  if ($s.ExitCode -ne 0) { Get-Content "$what.log" -Tail 40; throw "$what setup failed ($($s.ExitCode))" }
+  if ($s.ExitCode -ne 0) { Get-Content "shots\$what.log" -Tail 40; throw "$what setup failed ($($s.ExitCode))" }
 }
 function AppRuns($what) {
   for ($i = 0; $i -lt 20 -and -not (Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
   if (-not (Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue)) { throw "$what : the app did not start by itself" }
   Start-Sleep -Seconds 12
   $p = @(Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue)
+  $p | ForEach-Object { Write-Host "$what : running: $($_.Path)" }
   if ($p.Count -ne 1 -or $p[0].MainWindowTitle -notmatch 'Rclone Explorer') { throw "$what : the app is not running normally ($($p.Count), '$($p.MainWindowTitle)')" }
   Write-Host "$what : the app runs, window '$($p[0].MainWindowTitle)'"
   # This machine has Microsoft's runtime installed, which would hide a
