@@ -26,6 +26,13 @@ void RcloneRc::start() {
                                 : mProcess->processEnvironment();
   env.insert("RCLONE_RC_USER", mUser);
   env.insert("RCLONE_RC_PASS", mPass);
+#ifdef Q_OS_MACOS
+  // For a remote that is a folder on this Mac rclone clones files right to their
+  // name. A vault's folder that is listed at that moment keeps the size the file
+  // had then (0, or a part), and Cryptomator hangs. Without, it copies to a
+  // temporary name first, as on other systems.
+  env.insert("RCLONE_LOCAL_NO_CLONE", "true");
+#endif
   mProcess->setProcessEnvironment(env);
   VaultGuard::endWithApp(mProcess); // it may hold an open vault
 

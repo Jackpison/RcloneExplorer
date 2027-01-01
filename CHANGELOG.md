@@ -13,7 +13,7 @@
 - *New folder* at the top of a remote names the remote; it asked "Create folder in" and then nothing.
 - In a small window the buttons for selected files no longer squeeze each other.
 - With two copies of the app on one computer, *Start when I log in* kept starting the old one after you had moved on to a newer version. Now the newest one starts.
-- **Cryptomator vaults on the Mac**: when Cryptomator's tool stopped by itself, its drive stayed behind and programs that looked at it hung. Quitting right after saving a file also waits until the file has been handed on.
+- **Cryptomator vaults on the Mac**: when Cryptomator's tool stopped by itself, its drive stayed behind and programs that looked at it hung. Quitting right after saving a file also waits until the file has been handed on. A vault on a remote that is a folder on the same Mac could look empty when it was unlocked again right away.
 - A slow first start no longer says "rclone not found" while the app is still looking for it.
 - **FileLu**: files at the top of the account can be opened, previewed, downloaded, renamed, moved and deleted. rclone took them for folders and answered "directory not found".
 

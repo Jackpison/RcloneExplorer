@@ -12,11 +12,12 @@ in a release, and mention it in `CHANGELOG.md`.
   about one item of a window (error -25202; seen for a button, for a row of the
   sidebar and for a whole tab with its files, on Intel and Apple chips). It is on
   the screen and works. `walk.sh` prints a NOTE when it happens.
-- [ ] Mac: rarely, a vault unlocked right after quitting during an upload shows an empty
-  drive that doesn't answer for minutes (2 of 30 tries on GitHub's Mac, 1 January 2027).
-  The encrypted file in the cloud was complete, block by block. Once the drive showed
-  only the first part of a file instead. `quitWhileUploading` asks each layer by itself
-  when it happens; run the *Mac* workflow by hand with `run_id` and `repeat`.
+- [ ] Mac: a vault unlocked right after quitting during an upload could look empty for
+  minutes (3 of 70 tries on GitHub's Mac, 1 January 2027; the encrypted file was always
+  complete). rclone listed the file while it cloned it to its place and kept the wrong
+  size. Only for remotes that are a folder on the same Mac, as in the test;
+  `RCLONE_LOCAL_NO_CLONE` in `rclone_rc.cpp` avoids it. Being repeated to be sure.
+- [x] macOS 26: the *Mac* workflow's walk passed on an Apple chip (1 January 2027).
 
 ## Maybe later
 
