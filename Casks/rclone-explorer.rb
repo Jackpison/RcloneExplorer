@@ -1,6 +1,6 @@
 cask "rclone-explorer" do
-  version "6.0.0"
-  sha256 "25be0afaf1bc63e72645e91c8db81ec69b186f547a1dda2b9b38207cb64c6d37"
+  version "6.0.1"
+  sha256 "479d0bdb2f314318e712bc68cdd4f77f76f18ad1423af0a541a093302087c6c5"
 
   url "https://github.com/Jackpison/RcloneExplorer/releases/download/v#{version}/RcloneExplorer-#{version}-macos-universal.dmg"
   name "Rclone Explorer"
