@@ -6,6 +6,8 @@ set -euo pipefail
 repeat=${1:-1}
 [[ $repeat =~ ^[0-9]+$ ]] || { echo "how often? '$repeat'"; exit 1; }
 work=$(mktemp -d)
+# what a failed test left running would keep this job waiting until its time is up
+trap 'pkill -f "$work" || true' EXIT
 
 mkdir "$work/image" "$work/bin"
 hdiutil attach dist/*.dmg -nobrowse -readonly -mountpoint "$work/image" >/dev/null

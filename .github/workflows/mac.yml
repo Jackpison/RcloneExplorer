@@ -90,6 +90,7 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Vaults with Cryptomator's own tool
+        timeout-minutes: ${{ inputs.repeat && 50 || 15 }}
         env:
           REPEAT: ${{ inputs.repeat || 1 }}
         run: tools/mac-tests/vaults.sh "$REPEAT"

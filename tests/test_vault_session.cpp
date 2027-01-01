@@ -21,7 +21,6 @@ class TestVaultSession : public QObject {
     r.mountPoint = mPlace;
     return r;
   }
-  QString rcloneLog() const { return mDir.path() + "/rclone.log"; }
   static bool isOpen(const VaultSession &s) { return s.state() == VaultSession::Open; }
   bool unlock(VaultSession *s, const QString &password) {
     QSignalSpy opened(s, &VaultSession::opened), refused(s, &VaultSession::refused);
@@ -86,17 +85,7 @@ private slots:
     if (rclone.isEmpty()) {
       QSKIP("rclone is not in the PATH");
     }
-#ifdef Q_OS_MACOS // what rclone did is kept, for a failure there
-    QFile keep(mDir.path() + "/rclone");
-    QVERIFY(keep.open(QIODevice::WriteOnly));
-    keep.write(QString("#!/bin/bash\nexec '%1' \"$@\" 2> >(tee -a '%2' >&2)\n").arg(rclone, rcloneLog()).toUtf8());
-    keep.close();
-    QVERIFY(keep.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
-    qputenv("RCLONE_LOG_LEVEL", "DEBUG");
-    SetRclone(keep.fileName());
-#else
     SetRclone(rclone);
-#endif
     mTool = qEnvironmentVariable("RB_CRYPTOMATOR");
     if (mTool.isEmpty()) {
       return;
@@ -239,7 +228,6 @@ private slots:
       QSKIP("RB_CRYPTOMATOR is not set");
     }
     const QByteArray data(2'000'000, 'y');
-    QFile::remove(rcloneLog());
     {
       VaultSession s(request(), mTool);
       QVERIFY(unlock(&s, mPassword));
@@ -271,10 +259,6 @@ private slots:
       }
 #endif
       qInfo() << "blocks that were never written:" << holes();
-      QFile log(rcloneLog());
-      if (log.open(QIODevice::ReadOnly)) {
-        qInfo().noquote() << "rclone:\n" << log.readAll().right(200'000);
-      }
       for (const QString &where : {mVault + "/d", mDir.path() + "/cache"}) {
         QDirIterator it(where, QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext()) {
