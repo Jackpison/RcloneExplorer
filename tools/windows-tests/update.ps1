@@ -63,6 +63,7 @@ Setup (Get-ChildItem dist\*-setup.exe).FullName "new"
 $copies = Copies
 $copies | ForEach-Object { Write-Host "installed now: $($_.DisplayVersion) in $($_.InstallLocation)" }
 if ($copies.Count -ne 1 -or $copies[0].InstallLocation.TrimEnd('\') -ne $app) { throw "the update did not replace the installed copy" }
+if ($For -and (Test-Path "$env:LOCALAPPDATA\Programs\Rclone Explorer")) { throw "the update put a second copy in the user's own folder" }
 $version = (Get-Content VERSION -TotalCount 1).Trim()
 if ($copies[0].DisplayVersion -ne $version) { throw "still version $($copies[0].DisplayVersion), not $version" }
 AppRuns "new"
