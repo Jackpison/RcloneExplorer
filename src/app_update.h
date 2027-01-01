@@ -59,6 +59,22 @@ QString zipName(const QString &version);       // RcloneExplorer-5.4.3-windows-x
 QString legacyZipName(const QString &version); // RcloneExplorer-5.4.2-windows-x64.zip (5.4.2 and older)
 QString setupName(const QString &version); // RcloneExplorer-5.4.2-windows-x64-setup.exe
 
+
+// The app installed by the Windows setup: for everyone (Program Files), for this
+// user only, or both, which are then two copies with the same settings.
+struct Installed {
+  QString folder; // "" when it is not installed this way
+  QString version;
+};
+struct Installs {
+  Installed everyone, mine;
+};
+Installs installs(); // nothing on other systems
+// For the setup when it updates the copy in appDir, so that it takes that one.
+QStringList setupScope(const QString &appDir, const Installs &all);
+// The other copy, when it is older than this one; else an empty one.
+Installed olderCopy(const QString &appDir, const QString &version, const Installs &all);
+
 // The SHA-256 published for `name` in a sha256sum-style list, lower case,
 // or "" when it is not listed.
 QString checksumFor(const QByteArray &sums, const QString &name);

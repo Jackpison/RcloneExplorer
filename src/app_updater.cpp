@@ -195,8 +195,11 @@ void AppUpdater::verified(const AppUpdate::Release &release, const QString &file
     emit status(tr("Starting the setup…"));
     const QString logFile = QDir(mWork->path()).filePath("setup.log");
     mWork->setAutoRemove(false); // the setup still runs from there after we quit
-    if (!QProcess::startDetached(file, {"/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
-                                        "/CLOSEAPPLICATIONS", "/LOG=" + logFile})) {
+    const QStringList scope =
+        AppUpdate::setupScope(QCoreApplication::applicationDirPath(), AppUpdate::installs());
+    if (!QProcess::startDetached(file, QStringList{"/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
+                                                   "/CLOSEAPPLICATIONS", "/LOG=" + logFile} +
+                                           scope)) {
       mWork->setAutoRemove(true);
       fail(tr("The setup could not be started."));
       return;

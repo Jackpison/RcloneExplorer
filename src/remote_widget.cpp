@@ -5,6 +5,7 @@
 #include "space_dialog.h"
 #include "link_dialog.h"
 #include "mount_dialog.h"
+#include "mirror_tools.h"
 #include "rclone_commands.h"
 #include "tool_dialog.h"
 #include "theme.h"
@@ -145,6 +146,48 @@ private:
 };
 } // namespace
 
+namespace {
+
+// A label of a question box takes "&" for a shortcut key.
+QString forLabel(QString text) { return text.replace('&', "&&"); }
+
+// The names in a folder of a remote, asked of rclone now. False if the user
+// cancelled or rclone failed (told already). A folder that is not there yet is empty.
+bool namesIn(QWidget *parent, const QString &title, const QString &spec, QStringList *names) {
+  QProgressDialog wait(QObject::tr("Looking at the folder…"), QObject::tr("Cancel"), 0, 0, parent);
+  wait.setWindowTitle(title);
+  wait.setWindowModality(Qt::WindowModal);
+  QString error;
+  MirrorUtil::runRclone(&wait, GetDriveSharedWithMe() + QStringList{"lsf", spec},
+                        [&](int code, const QByteArray &out, const QString &err) {
+                          constexpr int kNoSuchFolder = 3;
+                          if (code != 0 && code != kNoSuchFolder) {
+                            error = MirrorUtil::lastError(err);
+                            if (error.isEmpty()) {
+                              error = QObject::tr("rclone could not list it.");
+                            }
+                          }
+                          const auto lines = QString::fromUtf8(out).split('\n', Qt::SkipEmptyParts);
+                          for (QString l : lines) {
+                            if (l.endsWith('/')) {
+                              l.chop(1);
+                            }
+                            *names << l;
+                          }
+                          wait.done(QDialog::Accepted);
+                        });
+  if (wait.exec() != QDialog::Accepted) {
+    return false;
+  }
+  if (!error.isEmpty()) {
+    Theme::warn(parent, title, QObject::tr("The folder could not be read."), ForMessage(error));
+    return false;
+  }
+  return true;
+}
+
+} // namespace
+
 RemoteWidget::RemoteWidget(const QString &remote,
                            bool isLocal, bool isGoogle, QWidget *parent)
     : QWidget(parent) {
@@ -255,7 +298,7 @@ QString root = isLocal ? "/" : QString();
     }
     bool ok = false;
     const QString typed = QInputDialog::getText(this, tr("New folder"),
-                                                tr("Create folder in %1").arg(pathMsg),
+                                                tr("Create folder in %1").arg(forLabel(pathMsg)),
                                                 QLineEdit::Normal, QString(), &ok);
     const QString name = CleanItemName(typed);
     if (ok && name.isEmpty() && !typed.trimmed().isEmpty()) {
@@ -303,7 +346,7 @@ QString root = isLocal ? "/" : QString();
     const QString oldName = model->data(index, Qt::DisplayRole).toString();
     bool ok = false;
     const QString typed = QInputDialog::getText(this, tr("Rename"),
-                                                tr("New name for %1").arg(pathMsg),
+                                                tr("New name for %1").arg(forLabel(pathMsg)),
                                                 QLineEdit::Normal, oldName, &ok);
     const QString name = CleanItemName(typed);
     if (ok && name.isEmpty() && !typed.trimmed().isEmpty()) {
@@ -312,18 +355,34 @@ QString root = isLocal ? "/" : QString();
       return;
     }
     if (ok && !name.isEmpty() && name != oldName) {
+      // rclone would replace (or merge into) what has this name
+      QStringList others;
+      const QModelIndex in = index.parent();
+      for (int r = 0; r < model->rowCount(in); ++r) {
+        if (const QModelIndex i = model->index(r, 0, in); index != i && !model->isSpecial(i)) {
+          others << model->data(i, Qt::DisplayRole).toString();
+        }
+      }
+      if (!OpenLocally::clashes({name}, others).isEmpty()) {
+        Theme::warn(this, tr("Rename"), tr("That name is taken."),
+                    tr("%1 is already in this folder. Nothing was changed.").arg(ForMessage(name)));
+        return;
+      }
       QProcess process;
       UseRclonePassword(&process);
       process.setProgram(GetRclone());
       process.setArguments(
           QStringList() << "moveto" << GetRcloneConf() << GetDriveSharedWithMe()
-                        << GetDefaultRcloneOptionsList() << itemSpec(index)
+                        << GetDefaultRcloneOptionsList()
+                        << "--ignore-existing" // the list may be out of date
+                        << itemSpec(index)
                         << remote + ":" + parentDir.filePath(name));
       process.setProcessChannelMode(QProcess::MergedChannels);
 
       ProgressDialog progress(tr("Rename"), tr("Renaming…"), pathMsg, &process, this);
       if (progress.exec() == QDialog::Accepted && index.isValid()) {
         model->rename(index, name);
+        model->refresh(index.parent()); // shows what is really there
       }
     }
   });
@@ -358,7 +417,7 @@ QString root = isLocal ? "/" : QString();
     QString start = from == "." ? QString() : from + "/";
     bool ok = false;
     QString dest = QInputDialog::getText(this, tr("Move"),
-                                         tr("Move %1 to this folder:").arg(what),
+                                         tr("Move %1 to this folder:").arg(forLabel(what)),
                                          QLineEdit::Normal, start, &ok);
     if (!ok) {
       return;
@@ -399,6 +458,7 @@ QString root = isLocal ? "/" : QString();
     }
     const QString destSpec = remote + ":" + dest;
     QList<BatchDialog::Step> steps;
+    QStringList names;
     for (const QPersistentModelIndex &i : std::as_const(persistentPicked)) {
       if (!i.isValid()) {
         continue;
@@ -409,10 +469,23 @@ QString root = isLocal ? "/" : QString();
         continue; // this one is there already
       }
       steps.append({ForMessage(name),
-                    {"moveto", itemSpec(i),
+                    {"moveto", "--ignore-existing", itemSpec(i),
                      destSpec + (dest.isEmpty() ? QString() : "/") + name}});
+      names << name;
     }
     if (steps.isEmpty()) {
+      return;
+    }
+    QStringList there;
+    if (!namesIn(this, tr("Move"), destSpec, &there)) {
+      return;
+    }
+    if (const QStringList taken = OpenLocally::clashes(names, there); !taken.isEmpty()) {
+      Theme::warn(this, tr("Move"), tr("Nothing was moved."),
+                  tr("That folder would have two items with the same name: %1. "
+                     "Rename or move one of them first.")
+                      .arg(ForMessage(taken.mid(0, 5).join(", ") +
+                                      (taken.size() > 5 ? QStringLiteral("…") : QString()))));
       return;
     }
     BatchDialog run(tr("Move"), tr("Moving"), steps, this);
@@ -2676,8 +2749,9 @@ void RemoteWidget::makeCopy(const QModelIndex &indexIn) {
   process.setProgram(GetRclone());
   process.setArguments(QStringList() << (mModel->isFolder(index) ? "copy" : "copyto")
                                      << GetRcloneConf() << GetDriveSharedWithMe()
-                                     << GetDefaultRcloneOptionsList() << itemSpec(index)
-                                     << mRemote + ":" + to);
+                                     << GetDefaultRcloneOptionsList()
+                                     << "--ignore-existing" // the list may be out of date
+                                     << itemSpec(index) << mRemote + ":" + to);
   process.setProcessChannelMode(QProcess::MergedChannels);
   ProgressDialog progress(tr("Make a copy"), tr("Copying…"), ForMessage(copyName), &process, this);
   if (progress.exec() == QDialog::Accepted && folder.isValid()) {

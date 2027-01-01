@@ -160,6 +160,49 @@ QString setupName(const QString &version) {
   return QString("RcloneExplorer-%1-windows-x64-setup.exe").arg(version);
 }
 
+namespace {
+bool sameFolder(const QString &a, const QString &b) {
+  auto plain = [](const QString &s) {
+    return QDir::cleanPath(QString(s).replace('\\', '/')).toLower();
+  };
+  return !a.isEmpty() && !b.isEmpty() && plain(a) == plain(b);
+}
+} // namespace
+
+Installs installs() {
+  Installs all;
+#ifdef Q_OS_WIN
+  auto read = [](const QString &root) {
+    // the setup's own entry (AppId in packaging/windows/installer.iss)
+    const QSettings entry(root + "\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
+                                 "{36FF6A8B-39E2-49C1-8A42-DE716F7CB67D}_is1",
+                          QSettings::NativeFormat);
+    Installed i{entry.value("InstallLocation").toString(),
+                entry.value("DisplayVersion").toString()};
+    return QFileInfo::exists(QDir(i.folder).filePath("Rclone Explorer.exe")) ? i : Installed();
+  };
+  all.everyone = read("HKEY_LOCAL_MACHINE");
+  all.mine = read("HKEY_CURRENT_USER");
+#endif
+  return all;
+}
+
+QStringList setupScope(const QString &appDir, const Installs &all) {
+  // not /ALLUSERS: the setup asks for permission itself, and opens the app
+  // again when the answer is No
+  return sameFolder(appDir, all.everyone.folder) ? QStringList{"/UPDATEEVERYONE"}
+         : sameFolder(appDir, all.mine.folder)   ? QStringList{"/CURRENTUSER"}
+                                                 : QStringList();
+}
+
+Installed olderCopy(const QString &appDir, const QString &version, const Installs &all) {
+  const Installed other = sameFolder(appDir, all.everyone.folder) ? all.mine
+                          : sameFolder(appDir, all.mine.folder)   ? all.everyone
+                                                                  : Installed();
+  return !other.folder.isEmpty() && compareVersions(other.version, version) < 0 ? other
+                                                                                : Installed();
+}
+
 QString checksumFor(const QByteArray &sums, const QString &name) {
   for (const QByteArray &raw : sums.split('\n')) {
     const QString line = QString::fromUtf8(raw).trimmed();

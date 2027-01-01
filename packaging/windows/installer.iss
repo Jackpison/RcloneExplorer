@@ -146,7 +146,9 @@ var
   I, Code: Integer;
 begin
   Result := IsAdminInstallMode or HasParam('/ALLUSERS') or HasParam('/CURRENTUSER') or
-            RegKeyExists(HKCU, UninstKey) or not RegKeyExists(HKLM, UninstKey);
+            not RegKeyExists(HKLM, UninstKey) or
+            // both are installed: the app says when it is the one for everyone
+            (RegKeyExists(HKCU, UninstKey) and not HasParam('/UPDATEEVERYONE'));
   if Result then
     Exit;
   Params := '/ALLUSERS';
@@ -289,10 +291,12 @@ end;
 // settings (in the registry), saved tasks, mirrors, the rclone it downloaded
 // and added remote logos. The names are still the old "rclone-browser" ones.
 // rclone's own config (the remotes, in %APPDATA%\rclone) is never touched.
-// A silent uninstall keeps everything.
+// A silent uninstall keeps everything, and so does removing one of two copies
+// (for everyone and for this user): the other one uses the same settings.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   StartCommand: String;
+  OtherCopy: Boolean;
 begin
   // "Start when I log in" (Settings): its entry goes with the app, also in a
   // silent uninstall, but only when it starts this copy
@@ -302,7 +306,11 @@ begin
        (Pos(Lowercase(ExpandConstant('{app}\')), Lowercase(StartCommand)) > 0) then
       RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'RcloneExplorer');
 
-  if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
+  if IsAdminInstallMode then
+    OtherCopy := RegKeyExists(HKCU, UninstKey)
+  else
+    OtherCopy := RegKeyExists(HKLM, UninstKey);
+  if (CurUninstallStep = usPostUninstall) and not UninstallSilent and not OtherCopy then
     if MsgBox('Also delete your Rclone Explorer settings, saved tasks and mirrors?' + #13#10#13#10 +
               'Your rclone remotes are kept either way.',
               mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then

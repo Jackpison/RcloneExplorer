@@ -233,6 +233,7 @@ MainWindow::MainWindow() {
                    });
   // a copy that starts empty offers another copy's tasks and mirrors
   QTimer::singleShot(2000, this, &MainWindow::offerImport);
+  QTimer::singleShot(4000, this, &MainWindow::tellAboutOlderCopy);
 
   QObject::connect(ListOfJobOptions::getInstance(),
                    &ListOfJobOptions::tasksListUpdated, this,
@@ -1817,6 +1818,28 @@ void MainWindow::setupAppUpdater() {
       offerAppUpdate(true);
     }
   });
+}
+
+// Two installed copies, left by updates up to 6.0.1: shortcuts may open the old one.
+void MainWindow::tellAboutOlderCopy() {
+  if (AppUpdater::kind() != AppUpdate::Kind::Installer || !isVisible()) {
+    return;
+  }
+  const AppUpdate::Installed old =
+      AppUpdate::olderCopy(QCoreApplication::applicationDirPath(),
+                           QStringLiteral(RCLONE_BROWSER_VERSION), AppUpdate::installs());
+  auto settings = GetSettings();
+  const QString key = QStringLiteral("Settings/olderCopyShown");
+  if (old.folder.isEmpty() || settings->value(key).toString() == old.version) {
+    return; // told once per version
+  }
+  settings->setValue(key, old.version);
+  QMessageBox::information(
+      this, tr("An older copy is installed too"),
+      tr("Rclone Explorer %1 is also installed on this computer, in\n%2\n\nA shortcut may still "
+         "open that one. To remove it, open Windows Settings → Apps and uninstall Rclone "
+         "Explorer %1. When it asks about your settings, choose No: both copies use the same ones.")
+          .arg(old.version, QDir::toNativeSeparators(old.folder)));
 }
 
 void MainWindow::checkAllUpdates() {

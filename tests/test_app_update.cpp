@@ -71,6 +71,22 @@ private slots:
     QCOMPARE(compareVersions("6.0.0", "5.99.99"), 1);
   }
 
+  void theRightCopyIsUpdated() {
+    const QString pf = "C:\\Program Files\\Rclone Explorer\\", me = "C:\\Users\\a\\Programs\\RE\\";
+    const QString pfDir = "C:/Program Files/Rclone Explorer", meDir = "C:/Users/a/Programs/RE";
+    const Installs both{{pf, "5.5.1"}, {me, "6.0.1"}};
+    QCOMPARE(setupScope(pfDir, both), QStringList{"/UPDATEEVERYONE"});
+    QCOMPARE(setupScope(meDir, both), QStringList{"/CURRENTUSER"});
+    QCOMPARE(setupScope("D:/else", both), QStringList());
+    QCOMPARE(setupScope(pfDir, Installs()), QStringList());
+    // told only by the newer one, and only about an older one
+    QCOMPARE(olderCopy(meDir, "6.0.1", both).version, QString("5.5.1"));
+    QCOMPARE(olderCopy(meDir, "6.0.1", both).folder, pf);
+    QVERIFY(olderCopy(pfDir, "5.5.1", both).folder.isEmpty());
+    QVERIFY(olderCopy("D:/else", "6.0.1", both).folder.isEmpty());
+    QVERIFY(olderCopy(meDir, "6.0.1", {{}, {me, "6.0.1"}}).folder.isEmpty());
+  }
+
   void checksumsAreFound() {
     const QByteArray sums =
         "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  RcloneExplorer-5.4.2-x86_64.AppImage\n"

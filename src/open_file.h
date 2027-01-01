@@ -33,4 +33,8 @@ void markAsDownloaded(const QString &path);
 // (lower-case names already in the folder).
 QString copyName(const QString &name, bool isFolder, const QSet<QString> &takenLower);
 
+// The names that are in `there` already, or twice in `names`: moving them
+// would replace a file. Upper and lower case count as the same, as on many clouds.
+QStringList clashes(const QStringList &names, const QStringList &there);
+
 } // namespace OpenLocally

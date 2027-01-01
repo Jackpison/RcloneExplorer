@@ -5,6 +5,10 @@
 ### Fixed
 
 - **Updating on Windows, when the app is installed for everyone**: *Update now* updates that copy. Before, it put a second copy in your own user folder, and shortcuts kept opening the old version. If you already have two copies, uninstall the older one once (pointed out on Reddit)
+- **Two copies on one Windows computer**: each one updates itself, removing one no longer offers to delete the settings the other still uses, and the app tells you once when an older copy is still installed
+- Two installed copies of the app no longer run at the same time, where one could overwrite the settings of the other
+- **Rename and Move never replace a file**: if the name is already taken in that folder, the app says so and changes nothing. Before, one of the two files was lost without a question
+- Names with "&" are shown correctly in the questions for *Rename*, *Move* and *New folder*
 
 ## [6.0.1] - 2027-01-01
 
