@@ -38,6 +38,25 @@ private slots:
     QVERIFY(desktopExec("", {}).isEmpty());
   }
 
+  void newerCopyStarts() {
+    using Autostart::startNote;
+    using Autostart::takesOver;
+    const QString a = "/home/me/old app/Rclone Explorer", b = "/home/me/new/Rclone Explorer";
+    // the same program: nothing to change
+    QVERIFY(!takesOver(a, true, startNote("6.0.0", a), a, "6.0.1"));
+    // gone: whatever its version was
+    QVERIFY(takesOver(a, false, startNote("6.2.0", a), b, "6.0.1"));
+    // still there: only from an older one
+    QVERIFY(takesOver(a, true, startNote("6.0.1", a), b, "6.0.2"));
+    QVERIFY(takesOver(a, true, startNote("6.9.0", a), b, "6.10.0"));
+    QVERIFY(!takesOver(a, true, startNote("6.0.1", a), b, "6.0.1"));
+    QVERIFY(!takesOver(a, true, startNote("6.10.0", a), b, "6.9.0"));
+    // no note: turned on by a version up to 6.0.0
+    QVERIFY(takesOver(a, true, QString(), b, "6.0.1"));
+    // an older version was chosen later and left the note of the newer one
+    QVERIFY(takesOver(a, true, startNote("6.0.1", b), b, "6.0.1"));
+  }
+
   void launchAgent() {
     const QByteArray text = Autostart::launchAgent("/Applications/A & B <x>.app", {"--tray"});
     QVERIFY(text.contains("<string>/Applications/A &amp; B &lt;x&gt;.app</string>"));

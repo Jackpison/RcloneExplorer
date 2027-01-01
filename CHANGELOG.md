@@ -12,6 +12,7 @@
 - Home fits small windows: on a new setup the welcome text, its boxes and the "Open the user guide" button were cut off on the right, and with remotes added the greeting could lose its last letters.
 - *New folder* at the top of a remote names the remote; it asked "Create folder in" and then nothing.
 - In a small window the buttons for selected files no longer squeeze each other.
+- With two copies of the app on one computer, *Start when I log in* kept starting the old one after you had moved on to a newer version. Now the newest one starts.
 - A slow first start no longer says "rclone not found" while the app is still looking for it.
 - **FileLu**: files at the top of the account can be opened, previewed, downloaded, renamed, moved and deleted. rclone took them for folders and answered "directory not found".
 
