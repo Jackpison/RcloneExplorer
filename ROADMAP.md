@@ -284,8 +284,9 @@ which also hides the restyling pause; shadowed-name warnings tidied.
   *Scoop, winget and Homebrew* workflow checks them with the latest winget and installs and
   uninstalls through winget for both scopes on a real Windows machine (passed
   for 5.5.1). Submitted 17 December 2026 as microsoft/winget-pkgs#509122,
-  all checks passed. Since 1 January 2027 it has the label Needs-Author-Feedback:
-  a moderator waits for the owner's answer. Later versions can be submitted with
+  all checks passed. On 1 January 2027 a moderator
+  asked for a `PrivacyUrl` line (policy 1.5.1); `make_manifests.py` writes it for later
+  versions, the owner adds it to the pull request. Later versions can be submitted with
   `wingetcreate update`.
 - [ ] **Code signing with SignPath, once the app has grown.** SignPath Foundation offers free signing for open-source projects but turned down the first request (November 2026); apply again when the project has more users. Until then releases are unsigned and users check downloads against `SHA256SUMS.txt`.
 
