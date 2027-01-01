@@ -266,3 +266,6 @@ footer { background: var(--surface); border-top: 1px solid var(--stroke); color:
   .minis { gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+/* the icons that the page shows with <use> */
+.symbols { position: absolute; }

@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Checks the finished website in a folder (tools/checks/site.sh makes it):
-links between its pages, their #targets, pictures, structured data, sitemap."""
+links between its pages, their #targets, pictures, structured data, sitemap.
+It first names each page's own scripts in its security policy: the browser
+then runs those and no others."""
+import base64
+import hashlib
 import json
 import os
 import re
@@ -50,6 +54,21 @@ def file_of(address):
     return address if os.path.isfile(os.path.join(top, address)) else address + ".html"
 
 
+def name_scripts(name):
+    text = read(name)
+    hashes = [base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()
+              for s in re.findall(r"<script>(.*?)</script>", text, re.S)]
+    if "script-src 'self' __SCRIPTS__;" not in text:
+        problems.append(f"{name}: no Content-Security-Policy")
+    if re.search(r"<[^>]+\s(style|on[a-z]+)=", text):
+        problems.append(f"{name}: a style or on... attribute, which the policy blocks")
+    with open(os.path.join(top, name), "w", encoding="utf-8", newline="") as f:
+        f.write(text.replace("__SCRIPTS__", " ".join(f"'sha256-{h}'" for h in hashes)))
+
+
+for name in sorted(os.listdir(top)):
+    if name.endswith(".html"):
+        name_scripts(name)
 pages = {n: Page(read(n)) for n in sorted(os.listdir(top)) if n.endswith(".html")}
 for name, page in pages.items():
     if "__" in re.sub(r"\w__\w", "", " ".join(page.data)):
