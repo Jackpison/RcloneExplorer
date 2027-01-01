@@ -5,7 +5,10 @@
 #include "utils.h"
 #include "vault_guard.h"
 #ifdef Q_OS_MACOS
+#include <libproc.h>
+#include <sys/fcntl.h>
 #include <sys/mount.h>
+#include <unistd.h>
 #endif
 #ifdef Q_OS_LINUX
 #include <filesystem>
@@ -18,8 +21,12 @@ constexpr int kToolGraceMs = 15000;  // to close the vault's files
 // Cryptomator writes the last block of a file a moment after the program that
 // saved it has closed it. Taking the drive away before that cuts the file off.
 constexpr int kSettleMs = 500;
-// On a very busy computer that can take longer: Linux tells whether it is done.
+// On a very busy computer that can take longer: Linux and macOS tell whether it
+// is done.
 constexpr int kLongestSettleMs = 4000;
+#ifdef Q_OS_MACOS
+constexpr unsigned long kFlushMs = 5000; // when quitting
+#endif
 constexpr qsizetype kKeepOutput = 16000;
 
 // The folder for the hidden folders, readable by this user only.
@@ -86,6 +93,22 @@ bool isWriting(const QProcess *tool) {
       }
     }
   }
+#elif defined(Q_OS_MACOS)
+  const int pid = int(tool->processId());
+  const int room = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nullptr, 0);
+  std::vector<proc_fdinfo> files(size_t(qMax(room, 0)) / sizeof(proc_fdinfo) + 32);
+  const int got = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, files.data(),
+                               int(files.size() * sizeof(proc_fdinfo)));
+  for (size_t i = 0; i < size_t(qMax(got, 0)) / sizeof(proc_fdinfo); ++i) {
+    vnode_fdinfowithpath info;
+    if (files[i].proc_fdtype == PROX_FDTYPE_VNODE &&
+        proc_pidfdinfo(pid, files[i].proc_fd, PROC_PIDFDVNODEPATHINFO, &info, sizeof info) ==
+            int(sizeof info) &&
+        (info.pfi.fi_openflags & FWRITE) &&
+        QByteArray(info.pvip.vip_path).endsWith(".c9r")) {
+      return true;
+    }
+  }
 #else
   Q_UNUSED(tool);
 #endif
@@ -93,6 +116,17 @@ bool isWriting(const QProcess *tool) {
 }
 
 #ifdef Q_OS_MACOS
+// macOS keeps what is written to rclone's folder for a moment. Taking the folder
+// away by force, as rclone does when it ends, throws that away, and the file on
+// the cloud has its full size but holes in it. In a thread, as it waits.
+QThread *sendToRclone(const QString &folder) {
+  const QByteArray path = QFile::encodeName(folder);
+  QThread *worker =
+      QThread::create([path]() { sync_volume_np(path.constData(), SYNC_VOLUME_WAIT); });
+  QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+  return worker;
+}
+
 // From the system's own list, so a slow drive can't hold it up.
 bool isMounted(const QString &folder) {
   const int count = getfsstat(nullptr, 0, MNT_NOWAIT);
@@ -483,6 +517,12 @@ void VaultSession::toolFinished() {
     mEndError = tr("The vault was locked because Cryptomator's tool stopped. %1")
                     .arg(Vault::firstError(mOutput))
                     .trimmed();
+#ifndef Q_OS_WIN
+    // the tool can't take its drive away any more, and everything that looks at
+    // a drive without it waits for a long time
+    const Command c = unmount(mRequest.mountPoint, Unmount::Force);
+    QProcess::startDetached(c.program, c.args);
+#endif
   }
   if (!mRc) {
     end();
@@ -490,8 +530,20 @@ void VaultSession::toolFinished() {
   }
   // its last files are closed now: ask rclone what is left to send
   mUploads = -1;
+#ifdef Q_OS_MACOS
+  setState(Locking);
+  QThread *worker = sendToRclone(mHidden);
+  connect(worker, &QThread::finished, this, [this]() {
+    if (mState == Locking && mRc) {
+      setState(Sending);
+      mPoll->start(500);
+    }
+  });
+  worker->start();
+#else
   setState(Sending);
   mPoll->start(500);
+#endif
 }
 
 void VaultSession::lock() {
@@ -706,6 +758,13 @@ void VaultSession::closeNow() {
       }
     }
     p->deleteLater();
+#ifdef Q_OS_MACOS
+    if (mRc && mCloudMounted) {
+      QThread *worker = sendToRclone(mHidden);
+      worker->start();
+      worker->wait(kFlushMs);
+    }
+#endif
   }
   mState = Locking;
   end();

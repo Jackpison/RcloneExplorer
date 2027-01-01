@@ -12,11 +12,11 @@ in a release, and mention it in `CHANGELOG.md`.
   about one item of a window (error -25202; seen for a button, for a row of the
   sidebar and for a whole tab with its files, on Intel and Apple chips). It is on
   the screen and works. `walk.sh` prints a NOTE when it happens.
-- [ ] Mac: once, a vault's drive was empty right after quitting and unlocking it
-  again; the file was in the cloud. Not seen again in 60 tries. The unit test
-  prints what is mounted when it happens.
-- [ ] macOS 26: not tried yet, GitHub had no free machine. Run the *Mac* workflow by
-  hand with `run_id` and `repeat` set.
+- [ ] Mac: rarely, a vault unlocked right after quitting during an upload shows an empty
+  drive that doesn't answer for minutes (2 of 30 tries on GitHub's Mac, 1 January 2027).
+  The encrypted file in the cloud was complete, block by block. Once the drive showed
+  only the first part of a file instead. `quitWhileUploading` asks each layer by itself
+  when it happens; run the *Mac* workflow by hand with `run_id` and `repeat`.
 
 ## Maybe later
 

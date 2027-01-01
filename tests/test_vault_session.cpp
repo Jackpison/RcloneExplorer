@@ -45,6 +45,15 @@ class TestVaultSession : public QObject {
     return f.open(QIODevice::WriteOnly) && f.write(data) == data.size();
   }
 
+#ifndef Q_OS_WIN
+  static QByteArray shell(const QString &command) {
+    QProcess sh;
+    sh.setProcessChannelMode(QProcess::MergedChannels);
+    sh.start("/bin/sh", {"-c", command});
+    sh.waitForFinished(40000);
+    return sh.readAll();
+  }
+#endif
   // The blocks of the scrambled files that were never written: a file can have
   // its full size and still have holes in it. "name: 23 24" for each such file.
   QStringList holes() const {
@@ -241,21 +250,29 @@ private slots:
     }
     VaultSession s(request(), mTool);
     QVERIFY(unlock(&s, mPassword));
+    QElapsedTimer first;
+    first.start();
     QByteArray back = read(s.openPath() + "/late.bin");
     if (back != data) {
       QFile late(s.openPath() + "/late.bin");
       const bool opens = late.open(QIODevice::ReadOnly);
-      qInfo() << "not there at first:" << back.size() << opens << late.errorString()
+      qInfo() << "not there at first, after" << first.elapsed() << "ms:" << back.size() << opens << late.errorString()
               << QDir(s.openPath()).entryList() << s.openPath() << "state" << s.state();
 #ifndef Q_OS_WIN
-      for (const QString &command : {QStringLiteral("mount"), QStringLiteral("ls -la /Volumes"),
-                                     QStringLiteral("ps -axo pid,ppid,etime,command | grep -i "
-                                                    "'mount\\|webdav\\|cryptomator\\|rclone'")}) {
-        QProcess sh;
-        sh.setProcessChannelMode(QProcess::MergedChannels);
-        sh.start("/bin/sh", {"-c", command});
-        sh.waitForFinished(10000);
-        qInfo().noquote() << "$" << command << "\n" << sh.readAll();
+      // each layer by itself: what answers, and how fast
+      for (const QString &command :
+           {QStringLiteral("mount | grep 'webdav\\|nfs\\|fuse'"),
+            QStringLiteral("mount | grep webdav | cut -d' ' -f1 | while read -r url; do echo \"$url\"; "
+                           "curl -s -m 10 -X PROPFIND -H 'Depth: 1' \"$url\" | grep -o '<D:href>[^<]*'; "
+                           "curl -s -m 10 -o /dev/null -w '%{http_code}, %{size_download} bytes, "
+                           "%{time_total} s, error %{errormsg}\\n' \"${url}late.bin\"; done"),
+            QStringLiteral("date; mount | grep '(nfs' | sed 's/.* on \\(.*\\) (nfs.*/\\1/' | while read "
+                           "-r f; do perl -e 'alarm 10; exec @ARGV' find \"$f\" -type f -exec cksum "
+                           "{} +; done; date"),
+            "find '" + mVault + "' -type f -exec cksum {} +",
+            QStringLiteral("ps -axo pid,ppid,etime,command | grep -i "
+                           "'webdav\\|cryptomator\\|rclone' | cut -c1-200")}) {
+        qInfo().noquote() << "$" << command.left(60) << "\n" << shell(command);
       }
 #endif
       qInfo() << "blocks that were never written:" << holes();
@@ -359,6 +376,9 @@ private slots:
     }
     QVERIFY(waitEnd(&s));
     QVERIFY(!ended.front().at(0).toString().isEmpty());
+#ifndef Q_OS_WIN // the drive went with it
+    QTRY_VERIFY_WITH_TIMEOUT(!shell("mount").contains(s.openPath().toUtf8()), 15000);
+#endif
   }
 };
 
