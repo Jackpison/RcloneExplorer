@@ -41,7 +41,7 @@ function AppRuns($what) {
 }
 
 function Copies {
-  @(Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall |
+  @(Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall -ErrorAction SilentlyContinue |
     Get-ItemProperty | Where-Object { $_.DisplayName -eq "Rclone Explorer" })
 }
 Setup "old\$name" "old" $(if ($For) { "/ALLUSERS" } else { "/CURRENTUSER" })
