@@ -2780,58 +2780,48 @@ void RemoteWidget::updateCommandBar() {
       shown << b;
     }
   }
-  auto labelWidth = [](QToolButton *b) {
-    return b->fontMetrics().horizontalAdvance(b->text()) + b->iconSize().height() + 36;
-  };
-  auto iconWidth = [](QToolButton *b) { return b->iconSize().height() + 22; };
-  if (mCount) {
-    mCount->setText(mCountText);
-  }
-  // badge, ⋯, ×, Tools, Search, view switch, pane button and gaps
-  const int fixed = (mCount && mCount->isVisible() ? mCount->sizeHint().width() + 8 : 0) +
-                    3 * 40 + 130 + 90 + labelWidth(mToolsButton);
-  const int avail = ui.buttons->width();
-  int need = fixed;
-  for (QToolButton *b : std::as_const(shown)) {
-    need += labelWidth(b);
-  }
-  int labelled = int(shown.size());
-  while (labelled > 0 && need > avail) {
-    --labelled;
-    need += iconWidth(shown[labelled]) - labelWidth(shown[labelled]);
-  }
-  if (labelled < 2 && labelled < shown.size()) {
-    labelled = 0; // a single label looks odd
-  }
-  for (int i = 0; i < shown.size(); ++i) {
-    QToolButton *b = shown[i];
-    const bool text = i < labelled;
+  // a button with its label is exactly as wide as it needs, so the gaps are even
+  auto label = [](QToolButton *b, bool text) {
     b->setToolButtonStyle(text ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
     Theme::iconGap(b, text);
-    b->setMinimumWidth(text ? labelWidth(b) : 0);
-  }
-  // Tools keeps its label unless even the first buttons had to lose theirs
-  const bool toolsText = labelled > 0 || shown.isEmpty();
-  mToolsButton->setToolButtonStyle(toolsText ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
-  Theme::iconGap(mToolsButton, toolsText);
-  // In the smallest windows even the icons don't fit: Search gives up its label,
-  // then the badge keeps only its number (the line below the list has the rest).
-  auto fits = [this, avail]() {
+    b->ensurePolished(); // the font of its style
+    const int width = b->fontMetrics().horizontalAdvance(b->text()) + b->iconSize().width() + 36;
+    b->setMinimumWidth(text ? width : 0);
+    b->setMaximumWidth(text ? width : QWIDGETSIZE_MAX);
+  };
+  auto fits = [this]() {
     QLayout *bar = ui.buttons->layout();
     for (QWidget *group : {mHereGroup, mSelectionGroup}) {
       group->layout()->invalidate();
       group->updateGeometry();
     }
     bar->invalidate();
-    return bar->totalSizeHint().width() <= avail;
+    return bar->totalSizeHint().width() <= ui.buttons->width();
   };
-  auto search = [this](bool text) {
-    mSearchButton->setToolButtonStyle(text ? Qt::ToolButtonTextBesideIcon : Qt::ToolButtonIconOnly);
-    Theme::iconGap(mSearchButton, text);
-  };
-  search(true);
-  if (!toolsText && !fits()) {
-    search(false);
+  if (mCount) {
+    mCount->setText(mCountText);
+  }
+  int labelled = int(shown.size());
+  for (int i = 0; i < labelled; ++i) {
+    label(shown[i], true);
+  }
+  label(mToolsButton, true);
+  label(mSearchButton, true);
+  while (labelled > 0 && !fits()) {
+    label(shown[--labelled], false);
+    if (labelled == 1 && shown.size() > 1) {
+      label(shown[--labelled], false); // a single label looks odd
+    }
+  }
+  if (labelled > 0 || shown.isEmpty()) {
+    return;
+  }
+  // In the smallest windows even the icons don't fit: Tools and Search give up
+  // their labels, then the badge keeps only its number (the line below the list
+  // has the rest).
+  label(mToolsButton, false);
+  if (!fits()) {
+    label(mSearchButton, false);
     if (mCount && !fits()) {
       mCount->setText(mCountText.section(' ', 0, 0));
     }
