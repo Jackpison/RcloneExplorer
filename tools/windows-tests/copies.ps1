@@ -1,6 +1,8 @@
 # Two installed copies, as updates up to 6.0.1 left them: one for everyone and one
-# in the user's own folder. An update takes the one for everyone, which then offers
-# to remove the other; the settings stay, and a desktop shortcut opens what is left.
+# for this user. An update takes both, and the app then asks which one to keep:
+# here "anyone" or "me". The other goes, the settings stay, and a desktop shortcut
+# and "Start when I log in" then open the copy that is left.
+param([Parameter(Mandatory)][ValidateSet("anyone", "me")][string]$Keep)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/helpers.ps1"
 . "$PSScriptRoot/latest.ps1"
@@ -13,14 +15,21 @@ function Install($what, $file, $more) {
   Start-Sleep -Seconds 3
   Stop-Process -Name "Rclone Explorer" -Force -ErrorAction SilentlyContinue
 }
-Install "everyone" "old\$name" @("/ALLUSERS")
-Install "mine" "old\$name" @("/CURRENTUSER", "/TASKS=desktopicon")
+# the copy that will go has the desktop shortcut
+$icon = @{ anyone = @("/CURRENTUSER", "/ALLUSERS"); me = @("/ALLUSERS", "/CURRENTUSER") }[$Keep]
+Install "gone" "old\$name" @($icon[0], "/TASKS=desktopicon")
+Install "kept" "old\$name" @($icon[1])
 Copies | ForEach-Object { Write-Host "installed: $($_.DisplayVersion) in $($_.InstallLocation)" }
-if ((Copies).Count -ne 2) { Get-Content shots\mine.log | Select-Object -Last 90 | Write-Host; Get-ChildItem "$env:LOCALAPPDATA\Programs" | Write-Host; throw "there are not two copies to begin with" }
+if ((Copies).Count -ne 2) { Get-Content shots\kept.log | Select-Object -Last 90 | Write-Host; Get-ChildItem "$env:LOCALAPPDATA\Programs" | Write-Host; throw "there are not two copies to begin with" }
 $app = "$env:ProgramFiles\Rclone Explorer"
 $other = "$env:LOCALAPPDATA\Programs\Rclone Explorer"
+if ($Keep -eq "me") { $app, $other = $other, $app }
 $mine = "$([Environment]::GetFolderPath('Desktop'))\Rclone Explorer.lnk"
-function Opens { if (Test-Path $mine) { (New-Object -ComObject WScript.Shell).CreateShortcut($mine).TargetPath } }
+function Opens {
+  foreach ($link in $mine, "$env:PUBLIC\Desktop\Rclone Explorer.lnk") {
+    if (Test-Path $link) { (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath }
+  }
+}
 if ((Opens) -ne "$other\Rclone Explorer.exe") { throw "the other copy has no desktop shortcut" }
 
 $data = "$env:LOCALAPPDATA\rclone-browser\rclone-browser"
@@ -46,22 +55,27 @@ Start-Process (Get-ChildItem dist\*-setup.exe).FullName -ArgumentList "/SILENT",
 for ($i = 0; $i -lt 90 -and -not (Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
 $script:p = Get-Process "Rclone Explorer"
 Copies | ForEach-Object { Write-Host "after the update: $($_.DisplayVersion) in $($_.InstallLocation)" }
-if ($script:p.Path -ne "$app\Rclone Explorer.exe") { throw "the update opened $($script:p.Path)" }
+$version = (Get-Content VERSION -TotalCount 1).Trim()
+if ((Copies).Count -ne 2 -or @(Copies | Where-Object DisplayVersion -ne $version).Count) { throw "not both copies were updated" }
+if (@($script:p).Count -ne 1) { throw "more than one copy runs" }
 
 # something of the other copy still runs: it must not be removed half
 if (-not (Test-Path "$other\rclone\rclone.exe")) { throw "the other copy has no rclone" }
 $busy = Start-Process "$other\rclone\rclone.exe" -ArgumentList "rcd", "--rc-no-auth", "--rc-addr", "localhost:5599" -PassThru -WindowStyle Hidden
-for ($i = 0; $i -lt 60 -and -not ((Get-Texts) -contains "Remove it"); $i++) { Start-Sleep -Seconds 1 }
+for ($i = 0; $i -lt 60 -and -not ((Get-Texts) -contains "Keep both"); $i++) { Start-Sleep -Seconds 1 }
 Shot "question"
-Click "Remove it"
-Start-Sleep -Seconds 2
+Click @{ anyone = "Keep Anyone"; me = "Keep Only for me" }[$Keep]
+# the copy that stays does it: it opens when the other one asked
+for ($i = 0; $i -lt 40; $i++) {
+  $now = @(Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue | Where-Object Path -eq "$app\Rclone Explorer.exe")
+  if ($now) { $script:p = $now[0]; if ((Get-Texts) -contains "Try again") { break } }
+  Start-Sleep -Seconds 1
+}
 Shot "still-running"
 if (-not ((Get-Texts) -match "still running")) { throw "it did not notice that the other copy is in use" }
 if (-not (Test-Path "$other\Rclone Explorer.exe")) { throw "removed although it was in use" }
 Stop-Process -Id $busy.Id -Force; Start-Sleep -Seconds 1
-Click "OK"
-Start-Sleep -Seconds 1
-Click "Remove it"
+Click "Try again"
 for ($i = 0; $i -lt 60 -and ((Copies).Count -ne 1 -or -not (Test-Path $mine)); $i++) { Start-Sleep -Seconds 1 }
 Start-Sleep -Seconds 2
 Shot "after"
@@ -77,7 +91,7 @@ if (-not (Test-Path "$env:APPDATA\rclone\rclone.conf")) { throw "rclone.conf is 
 if ($script:p.HasExited) { throw "the app is gone" }
 $from = @(Get-Process rclone -ErrorAction SilentlyContinue | ForEach-Object Path)
 Write-Host "rclone runs from: $($from -join ', '); setting: '$((Get-ItemProperty $reg).rclone)'"
-if ("$((Get-ItemProperty $reg).rclone)" -like "*AppData*Programs*" -or ($from -like "$other*")) { throw "the removed copy's rclone is still used" }
+if ("$((Get-ItemProperty $reg).rclone)".Replace("/", "\") -like "$other*" -or ($from -like "$other*")) { throw "the removed copy's rclone is still used" }
 
 $login = (Get-ItemProperty $run -ErrorAction SilentlyContinue).RcloneExplorer
 Write-Host "starts at login: $login"
@@ -90,6 +104,6 @@ Start-Sleep -Seconds 10
 $script:p = Get-Process "Rclone Explorer"
 Find "Photos" | Out-Null
 Shot "started-again"
-if ((Get-Texts) -contains "Remove it") { throw "it asks again" }
+if ((Get-Texts) -contains "Keep both") { throw "it asks again" }
 Stop-Process -Name "Rclone Explorer" -Force
 Write-Host "COPIES OK: one copy left, the settings kept, the shortcut works."

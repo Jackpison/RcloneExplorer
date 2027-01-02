@@ -176,13 +176,14 @@ end;
 
 // An app that is installed for everyone is updated for everyone. Without this, a
 // second copy was installed for this user only, and shortcuts kept opening the
-// old one. Where that has happened, the copy for everyone is updated too, as it
-// was the one that was chosen; the app then offers to remove the other. Versions up
-// to 6.0.1 start this setup without saying which copy it is for.
+// old one. Where that has happened, both copies are updated, as versions up to
+// 6.0.1 start this setup without saying which one it is for; the app then asks
+// which copy to keep.
 function InitializeSetup: Boolean;
 var
   Params, Param, Folder: String;
   I, Code: Integer;
+  Both: Boolean;
 begin
   Result := IsAdminInstallMode or HasParam('/ALLUSERS') or HasParam('/CURRENTUSER') or
             not InstalledIn(HKLM);
@@ -196,15 +197,16 @@ begin
       Param := Param + '.everyone.log'; // this setup still writes to its own
     Params := Params + ' "' + Param + '"';
   end;
+  // both: first the one for everyone, unseen, then this setup goes on with this
+  // user's (not when the app says that it is the one for everyone)
+  Both := InstalledIn(HKCU) and not HasParam('/UPDATEEVERYONE');
+  if Both then
+    Params := Params + ' /SILENT /NOLAUNCH';
   Log('Installed for everyone: starting again with ' + Params);
-  if StartAgain(Params) then
+  Result := Both; // this user's own copy needs no permission
+  if StartAgain(Params) or Both then
     Exit;
-  // no permission, but this user has an own copy: that one can be updated
-  // (not when the app that is updated says it is the one for everyone)
-  Result := InstalledIn(HKCU) and not HasParam('/UPDATEEVERYONE');
-  if Result then
-    Log('Updating the copy of this user instead')
-  else if not WizardSilent then
+  if not WizardSilent then
     MsgBox('Rclone Explorer was not updated. It is installed for everyone on this computer, ' +
            'so updating it needs administrator permission.', mbInformation, MB_OK)
   // "Update now" closed the app: bring it back as it was (/VERYSILENT: winget,

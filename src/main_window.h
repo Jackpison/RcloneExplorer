@@ -61,6 +61,7 @@ private slots:
 public:
   // Brings the window to the front (the tray's Show, a second launch).
   void bringToFront();
+  void removeOtherCopy(int tries = 0); // of two installed ones (Windows)
   // Started with --tray (at login): stays in the tray, or minimized where
   // there is no tray.
   void startInTray();
@@ -150,7 +151,7 @@ private:
   QLabel *mAppVersion = nullptr; // status bar, left: the version, or an update link
   AppUpdate::Release mLatestApp; // empty version: unknown
   void setupAppUpdater();
-  void offerToRemoveSpareCopy();
+  void askWhichCopyToKeep();
   void updateAppVersionLabel();
   void maybeAutoCheckApp();
   void checkAppUpdate(bool interactive);

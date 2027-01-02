@@ -79,13 +79,10 @@ private slots:
     QCOMPARE(setupScope(meDir, both), QStringList{"/CURRENTUSER"});
     QCOMPARE(setupScope("D:/else", both), QStringList());
     QCOMPARE(setupScope(pfDir, Installs()), QStringList());
-    // the one for everyone stays, when it is not the older one
-    QCOMPARE(spareCopy(pfDir, "6.0.2", both).folder, me);
-    QCOMPARE(spareCopy(pfDir, "6.0.1", both).folder, me);
-    QVERIFY(spareCopy(pfDir, "5.5.1", both).folder.isEmpty());
-    QVERIFY(spareCopy(meDir, "6.0.3", both).folder.isEmpty());
-    QVERIFY(spareCopy("D:/else", "6.0.2", both).folder.isEmpty());
-    QVERIFY(spareCopy(pfDir, "6.0.2", {{pf, "6.0.2", {}}, {}}).folder.isEmpty());
+    QCOMPARE(otherCopy(pfDir, both).folder, me);
+    QCOMPARE(otherCopy(meDir, both).folder, pf);
+    QVERIFY(otherCopy("D:/else", both).folder.isEmpty());
+    QVERIFY(otherCopy(pfDir, {{pf, "6.0.2", {}}, {}}).folder.isEmpty());
   }
 
   void onlyItsOwnUninstallerIsRun() {

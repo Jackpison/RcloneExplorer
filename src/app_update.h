@@ -73,9 +73,8 @@ struct Installs {
 Installs installs(); // nothing on other systems
 // For the setup when it updates the copy in appDir, so that it takes that one.
 QStringList setupScope(const QString &appDir, const Installs &all);
-// The copy that can go: this user's own, when the app is also installed for
-// everyone (this one) and is not older; else an empty one.
-Installed spareCopy(const QString &appDir, const QString &version, const Installs &all);
+// The other copy when both are installed and appDir is one of them; else an empty one.
+Installed otherCopy(const QString &appDir, const Installs &all);
 // The program in a registry UninstallString, when it is in `folder`; else "".
 QString uninstallerIn(const QString &folder, const QString &command);
 // Whether the file is in this folder, or below it.

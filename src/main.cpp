@@ -217,8 +217,11 @@ int main(int argc, char *argv[]) {
 #endif
   const bool trayStart = QCoreApplication::arguments().contains("--tray");
 
-  // Started by an update: the old version is still closing, so wait for it.
-  const bool afterUpdate = QCoreApplication::arguments().contains("--after-update");
+  // Started by an update, or by the other of two installed copies, which is to be
+  // removed: that one is still closing, so wait for it.
+  const bool removeOther = QCoreApplication::arguments().contains("--remove-other-copy");
+  const bool afterUpdate =
+      removeOther || QCoreApplication::arguments().contains("--after-update");
   const QString whereFile = lockFile.fileName() + ".where"; // which copy is running
   if (!lockFile.tryLock(afterUpdate ? 20000 : 100)) {
     QFile where(whereFile);
@@ -352,6 +355,10 @@ int main(int argc, char *argv[]) {
     if (pendingShow) {
       w.bringToFront();
     }
+  }
+
+  if (removeOther) {
+    QTimer::singleShot(1000, &w, [&w]() { w.removeOtherCopy(); });
   }
 
   // "Start when I log in": keep the entry pointing at this copy of the app

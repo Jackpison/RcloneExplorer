@@ -202,11 +202,10 @@ QStringList setupScope(const QString &appDir, const Installs &all) {
                                                  : QStringList();
 }
 
-Installed spareCopy(const QString &appDir, const QString &version, const Installs &all) {
-  return sameFolder(appDir, all.everyone.folder) && !all.mine.folder.isEmpty() &&
-                 compareVersions(all.mine.version, version) <= 0
-             ? all.mine
-             : Installed();
+Installed otherCopy(const QString &appDir, const Installs &all) {
+  return sameFolder(appDir, all.everyone.folder) ? all.mine
+         : sameFolder(appDir, all.mine.folder)   ? all.everyone
+                                                 : Installed();
 }
 
 QString uninstallerIn(const QString &folder, const QString &command) {
