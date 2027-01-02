@@ -293,15 +293,13 @@ which also hides the restyling pause; shadowed-name warnings tidied.
 
 ## Windows
 
-- [ ] **winget** (`winget install Jackpison.RcloneExplorer`): the release
-  workflow writes the files (manifest version 1.28.0), and the manual
-  *Scoop, winget and Homebrew* workflow checks them with the latest winget and installs and
-  uninstalls through winget for both scopes on a real Windows machine (passed
-  for 5.5.1). Submitted 17 December 2026 as microsoft/winget-pkgs#509122,
-  all checks passed. On 1 January 2027 a moderator
-  asked for a `PrivacyUrl` line (policy 1.5.1); `make_manifests.py` writes it for later
-  versions, the owner adds it to the pull request. Later versions can be submitted with
-  `wingetcreate update`.
+- [x] **winget** (`winget install Jackpison.RcloneExplorer`): 5.5.1 was accepted on
+  2 January 2027 (microsoft/winget-pkgs#509122). For each release, the *Scoop, winget and
+  Homebrew* workflow writes the files, installs and uninstalls with them on a real Windows
+  machine for both scopes, and keeps them as "package-test-winget"; the owner sends them as
+  a pull request to microsoft/winget-pkgs.
+- [ ] Name winget in the README and on the website, once it offers 6.0.2 (5.5.1 still has the
+  bugs of *Update now* and of *Rename* and *Move*).
 - [ ] **Code signing with SignPath, once the app has grown.** SignPath Foundation offers free signing for open-source projects but turned down the first request (November 2026); apply again when the project has more users. Until then releases are unsigned and users check downloads against `SHA256SUMS.txt`.
 
 ## Linux desktop
