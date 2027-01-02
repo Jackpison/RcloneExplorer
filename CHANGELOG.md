@@ -1,13 +1,15 @@
 # Changelog
 
-## [Unreleased]
+## [6.0.2] - 2027-01-02
+
+Please update: this version fixes two serious bugs. One was found by a user on Reddit. Thank you, reports like that make the app better for everyone!
 
 ### Fixed
 
-- **Updating on Windows, when the app is installed for everyone**: *Update now* updates that copy. Before, it put a second copy in your own user folder, and shortcuts kept opening the old version. If you already have two copies, uninstall the older one once (pointed out on Reddit)
+- **Important, for Windows when the app is installed for everyone (found by a user on Reddit)**: *Update now* put a second copy in your own user folder, and shortcuts kept opening the old version. Now the setup finds the installed copy by itself and updates that one; Windows asks for administrator permission. If you already have two copies, uninstall the older one once
+- **Important: Rename and Move could lose a file**. If the name was already taken in that folder, one of the two files was gone without a question. Now the app says that the name is taken and changes nothing
 - **Two copies on one Windows computer**: each one updates itself, removing one no longer offers to delete the settings the other still uses, and the app tells you once when an older copy is still installed
 - Two installed copies of the app no longer run at the same time, where one could overwrite the settings of the other
-- **Rename and Move never replace a file**: if the name is already taken in that folder, the app says so and changes nothing. Before, one of the two files was lost without a question
 - Names with "&" are shown correctly in the questions for *Rename*, *Move* and *New folder*
 
 ## [6.0.1] - 2027-01-01
