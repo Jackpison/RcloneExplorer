@@ -34,4 +34,5 @@ they stay on screen). It writes to `/home/alex`.
 next to it, taken at double size (`QT_SCALE_FACTOR=2`, window 2800 x 1640):
 `browser.png` and `light.png` (the Icons view of a folder in dark and in light
 mode). Then `node promo/promo.js` writes `docs/promo.png` (Playwright and
-the Inter font are needed).
+the Inter font are needed). It covers the version numbers, so a
+new version needs no new picture.
