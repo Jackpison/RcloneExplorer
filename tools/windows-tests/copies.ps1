@@ -5,7 +5,9 @@ $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/helpers.ps1"
 . "$PSScriptRoot/latest.ps1"
 function Install($file, $more) {
-  $s = Start-Process $file -PassThru -Wait -ArgumentList (@("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") + $more)
+  # not -Wait: that also waits for the app, which the setup opens
+  $s = Start-Process $file -PassThru -ArgumentList (@("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") + $more)
+  if (-not $s.WaitForExit(180000)) { throw "$file $more did not finish" }
   if ($s.ExitCode -ne 0) { throw "$file $more failed ($($s.ExitCode))" }
   Start-Sleep -Seconds 3
   Stop-Process -Name "Rclone Explorer" -Force -ErrorAction SilentlyContinue
