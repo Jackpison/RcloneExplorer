@@ -55,7 +55,7 @@ kbd { font: 600 8.6pt Inter; border: .3mm solid #D6CFBF; border-bottom-width: .7
 .cover .links { display: flex; gap: 3.5mm; margin-top: 8mm; }
 .cover .links a { display: flex; align-items: center; gap: 2.4mm; font: 600 11pt Inter; color: #F5F3EE; background: #1C1B19; border: .3mm solid #3A3733; border-radius: 2.4mm; padding: 2.6mm 5mm; }
 .cover .links svg { width: 4.8mm; height: 4.8mm; }
-.cover .pic { position: absolute; left: 18mm; top: 146mm; width: 225mm; border-radius: 3mm; border: .3mm solid #333; }
+.cover .pic { position: absolute; left: 12mm; top: 156mm; width: 186mm; border-radius: 4mm; border: .3mm solid #3A3733; }
 .toc { columns: 2; column-gap: 12mm; }
 .part { break-inside: avoid; margin-bottom: 9mm; } .part h2 { color: #8A6400; margin: 0 0 1mm; }
 .toc a { display: flex; justify-content: space-between; padding: 2.1mm 0; border-bottom: .3mm solid #EAE5DA; font-size: 10.4pt; }

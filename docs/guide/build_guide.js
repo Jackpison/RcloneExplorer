@@ -74,9 +74,9 @@ const contents = parts.map((part) => `<div class="part"><h2>${part}</h2>` + page
 const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Rclone Explorer ${version} User Guide</title>
 <style>${read(__dirname, 'guide.css')}</style>
 <section class="pg cover"><img class="logo" src="${file(docs, 'logo.png')}" alt=""><h1>Rclone Explorer</h1>
-<div class="lead">User guide. All your clouds in one window, on Windows, Linux and Mac.</div><div class="v">Version ${version}</div>
+<div class="lead">User guide for Windows, Linux and Mac</div><div class="v">Version ${version}</div>
 <div class="links"><a href="https://github.com/Jackpison/RcloneExplorer">${GITHUB}GitHub</a><a class="sp" href="https://github.com/sponsors/Jackpison">${HEART}Sponsor</a></div>
-<img class="pic" src="${file(__dirname, 'pictures', 'cover.png')}" alt=""></section>
+<img class="pic" src="${file(docs, 'promo.png')}" alt=""></section>
 ${sheet(2, `<h1>What do you want to do?</h1><div class="lead">Click a line to go there.</div><div class="toc">${contents}</div>`)}
 ${body.join('\n')}</html>`;
 
