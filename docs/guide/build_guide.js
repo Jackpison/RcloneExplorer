@@ -40,7 +40,8 @@ function icons() {
   return '<h2>Logos that are included</h2><div class="logos">' + has.map((r) =>
     `<div><img src="${file(logo(r.type))}" alt=""><span>${r.service}<code>${r.type}</code></span></div>`).join('') +
     '</div><h2>Without a logo yet</h2><p>These show a coloured tile until you add a picture: ' +
-    rest.map((r) => `<code>${r.type}</code>`).join(', ') + '.</p>';
+    rest.map((r) => `<code>${r.type}</code>`).join(', ') +
+    '. <a href="https://github.com/Jackpison/RcloneExplorer/blob/main/docs/remote-icons.md">What each one stands for</a></p>';
 }
 
 const pages = read(__dirname, 'guide.txt').split(/^=== /m).slice(1).map((text) => {
