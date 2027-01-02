@@ -116,13 +116,23 @@ begin
   Result := Pos(UpperCase(Name), UpperCase(GetCmdTail)) > 0;
 end;
 
+// Is the app installed for everyone (HKLM) or for this user (HKCU)? An entry
+// whose folder was deleted by hand does not count.
+function InstalledIn(const Root: Integer): Boolean;
+var
+  Folder: String;
+begin
+  Result := RegQueryStringValue(Root, UninstKey, 'InstallLocation', Folder) and
+            FileExists(AddBackslash(Folder) + 'Rclone Explorer.exe');
+end;
+
 // "Install for: only me / anyone who uses this computer", a page of the
 // wizard. Not shown for an update (it keeps the earlier choice), when
 // /ALLUSERS or /CURRENTUSER is on the command line, or when silent.
 function AskScope: Boolean;
 begin
   Result := not HasParam('/ALLUSERS') and not HasParam('/CURRENTUSER') and
-            not RegKeyExists(HKCU, UninstKey) and not RegKeyExists(HKLM, UninstKey);
+            not InstalledIn(HKCU) and not InstalledIn(HKLM);
 end;
 
 // Starts this setup file again with these parameters and waits for it. Setup's
@@ -146,9 +156,9 @@ var
   I, Code: Integer;
 begin
   Result := IsAdminInstallMode or HasParam('/ALLUSERS') or HasParam('/CURRENTUSER') or
-            not RegKeyExists(HKLM, UninstKey) or
+            not InstalledIn(HKLM) or
             // both are installed: the app says when it is the one for everyone
-            (RegKeyExists(HKCU, UninstKey) and not HasParam('/UPDATEEVERYONE'));
+            (InstalledIn(HKCU) and not HasParam('/UPDATEEVERYONE'));
   if Result then
     Exit;
   Params := '/ALLUSERS';
@@ -166,8 +176,9 @@ begin
   if not WizardSilent then
     MsgBox('Rclone Explorer was not updated. It is installed for everyone on this computer, ' +
            'so updating it needs administrator permission.', mbInformation, MB_OK)
-  // "Update now" closed the app: bring it back as it was
-  else if not HasParam('/NOLAUNCH') and
+  // "Update now" closed the app: bring it back as it was (/VERYSILENT: winget,
+  // where nobody has closed it)
+  else if not HasParam('/NOLAUNCH') and not HasParam('/VERYSILENT') and
           RegQueryStringValue(HKLM, UninstKey, 'InstallLocation', Folder) then
     Exec(AddBackslash(Folder) + 'Rclone Explorer.exe', '', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
@@ -307,9 +318,9 @@ begin
       RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'RcloneExplorer');
 
   if IsAdminInstallMode then
-    OtherCopy := RegKeyExists(HKCU, UninstKey)
+    OtherCopy := InstalledIn(HKCU)
   else
-    OtherCopy := RegKeyExists(HKLM, UninstKey);
+    OtherCopy := InstalledIn(HKLM);
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent and not OtherCopy then
     if MsgBox('Also delete your Rclone Explorer settings, saved tasks and mirrors?' + #13#10#13#10 +
               'Your rclone remotes are kept either way.',

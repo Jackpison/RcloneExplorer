@@ -1,11 +1,21 @@
-# Windows' permission question not answered with Yes: the setup runs without
-# administrator rights, so Windows asks, and the question is closed (or left
-# until Windows gives up, which counts as No too). The installed copy must stay as it is, and the user must not be left with nothing:
-# "Update now" brings the app back, and the setup opened by hand says why.
+# Windows' permission question not answered with Yes: an ordinary user (made for
+# this test, with no administrator rights) runs the setup, and the question is
+# closed, or left until Windows gives up, which counts as No too. The installed
+# copy must stay as it is, and the user must not be left with nothing: "Update
+# now" brings the app back, and the setup opened by hand says why.
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/helpers.ps1"
 [W]::SetProcessDPIAware() | Out-Null
-$setup = (Get-ChildItem dist\*-setup.exe).FullName
+# where both users can read and write
+$shared = "C:\Users\Public\refused"
+New-Item -ItemType Directory $shared | Out-Null
+icacls $shared /grant "*S-1-5-32-545:(OI)(CI)M" | Out-Null
+Copy-Item dist\*-setup.exe "$shared\new-setup.exe"
+$setup = "$shared\new-setup.exe"
+$password = ConvertTo-SecureString ("Aa1!" + [guid]::NewGuid()) -AsPlainText -Force
+New-LocalUser "ordinary" -Password $password | Out-Null
+Add-LocalGroupMember -SID "S-1-5-32-545" -Member "ordinary" -ErrorAction SilentlyContinue
+$ordinary = [pscredential]::new("$env:COMPUTERNAME\ordinary", $password)
 $uac = Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System
 Write-Host "UAC on: $($uac.EnableLUA)"
 if ($uac.EnableLUA -ne 1) { throw "this Windows never asks: the test would prove nothing" }
@@ -13,8 +23,7 @@ Set-ItemProperty $uac.PSPath ConsentPromptBehaviorUser 1 -Type DWord
 $failed = @()
 
 function Unprivileged($what, $options) {
-  Set-Content "shots\$what.cmd" "`"$setup`" $options /LOG=`"$PWD\shots\$what.log`""
-  runas /trustlevel:0x20000 "cmd /c `"$PWD\shots\$what.cmd`"" | Write-Host
+  Start-Process $setup -Credential $ordinary -WorkingDirectory $shared -ArgumentList "$options /LOG=$shared\$what.log"
 }
 function Wait-For($what, $seconds, [scriptblock]$test) {
   for ($i = 0; $i -lt $seconds * 2; $i++) {
@@ -24,7 +33,7 @@ function Wait-For($what, $seconds, [scriptblock]$test) {
   }
   Shot "failed"
   Write-Host "visible windows:"; Write-Host ([W]::All())
-  Get-ChildItem shots\*.log | ForEach-Object { Write-Host "== $($_.Name)"; Get-Content $_ -Tail 25 | Write-Host }
+  Get-ChildItem $shared\*.log | ForEach-Object { Write-Host "== $($_.Name)"; Get-Content $_ -Tail 25 | Write-Host }
   throw $what
 }
 function Close-Question {
@@ -34,9 +43,9 @@ function Close-Question {
 }
 # what the second setup answered: 2 is what it says after a No
 function Refused($what) {
-  $line = Get-Content "shots\$what.log" | Select-String "exit code" | Select-Object -Last 1
+  $line = Get-Content "$shared\$what.log" | Select-String "exit code" | Select-Object -Last 1
   Write-Host $line
-  if ("$line" -notmatch "exit code 2\)") { throw "$what : this was not a No" }
+  if ("$line" -notmatch "did not go ahead \(exit code 2\)") { throw "$what : this was not a No" }
 }
 function Part($what, [scriptblock]$do) {
   try { & $do; Write-Host "$what : OK" } catch { Write-Host "$what : FAILED: $_"; $script:failed += "$_" }
@@ -75,7 +84,7 @@ $app = "$env:ProgramFiles\Rclone Explorer"
 $before = (Get-Item "$app\unins000.dat").LastWriteTime
 function Untouched($what) {
   if ((Get-Item "$app\unins000.dat").LastWriteTime -ne $before) { throw "$what : something was installed" }
-  if (Test-Path "$env:LOCALAPPDATA\Programs\Rclone Explorer") { throw "$what : a second copy" }
+  if (Test-Path "C:\Users\ordinary\AppData\Local\Programs\Rclone Explorer") { throw "$what : a second copy" }
 }
 
 # the setup opened by hand
@@ -95,7 +104,7 @@ Part "update" {
 Unprivileged "update" "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS"
 Close-Question
 Wait-For "refused update: the app did not come back" 40 { Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue } | Out-Null
-Start-Sleep -Seconds 8
+Wait-For "refused update: no window" 40 { (Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue).MainWindowTitle } | Out-Null
 $p = @(Get-Process "Rclone Explorer")
 Write-Host "running: $($p.Path), window '$($p.MainWindowTitle)'"
 Shot "update-refused"
@@ -103,4 +112,5 @@ Refused "update"
 if ($p.Count -ne 1 -or $p[0].Path -ne "$app\Rclone Explorer.exe" -or -not $p[0].MainWindowTitle) { throw "refused update: the app is not running normally" }
 Untouched "update"
 }
+Copy-Item $shared\*.log shots
 if ($failed) { throw ($failed -join "; ") }

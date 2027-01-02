@@ -5,11 +5,12 @@
 param([ValidateSet("", "everyone", "refused")][string]$For = "")
 if ($For -eq "refused") { & "$PSScriptRoot/refused.ps1"; return }
 $ErrorActionPreference = "Stop"
+. "$PSScriptRoot/helpers.ps1"
 $repo = "Jackpison/RcloneExplorer"
 $tag = gh api "repos/$repo/releases/latest" --jq .tag_name
 if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^v\d+\.\d+\.\d+$') { throw "no latest release" }
 $name = "RcloneExplorer-$($tag.Substring(1))-windows-x64-setup.exe"
-New-Item -ItemType Directory old, shots | Out-Null # shots: kept with the run
+New-Item -ItemType Directory old | Out-Null # shots\ is kept with the run
 Invoke-WebRequest "https://github.com/$repo/releases/download/$tag/$name" -OutFile "old\$name"
 Invoke-WebRequest "https://github.com/$repo/releases/download/$tag/SHA256SUMS.txt" -OutFile old\SUMS
 $hash = (Get-FileHash "old\$name" -Algorithm SHA256).Hash.ToLower()
@@ -28,9 +29,12 @@ function AppRuns($what) {
   for ($i = 0; $i -lt 20 -and -not (Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
   if (-not (Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue)) { throw "$what : the app did not start by itself" }
   Start-Sleep -Seconds 12
+  # a busy test machine can need longer until the window is there
+  for ($i = 0; $i -lt 30 -and -not (Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue).MainWindowTitle; $i++) { Start-Sleep -Seconds 1 }
+  Write-Host "$what : window after $(12 + $i) s"
   $p = @(Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue)
   $p | ForEach-Object { Write-Host "$what : running: $($_.Path)" }
-  if ($p.Count -ne 1 -or $p[0].MainWindowTitle -notmatch 'Rclone Explorer') { throw "$what : the app is not running normally ($($p.Count), '$($p.MainWindowTitle)')" }
+  if ($p.Count -ne 1 -or $p[0].MainWindowTitle -notmatch 'Rclone Explorer') { Shot "$what-failed"; Write-Host ([W]::All()); throw "$what : the app is not running normally ($($p.Count), '$($p.MainWindowTitle)')" }
   Write-Host "$what : the app runs, window '$($p[0].MainWindowTitle)'"
   # This machine has Microsoft's runtime installed, which would hide a
   # DLL missing from our folder: all of it must come from the folder.
