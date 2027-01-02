@@ -298,8 +298,7 @@ which also hides the restyling pause; shadowed-name warnings tidied.
   Homebrew* workflow writes the files, installs and uninstalls with them on a real Windows
   machine for both scopes, and keeps them as "package-test-winget"; the owner sends them as
   a pull request to microsoft/winget-pkgs.
-- [ ] The README and the website name winget on `dev`; to `main` once it offers 6.0.2
-  (microsoft/winget-pkgs#525685), as 5.5.1 has the bugs of *Update now* and *Rename*.
+- [ ] winget offers 6.0.2: waiting for a moderator (microsoft/winget-pkgs#525685).
 - [ ] **Code signing with SignPath, once the app has grown.** SignPath Foundation offers free signing for open-source projects but turned down the first request (November 2026); apply again when the project has more users. Until then releases are unsigned and users check downloads against `SHA256SUMS.txt`.
 
 ## Linux desktop
