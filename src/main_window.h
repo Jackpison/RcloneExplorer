@@ -150,7 +150,7 @@ private:
   QLabel *mAppVersion = nullptr; // status bar, left: the version, or an update link
   AppUpdate::Release mLatestApp; // empty version: unknown
   void setupAppUpdater();
-  void tellAboutOlderCopy();
+  void offerToRemoveSpareCopy();
   void updateAppVersionLabel();
   void maybeAutoCheckApp();
   void checkAppUpdate(bool interactive);

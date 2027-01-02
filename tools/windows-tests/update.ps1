@@ -6,15 +6,7 @@ param([ValidateSet("", "everyone", "refused")][string]$For = "")
 if ($For -eq "refused") { & "$PSScriptRoot/refused.ps1"; return }
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/helpers.ps1"
-$repo = "Jackpison/RcloneExplorer"
-$tag = gh api "repos/$repo/releases/latest" --jq .tag_name
-if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^v\d+\.\d+\.\d+$') { throw "no latest release" }
-$name = "RcloneExplorer-$($tag.Substring(1))-windows-x64-setup.exe"
-New-Item -ItemType Directory old | Out-Null # shots\ is kept with the run
-Invoke-WebRequest "https://github.com/$repo/releases/download/$tag/$name" -OutFile "old\$name"
-Invoke-WebRequest "https://github.com/$repo/releases/download/$tag/SHA256SUMS.txt" -OutFile old\SUMS
-$hash = (Get-FileHash "old\$name" -Algorithm SHA256).Hash.ToLower()
-if (-not (Select-String -Path old\SUMS -SimpleMatch $hash)) { throw "setup checksum mismatch" }
+. "$PSScriptRoot/latest.ps1"
 
 function Setup($file, $what, $more = @()) {
   # the flags "Update now" uses
@@ -46,10 +38,6 @@ function AppRuns($what) {
   if ($outside) { throw "$what : loaded from outside the app folder: $($outside.FileName -join ', ')" }
 }
 
-function Copies {
-  @(Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall -ErrorAction SilentlyContinue |
-    Get-ItemProperty | Where-Object { $_.DisplayName -eq "Rclone Explorer" })
-}
 Setup "old\$name" "old" $(if ($For) { "/ALLUSERS" } else { "/CURRENTUSER" })
 $app = (Copies)[0].InstallLocation.TrimEnd('\')
 Write-Host "$tag installed in $app"

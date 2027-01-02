@@ -10,6 +10,11 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QSettings>
+#ifdef Q_OS_WIN
+#include <windows.h>
+
+#include <tlhelp32.h>
+#endif
 
 namespace AppUpdate {
 
@@ -179,7 +184,8 @@ Installs installs() {
                                  "{36FF6A8B-39E2-49C1-8A42-DE716F7CB67D}_is1",
                           QSettings::NativeFormat);
     Installed i{entry.value("InstallLocation").toString(),
-                entry.value("DisplayVersion").toString()};
+                entry.value("DisplayVersion").toString(), {}};
+    i.uninstaller = uninstallerIn(i.folder, entry.value("UninstallString").toString());
     return QFileInfo::exists(QDir(i.folder).filePath("Rclone Explorer.exe")) ? i : Installed();
   };
   all.everyone = read("HKEY_LOCAL_MACHINE");
@@ -196,12 +202,56 @@ QStringList setupScope(const QString &appDir, const Installs &all) {
                                                  : QStringList();
 }
 
-Installed olderCopy(const QString &appDir, const QString &version, const Installs &all) {
+Installed spareCopy(const QString &appDir, const QString &version, const Installs &all) {
   const Installed other = sameFolder(appDir, all.everyone.folder) ? all.mine
                           : sameFolder(appDir, all.mine.folder)   ? all.everyone
                                                                   : Installed();
-  return !other.folder.isEmpty() && compareVersions(other.version, version) < 0 ? other
-                                                                                : Installed();
+  return !other.folder.isEmpty() && compareVersions(other.version, version) <= 0 ? other
+                                                                                 : Installed();
+}
+
+QString uninstallerIn(const QString &folder, const QString &command) {
+  const QString program = QDir::cleanPath(
+      QString(command.startsWith('"') ? command.section('"', 1, 1) : command).replace('\\', '/'));
+  static const QRegularExpression name("^unins\\d+\\.exe$",
+                                       QRegularExpression::CaseInsensitiveOption);
+  const QString dir = program.section('/', 0, -2), file = program.section('/', -1);
+  return sameFolder(folder, dir) && name.match(file).hasMatch() ? program : QString();
+}
+
+bool isIn(const QString &folder, const QString &file) {
+  auto plain = [](const QString &s) {
+    return QDir::cleanPath(QString(s).replace('\\', '/')).toLower();
+  };
+  return !folder.isEmpty() && !file.isEmpty() && plain(file).startsWith(plain(folder) + '/');
+}
+
+bool runningFrom(const QString &folder) {
+#ifdef Q_OS_WIN
+  const HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if (all == INVALID_HANDLE_VALUE) {
+    return false;
+  }
+  bool found = false;
+  PROCESSENTRY32W entry;
+  entry.dwSize = sizeof(entry);
+  for (BOOL more = Process32FirstW(all, &entry); more && !found;
+       more = Process32NextW(all, &entry)) {
+    if (HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID)) {
+      wchar_t path[2048];
+      DWORD size = 2048;
+      if (QueryFullProcessImageNameW(p, 0, path, &size)) {
+        found = isIn(folder, QString::fromWCharArray(path, int(size)));
+      }
+      CloseHandle(p);
+    }
+  }
+  CloseHandle(all);
+  return found;
+#else
+  Q_UNUSED(folder);
+  return false;
+#endif
 }
 
 QString checksumFor(const QByteArray &sums, const QString &name) {

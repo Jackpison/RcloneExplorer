@@ -65,6 +65,7 @@ QString setupName(const QString &version); // RcloneExplorer-5.4.2-windows-x64-s
 struct Installed {
   QString folder; // "" when it is not installed this way
   QString version;
+  QString uninstaller;
 };
 struct Installs {
   Installed everyone, mine;
@@ -72,8 +73,14 @@ struct Installs {
 Installs installs(); // nothing on other systems
 // For the setup when it updates the copy in appDir, so that it takes that one.
 QStringList setupScope(const QString &appDir, const Installs &all);
-// The other copy, when it is older than this one; else an empty one.
-Installed olderCopy(const QString &appDir, const QString &version, const Installs &all);
+// The other copy, when it is not newer than this one; else an empty one.
+Installed spareCopy(const QString &appDir, const QString &version, const Installs &all);
+// The program in a registry UninstallString, when it is in `folder`; else "".
+QString uninstallerIn(const QString &folder, const QString &command);
+// Whether the file is in this folder, or below it.
+bool isIn(const QString &folder, const QString &file);
+// Whether a program in this folder (the app, or its rclone) is running.
+bool runningFrom(const QString &folder);
 
 // The SHA-256 published for `name` in a sha256sum-style list, lower case,
 // or "" when it is not listed.

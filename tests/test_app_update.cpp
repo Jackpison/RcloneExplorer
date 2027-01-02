@@ -79,12 +79,30 @@ private slots:
     QCOMPARE(setupScope(meDir, both), QStringList{"/CURRENTUSER"});
     QCOMPARE(setupScope("D:/else", both), QStringList());
     QCOMPARE(setupScope(pfDir, Installs()), QStringList());
-    // told only by the newer one, and only about an older one
-    QCOMPARE(olderCopy(meDir, "6.0.1", both).version, QString("5.5.1"));
-    QCOMPARE(olderCopy(meDir, "6.0.1", both).folder, pf);
-    QVERIFY(olderCopy(pfDir, "5.5.1", both).folder.isEmpty());
-    QVERIFY(olderCopy("D:/else", "6.0.1", both).folder.isEmpty());
-    QVERIFY(olderCopy(meDir, "6.0.1", {{}, {me, "6.0.1"}}).folder.isEmpty());
+    // only the newer one offers to remove the other; either does when they are the same
+    QCOMPARE(spareCopy(meDir, "6.0.1", both).version, QString("5.5.1"));
+    QCOMPARE(spareCopy(meDir, "6.0.1", both).folder, pf);
+    QVERIFY(spareCopy(pfDir, "5.5.1", both).folder.isEmpty());
+    QVERIFY(spareCopy("D:/else", "6.0.1", both).folder.isEmpty());
+    QVERIFY(spareCopy(meDir, "6.0.1", {{}, {me, "6.0.1"}}).folder.isEmpty());
+    QCOMPARE(spareCopy(pfDir, "6.0.2", {{pf, "6.0.2"}, {me, "6.0.2"}}).folder, me);
+  }
+
+  void onlyItsOwnUninstallerIsRun() {
+    const QString pf = "C:\\Program Files\\Rclone Explorer\\";
+    const QString exe = "C:/Program Files/Rclone Explorer/unins000.exe";
+    QCOMPARE(uninstallerIn(pf, "\"C:\\Program Files\\Rclone Explorer\\unins000.exe\""), exe);
+    QCOMPARE(uninstallerIn(pf, "C:\\Program Files\\Rclone Explorer\\unins000.exe"), exe);
+    for (const QString &other :
+         {QString(), QString("\"C:\\Windows\\unins000.exe\""),
+          QString("\"C:\\Program Files\\Rclone Explorer\\Rclone Explorer.exe\""),
+          QString("\"C:\\Program Files\\Rclone Explorer\\..\\x\\unins000.exe\"")}) {
+      QVERIFY2(uninstallerIn(pf, other).isEmpty(), qPrintable(other));
+    }
+    QVERIFY(uninstallerIn(QString(), "unins000.exe").isEmpty());
+    QVERIFY(isIn(pf, "c:/program files/rclone explorer/rclone/rclone.exe"));
+    QVERIFY(!isIn(pf, "C:/Program Files/Rclone Explorer 2/rclone.exe"));
+    QVERIFY(!isIn(QString(), "C:/x.exe"));
   }
 
   void checksumsAreFound() {
