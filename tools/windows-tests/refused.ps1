@@ -23,7 +23,21 @@ Set-ItemProperty $uac.PSPath ConsentPromptBehaviorUser 1 -Type DWord
 $failed = @()
 
 function Unprivileged($what, $options) {
-  Start-Process $setup -Credential $ordinary -WorkingDirectory $shared -ArgumentList "$options /LOG=$shared\$what.log"
+  # its own folders: the environment would be the one of the user running this test
+  $home2 = "C:\Users\ordinary"
+  Set-Content "$shared\$what.cmd" @"
+@echo off
+set "USERNAME=ordinary"
+set "USERPROFILE=$home2"
+set "APPDATA=$home2\AppData\Roaming"
+set "LOCALAPPDATA=$home2\AppData\Local"
+set "TEMP=$home2\AppData\Local\Temp"
+set "TMP=$home2\AppData\Local\Temp"
+if not exist "%TEMP%" mkdir "%TEMP%"
+"$setup" $options "/LOG=$shared\$what.log"
+echo %ERRORLEVEL% > "$shared\$what.exit"
+"@
+  Start-Process cmd.exe -Credential $ordinary -LoadUserProfile -WorkingDirectory $shared -ArgumentList "/c", "$shared\$what.cmd"
 }
 function Wait-For($what, $seconds, [scriptblock]$test) {
   for ($i = 0; $i -lt $seconds * 2; $i++) {
@@ -33,6 +47,13 @@ function Wait-For($what, $seconds, [scriptblock]$test) {
   }
   Shot "failed"
   Write-Host "visible windows:"; Write-Host ([W]::All())
+  foreach ($title in "Error", "Setup") {
+    $h = [W]::FindWindow("#32770", $title)
+    if ($h -ne [IntPtr]::Zero) {
+      [System.Windows.Automation.AutomationElement]::FromHandle($h).FindAll("Descendants", [System.Windows.Automation.Condition]::TrueCondition) |
+        ForEach-Object { Write-Host "$title box: $($_.Current.Name)" }
+    }
+  }
   Get-ChildItem $shared\*.log | ForEach-Object { Write-Host "== $($_.Name)"; Get-Content $_ -Tail 25 | Write-Host }
   throw $what
 }
