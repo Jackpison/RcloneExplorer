@@ -1,8 +1,12 @@
 # Changelog
 
+<!-- Every version says near its top: "Rclone Explorer keeps evolving thanks to all of your feedback, so keep it coming!" -->
+
 ## [6.0.2] - 2027-01-02
 
-Please update: this version fixes two serious bugs. One was found by a user on Reddit. Thank you, reports like that make the app better for everyone!
+Please update: this version fixes two serious bugs. One was found by a user on Reddit.
+
+Rclone Explorer keeps evolving thanks to all of your feedback, so keep it coming!
 
 ### Fixed
 
