@@ -1,8 +1,8 @@
 # Windows' permission question not answered with Yes: an ordinary user (made for
 # this test, with no administrator rights) runs the setup, and the question is
-# closed, or left until Windows gives up, which counts as No too. The installed
-# copy must stay as it is, and the user must not be left with nothing: "Update
-# now" brings the app back, and the setup opened by hand says why.
+# left until Windows gives up after two minutes, which counts as No. The
+# installed copy must stay as it is, and the user must not be left with nothing:
+# "Update now" brings the app back, and the setup opened by hand says why.
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/helpers.ps1"
 [W]::SetProcessDPIAware() | Out-Null
@@ -57,16 +57,14 @@ function Wait-For($what, $seconds, [scriptblock]$test) {
   Get-ChildItem $shared\*.log | ForEach-Object { Write-Host "== $($_.Name)"; Get-Content $_ -Tail 25 | Write-Host }
   throw $what
 }
-function Close-Question {
+function Wait-Question {
   Wait-For "Windows did not ask for permission" 30 { Get-Process consent -ErrorAction SilentlyContinue } | Out-Null
-  Start-Sleep -Seconds 3
-  Stop-Process -Name consent -Force
+  Wait-For "Windows still asks" 180 { -not (Get-Process consent -ErrorAction SilentlyContinue) } | Out-Null
 }
-# what the second setup answered: 2 is what it says after a No
 function Refused($what) {
-  $line = Get-Content "$shared\$what.log" | Select-String "exit code" | Select-Object -Last 1
-  Write-Host $line
-  if ("$line" -notmatch "did not go ahead \(exit code 2\)") { throw "$what : this was not a No" }
+  $lines = Get-Content "$shared\$what.log"
+  $lines | Select-String "exit code" | Write-Host
+  if (-not ($lines | Select-String "did not go ahead")) { throw "$what : the setup did not notice" }
 }
 function Part($what, [scriptblock]$do) {
   try { & $do; Write-Host "$what : OK" } catch { Write-Host "$what : FAILED: $_"; $script:failed += "$_" }
@@ -93,7 +91,8 @@ $h = Wait-For "no wizard" 30 { Wizard }
 Press $h "{ENTER}" # Welcome
 Press $h "{UP}"    # Anyone who uses this computer
 Press $h "{ENTER}"
-$box = Wait-For "refused in the wizard: no message" 180 { Box }
+Wait-Question
+$box = Wait-For "refused in the wizard: no message" 30 { Box }
 Shot "wizard-refused"
 Press $box "{ENTER}"
 Wait-For "refused in the wizard: it did not come back" 10 { Wizard } | Out-Null
@@ -111,7 +110,7 @@ function Untouched($what) {
 # the setup opened by hand
 Part "by hand" {
 Unprivileged "by-hand" ""
-Close-Question
+Wait-Question
 $box = Wait-For "refused by hand: no message" 30 { Box }
 Shot "by-hand-refused"
 Press $box "{ENTER}"
@@ -123,7 +122,7 @@ Refused "by-hand"
 # "Update now", which has closed the app
 Part "update" {
 Unprivileged "update" "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS"
-Close-Question
+Wait-Question
 Wait-For "refused update: the app did not come back" 40 { Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue } | Out-Null
 Wait-For "refused update: no window" 40 { (Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue).MainWindowTitle } | Out-Null
 $p = @(Get-Process "Rclone Explorer")

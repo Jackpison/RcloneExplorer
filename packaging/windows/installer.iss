@@ -135,15 +135,43 @@ begin
             not InstalledIn(HKCU) and not InstalledIn(HKLM);
 end;
 
+// When the copy for everyone was last installed: every install writes its
+// uninstall information (unins000.dat) anew. Empty when there is none.
+function InstallStamp: String;
+var
+  Folder: String;
+  Found: TFindRec;
+begin
+  Result := '';
+  if RegQueryStringValue(HKLM, UninstKey, 'InstallLocation', Folder) and
+     FindFirst(AddBackslash(Folder) + 'unins*.dat', Found) then
+  try
+    repeat
+      Result := Result + Found.Name + ' ' + IntToStr(Found.LastWriteTime.dwHighDateTime) + ' ' +
+                IntToStr(Found.LastWriteTime.dwLowDateTime) + ';';
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
 // Starts this setup file again with these parameters and waits for it. Setup's
 // own process may not open its file, so cmd starts it. With /ALLUSERS it asks
 // Windows for administrator permission itself (the same prompt as "Run as
-// administrator"). Exit code 0: installed. 2 is both: cancelled in the new
-// wizard, and the permission prompt answered No.
-function StartAgain(const Params: String; var Code: Integer): Boolean;
+// administrator"). True when that installed something: the exit code can't tell,
+// as it is also 0 when nobody answered the prompt.
+function StartAgain(const Params: String): Boolean;
+var
+  Before: String;
+  Code: Integer;
 begin
-  Result := Exec(ExpandConstant('{cmd}'), '/c start "" /wait "' + ExpandConstant('{srcexe}') + '" ' + Params,
-                 '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Before := InstallStamp;
+  Exec(ExpandConstant('{cmd}'), '/c start "" /wait "' + ExpandConstant('{srcexe}') + '" ' + Params,
+       '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := InstallStamp <> Before;
+  Log(Format('The new setup ended (exit code %d)', [Code]));
+  if not Result then
+    Log('Installing for everyone did not go ahead');
 end;
 
 // An app that is installed for everyone is updated for everyone. Without this, a
@@ -170,9 +198,8 @@ begin
     Params := Params + ' "' + Param + '"';
   end;
   Log('Installed for everyone: starting again with ' + Params);
-  if StartAgain(Params, Code) and (Code = 0) then
+  if StartAgain(Params) then
     Exit;
-  Log(Format('Updating for everyone did not go ahead (exit code %d)', [Code]));
   if not WizardSilent then
     MsgBox('Rclone Explorer was not updated. It is installed for everyone on this computer, ' +
            'so updating it needs administrator permission.', mbInformation, MB_OK)
@@ -262,7 +289,6 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
   Params: String;
-  Code: Integer;
 begin
   Result := True;
   if (CurPageID = ScopePage.ID) and ScopePage.Values[0] and not IsAdminInstallMode then
@@ -272,9 +298,8 @@ begin
     if HasParam('/NOLAUNCH') then
       Params := Params + ' /NOLAUNCH';
     WizardForm.Hide;
-    if StartAgain(Params, Code) and (Code = 0) then
+    if StartAgain(Params) then
     begin
-      Log(Format('Installed for everyone by the new setup (exit code %d)', [Code]));
       Relaunched := True;
       // a hidden wizard ignores Close, and this setup would stay running
       // unseen (it held its own file and blocked signing out), so show it
@@ -284,7 +309,6 @@ begin
     end
     else
     begin
-      Log(Format('Installing for everyone did not go ahead (exit code %d)', [Code]));
       WizardForm.Show;
       MsgBox('Rclone Explorer was not installed for everyone. That needs administrator ' +
              'permission. Click Next to try again, or choose "Only for me".', mbInformation, MB_OK);
