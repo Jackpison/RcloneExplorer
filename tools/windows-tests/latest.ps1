@@ -8,8 +8,8 @@ Invoke-WebRequest "https://github.com/$repo/releases/download/$tag/$name" -OutFi
 Invoke-WebRequest "https://github.com/$repo/releases/download/$tag/SHA256SUMS.txt" -OutFile old\SUMS
 $hash = (Get-FileHash "old\$name" -Algorithm SHA256).Hash.ToLower()
 if (-not (Select-String -Path old\SUMS -SimpleMatch $hash)) { throw "setup checksum mismatch" }
-# the installed copies, as Windows lists them
+# the installed copies, as Windows lists them (a second one is "Rclone Explorer (Current user)")
 function Copies {
   @(Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall -ErrorAction SilentlyContinue |
-    Get-ItemProperty | Where-Object { $_.DisplayName -eq "Rclone Explorer" })
+    Get-ItemProperty | Where-Object { $_.DisplayName -like "Rclone Explorer*" })
 }
