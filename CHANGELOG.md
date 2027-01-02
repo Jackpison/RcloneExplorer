@@ -8,6 +8,10 @@ Please update: this version fixes two serious bugs. One was found by a user on R
 
 Rclone Explorer keeps evolving thanks to all of your feedback, so keep it coming!
 
+### Changed
+
+- **New user guide**: some of you found the old one confusing, so it's rewritten, with a quick start, one page for each task and numbered pictures. Open it with *Help → User guide*
+
 ### Fixed
 
 - **Important, for Windows when the app is installed for everyone (found by a user on Reddit)**: *Update now* put a second copy in your own user folder, and shortcuts kept opening the old version. Now the setup finds the installed copy by itself and updates that one; Windows asks for administrator permission. If you already have two copies, uninstall the older one once

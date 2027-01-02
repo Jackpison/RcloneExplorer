@@ -484,7 +484,7 @@ ctest --test-dir build
 ./build/build/rclone-explorer
 ```
 
-**User guide:** `python docs/guide/build_guide.py` (needs `pip install reportlab pillow` and the DejaVu fonts: `fonts-dejavu-core` and `fonts-dejavu-extra` on Ubuntu). The screenshots come from a demo set-up in `tools/screenshots/`. The website lives in `site/` and is published to GitHub Pages by [`pages.yml`](.github/workflows/pages.yml).
+**User guide:** `node docs/guide/build_guide.js` (needs [Playwright](https://playwright.dev) with Chromium and the Inter and DejaVu fonts: `fonts-inter` and `fonts-dejavu-core` on Ubuntu). The text is in `docs/guide/guide.txt`. The screenshots come from a demo set-up in `tools/screenshots/`. The website lives in `site/` and is published to GitHub Pages by [`pages.yml`](.github/workflows/pages.yml).
 
 </details>
 
