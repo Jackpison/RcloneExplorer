@@ -1852,8 +1852,8 @@ void MainWindow::offerToRemoveSpareCopy() {
                        .arg(spare.version, QDir::toNativeSeparators(spare.folder),
                             QStringLiteral(RCLONE_BROWSER_VERSION));
   if (spare.folder == all.everyone.folder) {
-    detail += "\n\n" + tr("It is installed for everyone who uses this computer, so Windows asks for "
-                          "administrator permission.");
+    detail += "\n\n" + tr("The other copy is installed for everyone who uses this computer, so Windows "
+                          "asks for administrator permission.");
   }
   GetSettings()->setValue(key, QDate::currentDate());
   while (true) {
