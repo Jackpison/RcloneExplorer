@@ -101,6 +101,11 @@ bool confirm(QWidget *parent, const QString &title, const QString &question,
              const QString &rejectText,
              QMessageBox::Icon icon = QMessageBox::Question);
 
+// The same with one button for each of `answers`: the number of the one that was
+// pressed, or -1 when the question was closed. The last one is the default.
+int choose(QWidget *parent, const QString &title, const QString &question,
+           const QString &detail, const QStringList &answers);
+
 // Closes what `asker` is asking, as a no: it ended by itself, so there is
 // nothing left to stop.
 void withdrawQuestion(QWidget *asker);

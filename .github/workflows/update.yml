@@ -10,14 +10,15 @@ on:
     # reach main only with a release.
     branches: [main, dev]
     tags: ["v*"]
-    # nothing to build when only these change (a tag always builds)
-    paths-ignore: ["**.md", "site/**", ".github/workflows/pages.yml"]
+    # nothing to build when only these change, and a running build goes on (a tag
+    # always builds, with the guide and the pictures as they are then)
+    paths-ignore: ["**.md", "docs/**", "site/**", ".github/workflows/pages.yml"]
   # Only for dev, where changes go first. What reaches main comes from there, and
   # was built when it was pushed: building it a second time only took machines
   # away from the first.
   pull_request:
     branches: [dev]
-    paths-ignore: ["**.md", "site/**", ".github/workflows/pages.yml"]
+    paths-ignore: ["**.md", "docs/**", "site/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 # Least privilege: read-only unless a step needs more.

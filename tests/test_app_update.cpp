@@ -71,6 +71,37 @@ private slots:
     QCOMPARE(compareVersions("6.0.0", "5.99.99"), 1);
   }
 
+  void theRightCopyIsUpdated() {
+    const QString pf = "C:\\Program Files\\Rclone Explorer\\", me = "C:\\Users\\a\\Programs\\RE\\";
+    const QString pfDir = "C:/Program Files/Rclone Explorer", meDir = "C:/Users/a/Programs/RE";
+    const Installs both{{pf, "6.0.2", {}}, {me, "6.0.1", {}}};
+    QCOMPARE(setupScope(pfDir, both), QStringList{"/UPDATEEVERYONE"});
+    QCOMPARE(setupScope(meDir, both), QStringList{"/CURRENTUSER"});
+    QCOMPARE(setupScope("D:/else", both), QStringList());
+    QCOMPARE(setupScope(pfDir, Installs()), QStringList());
+    QCOMPARE(otherCopy(pfDir, both).folder, me);
+    QCOMPARE(otherCopy(meDir, both).folder, pf);
+    QVERIFY(otherCopy("D:/else", both).folder.isEmpty());
+    QVERIFY(otherCopy(pfDir, {{pf, "6.0.2", {}}, {}}).folder.isEmpty());
+  }
+
+  void onlyItsOwnUninstallerIsRun() {
+    const QString pf = "C:\\Program Files\\Rclone Explorer\\";
+    const QString exe = "C:/Program Files/Rclone Explorer/unins000.exe";
+    QCOMPARE(uninstallerIn(pf, "\"C:\\Program Files\\Rclone Explorer\\unins000.exe\""), exe);
+    QCOMPARE(uninstallerIn(pf, "C:\\Program Files\\Rclone Explorer\\unins000.exe"), exe);
+    for (const QString &other :
+         {QString(), QString("\"C:\\Windows\\unins000.exe\""),
+          QString("\"C:\\Program Files\\Rclone Explorer\\Rclone Explorer.exe\""),
+          QString("\"C:\\Program Files\\Rclone Explorer\\..\\x\\unins000.exe\"")}) {
+      QVERIFY2(uninstallerIn(pf, other).isEmpty(), qPrintable(other));
+    }
+    QVERIFY(uninstallerIn(QString(), "unins000.exe").isEmpty());
+    QVERIFY(isIn(pf, "c:/program files/rclone explorer/rclone/rclone.exe"));
+    QVERIFY(!isIn(pf, "C:/Program Files/Rclone Explorer 2/rclone.exe"));
+    QVERIFY(!isIn(QString(), "C:/x.exe"));
+  }
+
   void checksumsAreFound() {
     const QByteArray sums =
         "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  RcloneExplorer-5.4.2-x86_64.AppImage\n"

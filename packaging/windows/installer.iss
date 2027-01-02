@@ -31,9 +31,9 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ; Only /ALLUSERS or /CURRENTUSER: Inno's own "for me / for all users" box
 ; appeared before the wizard and looked out of place, so the question is a
-; page of the wizard instead (see [Code]). An update keeps the earlier choice.
+; page of the wizard instead (see [Code]). Inno would keep the earlier choice for
+; an update only together with that box, so InitializeSetup does it.
 PrivilegesRequiredOverridesAllowed=commandline
-UsePreviousPrivileges=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
@@ -116,13 +116,104 @@ begin
   Result := Pos(UpperCase(Name), UpperCase(GetCmdTail)) > 0;
 end;
 
+// Is the app installed for everyone (HKLM) or for this user (HKCU)? An entry
+// whose folder was deleted by hand does not count.
+function InstalledIn(const Root: Integer): Boolean;
+var
+  Folder: String;
+begin
+  Result := RegQueryStringValue(Root, UninstKey, 'InstallLocation', Folder) and
+            FileExists(AddBackslash(Folder) + 'Rclone Explorer.exe');
+end;
+
 // "Install for: only me / anyone who uses this computer", a page of the
 // wizard. Not shown for an update (it keeps the earlier choice), when
 // /ALLUSERS or /CURRENTUSER is on the command line, or when silent.
 function AskScope: Boolean;
 begin
   Result := not HasParam('/ALLUSERS') and not HasParam('/CURRENTUSER') and
-            not RegKeyExists(HKCU, UninstKey) and not RegKeyExists(HKLM, UninstKey);
+            not InstalledIn(HKCU) and not InstalledIn(HKLM);
+end;
+
+// When the copy for everyone was last installed: every install writes its
+// uninstall information (unins000.dat) anew. Empty when there is none.
+function InstallStamp: String;
+var
+  Folder: String;
+  Found: TFindRec;
+begin
+  Result := '';
+  if RegQueryStringValue(HKLM, UninstKey, 'InstallLocation', Folder) and
+     FindFirst(AddBackslash(Folder) + 'unins*.dat', Found) then
+  try
+    repeat
+      Result := Result + Found.Name + ' ' + IntToStr(Found.LastWriteTime.dwHighDateTime) + ' ' +
+                IntToStr(Found.LastWriteTime.dwLowDateTime) + ';';
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
+// Starts this setup file again with these parameters and waits for it. Setup's
+// own process may not open its file, so cmd starts it. With /ALLUSERS it asks
+// Windows for administrator permission itself (the same prompt as "Run as
+// administrator"). True when that installed something: the exit code can't tell,
+// as it is also 0 when nobody answered the prompt.
+function StartAgain(const Params: String): Boolean;
+var
+  Before: String;
+  Code: Integer;
+begin
+  Before := InstallStamp;
+  Exec(ExpandConstant('{cmd}'), '/c start "" /wait "' + ExpandConstant('{srcexe}') + '" ' + Params,
+       '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := InstallStamp <> Before;
+  Log(Format('The new setup ended (exit code %d)', [Code]));
+  if not Result then
+    Log('Installing for everyone did not go ahead');
+end;
+
+// An app that is installed for everyone is updated for everyone. Without this, a
+// second copy was installed for this user only, and shortcuts kept opening the
+// old one. Where that has happened, both copies are updated, as versions up to
+// 6.0.1 start this setup without saying which one it is for; the app then asks
+// which copy to keep.
+function InitializeSetup: Boolean;
+var
+  Params, Param, Folder: String;
+  I, Code: Integer;
+  Both: Boolean;
+begin
+  Result := IsAdminInstallMode or HasParam('/ALLUSERS') or HasParam('/CURRENTUSER') or
+            not InstalledIn(HKLM);
+  if Result then
+    Exit;
+  Params := '/ALLUSERS';
+  for I := 1 to ParamCount do
+  begin
+    Param := ParamStr(I);
+    if Pos('/LOG=', UpperCase(Param)) = 1 then
+      Param := Param + '.everyone.log'; // this setup still writes to its own
+    Params := Params + ' "' + Param + '"';
+  end;
+  // both: first the one for everyone, unseen, then this setup goes on with this
+  // user's (not when the app says that it is the one for everyone)
+  Both := InstalledIn(HKCU) and not HasParam('/UPDATEEVERYONE');
+  if Both then
+    Params := Params + ' /SILENT /NOLAUNCH';
+  Log('Installed for everyone: starting again with ' + Params);
+  Result := Both; // this user's own copy needs no permission
+  if StartAgain(Params) or Both then
+    Exit;
+  if not WizardSilent then
+    MsgBox('Rclone Explorer was not updated. It is installed for everyone on this computer, ' +
+           'so updating it needs administrator permission.', mbInformation, MB_OK)
+  // "Update now" closed the app: bring it back as it was (/VERYSILENT: winget,
+  // where nobody has closed it)
+  else if not HasParam('/NOLAUNCH') and not HasParam('/VERYSILENT') and
+          RegQueryStringValue(HKLM, UninstKey, 'InstallLocation', Folder) then
+    Exec(AddBackslash(Folder) + 'Rclone Explorer.exe', '', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 // one line under the choice, as other installers do
@@ -200,16 +291,10 @@ begin
 end;
 
 // "Anyone who uses this computer" while running for this user only: start
-// this setup file again with /ALLUSERS, so Setup asks Windows for
-// administrator permission itself (the same prompt as "Run as
-// administrator"), and wait for it. Setup's own process may not open its
-// file, so cmd starts it. Exit code 0: installed; 2: cancelled in the new
-// wizard. Anything else (the permission prompt answered No, for one) brings
-// this wizard back.
+// this setup again for everyone. When that did not go ahead, this wizard comes back.
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
   Params: String;
-  Code: Integer;
 begin
   Result := True;
   if (CurPageID = ScopePage.ID) and ScopePage.Values[0] and not IsAdminInstallMode then
@@ -219,10 +304,8 @@ begin
     if HasParam('/NOLAUNCH') then
       Params := Params + ' /NOLAUNCH';
     WizardForm.Hide;
-    if Exec(ExpandConstant('{cmd}'), '/c start "" /wait "' + ExpandConstant('{srcexe}') + '" ' + Params,
-            '', SW_HIDE, ewWaitUntilTerminated, Code) and ((Code = 0) or (Code = 2)) then
+    if StartAgain(Params) then
     begin
-      Log(Format('Installed for everyone by the new setup (exit code %d)', [Code]));
       Relaunched := True;
       // a hidden wizard ignores Close, and this setup would stay running
       // unseen (it held its own file and blocked signing out), so show it
@@ -232,10 +315,9 @@ begin
     end
     else
     begin
-      Log(Format('Installing for everyone did not go ahead (exit code %d)', [Code]));
       WizardForm.Show;
-      MsgBox('Installing for everyone needs administrator permission. ' +
-             'Click Next to be asked again, or choose "Only for me".', mbInformation, MB_OK);
+      MsgBox('Rclone Explorer was not installed for everyone. That needs administrator ' +
+             'permission. Click Next to try again, or choose "Only for me".', mbInformation, MB_OK);
     end;
   end;
 end;
@@ -250,10 +332,12 @@ end;
 // settings (in the registry), saved tasks, mirrors, the rclone it downloaded
 // and added remote logos. The names are still the old "rclone-browser" ones.
 // rclone's own config (the remotes, in %APPDATA%\rclone) is never touched.
-// A silent uninstall keeps everything.
+// A silent uninstall keeps everything, and so does removing one of two copies
+// (for everyone and for this user): the other one uses the same settings.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   StartCommand: String;
+  OtherCopy: Boolean;
 begin
   // "Start when I log in" (Settings): its entry goes with the app, also in a
   // silent uninstall, but only when it starts this copy
@@ -263,7 +347,11 @@ begin
        (Pos(Lowercase(ExpandConstant('{app}\')), Lowercase(StartCommand)) > 0) then
       RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'RcloneExplorer');
 
-  if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
+  if IsAdminInstallMode then
+    OtherCopy := InstalledIn(HKCU)
+  else
+    OtherCopy := InstalledIn(HKLM);
+  if (CurUninstallStep = usPostUninstall) and not UninstallSilent and not OtherCopy then
     if MsgBox('Also delete your Rclone Explorer settings, saved tasks and mirrors?' + #13#10#13#10 +
               'Your rclone remotes are kept either way.',
               mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then

@@ -1387,6 +1387,29 @@ bool confirm(QWidget *parent, const QString &title, const QString &question,
   return yes;
 }
 
+int choose(QWidget *parent, const QString &title, const QString &question,
+           const QString &detail, const QStringList &answers) {
+  const QPointer<QWidget> asker(parent);
+  const QPointer<QMessageBox> box =
+      messageBox(parent, title, question, detail, QMessageBox::Question);
+  QList<QAbstractButton *> buttons;
+  for (const QString &answer : answers) {
+    QPushButton *button = box->addButton(answer, QMessageBox::ActionRole);
+    box->setDefaultButton(button);
+    buttons << button;
+  }
+  // closes the question without an answer; it is not shown
+  QPushButton *none = box->addButton(QMessageBox::Cancel);
+  none->hide();
+  box->setEscapeButton(none);
+  polishText(*box);
+  box->exec();
+  const int chosen =
+      box && (asker || !parent) ? int(buttons.indexOf(box->clickedButton())) : -1;
+  delete box;
+  return chosen;
+}
+
 void withdrawQuestion(QWidget *asker) {
   const auto boxes = asker->window()->findChildren<QMessageBox *>("ConfirmBox");
   for (QMessageBox *box : boxes) {

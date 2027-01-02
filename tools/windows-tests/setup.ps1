@@ -94,7 +94,12 @@ $app = "$env:LOCALAPPDATA\Programs\Rclone Explorer"
 $data = "$env:LOCALAPPDATA\rclone-browser\rclone-browser"
 $reg = "HKCU:\Software\rclone-browser\rclone-browser"
 $conf = "$env:APPDATA\rclone\rclone.conf"
-foreach ($answer in @(@{ name = "no"; keys = "{ENTER}"; kept = $true }, @{ name = "yes"; keys = "y"; kept = $false })) {
+# "two": also installed for everyone, so the settings are still used: no question
+foreach ($answer in @(@{ name = "no"; keys = "{ENTER}"; kept = $true }, @{ name = "yes"; keys = "y"; kept = $false },
+                      @{ name = "two"; keys = "y"; kept = $true })) {
+  if ($answer.name -eq "two") {
+    Start-Process -FilePath $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/ALLUSERS","/NOLAUNCH" -Wait
+  }
   $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/CURRENTUSER","/NOLAUNCH","/LOG=$PWD\shots\install-$($answer.name).log" -PassThru -Wait
   Write-Host "install exit code $($p.ExitCode); in the folder: $((Get-ChildItem $app -Name) -join ', ')"
   if (-not (Test-Path "$app\unins000.exe")) { throw "no uninstaller after the silent install" }
@@ -108,7 +113,7 @@ foreach ($answer in @(@{ name = "no"; keys = "{ENTER}"; kept = $true }, @{ name 
   Start-Sleep -Seconds 4
   $h = Find-Box "Rclone Explorer Uninstall"
   Shot "uninstall-question-$($answer.name)" $h
-  Press $h $answer.keys
+  Press $h $answer.keys  # "two": this is already "... was removed", where y does nothing
   Start-Sleep -Seconds 2
   $done = Find-Box "Rclone Explorer Uninstall"              # "... was removed"
   Press $done "{ENTER}"
@@ -119,6 +124,7 @@ foreach ($answer in @(@{ name = "no"; keys = "{ENTER}"; kept = $true }, @{ name 
   if (-not (Test-Path $conf)) { throw "rclone.conf was deleted" }
   if (Test-Path "$app\Rclone Explorer.exe") { throw "the app was not removed" }
 }
+Start-Process -FilePath "$env:ProgramFiles\Rclone Explorer\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -Wait
 
 # A whole install through the wizard, the way a person does it: does
 # Setup end afterwards, and can its file be deleted? Each case runs

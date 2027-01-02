@@ -9,6 +9,12 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QSet>
+#include <QSettings>
+#ifdef Q_OS_WIN
+#include <windows.h>
+
+#include <tlhelp32.h>
+#endif
 
 namespace AppUpdate {
 
@@ -158,6 +164,92 @@ QString legacyZipName(const QString &version) {
 
 QString setupName(const QString &version) {
   return QString("RcloneExplorer-%1-windows-x64-setup.exe").arg(version);
+}
+
+namespace {
+bool sameFolder(const QString &a, const QString &b) {
+  auto plain = [](const QString &s) {
+    return QDir::cleanPath(QString(s).replace('\\', '/')).toLower();
+  };
+  return !a.isEmpty() && !b.isEmpty() && plain(a) == plain(b);
+}
+} // namespace
+
+Installs installs() {
+  Installs all;
+#ifdef Q_OS_WIN
+  auto read = [](const QString &root) {
+    // the setup's own entry (AppId in packaging/windows/installer.iss)
+    const QSettings entry(root + "\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
+                                 "{36FF6A8B-39E2-49C1-8A42-DE716F7CB67D}_is1",
+                          QSettings::NativeFormat);
+    Installed i{entry.value("InstallLocation").toString(),
+                entry.value("DisplayVersion").toString(), {}};
+    i.uninstaller = uninstallerIn(i.folder, entry.value("UninstallString").toString());
+    return QFileInfo::exists(QDir(i.folder).filePath("Rclone Explorer.exe")) ? i : Installed();
+  };
+  all.everyone = read("HKEY_LOCAL_MACHINE");
+  all.mine = read("HKEY_CURRENT_USER");
+#endif
+  return all;
+}
+
+QStringList setupScope(const QString &appDir, const Installs &all) {
+  // not /ALLUSERS: the setup asks for permission itself, and opens the app
+  // again when the answer is No
+  return sameFolder(appDir, all.everyone.folder) ? QStringList{"/UPDATEEVERYONE"}
+         : sameFolder(appDir, all.mine.folder)   ? QStringList{"/CURRENTUSER"}
+                                                 : QStringList();
+}
+
+Installed otherCopy(const QString &appDir, const Installs &all) {
+  return sameFolder(appDir, all.everyone.folder) ? all.mine
+         : sameFolder(appDir, all.mine.folder)   ? all.everyone
+                                                 : Installed();
+}
+
+QString uninstallerIn(const QString &folder, const QString &command) {
+  const QString program = QDir::cleanPath(
+      QString(command.startsWith('"') ? command.section('"', 1, 1) : command).replace('\\', '/'));
+  static const QRegularExpression name("^unins\\d+\\.exe$",
+                                       QRegularExpression::CaseInsensitiveOption);
+  const QString dir = program.section('/', 0, -2), file = program.section('/', -1);
+  return sameFolder(folder, dir) && name.match(file).hasMatch() ? program : QString();
+}
+
+bool isIn(const QString &folder, const QString &file) {
+  auto plain = [](const QString &s) {
+    return QDir::cleanPath(QString(s).replace('\\', '/')).toLower();
+  };
+  return !folder.isEmpty() && !file.isEmpty() && plain(file).startsWith(plain(folder) + '/');
+}
+
+bool runningFrom(const QString &folder) {
+#ifdef Q_OS_WIN
+  const HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if (all == INVALID_HANDLE_VALUE) {
+    return false;
+  }
+  bool found = false;
+  PROCESSENTRY32W entry;
+  entry.dwSize = sizeof(entry);
+  for (BOOL more = Process32FirstW(all, &entry); more && !found;
+       more = Process32NextW(all, &entry)) {
+    if (HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID)) {
+      wchar_t path[2048];
+      DWORD size = 2048;
+      if (QueryFullProcessImageNameW(p, 0, path, &size)) {
+        found = isIn(folder, QString::fromWCharArray(path, int(size)));
+      }
+      CloseHandle(p);
+    }
+  }
+  CloseHandle(all);
+  return found;
+#else
+  Q_UNUSED(folder);
+  return false;
+#endif
 }
 
 QString checksumFor(const QByteArray &sums, const QString &name) {

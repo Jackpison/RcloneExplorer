@@ -109,6 +109,16 @@ Shipped in 5.7.0.
 - Backup: include remotes as an option (password-protected), or never?
 - Linux: AUR and `.deb` both, or `.deb` only?
 
+## Shipped in 6.0.2
+
+- [x] Windows: an app installed for everyone is updated for everyone (found by a user on
+  Reddit). Inno Setup ignores `UsePreviousPrivileges` without its own "for me / for all"
+  box, so `InitializeSetup` in `installer.iss` does it. Tests: `update-everyone`,
+  `update-refused`.
+- [x] *Rename* and *Move* never replace a file.
+- [x] Two installed copies: each updates itself, they don't run at once, and removing one
+  keeps the settings.
+
 ## Shipped in 6.0.1
 
 - [x] *Upload* and *New folder* into a selected folder (issue

@@ -1,5 +1,25 @@
 # Changelog
 
+<!-- Every version says near its top: "Rclone Explorer keeps evolving thanks to all of your feedback, so keep it coming!" -->
+
+## [6.0.2] - 2027-01-02
+
+Please update: this version fixes two serious bugs. One was found by a user on Reddit.
+
+Rclone Explorer keeps evolving thanks to all of your feedback, so keep it coming!
+
+### Changed
+
+- **New user guide**: some of you found the old one confusing, so it's rewritten, with a quick start, one page for each task and numbered pictures. Open it with *Help → User guide*
+
+### Fixed
+
+- **Important, for Windows when the app is installed for everyone (found by a user on Reddit)**: *Update now* put a second copy in your own user folder, and shortcuts kept opening the old version. Now an app installed for *Anyone* stays that way and is updated there (Windows asks for administrator permission), and one installed *Only for me* is updated there. If you already have both, the app asks which copy you want to keep: *Anyone*, *Only for me*, or both
+- **Important: Rename and Move could lose a file**. If the name was already taken in that folder, one of the two files was gone without a question. Now the app says that the name is taken and changes nothing
+- **Two copies on one Windows computer**: each one updates itself, removing one no longer offers to delete the settings the other still uses, and the app can remove the one you don't want. Your settings, tasks, mirrors and remotes stay, and a desktop shortcut then opens the copy that is left
+- Two installed copies of the app no longer run at the same time, where one could overwrite the settings of the other
+- Names with "&" are shown correctly in the questions for *Rename*, *Move* and *New folder*
+
 ## [6.0.1] - 2027-01-01
 
 Most of this version comes from your feedback and issues on GitHub and Reddit. Thank you, and keep it coming!

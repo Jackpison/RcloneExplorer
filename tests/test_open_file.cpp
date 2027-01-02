@@ -45,6 +45,13 @@ private slots:
     QCOMPARE(OpenLocally::copyName(".bashrc", false, {}), QString(".bashrc (copy)"));
   }
 
+  void clashes() {
+    QCOMPARE(OpenLocally::clashes({"a.txt", "b.txt"}, {"c.txt"}), QStringList());
+    QCOMPARE(OpenLocally::clashes({"a.txt", "b.txt"}, {"B.TXT"}), QStringList{"b.txt"});
+    // two picked items from different folders, both with this name
+    QCOMPARE(OpenLocally::clashes({"a.txt", "a.txt"}, {}), QStringList{"a.txt"});
+  }
+
   void temporaryPath() {
     QStandardPaths::setTestModeEnabled(true);
     const QString p = OpenLocally::temporaryPathFor("../../evil.txt");

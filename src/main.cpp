@@ -132,6 +132,7 @@ int main(int argc, char *argv[]) {
     tempfile.remove();
   } else {
     QMessageBox msgBox;
+    msgBox.setWindowTitle("Rclone Explorer");
     msgBox.setIcon(QMessageBox::Warning);
     msgBox.setTextFormat(Qt::PlainText);
     if (IsPortableMode()) {
@@ -153,8 +154,9 @@ int main(int argc, char *argv[]) {
 
   // not most elegant as fixed name but in reality not big deal
   // The single-instance lock lives in the temp folder (not next to the exe,
-  // where it cluttered the portable folder). The name includes a hash of the
-  // install location, so separate portable copies can still run side by side.
+  // where it cluttered the portable folder). Its name includes a hash of where
+  // the settings are: portable copies, which have their own, can run side by
+  // side, but two installed copies would run the same schedules twice.
   Q_UNUSED(tmpDir);
   // An AppImage runs from a new temporary folder on every start, so it is
   // known by the .AppImage file instead.
@@ -162,7 +164,10 @@ int main(int argc, char *argv[]) {
                                ? QCoreApplication::applicationDirPath()
                                : QFileInfo(qEnvironmentVariable("APPIMAGE")).absoluteFilePath();
   const QByteArray installId =
-      QCryptographicHash::hash(location.toUtf8(), QCryptographicHash::Sha256).toHex().left(16);
+      QCryptographicHash::hash((IsPortableMode() ? location : QSettings().fileName()).toUtf8(),
+                               QCryptographicHash::Sha256)
+          .toHex()
+          .left(16);
   // A folder of this user's only: /tmp is shared by everyone on Linux, where
   // another user's lock would stop this user from starting the app.
   // (On Windows the temp folder is already the user's own.)
@@ -212,9 +217,27 @@ int main(int argc, char *argv[]) {
 #endif
   const bool trayStart = QCoreApplication::arguments().contains("--tray");
 
-  // Started by an update: the old version is still closing, so wait for it.
-  const bool afterUpdate = QCoreApplication::arguments().contains("--after-update");
+  // Started by an update, or by the other of two installed copies, which is to be
+  // removed: that one is still closing, so wait for it.
+  const bool removeOther = QCoreApplication::arguments().contains("--remove-other-copy");
+  const bool afterUpdate =
+      removeOther || QCoreApplication::arguments().contains("--after-update");
+  const QString whereFile = lockFile.fileName() + ".where"; // which copy is running
   if (!lockFile.tryLock(afterUpdate ? 20000 : 100)) {
+    QFile where(whereFile);
+    const QString running =
+        where.open(QIODevice::ReadOnly) ? QString::fromUtf8(where.read(4096)) : QString();
+    if (!trayStart && !running.isEmpty() && running != location) {
+      QMessageBox msgBox;
+      msgBox.setWindowTitle("Rclone Explorer");
+      msgBox.setIcon(QMessageBox::Information);
+      msgBox.setTextFormat(Qt::PlainText);
+      msgBox.setText(QObject::tr("Another copy of Rclone Explorer is already running:\n\n%1\n\n"
+                                 "It uses the same settings. Quit it first (Help → Quit) to open "
+                                 "this one.")
+                         .arg(QDir::toNativeSeparators(running)));
+      msgBox.exec();
+    }
     QLocalSocket other;
     other.connectToServer(serverName);
     if (other.waitForConnected(2000)) {
@@ -228,6 +251,7 @@ int main(int argc, char *argv[]) {
     }
     // an older version that cannot be asked: say so, as before
     QMessageBox msgBox;
+    msgBox.setWindowTitle("Rclone Explorer");
     msgBox.setIcon(QMessageBox::Warning);
     msgBox.setText("Rclone Explorer is already running."
                    "\r\n\nOnly one instance is allowed.");
@@ -238,6 +262,10 @@ int main(int argc, char *argv[]) {
 #else
     return 1;
 #endif
+  }
+
+  if (QFile where(whereFile); where.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+    where.write(location.toUtf8());
   }
 
   // Only the instance holding the lock reads/seeds portable settings.
@@ -327,6 +355,10 @@ int main(int argc, char *argv[]) {
     if (pendingShow) {
       w.bringToFront();
     }
+  }
+
+  if (removeOther) {
+    QTimer::singleShot(1000, &w, [&w]() { w.removeOtherCopy(); });
   }
 
   // "Start when I log in": keep the entry pointing at this copy of the app

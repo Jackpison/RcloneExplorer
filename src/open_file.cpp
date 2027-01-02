@@ -163,4 +163,20 @@ QString copyName(const QString &name, bool isFolder, const QSet<QString> &takenL
   return stem + " (copy " + QUuid::createUuid().toString(QUuid::WithoutBraces).left(8) + ")" + ext;
 }
 
+QStringList clashes(const QStringList &names, const QStringList &there) {
+  QSet<QString> taken;
+  for (const QString &n : there) {
+    taken.insert(n.toLower());
+  }
+  QStringList found;
+  for (const QString &n : names) {
+    const QString lower = n.toLower();
+    if (taken.contains(lower)) {
+      found << n;
+    }
+    taken.insert(lower);
+  }
+  return found;
+}
+
 } // namespace OpenLocally
