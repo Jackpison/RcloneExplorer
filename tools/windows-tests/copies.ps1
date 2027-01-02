@@ -4,18 +4,19 @@
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/helpers.ps1"
 . "$PSScriptRoot/latest.ps1"
-function Install($file, $more) {
+function Install($what, $file, $more) {
   # not -Wait: that also waits for the app, which the setup opens
-  $s = Start-Process $file -PassThru -ArgumentList (@("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") + $more)
+  $s = Start-Process $file -PassThru -ArgumentList (@("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$PWD\shots\$what.log") + $more)
   if (-not $s.WaitForExit(180000)) { throw "$file $more did not finish" }
+  Write-Host "$what setup ended after $([int]((Get-Date) - $s.StartTime).TotalSeconds) s, exit code $($s.ExitCode)"
   if ($s.ExitCode -ne 0) { throw "$file $more failed ($($s.ExitCode))" }
   Start-Sleep -Seconds 3
   Stop-Process -Name "Rclone Explorer" -Force -ErrorAction SilentlyContinue
 }
-Install "old\$name" @("/ALLUSERS", "/TASKS=desktopicon")
-Install (Get-ChildItem dist\*-setup.exe).FullName @("/CURRENTUSER", "/NOLAUNCH")
+Install "other" "old\$name" @("/ALLUSERS", "/TASKS=desktopicon")
+Install "this" (Get-ChildItem dist\*-setup.exe).FullName @("/CURRENTUSER", "/NOLAUNCH")
 Copies | ForEach-Object { Write-Host "installed: $($_.DisplayVersion) in $($_.InstallLocation)" }
-if ((Copies).Count -ne 2) { throw "there are not two copies to begin with" }
+if ((Copies).Count -ne 2) { Get-Content shots\this.log | Select-Object -Last 90 | Write-Host; Get-ChildItem "$env:LOCALAPPDATA\Programs" | Write-Host; throw "there are not two copies to begin with" }
 $other = "$env:ProgramFiles\Rclone Explorer"
 $app = "$env:LOCALAPPDATA\Programs\Rclone Explorer"
 $theirs = "$env:PUBLIC\Desktop\Rclone Explorer.lnk"
