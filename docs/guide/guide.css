@@ -41,12 +41,20 @@ pre { font: 8pt/1.6 "DejaVu Sans Mono", monospace; background: #F6F4EE; border-r
 kbd { font: 600 8.6pt Inter; border: .3mm solid #D6CFBF; border-bottom-width: .7mm; border-radius: 1.3mm; padding: .4mm 1.9mm; background: #FBF9F4; white-space: nowrap; }
 .kb { gap: 9mm; } .kb td { padding: 2.2mm 0; } .kb td:first-child { width: 42%; white-space: nowrap; }
 .cap { color: #78716C; font-size: 8.4pt; text-align: center; margin-top: 2mm; }
-.types { font-size: 8pt; line-height: 1.55; } .types code { font-size: 7.6pt; } .types span { margin-right: 3mm; }
+.g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7mm; }
+.logos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3.4mm 4mm; margin-top: 3mm; }
+.logos div { display: flex; gap: 2.4mm; align-items: center; font-size: 8pt; line-height: 1.25; min-width: 0; }
+.logos img { width: 7.5mm; height: 7.5mm; object-fit: contain; flex: none; }
+.logos span { min-width: 0; } .logos code { display: block; font-size: 7.2pt; color: #78716C; }
+.faq { display: grid; grid-template-columns: 1fr 1fr; gap: 0 9mm; }
 .cover { background: #0A0A0A; color: #F5F3EE; padding-top: 30mm; }
 .cover .logo { width: 24mm; display: block; }
 .cover h1 { font-size: 46pt; margin-top: 9mm; }
 .cover .lead { color: #B5AFA8; font-size: 15pt; max-width: 140mm; margin-top: 5mm; }
 .cover .v { color: #FBBF24; font-weight: 600; font-size: 11pt; }
+.cover .links { display: flex; gap: 3.5mm; margin-top: 8mm; }
+.cover .links a { display: flex; align-items: center; gap: 2.4mm; font: 600 11pt Inter; color: #F5F3EE; background: #1C1B19; border: .3mm solid #3A3733; border-radius: 2.4mm; padding: 2.6mm 5mm; }
+.cover .links svg { width: 4.8mm; height: 4.8mm; }
 .cover .pic { position: absolute; left: 18mm; top: 146mm; width: 225mm; border-radius: 3mm; border: .3mm solid #333; }
 .toc { columns: 2; column-gap: 12mm; }
 .part { break-inside: avoid; margin-bottom: 9mm; } .part h2 { color: #8A6400; margin: 0 0 1mm; }

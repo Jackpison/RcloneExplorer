@@ -30,13 +30,17 @@ function picture(spec) {
   return `<div class="shot" style="${style}"><img src="${file(__dirname, 'pictures', name + '.png')}" alt="">${numbers.join('')}</div>`;
 }
 
-// the tables of remote-icons.md: type and service
+// the types of remote-icons.md: with their logo if one is included
 function icons() {
-  return read(docs, 'remote-icons.md').split(/^## /m).slice(1).map((section) => {
-    const rows = [...section.matchAll(/^\| `([^`]+)\.png` \| ([^|]+) \|/gm)];
-    return rows.length ? `<h3>${section.split('\n')[0].replace(/&/g, '&amp;')}</h3><p class="types">` +
-      rows.map(([, type, service]) => `<span><code>${type}</code> ${service.trim()}</span>`).join(' ') + '</p>' : '';
-  }).join('');
+  const rows = [...read(docs, 'remote-icons.md').matchAll(/^\| `([^`]+)\.png` \| ([^|]+) \|/gm)]
+    .map(([, type, service]) => ({ type, service: service.replace(/\(.*/, '').trim() }));
+  const logo = (type) => path.join(docs, '..', 'icons', 'remotes', type + '.png');
+  const has = rows.filter((r) => fs.existsSync(logo(r.type)));
+  const rest = rows.filter((r) => !fs.existsSync(logo(r.type)));
+  return '<h2>Logos that are included</h2><div class="logos">' + has.map((r) =>
+    `<div><img src="${file(logo(r.type))}" alt=""><span>${r.service}<code>${r.type}</code></span></div>`).join('') +
+    '</div><h2>Without a logo yet</h2><p>These show a coloured tile until you add a picture: ' +
+    rest.map((r) => `<code>${r.type}</code>`).join(', ') + '.</p>';
 }
 
 const pages = read(__dirname, 'guide.txt').split(/^=== /m).slice(1).map((text) => {
@@ -53,6 +57,9 @@ const pageOf = (title) => {
 const fill = (s) => s.replace(/\{\{V\}\}/g, version)
   .replace(/\{\{page:([^}]+)\}\}/g, (_, t) => `<a href="#p${pageOf(t)}">${pageOf(t)}</a>`);
 
+const GITHUB = '<svg viewBox="-1 -1 18 18" fill="currentColor"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>';
+const HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="#EA4AAA" stroke-width="2.2" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
+
 const sheet = (i, inner) => `<section class="pg" id="p${i}">${inner}<div class="foot"><span>Rclone Explorer ${version}</span><span>${i}</span></div></section>`;
 const body = pages.map((p, k) => {
   const html = fill(p.body).replace(/\{\{icons\}\}/g, icons).replace(/\{\{([^}]+)\}\}/g, (_, s) => picture(s))
@@ -67,6 +74,7 @@ const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Rclone
 <style>${read(__dirname, 'guide.css')}</style>
 <section class="pg cover"><img class="logo" src="${file(docs, 'logo.png')}" alt=""><h1>Rclone Explorer</h1>
 <div class="lead">User guide. All your clouds in one window, on Windows, Linux and Mac.</div><div class="v">Version ${version}</div>
+<div class="links"><a href="https://github.com/Jackpison/RcloneExplorer">${GITHUB}GitHub</a><a class="sp" href="https://github.com/sponsors/Jackpison">${HEART}Sponsor</a></div>
 <img class="pic" src="${file(__dirname, 'pictures', 'cover.png')}" alt=""></section>
 ${sheet(2, `<h1>What do you want to do?</h1><div class="lead">Click a line to go there.</div><div class="toc">${contents}</div>`)}
 ${body.join('\n')}</html>`;

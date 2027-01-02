@@ -46,14 +46,14 @@ The list covers all 69 storage types in rclone 1.75.
 | `mega.png` | Mega | cloud, `#D9272E` |
 | `onedrive.png` | Microsoft OneDrive | cloud, `#0F6CBD` |
 | `opendrive.png` | OpenDrive | cloud, `#3E82C4` |
-| `pcloud.png` | Pcloud | cloud, `#139C9C` |
+| `pcloud.png` | pCloud | cloud, `#139C9C` |
 | `pikpak.png` | PikPak | cloud, `#3D7BE0` |
 | `pixeldrain.png` | Pixeldrain Filesystem | cloud, `#4F8A3C` |
 | `premiumizeme.png` | premiumize.me | cloud, `#E0632A` |
 | `protondrive.png` | Proton Drive | cloud, `#6D4AFF` |
 | `putio.png` | Put.io | cloud, `#E3A72A` |
 | `quatrix.png` | Quatrix by Maytech | cloud, `#0E7490` |
-| `seafile.png` | seafile | cloud, `#E06C16` |
+| `seafile.png` | Seafile | cloud, `#E06C16` |
 | `shade.png` | Shade FS | cloud, `#525252` |
 | `sharefile.png` | Citrix Sharefile | cloud, `#4C6A8E` |
 | `sugarsync.png` | Sugarsync | cloud, `#0A84C6` |
