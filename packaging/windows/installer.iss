@@ -128,8 +128,8 @@ end;
 // Starts this setup file again with these parameters and waits for it. Setup's
 // own process may not open its file, so cmd starts it. With /ALLUSERS it asks
 // Windows for administrator permission itself (the same prompt as "Run as
-// administrator"). Exit code 0: installed; 2: cancelled in the new wizard;
-// anything else: for one, the permission prompt was answered No.
+// administrator"). Exit code 0: installed. 2 is both: cancelled in the new
+// wizard, and the permission prompt answered No.
 function StartAgain(const Params: String; var Code: Integer): Boolean;
 begin
   Result := Exec(ExpandConstant('{cmd}'), '/c start "" /wait "' + ExpandConstant('{srcexe}') + '" ' + Params,
@@ -160,12 +160,12 @@ begin
     Params := Params + ' "' + Param + '"';
   end;
   Log('Installed for everyone: starting again with ' + Params);
-  if StartAgain(Params, Code) and ((Code = 0) or (Code = 2)) then
+  if StartAgain(Params, Code) and (Code = 0) then
     Exit;
   Log(Format('Updating for everyone did not go ahead (exit code %d)', [Code]));
   if not WizardSilent then
-    MsgBox('Rclone Explorer is installed for everyone on this computer, so updating it ' +
-           'needs administrator permission.', mbInformation, MB_OK)
+    MsgBox('Rclone Explorer was not updated. It is installed for everyone on this computer, ' +
+           'so updating it needs administrator permission.', mbInformation, MB_OK)
   // "Update now" closed the app: bring it back as it was
   else if not HasParam('/NOLAUNCH') and
           RegQueryStringValue(HKLM, UninstKey, 'InstallLocation', Folder) then
@@ -261,7 +261,7 @@ begin
     if HasParam('/NOLAUNCH') then
       Params := Params + ' /NOLAUNCH';
     WizardForm.Hide;
-    if StartAgain(Params, Code) and ((Code = 0) or (Code = 2)) then
+    if StartAgain(Params, Code) and (Code = 0) then
     begin
       Log(Format('Installed for everyone by the new setup (exit code %d)', [Code]));
       Relaunched := True;
@@ -275,8 +275,8 @@ begin
     begin
       Log(Format('Installing for everyone did not go ahead (exit code %d)', [Code]));
       WizardForm.Show;
-      MsgBox('Installing for everyone needs administrator permission. ' +
-             'Click Next to be asked again, or choose "Only for me".', mbInformation, MB_OK);
+      MsgBox('Rclone Explorer was not installed for everyone. That needs administrator ' +
+             'permission. Click Next to try again, or choose "Only for me".', mbInformation, MB_OK);
     end;
   end;
 end;
