@@ -134,7 +134,7 @@ Rclone Explorer is a desktop client for rclone (an rclone frontend). It works wi
 |---|---|---|
 | **Windows 10 / 11** | Setup `…-windows-x64-setup.exe` | Start menu entry, updates itself |
 | | Portable `…-windows-x64-portable.zip` | Unzip anywhere, even on a USB stick |
-| | [Scoop](#with-scoop) | Install and update by command |
+| | [winget](#with-winget) (new) or [Scoop](#with-scoop) | Install and update by command |
 | **Ubuntu 22.04+, Debian 12+, Mint 21+** | `…-x86_64.deb` | Installs like any other program |
 | **Fedora, openSUSE Tumbleweed** | `…-x86_64.rpm` | The same for these systems |
 | **Any other Linux** | `…-x86_64.AppImage` | One file, nothing to install |
@@ -148,7 +148,6 @@ The Windows downloads are for 64-bit Intel and AMD computers. Each release has `
 
 | | For | Where it stands |
 |---|---|---|
-| winget | Windows | Sent to Microsoft, waiting for approval |
 | AUR | Arch, Manjaro, EndeavourOS | Coming soon |
 | Chocolatey | Windows | Coming soon |
 | Windows on ARM | Snapdragon laptops | Being looked at; the normal version runs there too, only slower |
@@ -169,6 +168,18 @@ Missing yours? [Ask for it](../../issues).
 **Portable zip.** Extract it to any folder and run `Rclone Explorer.exe`. Everything stays in that folder.
 
 To mount remotes as drive letters, install [WinFsp](https://winfsp.dev/).
+
+#### With winget
+
+winget is part of Windows 11 and of up-to-date Windows 10. Open a terminal and type:
+
+```
+winget install Jackpison.RcloneExplorer
+```
+
+This installs the app only for you. For everyone who uses the computer, add `--scope machine`; Windows then asks for administrator permission.
+
+The app updates itself, or use `winget upgrade Jackpison.RcloneExplorer`. Microsoft checks each new version first, so winget can be a few days behind.
 
 #### With Scoop
 
@@ -454,6 +465,7 @@ None of these delete your rclone remotes (`rclone.conf`). To remove a remote too
 
 - **Windows, installed:** *Settings → Apps → Installed apps → Rclone Explorer → Uninstall*. It asks whether to also delete your settings, saved tasks and mirrors.
 - **Windows, portable:** delete the folder. Everything the app wrote is in it.
+- **winget:** `winget uninstall Jackpison.RcloneExplorer` keeps your settings.
 - **Scoop:** `scoop uninstall rclone-explorer` keeps your settings for a later install; `scoop uninstall --purge rclone-explorer` deletes them too.
 - **Linux, .deb or .rpm:** `sudo apt remove rclone-explorer`, `sudo dnf remove rclone-explorer` or `sudo zypper remove rclone-explorer`. Your settings stay; delete the two folders named below to remove them too.
 - **Linux, AppImage:** delete the `.AppImage` file. To also delete your settings, saved tasks and mirrors, delete `~/.config/rclone-browser/` and `~/.local/share/rclone-browser/`, or the `.config` folder next to a portable AppImage.
