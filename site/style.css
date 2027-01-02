@@ -202,7 +202,7 @@ footer { background: var(--surface); border-top: 1px solid var(--stroke); color:
 .arch [aria-pressed="true"] { background: var(--tint); color: var(--gold); }
 .panel:not(.is-arm) .files.arm, .panel.is-arm .files.x86 { display: none; }
 .cmd { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: center; padding: 14px 18px; background: var(--card); border: 1px solid var(--stroke); border-radius: 12px; }
-.file + .cmd, .two + .cmd { margin-top: 10px; }
+.file + .cmd, .two + .cmd, .cmd + .cmd { margin-top: 10px; }
 .code { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .code code { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: thin; white-space: nowrap; background: none; padding: 0; font-size: 13.5px; line-height: 1.7; color: var(--text); }
 .code code span { display: block; }
