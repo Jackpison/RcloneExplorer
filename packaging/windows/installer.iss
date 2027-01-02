@@ -176,17 +176,16 @@ end;
 
 // An app that is installed for everyone is updated for everyone. Without this, a
 // second copy was installed for this user only, and shortcuts kept opening the
-// old one. "Update now" in the app, also in older versions, starts this setup
-// without saying who it is for.
+// old one. Where that has happened, the copy for everyone is updated too, as it
+// was the one that was chosen; the app then offers to remove the other. Versions up
+// to 6.0.1 start this setup without saying which copy it is for.
 function InitializeSetup: Boolean;
 var
   Params, Param, Folder: String;
   I, Code: Integer;
 begin
   Result := IsAdminInstallMode or HasParam('/ALLUSERS') or HasParam('/CURRENTUSER') or
-            not InstalledIn(HKLM) or
-            // both are installed: the app says when it is the one for everyone
-            (InstalledIn(HKCU) and not HasParam('/UPDATEEVERYONE'));
+            not InstalledIn(HKLM);
   if Result then
     Exit;
   Params := '/ALLUSERS';
@@ -200,7 +199,12 @@ begin
   Log('Installed for everyone: starting again with ' + Params);
   if StartAgain(Params) then
     Exit;
-  if not WizardSilent then
+  // no permission, but this user has an own copy: that one can be updated
+  // (not when the app that is updated says it is the one for everyone)
+  Result := InstalledIn(HKCU) and not HasParam('/UPDATEEVERYONE');
+  if Result then
+    Log('Updating the copy of this user instead')
+  else if not WizardSilent then
     MsgBox('Rclone Explorer was not updated. It is installed for everyone on this computer, ' +
            'so updating it needs administrator permission.', mbInformation, MB_OK)
   // "Update now" closed the app: bring it back as it was (/VERYSILENT: winget,

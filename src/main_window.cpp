@@ -1832,8 +1832,9 @@ void MainWindow::setupAppUpdater() {
   });
 }
 
-// Two installed copies, left by updates up to 6.0.1: shortcuts may open the other
-// one. Offers to remove it, again after a week when it is not wanted now.
+// Two installed copies: updates up to 6.0.1 put a second one in the user's own
+// folder when the app was installed for everyone. Offers once to remove
+// that one; whoever wants both keeps them.
 void MainWindow::offerToRemoveSpareCopy() {
   if (AppUpdater::kind() != AppUpdate::Kind::Installer || !isVisible()) {
     return;
@@ -1841,31 +1842,26 @@ void MainWindow::offerToRemoveSpareCopy() {
   const AppUpdate::Installs all = AppUpdate::installs();
   const AppUpdate::Installed spare = AppUpdate::spareCopy(
       QCoreApplication::applicationDirPath(), QStringLiteral(RCLONE_BROWSER_VERSION), all);
-  const QString key = QStringLiteral("Settings/spareCopyAsked");
-  const QDate asked = GetSettings()->value(key).toDate();
-  if (spare.uninstaller.isEmpty() ||
-      (asked.isValid() && qAbs(asked.daysTo(QDate::currentDate())) < 7)) {
+  const QString key = QStringLiteral("Settings/keepBothCopies");
+  if (spare.uninstaller.isEmpty() || GetSettings()->value(key).toBool()) {
     return;
   }
-  QString detail = tr("Version %1 in %2\n\nThis copy, version %3, stays, with your settings, tasks, "
-                      "mirrors and remotes.")
+  const QString detail = tr("Version %1 in %2\n\nThis copy, version %3 in %4, stays, with your settings, "
+                      "tasks, mirrors and remotes.")
                        .arg(spare.version, QDir::toNativeSeparators(spare.folder),
-                            QStringLiteral(RCLONE_BROWSER_VERSION));
-  if (spare.folder == all.everyone.folder) {
-    detail += "\n\n" + tr("The other copy is installed for everyone who uses this computer, so Windows "
-                          "asks for administrator permission.");
-  }
-  GetSettings()->setValue(key, QDate::currentDate());
+                            QStringLiteral(RCLONE_BROWSER_VERSION),
+                            QDir::toNativeSeparators(QCoreApplication::applicationDirPath()));
   while (true) {
     if (!Theme::confirm(this, tr("Two copies are installed"),
-                        tr("Remove the other copy of Rclone Explorer?"), detail,
-                        tr("Remove it"), tr("Not now"))) {
+                        tr("Remove the extra copy of Rclone Explorer?"), detail,
+                        tr("Remove it"), tr("Keep both"))) {
+      GetSettings()->setValue(key, true);
       return;
     }
     if (!AppUpdate::runningFrom(spare.folder)) {
       break;
     }
-    Theme::warn(this, tr("Two copies are installed"), tr("The other copy is still running."),
+    Theme::warn(this, tr("Two copies are installed"), tr("The extra copy is still running."),
                 tr("Quit it first: right-click its icon in the system tray and choose Quit."));
   }
 
@@ -1880,13 +1876,17 @@ void MainWindow::offerToRemoveSpareCopy() {
     shortcut |= !target.isEmpty() && QFileInfo(target).dir() == folder;
   }
 
+  // its uninstaller also removes "Start when I log in" when that started it
+  const bool atLogin = Autostart::isOn();
+
   auto *uninstall = new QProcess(this);
-  auto ended = [this, uninstall, spare, shortcut, mine]() {
+  auto ended = [this, uninstall, spare, shortcut, mine, everyones, atLogin]() {
     uninstall->deleteLater();
     // the uninstaller's last part may still be at work
     auto *timer = new QTimer(this);
     auto tries = std::make_shared<int>(0);
-    QObject::connect(timer, &QTimer::timeout, this, [this, timer, tries, spare, shortcut, mine]() {
+    QObject::connect(timer, &QTimer::timeout, this, [this, timer, tries, spare, shortcut, mine,
+                                                     everyones, atLogin]() {
       const bool gone =
           !QFileInfo::exists(QDir(spare.folder).filePath("Rclone Explorer.exe"));
       if (!gone && ++*tries < 20) {
@@ -1895,17 +1895,19 @@ void MainWindow::offerToRemoveSpareCopy() {
       timer->deleteLater();
       timer->stop();
       if (!gone) {
-        Theme::warn(this, tr("Two copies are installed"), tr("The other copy was not removed."),
+        Theme::warn(this, tr("Two copies are installed"), tr("The extra copy was not removed."),
                     tr("You can do it in Windows Settings → Apps: uninstall Rclone Explorer %1. If it "
                        "asks about your settings, choose No.")
                         .arg(spare.version));
         return;
       }
-      if (shortcut && !QFileInfo::exists(mine) && !QFileInfo(mine).isSymLink()) {
+      if (shortcut && !QFileInfo::exists(mine) && !QFileInfo::exists(everyones)) {
         QFile::link(QCoreApplication::applicationFilePath(), mine);
       }
-      Autostart::refresh();
-      ui.statusBar->showMessage(tr("The other copy was removed."), 8000);
+      if (atLogin) {
+        Autostart::set(true, this, [](bool, const QString &) {});
+      }
+      ui.statusBar->showMessage(tr("The extra copy was removed."), 8000);
     });
     timer->start(500);
   };

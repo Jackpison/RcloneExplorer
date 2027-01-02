@@ -14,9 +14,9 @@ Rclone Explorer keeps evolving thanks to all of your feedback, so keep it coming
 
 ### Fixed
 
-- **Important, for Windows when the app is installed for everyone (found by a user on Reddit)**: *Update now* put a second copy in your own user folder, and shortcuts kept opening the old version. Now the setup finds the installed copy by itself and updates that one; Windows asks for administrator permission. If you already have two copies, the app offers to remove the other one with one click
+- **Important, for Windows when the app is installed for everyone (found by a user on Reddit)**: *Update now* put a second copy in your own user folder, and shortcuts kept opening the old version. Now the setup finds the installed copy by itself and updates that one; Windows asks for administrator permission. If you already have two copies, *Update now* updates the one in Program Files, and the app then offers to remove the extra one with one click, or you keep both
 - **Important: Rename and Move could lose a file**. If the name was already taken in that folder, one of the two files was gone without a question. Now the app says that the name is taken and changes nothing
-- **Two copies on one Windows computer**: each one updates itself, removing one no longer offers to delete the settings the other still uses, and the app offers to remove the other copy. Your settings, tasks, mirrors and remotes stay, and a desktop shortcut then opens the copy that is left
+- **Two copies on one Windows computer**: each one updates itself, removing one no longer offers to delete the settings the other still uses, and the app offers to remove the extra copy in your own user folder. Your settings, tasks, mirrors and remotes stay, and a desktop shortcut then opens the copy that is left
 - Two installed copies of the app no longer run at the same time, where one could overwrite the settings of the other
 - Names with "&" are shown correctly in the questions for *Rename*, *Move* and *New folder*
 

@@ -3,6 +3,8 @@
 # left until Windows gives up after two minutes, which counts as No. The
 # installed copy must stay as it is, and the user must not be left with nothing:
 # "Update now" brings the app back, and the setup opened by hand says why.
+# Each part waits for Windows' two minutes, so they are spread over two machines.
+param([Parameter(Mandatory)][string[]]$Parts)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/helpers.ps1"
 [W]::SetProcessDPIAware() | Out-Null
@@ -67,6 +69,7 @@ function Refused($what) {
   if (-not ($lines | Select-String "did not go ahead")) { throw "$what : the setup did not notice" }
 }
 function Part($what, [scriptblock]$do) {
+  if ($Parts -notcontains $what) { return }
   try { & $do; Write-Host "$what : OK" } catch { Write-Host "$what : FAILED: $_"; $script:failed += "$_" }
   Get-Process | Where-Object { $_.Name -like "*-setup*" -or $_.Name -eq "consent" -or $_.Name -eq "Rclone Explorer" } |
     Stop-Process -Force -ErrorAction SilentlyContinue
@@ -131,6 +134,23 @@ Shot "update-refused"
 Refused "update"
 if ($p.Count -ne 1 -or $p[0].Path -ne "$app\Rclone Explorer.exe" -or -not $p[0].MainWindowTitle) { throw "refused update: the app is not running normally" }
 Untouched "update"
+}
+
+# this user also has an own copy, which needs no permission: that one is updated
+Part "own copy" {
+$own = "C:\Users\ordinary\AppData\Local\Programs\Rclone Explorer"
+Unprivileged "own-install" "/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NOLAUNCH"
+Wait-For "the own copy was not installed" 90 { Test-Path "$shared\own-install.exit" } | Out-Null
+$first = (Get-Item "$own\unins000.dat").LastWriteTime
+Unprivileged "own-update" "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS"
+Wait-Question
+Wait-For "own copy: the app did not come back" 90 { Get-Process "Rclone Explorer" -ErrorAction SilentlyContinue } | Out-Null
+Refused "own-update"
+$p = @(Get-Process "Rclone Explorer")
+Write-Host "running: $($p.Path)"
+if ($p.Count -ne 1 -or $p[0].Path -ne "$own\Rclone Explorer.exe") { throw "own copy: another one was opened" }
+if ((Get-Item "$own\unins000.dat").LastWriteTime -eq $first) { throw "own copy: it was not updated" }
+if ((Get-Item "$app\unins000.dat").LastWriteTime -ne $before) { throw "own copy: the one for everyone was changed" }
 }
 Copy-Item $shared\*.log shots
 if ($failed) { throw ($failed -join "; ") }

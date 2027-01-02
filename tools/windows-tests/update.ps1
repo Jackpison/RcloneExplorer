@@ -2,8 +2,9 @@
 # app's own "Update now" does, and checks the result: no old files left, the
 # user's files untouched, and the app starts. With "everyone" the app is first
 # installed for all users: that copy must be updated, with no second one.
-param([ValidateSet("", "everyone", "refused")][string]$For = "")
-if ($For -eq "refused") { & "$PSScriptRoot/refused.ps1"; return }
+param([ValidateSet("", "everyone", "refused", "refused-app")][string]$For = "")
+if ($For -eq "refused") { & "$PSScriptRoot/refused.ps1" "wizard", "by hand"; return }
+if ($For -eq "refused-app") { & "$PSScriptRoot/refused.ps1" "update", "own copy"; return }
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/helpers.ps1"
 . "$PSScriptRoot/latest.ps1"

@@ -74,18 +74,18 @@ private slots:
   void theRightCopyIsUpdated() {
     const QString pf = "C:\\Program Files\\Rclone Explorer\\", me = "C:\\Users\\a\\Programs\\RE\\";
     const QString pfDir = "C:/Program Files/Rclone Explorer", meDir = "C:/Users/a/Programs/RE";
-    const Installs both{{pf, "5.5.1"}, {me, "6.0.1"}};
+    const Installs both{{pf, "6.0.2", {}}, {me, "6.0.1", {}}};
     QCOMPARE(setupScope(pfDir, both), QStringList{"/UPDATEEVERYONE"});
     QCOMPARE(setupScope(meDir, both), QStringList{"/CURRENTUSER"});
     QCOMPARE(setupScope("D:/else", both), QStringList());
     QCOMPARE(setupScope(pfDir, Installs()), QStringList());
-    // only the newer one offers to remove the other; either does when they are the same
-    QCOMPARE(spareCopy(meDir, "6.0.1", both).version, QString("5.5.1"));
-    QCOMPARE(spareCopy(meDir, "6.0.1", both).folder, pf);
+    // the one for everyone stays, when it is not the older one
+    QCOMPARE(spareCopy(pfDir, "6.0.2", both).folder, me);
+    QCOMPARE(spareCopy(pfDir, "6.0.1", both).folder, me);
     QVERIFY(spareCopy(pfDir, "5.5.1", both).folder.isEmpty());
-    QVERIFY(spareCopy("D:/else", "6.0.1", both).folder.isEmpty());
-    QVERIFY(spareCopy(meDir, "6.0.1", {{}, {me, "6.0.1"}}).folder.isEmpty());
-    QCOMPARE(spareCopy(pfDir, "6.0.2", {{pf, "6.0.2"}, {me, "6.0.2"}}).folder, me);
+    QVERIFY(spareCopy(meDir, "6.0.3", both).folder.isEmpty());
+    QVERIFY(spareCopy("D:/else", "6.0.2", both).folder.isEmpty());
+    QVERIFY(spareCopy(pfDir, "6.0.2", {{pf, "6.0.2", {}}, {}}).folder.isEmpty());
   }
 
   void onlyItsOwnUninstallerIsRun() {
